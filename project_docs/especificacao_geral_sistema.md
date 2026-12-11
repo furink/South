@@ -1,0 +1,132 @@
+# Especificação Geral do Sistema — South
+
+**Versão do Documento:** 1.0  
+**Última atualização:** 11-12-2026  
+**Status:** Planejamento Inicial (Greenfield)
+
+---
+
+## 1. Visão Geral e Objetivo
+
+O **South** é um aplicativo desktop cliente de SGBD (Sistema Gerenciador de Banco de Dados), projetado para oferecer os recursos mais úteis de ferramentas consolidadas como o DBeaver com foco em **leveza, rapidez de inicialização e uma experiência visual moderna e extremamente agradável**.
+
+### 1.1 Público-Alvo
+- Desenvolvedores de software, engenheiros de dados e analistas que consultam e administram bancos de dados relacionais no dia a dia.
+- Usuários que buscam uma alternativa mais leve, responsiva e com interface polida frente a clientes baseados em JVM.
+
+### 1.2 Princípios do Produto
+- **Leveza e fluidez:** inicialização rápida, consumo controlado de memória e resposta imediata na navegação e execução de consultas.
+- **Experiência visual de primeira classe:** interface inspirada e adaptada do Design System do GruppeDesktop, com suporte nativo a tema claro (*Clean*) e tema escuro (*Dark*).
+- **Segurança por padrão:** credenciais de conexão armazenadas de forma criptografada no sistema operacional e comunicação isolada entre processos do Electron.
+- **Linguagem amigável:** erros de conexão e feedback ao usuário apresentados de forma clara e acionável, sem vazamento de detalhes internos de implementação na interface.
+
+---
+
+## 2. Escopo do MVP
+
+### 2.1 Motores de Banco de Dados Suportados no MVP
+1. **PostgreSQL**
+2. **MySQL / MariaDB**
+3. **MSSQL (SQL Server)**
+
+A arquitetura de conectores deve usar uma interface de adaptador unificada, permitindo adicionar novos motores (ex.: SQLite, Oracle) em entregas futuras sem reescrever a interface.
+
+### 2.2 Pilares Funcionais do MVP
+1. **Gerenciador de Conexões:**
+   - Cadastro, edição, duplicação, remoção e agrupamento de conexões por ambiente/cor.
+   - Armazenamento seguro de senhas com criptografia nativa do sistema operacional (`safeStorage` do Electron).
+   - Suporte a conexões seguras via SSL e túnel SSH.
+   - Botão de teste de conexão com diagnóstico claro de latência e versão do servidor.
+2. **Navegador de Objetos (Árvore do Banco):**
+   - Exploração hierárquica sob demanda (*lazy loading*) de bancos de dados, *schemas*, tabelas, *views*, colunas, chaves, índices e *triggers*.
+   - Visualização de metadados estruturais e geração/inspeção de DDL de objetos selecionados.
+   - Busca rápida de objetos na árvore ativa.
+3. **Editor SQL e Visualização de Resultados:**
+   - Múltiplas abas independentes vinculadas a conexões/bancos específicos.
+   - Destaque de sintaxe SQL, *autocomplete* contextual (palavras-chave, *schemas*, tabelas e colunas), formatação de consultas e execução parcial (trecho selecionado) ou integral.
+   - Grade de visualização dos resultados retornados, com tempo de execução, contagem de registros e mensagens de erro ou sucesso.
+
+### 2.3 Evolução Pós-MVP (Fora do Escopo Inicial)
+- Edição *inline* de células na grade de resultados e exportação avançada (CSV, JSON, inserts SQL).
+- Histórico persistente de consultas executadas e biblioteca de *snippets* salvos.
+- Visualizador gráfico de ERD (diagrama de entidade-relacionamento).
+- Suporte a motores adicionais (SQLite, Oracle).
+
+---
+
+## 3. Arquitetura Técnica e Stack
+
+| Camada | Tecnologia / Padrão | Responsabilidade |
+|---|---|---|
+| Shell Desktop | **Electron** (TypeScript) | Ciclo de vida da janela, processo principal (`main`), ponte segura (`preload`) e criptografia de credenciais |
+| Interface (UI) | **React + Vite + TypeScript** (`src/renderer`) | Interface reativa, editor SQL, navegador de objetos, grade de resultados e temas |
+| Estado | **Zustand** | Gerenciamento de estado leve para abas, conexões ativas, árvore de objetos e preferências de tema |
+| Drivers de Banco | Adaptadores isolados no processo `main` | Pool de conexões, introspecção de metadados, túnel SSH e execução de consultas SQL fora do *renderer* |
+| Testes | **Vitest** | Testes unitários e de integração dos adaptadores, serviços e componentes |
+| Qualidade | **ESLint + TypeScript** | Validação estática de código e tipagem estrita |
+
+### 3.1 Isolamento e Segurança (Electron)
+- Toda comunicação com drivers de banco de dados, sistema de arquivos, túneis SSH e cofre de credenciais ocorre **exclusivamente no processo `main`**.
+- O *renderer* comunica-se via canais IPC tipados e expostos de forma restrita pelo `preload` (`contextIsolation: true`, `nodeIntegration: false`).
+
+### 3.2 Comandos Padrão da Stack
+- **Lint:** `npm run lint`
+- **Testes:** `npm test`
+- **Build:** `npm run build`
+
+---
+
+## 4. Design System e Experiência de Uso (UX)
+
+A identidade visual do **South** é baseada na adaptação dos tokens e padrões do Design System do GruppeDesktop, documentada integralmente em `.agents/memory/design_system.md`:
+- Suporte nativo a **Modo Clean (claro)** e **Modo Dark (escuro)** via `[data-theme="dark"]`.
+- Tipografia principal em **Inter** e tipografia monoespaçada em **JetBrains Mono / Fira Code** para o Editor SQL, DDL e dados tabulares.
+- Foco em ergonomia para sessões longas de consulta: atalhos de teclado padronizados, barra lateral redimensionável, abas leves e contraste acessível.
+
+---
+
+## 5. Estrutura Inicial de Diretórios Planejada
+
+```text
+src/
+  main/             # Processo principal Electron, drivers SGBD, IPC handlers, cofre de credenciais
+  preload/          # Ponte tipada contextBridge entre main e renderer
+  shared/           # Tipos TypeScript e contratos IPC compartilhados
+  renderer/         # Aplicação React + Vite (componentes, telas, stores Zustand, estilos/tokens CSS)
+tests/              # Suítes Vitest (unitários e integração)
+project_docs/       # Documentação canônica do projeto
+```
+
+---
+
+## 6. Matriz de Rastreabilidade de Requisitos Funcionais
+
+| ID | Requisito | Prioridade | Status | Módulo |
+|---|---|---|---|---|
+| RF-001 | Cadastro, edição, remoção e teste de conexões para PostgreSQL, MySQL/MariaDB e MSSQL com credenciais criptografadas, SSL e SSH | Alta | 📋 Planejado | Gerenciador de Conexões |
+| RF-002 | Navegador hierárquico de objetos (bancos, schemas, tabelas, views, colunas, índices) com inspeção de DDL | Alta | 📋 Planejado | Navegador de Objetos |
+| RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação e execução parcial/total | Alta | 📋 Planejado | Editor SQL |
+| RF-004 | Visualização tabular dos resultados de consultas com tempo de execução, contagem de linhas e feedback de erros | Alta | 📋 Planejado | Editor SQL |
+| RF-005 | Alternância de tema Claro (Clean) e Escuro (Dark) baseada no Design System adaptado do GruppeDesktop | Média | 📋 Planejado | Interface & UX |
+
+---
+
+## 7. Restrições e Requisitos Não Funcionais
+
+- **Desempenho:** consultas grandes não podem travar a interface (execução assíncrona no processo `main`, cancelamento de query em andamento e paginação/virtualização na grade de resultados).
+- **Segurança:** nenhuma senha em texto puro em disco ou logs; validação estrita de contratos IPC.
+- **Manutenibilidade:** adaptadores de banco implementando um contrato único (`DatabaseAdapter`) para isolar particularidades de dialeto SQL de PostgreSQL, MySQL/MariaDB e MSSQL.
+
+---
+
+## 8. Recursos do Sistema
+
+### 8.1 Recursos Implementados
+
+| Recurso | Descrição | Concluído em | Documentação |
+|---|---|---|---|
+
+### 8.2 Recursos em Desenvolvimento
+
+| Recurso | Descrição | Status |
+|---|---|---|

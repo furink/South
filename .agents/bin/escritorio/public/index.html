@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GruppeNexus — Escritório Virtual dos Agentes</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Fundo Ambiente Clean inspirado na SplashAbertura -->
+  <div class="ambient-timesheet-grid" aria-hidden="true"></div>
+  <div class="ambient-radial-glow" aria-hidden="true"></div>
+
+  <!-- Vinheta de Abertura inspirada em SplashAbertura.tsx -->
+  <div id="splashOverlay" class="splash-raiz" role="presentation" aria-hidden="true">
+    <div class="splash-fundo-grade"></div>
+    <div class="splash-fundo-brilho"></div>
+
+    <div class="splash-palco">
+      <div class="splash-fragmentos">
+        <div class="splash-slot" style="--x: -185px; --y: -105px; --r: -12deg; --i: 0;">
+          <div class="splash-frag splash-postit"><span></span><span></span><span></span></div>
+        </div>
+        <div class="splash-slot" style="--x: 170px; --y: -115px; --r: 8deg; --i: 1;">
+          <div class="splash-frag splash-trello">
+            <div class="splash-etiquetas"><i></i><i></i></div>
+            <span></span><span></span>
+          </div>
+        </div>
+        <div class="splash-slot" style="--x: 205px; --y: 38px; --r: 0deg; --i: 2;">
+          <div class="splash-frag splash-check">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12.5l4.2 4.2L19 7" /></svg>
+          </div>
+        </div>
+        <div class="splash-slot" style="--x: -210px; --y: 50px; --r: 0deg; --i: 3;">
+          <div class="splash-frag splash-relogio">
+            <i class="splash-ponteiro-h"></i><i class="splash-ponteiro-m"></i>
+          </div>
+        </div>
+        <div class="splash-slot" style="--x: -95px; --y: 140px; --r: -6deg; --i: 4;">
+          <div class="splash-frag splash-agenda">
+            <b></b>
+            <div class="splash-agenda-grade"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+        <div class="splash-slot" style="--x: 110px; --y: 138px; --r: 5deg; --i: 5;">
+          <div class="splash-frag splash-pill">PRÉ-OS</div>
+        </div>
+        <div class="splash-slot" style="--x: 0px; --y: -165px; --r: -3deg; --i: 6;">
+          <div class="splash-frag splash-pill splash-pill-os">AGT #</div>
+        </div>
+      </div>
+
+      <div class="splash-marca">
+        <svg class="splash-anel" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="splash-anel-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#38BDF8" />
+              <stop offset="100%" stop-color="#0047BB" />
+            </linearGradient>
+          </defs>
+          <circle class="splash-trilho" cx="100" cy="100" r="80" />
+          <circle class="splash-progresso" cx="100" cy="100" r="80" stroke="url(#splash-anel-grad)" />
+          <circle class="splash-onda" cx="100" cy="100" r="40" />
+        </svg>
+
+        <svg class="splash-diamante" viewBox="0 0 48 48">
+          <defs>
+            <linearGradient id="sp-tl" x1="12" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#60A5FA" />
+              <stop offset="100%" stop-color="#2563EB" />
+            </linearGradient>
+            <linearGradient id="sp-tr" x1="36" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38BDF8" />
+              <stop offset="100%" stop-color="#1D4ED8" />
+            </linearGradient>
+            <linearGradient id="sp-bl" x1="12" y1="44" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#1E40AF" />
+              <stop offset="100%" stop-color="#3B82F6" />
+            </linearGradient>
+            <linearGradient id="sp-br" x1="36" y1="44" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0284C7" />
+              <stop offset="100%" stop-color="#60A5FA" />
+            </linearGradient>
+          </defs>
+          <path class="splash-faceta splash-faceta-tl" d="M24 4L7 21C5.67 22.33 5.67 24.47 7 25.8L24 24L24 4Z" fill="url(#sp-tl)" />
+          <path class="splash-faceta splash-faceta-tr" d="M24 4L41 21C42.33 22.33 42.33 24.47 41 25.8L24 24L24 4Z" fill="url(#sp-tr)" />
+          <path class="splash-faceta splash-faceta-bl" d="M24 44L7 27C5.67 25.67 5.67 23.53 7 22.2L24 24L24 44Z" fill="url(#sp-bl)" />
+          <path class="splash-faceta splash-faceta-br" d="M24 44L41 27C42.33 25.67 42.33 23.53 41 22.2L24 24L24 44Z" fill="url(#sp-br)" />
+          <polygon class="splash-nucleo" points="24,14 34,24 24,34 14,24" />
+        </svg>
+      </div>
+
+      <div class="splash-assinatura">
+        <h2 class="splash-wordmark">
+          <span>Gruppe</span><span class="splash-wordmark-light">Nexus</span>
+        </h2>
+        <p class="splash-tagline">
+          <span>Capture</span><em>·</em><span>Cronometre</span><em>·</em><span>Promova</span>
+        </p>
+        <p class="splash-status">
+          <span class="splash-status-dot"></span>
+          <span id="splashSaudacao">Escritório Virtual 16-Bit</span>
+        </p>
+      </div>
+    </div>
+    <span class="splash-dica">Clique ou pressione Esc para entrar no escritório</span>
+  </div>
+
+  <!-- Layout Principal Onda 4.5 -->
+  <div class="app-layout">
+    <!-- 4.5.1 Topbar Responsiva Híbrida (@container) -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-logo-wrap" onclick="reproduzirSplash()" title="Rever animação de abertura Gruppe">
+          <svg class="header-ring-svg" viewBox="0 0 60 60">
+            <circle cx="30" cy="30" r="26" fill="none" stroke="#DBEAFE" stroke-width="1.5" stroke-dasharray="3 3" />
+            <circle class="header-ring-spin" cx="30" cy="30" r="26" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-dasharray="45 120" />
+          </svg>
+          <svg class="header-diamond-svg" width="30" height="30" viewBox="0 0 48 48" fill="none">
+            <defs>
+              <linearGradient id="h-tl" x1="12" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#60A5FA" />
+                <stop offset="100%" stop-color="#2563EB" />
+              </linearGradient>
+              <linearGradient id="h-tr" x1="36" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#38BDF8" />
+                <stop offset="100%" stop-color="#1D4ED8" />
+              </linearGradient>
+              <linearGradient id="h-bl" x1="12" y1="44" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#1E40AF" />
+                <stop offset="100%" stop-color="#3B82F6" />
+              </linearGradient>
+              <linearGradient id="h-br" x1="36" y1="44" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#0284C7" />
+                <stop offset="100%" stop-color="#60A5FA" />
+              </linearGradient>
+            </defs>
+            <path d="M24 4L7 21C5.67 22.33 5.67 24.47 7 25.8L24 24L24 4Z" fill="url(#h-tl)" />
+            <path d="M24 4L41 21C42.33 22.33 42.33 24.47 41 25.8L24 24L24 4Z" fill="url(#h-tr)" />
+            <path d="M24 44L7 27C5.67 25.67 5.67 23.53 7 22.2L24 24L24 44Z" fill="url(#h-bl)" />
+            <path d="M24 44L41 27C42.33 25.67 42.33 23.53 41 22.2L24 24L24 44Z" fill="url(#h-br)" />
+            <polygon points="24,14 34,24 24,34 14,24" fill="#FFFFFF" fill-opacity="0.3" />
+          </svg>
+        </div>
+
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="header-title"><strong>Gruppe</strong><span>Nexus</span></h1>
+            <span class="pulse-indicator" id="liveIndicator" title="Conexão em tempo real ativa">
+              <span class="live-dot"></span>LIVE
+            </span>
+          </div>
+          <div class="brand-subtitle">
+            <span>CAPTURE</span><i>·</i><span>CRONOMETRE</span><i>·</i><span>PROMOVA</span>
+            <span class="brand-clock-sep">|</span>
+            <span id="headerClock" class="header-clock">--:--</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions-and-stats">
+        <div class="header-controls">
+          <!-- Popover Unificado: Cena & Áudio -->
+          <div class="popover-anchor">
+            <button
+              id="btnCenaAudio"
+              type="button"
+              class="header-action-btn"
+              aria-expanded="false"
+              aria-controls="cenaAudioPopover"
+              title="Ajustar estilo visual, desempenho, iluminação e som do escritório"
+            >
+              <span class="btn-ico">🎛️</span><span class="btn-lbl">Cena &amp; Áudio</span>
+            </button>
+            <div id="cenaAudioPopover" class="nexus-popover hidden" role="dialog" aria-label="Controles de cena e áudio">
+              <div class="popover-section">
+                <div class="popover-section-head">
+                  <span>Visual</span>
+                  <span id="editionBadge" class="gba-edition-badge">HOENN 16-BIT</span>
+                </div>
+                <div class="popover-btn-stack">
+                  <button id="btnEstiloVisual" type="button" class="popover-item-btn" onclick="alternarEstiloVisual()" title="Alternar entre estilo retrô 16-Bit e estilo Quadrinhos HQ">
+                    🕹️ Estilo: 16-Bit
+                  </button>
+                  <button id="btnModoDesempenho" type="button" class="popover-item-btn" onclick="alternarModoDesempenho()" title="Alternar entre modo econômico e máxima fluidez visual">
+                    ⚡ Modo: Econômico
+                  </button>
+                  <button type="button" class="popover-item-btn" onclick="reproduzirSplash()" title="Reproduzir animação de abertura Gruppe">
+                    ✨ Reproduzir Abertura
+                  </button>
+                </div>
+              </div>
+              <div class="popover-divider"></div>
+              <div class="popover-section">
+                <div class="popover-section-head"><span>Ambiente &amp; Som</span></div>
+                <div class="popover-btn-stack">
+                  <button id="btnCicloDia" type="button" class="popover-item-btn" onclick="alternarModoCicloDia()" title="Alternar período do dia no escritório">
+                    ☀️ Ciclo: Auto
+                  </button>
+                  <label id="simHoraControl" class="popover-time-control hidden" title="Simular horário noturno para o Dormitório">
+                    <span>🕒 Horário:</span>
+                    <select id="simHoraSelect" aria-label="Simular horário noturno" onchange="alterarHorarioSimulado(this.value)">
+                      <option value="real">Horário real</option>
+                      <option value="22:00">22:00</option>
+                      <option value="22:30">22:30</option>
+                      <option value="23:00">23:00</option>
+                      <option value="23:30">23:30</option>
+                      <option value="00:00">00:00</option>
+                      <option value="00:30">00:30</option>
+                      <option value="03:00">03:00</option>
+                      <option value="05:45">05:45</option>
+                      <option value="06:15">06:15</option>
+                    </select>
+                  </label>
+                  <button id="btnToggleAudio" type="button" class="popover-item-btn" onclick="alternarAudio()" title="Ativar ou silenciar efeitos sonoros 16-Bit">
+                    🔊 Som GBA
+                  </button>
+                  <label class="popover-volume-row" title="Ajustar volume dos efeitos sonoros">
+                    <span>🔉 Volume</span>
+                    <input id="audioVolumeSlider" type="range" min="0" max="100" value="70" aria-label="Volume dos efeitos sonoros" />
+                    <span id="audioVolumePct" class="popover-volume-val">70%</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnProjetorIA" type="button" class="header-action-btn" onclick="alternarSimulacaoProjetorIA()" title="Indicador do Projetor Holográfico da IA">
+            💎 IA: Standby
+          </button>
+          <button id="btnSaudeHarness" type="button" class="header-action-btn" aria-expanded="false" aria-controls="harnessHudPanel" title="Inspecionar saúde do ambiente e verificações">
+            🛡️ Saúde
+          </button>
+          <button id="btnQaTopbar" type="button" class="header-action-btn btn-qa-topbar hidden" title="Abrir Prancheta de Homologação QA (Atalho Q)">
+            <span class="btn-ico">🧪</span><span class="btn-lbl">QA (<strong id="qaTopbarCount">0</strong>)</span>
+          </button>
+          <button id="btnAbrirNexusPC" type="button" class="header-action-btn btn-nexus-pc-trigger" onclick="window.GruppeNexusUI?.abrirNexusPC()" title="Abrir Estação Nexus PC (Atalho P)">
+            <span class="btn-ico">🖥️</span><span class="btn-lbl">Nexus PC</span>
+          </button>
+          <button id="btnModoFoco" type="button" class="header-action-btn" aria-pressed="false" onclick="window.GruppeNexusUI?.alternarModoFoco()" title="Alternar Modo Foco dedicando a tela ao mapa (Atalho F)">
+            <span class="btn-ico">⛶</span><span class="btn-lbl">Foco</span>
+          </button>
+        </div>
+
+        <!-- Telemetria Compacta Inline -->
+        <div class="telemetry-pill" aria-label="Indicadores rápidos do escritório">
+          <span class="telemetry-seg" title="Total de colaboradores ativos no escritório">
+            👥 <strong id="totalAgentes">7</strong>
+          </span>
+          <span class="telemetry-sep" aria-hidden="true">|</span>
+          <span class="telemetry-seg highlight-boxe" title="Colaboradores na Arena PR Clash">
+            🥊 <strong id="totalBoxe">0</strong>
+          </span>
+          <span class="telemetry-sep" aria-hidden="true">|</span>
+          <span class="telemetry-seg" title="Horário da última sincronização em tempo real">
+            🕒 <strong id="lastUpdate">--:--:--</strong>
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <div class="main-stage">
+      <div class="stage-column">
+        <div class="canvas-wrapper">
+          <!-- 4.5.2 & 4.5.4 Barra de Salas + Visão Inicial + Dropdown Cenários -->
+          <div class="zone-labels-overlay" role="navigation" aria-label="Atalhos dos cômodos do escritório">
+            <div class="zone-rooms-group">
+              <button type="button" class="zone-tag tag-work" data-sala="engenharia" onclick="focarComodo('engenharia')" title="Ir para Engenharia e Kanban (Tecla 1)">💻 Engenharia</button>
+              <button type="button" class="zone-tag tag-meeting" data-sala="reuniao" onclick="focarComodo('reuniao')" title="Ir para Sala de Reunião Gruppe (Tecla 2)">💎 Reunião</button>
+              <button type="button" class="zone-tag tag-lounge" data-sala="lounge" onclick="focarComodo('lounge')" title="Ir para Lounge e Arcade (Tecla 3)">🏓 Lounge</button>
+              <button type="button" class="zone-tag tag-boxe" data-sala="boxe" onclick="focarComodo('boxe')" title="Ir para PR Clash Arena (Tecla 4)">🥊 PR Clash</button>
+              <button type="button" class="zone-tag tag-dormitory" data-sala="dormitorio" onclick="focarComodo('dormitorio')" title="Ir para Dormitório (Tecla 5)">🛏️ Dormitório</button>
+              <span class="zone-bar-divider" aria-hidden="true"></span>
+              <button id="btnVisaoInicialBarra" type="button" class="zone-tag tag-home visao-ativa" onclick="voltarVisaoInicial()" title="Restaurar enquadramento inicial do escritório (Tecla 0 ou Home)">🎯 Visão inicial</button>
+            </div>
+
+            <div class="popover-anchor zone-scenarios-anchor">
+              <button
+                id="btnCenariosDropdown"
+                type="button"
+                class="zone-tag tag-scenarios"
+                aria-expanded="false"
+                aria-controls="cenariosPopover"
+                title="Simular cenários da equipe em 1 clique"
+              >
+                🕹️ Cenários ▾ <span id="cenariosActiveDot" class="scenario-active-dot hidden"></span>
+              </button>
+              <div id="cenariosPopover" class="nexus-popover cenarios-popover hidden" role="dialog" aria-label="Simulador de cenários do escritório">
+                <div class="popover-section-head"><span>Simular cenário</span></div>
+                <div class="cenarios-grid">
+                  <button type="button" class="pixel-btn btn-work" data-cenario="trabalho" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('trabalho')">💻 Trabalhar</button>
+                  <button type="button" class="pixel-btn btn-meet" data-cenario="reuniao" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('reuniao')">💎 Reunião</button>
+                  <button type="button" class="pixel-btn btn-lounge" data-cenario="lounge" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('lounge')">🏓 Ping-Pong</button>
+                  <button type="button" class="pixel-btn btn-arcade" data-cenario="fliperama" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('fliperama')">🕹️ Fliperama</button>
+                  <button type="button" class="pixel-btn btn-danger" data-cenario="boxe" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('boxe')">🥊 Batalha PR</button>
+                  <button type="button" class="pixel-btn btn-idle btn-nora" data-cenario="nora" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('nora')">📱 Nora Nexus</button>
+                  <button type="button" class="pixel-btn btn-idle cenario-full" data-cenario="ocioso" onclick="window.GruppeNexusUI?.acionarCenarioDropdown('ocioso')">☕ Rotina Ociosa (Café, Arcade, Ping-Pong &amp; Spar)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="canvas-stage-inner">
+            <canvas
+              id="officeCanvas"
+              width="1200"
+              height="760"
+              tabindex="0"
+              aria-label="Mapa interativo do escritório virtual GruppeNexus. Arraste ou use as setas para explorar os cômodos e Home para voltar à visão inicial."
+            ></canvas>
+
+            <div id="mapDragHint" class="map-drag-hint" role="status" aria-live="polite">
+              🖱️ Arraste para explorar o mapa
+            </div>
+
+            <!-- 4.5.4 Mini-Feed Temporário RPG no canto inferior esquerdo -->
+            <div id="rpgMiniFeed" class="rpg-mini-feed" aria-live="polite"></div>
+
+            <!-- 4.5.2 Mini-Dock Flutuante de Enquadramento no canto inferior direito -->
+            <div class="camera-mini-dock" role="toolbar" aria-label="Controles de aproximação e enquadramento do mapa">
+              <button type="button" class="mini-dock-btn" onclick="window.GruppeNexusUI?.alterarZoomPasso(-0.15)" title="Afastar mapa (Tecla -)">−</button>
+              <span id="miniDockZoomPct" class="mini-dock-pct" title="Nível atual de aproximação">100%</span>
+              <button type="button" class="mini-dock-btn" onclick="window.GruppeNexusUI?.alterarZoomPasso(0.15)" title="Aproximar mapa (Tecla +)">+</button>
+              <span class="mini-dock-sep" aria-hidden="true"></span>
+              <button id="btnVisaoInicial" type="button" class="mini-dock-btn mini-dock-home" onclick="voltarVisaoInicial()" title="Restaurar visão inicial do escritório (Tecla 0 ou Home)">🎯</button>
+            </div>
+          </div>
+
+          <!-- Trainer Card GBA Interativo -->
+          <div id="trainerCardModal" class="trainer-card-modal hidden">
+            <div class="trainer-card-header">
+              <span id="tcBadge" class="tc-id">AGT-001</span>
+              <span class="tc-title">CRACHÁ OFICIAL GRUPPE LABS</span>
+              <button type="button" class="tc-close" onclick="fecharTrainerCard()" title="Fechar crachá">✕</button>
+            </div>
+            <div class="trainer-card-body">
+              <div class="tc-main-info">
+                <div id="tcName" class="tc-name">Alex Builder</div>
+                <div id="tcRole" class="tc-role">Engenheiro Construtor Full-Stack</div>
+                <div class="tc-meta-row">
+                  <span id="tcStatus" class="agent-status-pill status-codificando">CODIFICANDO</span>
+                  <span id="tcMode" class="agent-mode-pill hidden"></span>
+                  <span id="tcZona" class="tc-zona">📍 Bancada Alex</span>
+                </div>
+              </div>
+              <div class="tc-task-box">
+                <div class="tc-task-label">MISSÃO ATIVA (PRÉ-OS / TAREFA)</div>
+                <div id="tcTask" class="tc-task-value">Implementando motor gráfico</div>
+                <div id="tcProgress" class="tc-progress-value">Progresso nominal</div>
+              </div>
+              <div id="tcActions" class="tc-actions"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4.5.3 Dock Inferior Retrátil (Comms Ao Vivo + Registro de Atividades) -->
+        <section id="bottomDock" class="bottom-dock" data-nivel="0" aria-label="Painel inferior de conversas e atividades">
+          <div id="dockResizeHandle" class="dock-resize-handle" title="Arraste para ajustar a altura do painel inferior"></div>
+          <div class="dock-header-bar">
+            <div class="dock-tabs" role="tablist" aria-label="Abas do painel inferior">
+              <button id="dockTabBtnComms" type="button" class="dock-tab-btn ativo" role="tab" onclick="window.GruppeNexusUI?.alternarAbaDock('comms')">💬 Comms Ao Vivo</button>
+              <button id="dockTabBtnAtividades" type="button" class="dock-tab-btn" role="tab" onclick="window.GruppeNexusUI?.alternarAbaDock('atividades')">📜 Registro de Atividades</button>
+              <button id="dockTabBtnRalph" type="button" class="dock-tab-btn" role="tab" onclick="window.GruppeNexusUI?.alternarAbaDock('ralph')">⚡ Ralph <span id="dockRalphLiveDot" class="ralph-live-dot hidden" aria-hidden="true"></span><span id="dockRalphProgressBadge" class="ralph-tab-progress hidden" aria-label="Progresso atual do Ralph">0%</span></button>
+            </div>
+            <div class="dock-summary" onclick="window.GruppeNexusUI?.alternarDock()">
+              <span id="dockBridgeStatus" class="dock-bridge-status">🟡 Modo Espelho</span>
+              <span id="dockPreviewText" class="dock-preview-text">Pressione Ctrl+` para expandir Comms e Atividades</span>
+              <span id="dockUnreadBadge" class="dock-unread-badge hidden">0</span>
+            </div>
+            <button id="btnToggleDock" type="button" class="dock-toggle-btn" aria-expanded="false" onclick="window.GruppeNexusUI?.alternarDock()" title="Expandir ou recolher painel inferior">▲</button>
+          </div>
+
+          <div class="dock-body">
+            <!-- Aba 1: Comms Ao Vivo -->
+            <div id="dockPaneComms" class="dock-pane">
+              <div class="live-chat-status-row">
+                <span id="liveChatBridgeStatus" class="live-bridge-pill">🟡 Modo Espelho</span>
+                <span id="liveChatTranscriptInfo" class="panel-hint live-transcript-info">Conectando...</span>
+              </div>
+              <div class="comms-scroll-wrap">
+                <div id="liveChatOutput" class="ops-console-output dock-comms-output" aria-live="polite"></div>
+                <button id="btnDockCommsScrollBottom" type="button" class="comms-scroll-bottom-btn hidden" title="Ir para a mensagem mais recente" aria-label="Ir para a mensagem mais recente">↓ Mais recentes</button>
+              </div>
+              <form id="liveChatForm" class="ops-form live-chat-form">
+                <select id="liveChatPersona" class="live-chat-select" aria-label="Especialista destinatário">
+                  <option value="">Sessão Ativa</option>
+                  <option value="AGT-001">🛠️ Alex</option>
+                  <option value="AGT-002">🔍 Sofia</option>
+                  <option value="AGT-003">📋 Helena</option>
+                  <option value="AGT-004">🏛️ Marcus</option>
+                  <option value="AGT-005">🎨 Maya</option>
+                  <option value="AGT-006">📱 Nora</option>
+                  <option value="AGT-007">🔎 Dante</option>
+                </select>
+                <input
+                  id="liveChatInput"
+                  type="text"
+                  class="ops-input"
+                  autocomplete="off"
+                  placeholder="Conversar com o agente na IDE..."
+                  aria-label="Mensagem para o chat ao vivo da IDE"
+                />
+                <button id="btnEnviarLiveChat" type="submit" class="pixel-btn ops-btn-send">IDE ↗</button>
+              </form>
+            </div>
+
+            <!-- Aba 2: Registro de Atividades com Filtro por Colaborador -->
+            <div id="dockPaneAtividades" class="dock-pane hidden">
+              <div class="feed-filter-bar" role="toolbar" aria-label="Filtrar atividades por colaborador">
+                <button type="button" class="feed-filter-chip ativo" data-agente="todos" onclick="window.GruppeNexusUI?.definirFiltroFeed('todos')">Todos</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-001" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-001')">🛠️ Alex</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-002" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-002')">🔍 Sofia</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-003" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-003')">📋 Helena</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-004" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-004')">🏛️ Marcus</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-005" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-005')">🎨 Maya</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-006" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-006')">📱 Nora</button>
+                <button type="button" class="feed-filter-chip" data-agente="AGT-007" onclick="window.GruppeNexusUI?.definirFiltroFeed('AGT-007')">🔎 Dante</button>
+              </div>
+              <div id="feedList" class="feed-list feed-list-compact"></div>
+            </div>
+
+            <!-- Aba 3: Ralph Loop Ao Vivo -->
+            <div id="dockPaneRalph" class="dock-pane hidden"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 4.5.4 Sidebar Direita Exclusiva: Crachás Ativos (Vertical 1 Coluna + Recolhível) -->
+      <aside id="sidebarCrachas" class="sidebar-panel" aria-label="Lista de colaboradores ativos">
+        <div class="panel-section roster-section">
+          <div class="panel-header-row roster-header">
+            <h2 class="panel-title">👥 <span class="roster-title-text">CRACHÁS ATIVOS</span></h2>
+            <span id="parallelAgentsBadge" class="parallel-agents-badge hidden"></span>
+            <button id="btnToggleSidebar" type="button" class="sidebar-collapse-btn" aria-expanded="true" onclick="window.GruppeNexusUI?.alternarSidebar()" title="Recolher painel de colaboradores">»</button>
+          </div>
+          <div id="colaboradoresList" class="cards-list roster-vertical"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- 4.5.3 Modal Diegético Nexus PC (Workstation de Comandos) -->
+  <div id="nexusPcModal" class="nexus-pc-backdrop hidden" role="dialog" aria-modal="true" aria-label="Estação de comandos Nexus PC">
+    <div class="nexus-pc-chassis">
+      <div class="nexus-pc-topbar">
+        <div class="nexus-pc-brand">
+          <span class="pc-led online" title="Estação ligada"></span>
+          <span id="pcLedBridge" class="pc-led" title="Status da ponte com a IDE"></span>
+          <span id="pcLedLoop" class="pc-led led-amber" title="Execução de comandos locais"></span>
+          <span class="pc-os-title">NEXUS-OS v4.5 · WORKSTATION</span>
+        </div>
+        <div class="nexus-pc-topbar-actions">
+          <button id="btnPcCrtToggle" type="button" class="pc-mini-btn" onclick="window.GruppeNexusUI?.alternarScanlinesCRT()" title="Ativar ou desativar efeito retrô de linhas no visor">📺 CRT</button>
+          <button type="button" class="pc-close-btn" onclick="window.GruppeNexusUI?.fecharNexusPC()" title="Fechar Nexus PC (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div class="nexus-pc-body">
+        <!-- Visor Principal LCD/CRT -->
+        <div id="nexusPcScreen" class="nexus-pc-screen">
+          <div class="pc-screen-tabs" role="tablist" aria-label="Visores da Estação Nexus PC">
+            <button type="button" class="pc-tab-btn ativo" data-pc-tab="console" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('console')">💻 Console</button>
+            <button type="button" class="pc-tab-btn" data-pc-tab="inbox" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('inbox')">
+              📥 Inbox <span id="inboxBadgeCount" class="inbox-count-pill">0</span>
+            </button>
+            <button type="button" class="pc-tab-btn" data-pc-tab="comms" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('comms')">💬 Comms Ampliado</button>
+            <button type="button" class="pc-tab-btn" data-pc-tab="ralph" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('ralph')">⚡ Ralph <span id="pcRalphProgressBadge" class="ralph-tab-progress hidden" aria-label="Progresso atual do Ralph">0%</span></button>
+          </div>
+
+          <!-- Visor 1: Console -->
+          <div id="pcPaneConsole" class="pc-pane">
+            <div class="ops-chips" aria-label="Atalhos rápidos do console">
+              <button type="button" class="ops-chip" onclick="executarAtalhoConsole('/auditar')">/auditar</button>
+              <button type="button" class="ops-chip" onclick="executarAtalhoConsole('/pacote')">/pacote</button>
+              <button type="button" class="ops-chip" onclick="executarAtalhoConsole('/testes')">/testes</button>
+              <button type="button" class="ops-chip" onclick="executarAtalhoConsole('/git')">/git</button>
+              <button type="button" class="ops-chip" onclick="preencherPrefixoConsole('/enfileirar ')">/enfileirar</button>
+              <button type="button" class="ops-chip" onclick="executarAtalhoConsole('/ajuda')">/ajuda</button>
+            </div>
+            <div id="consoleOutput" class="ops-console-output pc-console-output" aria-live="polite">
+              <div class="ops-msg ops-msg-system">
+                <div class="ops-msg-meta">🤖 NEXUS-OS pronto</div>
+                <div class="ops-msg-body">Acione as teclas físicas à direita ou digite comandos como <code>/auditar</code>, <code>/loop</code>, <code>/evals</code> ou <code>/git</code>.</div>
+              </div>
+            </div>
+            <div class="ops-input-wrap">
+              <div id="slashAutocomplete" class="slash-autocomplete hidden" role="listbox" aria-label="Sugestões de comandos"></div>
+              <form id="consoleForm" class="ops-form" onsubmit="enviarEntradaConsole(event)">
+                <input
+                  id="consoleInput"
+                  type="text"
+                  class="ops-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="Digite /comando, consulta ou instrução..."
+                  aria-label="Campo de comando da Estação Nexus PC"
+                />
+                <button id="btnEnfileirarDireto" type="button" class="pixel-btn ops-btn-queue" title="Salvar diretamente na fila da equipe" onclick="enfileirarEntradaDireta()">+ Fila</button>
+                <button id="btnEnviarConsole" type="submit" class="pixel-btn ops-btn-send">Enviar</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Visor 2: Inbox Rica -->
+          <div id="pcPaneInbox" class="pc-pane hidden">
+            <div class="inbox-toolbar">
+              <span id="inboxResumoTexto" class="panel-hint">Nenhuma demanda pendente</span>
+              <div class="inbox-toolbar-actions">
+                <button id="btnExecutarFilaIde" type="button" class="ops-mini-btn ops-mini-ide" onclick="executarFilaInboxNaIde()" title="Iniciar execução de todas as demandas pendentes no chat da IDE" disabled>🚀 Executar Fila na IDE</button>
+                <button id="btnCopiarFilaPrompt" type="button" class="ops-mini-btn" onclick="copiarInboxComoPrompt()" title="Copiar pendências formatadas para colar no chat da equipe">📋 Copiar Prompt</button>
+                <button id="btnLimparInbox" type="button" class="ops-mini-btn ops-mini-danger" onclick="limparTodaInbox()" title="Limpar todas as demandas da fila">🗑️ Limpar</button>
+              </div>
+            </div>
+            <div id="inboxToast" class="qa-toast hidden" role="status" aria-live="polite"></div>
+            <div id="inboxList" class="inbox-list pc-inbox-list"></div>
+          </div>
+
+          <!-- Visor 3: Comms Ampliado -->
+          <div id="pcPaneComms" class="pc-pane hidden">
+            <div class="comms-scroll-wrap">
+              <div id="nexusPcCommsOutput" class="ops-console-output pc-console-output" aria-live="polite"></div>
+              <button id="btnPcCommsScrollBottom" type="button" class="comms-scroll-bottom-btn hidden" title="Ir para a mensagem mais recente" aria-label="Ir para a mensagem mais recente">↓ Mais recentes</button>
+            </div>
+            <form id="pcCommsForm" class="ops-form live-chat-form">
+              <select id="pcCommsPersona" class="live-chat-select" aria-label="Especialista destinatário no Nexus PC">
+                <option value="">Sessão Ativa</option>
+                <option value="AGT-001">🛠️ Alex</option>
+                <option value="AGT-002">🔍 Sofia</option>
+                <option value="AGT-003">📋 Helena</option>
+                <option value="AGT-004">🏛️ Marcus</option>
+                <option value="AGT-005">🎨 Maya</option>
+                <option value="AGT-006">📱 Nora</option>
+                <option value="AGT-007">🔎 Dante</option>
+              </select>
+              <input id="pcCommsInput" type="text" class="ops-input" autocomplete="off" placeholder="Enviar mensagem ampliada para a IDE..." aria-label="Mensagem ampliada para a IDE" />
+              <button id="btnPcCommsSend" type="submit" class="pixel-btn ops-btn-send">IDE ↗</button>
+            </form>
+          </div>
+
+          <!-- Visor 4: Ralph Loop Ao Vivo -->
+          <div id="pcPaneRalph" class="pc-pane hidden"></div>
+        </div>
+
+        <!-- Painel Lateral de Teclas Físicas Táteis (Macros Nível 0) -->
+        <aside class="nexus-pc-keypad" aria-label="Teclas físicas de macros locais">
+          <div class="pc-keypad-title">MACROS NÍVEL 0</div>
+          <button type="button" class="pc-tactile-key key-primary" onclick="window.GruppeNexusUI?.acionarMacroNexusPC('verify-heal')" title="Executar verificação e autocura local">
+            <span class="key-cap">F1</span>
+            <span class="key-name">🛡️ Verify &amp; Heal</span>
+          </button>
+          <button type="button" class="pc-tactile-key key-success" onclick="window.GruppeNexusUI?.acionarMacroNexusPC('evals')" title="Executar suíte de verificações de saúde do ambiente">
+            <span class="key-cap">F2</span>
+            <span class="key-name">🧪 Evals</span>
+          </button>
+          <button type="button" class="pc-tactile-key key-cyan" onclick="window.GruppeNexusUI?.acionarMacroNexusPC('ler-inbox')" title="Processar demandas pendentes da fila">
+            <span class="key-cap">F3</span>
+            <span class="key-name">📥 Ler Inbox</span>
+          </button>
+          <button type="button" class="pc-tactile-key key-amber" onclick="window.GruppeNexusUI?.acionarMacroNexusPC('sync-harness')" title="Sincronizar instruções entre plataformas">
+            <span class="key-cap">F4</span>
+            <span class="key-name">🔄 Sync Harness</span>
+          </button>
+          <button type="button" class="pc-tactile-key key-purple" onclick="window.GruppeNexusUI?.acionarMacroNexusPC('auditar-docs')" title="Executar auditoria completa da documentação">
+            <span class="key-cap">F5</span>
+            <span class="key-name">📚 Auditar Docs</span>
+          </button>
+          <button id="btnPcMacroQa" type="button" class="pc-tactile-key key-qa hidden" onclick="window.GruppeNexusUI?.acionarMacroNexusPC('qa-quest-log')" title="Abrir Prancheta Interativa de Homologação QA">
+            <span class="key-cap">F6</span>
+            <span class="key-name">🧪 Prancheta QA</span>
+            <span id="qaPcBadgeCount" class="qa-pc-badge hidden">0</span>
+          </button>
+          <div class="pc-keypad-hint">Atalhos: <strong>P</strong> abrir/fechar · <strong>Q</strong> Prancheta QA · <strong>Ctrl+`</strong> painel inferior · <strong>F</strong> modo foco</div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- Painel HUD de Saúde do Ambiente -->
+  <section id="harnessHudPanel" class="harness-hud-panel hidden" role="dialog" aria-label="Saúde do Ambiente">
+    <div class="harness-hud-header">
+      <span class="harness-hud-title">🛡️ SAÚDE DO AMBIENTE</span>
+      <div class="harness-hud-actions">
+        <button id="btnHarnessRefresh" type="button" class="harness-hud-icon-btn" title="Atualizar agora" aria-label="Atualizar">↻</button>
+        <button id="btnHarnessClose" type="button" class="harness-hud-icon-btn" title="Fechar" aria-label="Fechar">✕</button>
+      </div>
+    </div>
+    <div id="harnessHudBody" class="harness-hud-body">Carregando indicadores…</div>
+  </section>
+
+  <!-- REC-180: Modal Handoff Interativo e Destravamento do Ralph Loop -->
+  <div id="ralphHandoffModal" class="qa-quest-backdrop ralph-handoff-backdrop hidden" role="dialog" aria-modal="true" aria-label="Handoff Interativo do Ralph Loop">
+    <div class="qa-quest-chassis ralph-handoff-chassis">
+      <div class="qa-quest-header">
+        <div class="qa-quest-brand">
+          <span class="qa-quest-ico" aria-hidden="true">📋</span>
+          <div>
+            <div class="qa-quest-title">HANDOFF INTERATIVO · RALPH LOOP</div>
+            <div class="qa-quest-sub">Diagnóstico de pausa/bloqueio, prompt pronto para LLM e destravamento seguro</div>
+          </div>
+        </div>
+        <div class="ralph-handoff-header-actions">
+          <button id="btnHandoffRefresh" type="button" class="pc-mini-btn" title="Recarregar estado do handoff">↻ Atualizar</button>
+          <button id="btnHandoffOpenIde" type="button" class="pc-mini-btn" title="Abrir arquivo de handoff na IDE">📄 Abrir na IDE</button>
+          <button id="btnHandoffClose" type="button" class="pc-close-btn" title="Fechar Handoff Interativo (Esc)" aria-label="Fechar Handoff Interativo">✕</button>
+        </div>
+      </div>
+      <div id="ralphHandoffBody" class="qa-quest-body ralph-handoff-body">Carregando estado do handoff…</div>
+    </div>
+  </div>
+
+  <!-- Onda 7: Modal Prancheta Interativa "Quest Log" de Homologação QA -->
+  <div id="qaQuestModal" class="qa-quest-backdrop hidden" role="dialog" aria-modal="true" aria-label="Prancheta Quest Log de Homologação QA">
+    <div class="qa-quest-chassis">
+      <div class="qa-quest-header">
+        <div class="qa-quest-brand">
+          <span class="qa-quest-ico" aria-hidden="true">🧪</span>
+          <div>
+            <div class="qa-quest-title">PRANCHETA QUEST LOG · HOMOLOGAÇÃO QA</div>
+            <div class="qa-quest-sub">Validação interativa com gravação imediata nos roteiros de teste</div>
+          </div>
+        </div>
+        <button id="btnQaClose" type="button" class="pc-close-btn" title="Fechar Prancheta QA (Esc)" aria-label="Fechar Prancheta QA">✕</button>
+      </div>
+      <div id="qaQuestBody" class="qa-quest-body">Carregando roteiros em teste…</div>
+    </div>
+  </div>
+
+  <script src="dormitorio_sono.js"></script>
+  <script src="markdown_chat.js"></script>
+  <script src="renderer_quadrinhos.js"></script>
+  <script src="engine.js"></script>
+  <script src="live_chat.js" defer></script>
+  <script src="ralph_live.js" defer></script>
+  <script src="qa_quest_log.js" defer></script>
+  <script src="harness_hud.js" defer></script>
+  <script src="nexus_ui.js" defer></script>
+</body>
+</html>

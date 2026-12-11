@@ -1,0 +1,21 @@
+---
+description: Orquestração híbrida em três níveis, guardrails anti-explosão e catálogo de subagentes (fonte: .agents/subagentes/)
+globs:
+alwaysApply: true
+---
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/subagentes — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+
+# Orquestração Híbrida e Catálogo de Subagentes
+
+- **Nível 0 (Determinístico):** scripts Node.js locais (`audit:docs`, `lint`, `build`, `test:frontmatter`) têm prioridade com custo zero de LLM.
+- **Nível 1 (Coordenador Único):** padrão para demandas `⚡ Low` e alterações acopladas de até 3 arquivos sem risco crítico.
+- **Nível 2 (Subagentes Reais / Paralelismo `🧠 High`):** acionar apenas para revisão independente (`Autor ≠ Revisor`), frentes paralelas disjuntas (≥ 2) ou pesquisa ampla.
+- **Guardrails:** `max_depth: 1` (subagentes nunca delegam), teto de 2–3 paralelos com confirmação prévia para `swarm`, ciclo máximo `1 revisão + 1 ajuste + 1 re-checagem curta de diff`, modelo leve (`fast`) restrito à coleta de fatos, briefing enxuto e bloqueio de `swarm` com contexto ≥ 70%.
+- **Isolamento:** no máximo 1 instância ativa por `AGT-XXX`; autores paralelos operam em escopo disjunto ou worktree isolado; revisores permanecem somente leitura.
+
+## Perfis Homologados
+- `alex-builder` (`AGT-001`, `high`, escrita isolada, workspace `share`): Implementação técnica de interface, serviços e camada de dados na stack ativa (node-typescript) seguindo a especificação, o plano técnico e .agents/AGENTS.project.md.
+- `helena-spec` (`AGT-003`, `fast`, somente leitura, workspace `inherit`): Levantamento funcional, pesquisa de backlog/ideias, mapeamento de critérios de aceite e verificação de coerência documental em modo somente leitura.
+- `marcus-arch` (`AGT-004`, `high`, somente leitura, workspace `inherit`): Revisão arquitetural independente, auditoria de contratos entre camadas e APIs, modelagem de dados, segurança SAST e performance.
+- `maya-design` (`AGT-005`, `high`, somente leitura, workspace `inherit`): Auditoria independente de interface, compatibilidade com o Design System e temas do projeto, acessibilidade WCAG e blindagem contra vazamento de termos técnicos na UI.
+- `sofia-auditore` (`AGT-002`, `high`, somente leitura, workspace `inherit`): Revisão independente pós-implementação (Autor diferente de Revisor), auditoria documental, testes automatizados e validação de contratos sem editar código de negócio.

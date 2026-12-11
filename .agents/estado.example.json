@@ -1,0 +1,85 @@
+{
+  "ultima_atualizacao": "2026-11-11T10:00:00.000Z",
+  "ia_ativa": false,
+  "ia_origem": null,
+  "ia_atualizado_em": "2026-11-11T10:00:00.000Z",
+  "colaboradores": {
+    "AGT-001": {
+      "nome": "Alex Builder",
+      "avatar": "🛠️",
+      "cargo": "Engenheiro Construtor Full-Stack",
+      "status": "ocioso",
+      "local": "mesa_trabalho_1",
+      "tarefa_atual": "Aguardando próxima sprint",
+      "progresso": "Pronto para novas demandas",
+      "tarefa": "Ocioso"
+    },
+    "AGT-002": {
+      "nome": "Sofia Auditore",
+      "avatar": "🔍",
+      "cargo": "Analista de Qualidade e Governança",
+      "status": "ocioso",
+      "local": "mesa_trabalho_2",
+      "tarefa_atual": "Monitorando conformidade",
+      "progresso": "Todos os guardrails conformes",
+      "tarefa": "Ocioso"
+    },
+    "AGT-003": {
+      "nome": "Helena Spec",
+      "avatar": "📋",
+      "cargo": "Engenheira de Requisitos & PO",
+      "status": "ocioso",
+      "local": "mesa_trabalho_3",
+      "tarefa_atual": "Refinamento e especificações",
+      "progresso": "Backlog estruturado e critérios prontos",
+      "tarefa": "Ocioso"
+    },
+    "AGT-004": {
+      "nome": "Marcus Arch",
+      "avatar": "🏛️",
+      "cargo": "Arquiteto de Software & Dados",
+      "status": "ocioso",
+      "local": "mesa_trabalho_4",
+      "tarefa_atual": "Diretrizes e schemas de arquitetura",
+      "progresso": "Contratos e IPC modelados",
+      "tarefa": "Ocioso"
+    },
+    "AGT-005": {
+      "nome": "Maya Design",
+      "avatar": "🎨",
+      "cargo": "Especialista em UX/UI & Acessibilidade",
+      "status": "ocioso",
+      "local": "mesa_trabalho_5",
+      "tarefa_atual": "Design System e usabilidade",
+      "progresso": "Diretrizes de interface e acessibilidade prontas",
+      "tarefa": "Ocioso"
+    },
+    "AGT-006": {
+      "nome": "Nora Nexus",
+      "avatar": "📱",
+      "cargo": "Consultora Executiva & Liaison",
+      "status": "ocioso",
+      "local": "area_lazer",
+      "tarefa_atual": "Aguardando novas demandas",
+      "progresso": "Disponível para dúvidas e alinhamentos",
+      "tarefa": "Ocioso"
+    },
+    "AGT-007": {
+      "nome": "Dante Scout",
+      "avatar": "🔎",
+      "cargo": "Explorador de Fontes & Especialista em Release/Git Ops",
+      "status": "ocioso",
+      "local": "area_lazer",
+      "tarefa_atual": "Aguardando novas demandas",
+      "progresso": "Pronto para pesquisas de fontes e commits executivos",
+      "tarefa": "Ocioso"
+    }
+  },
+  "historico_atividades": [
+    {
+      "timestamp": "2026-11-11T10:00:00.000Z",
+      "agente": "AGT-001",
+      "mensagem": "[AGT-001 Alex Builder] Inicializou ambiente do escritório virtual GruppeNexus."
+    }
+  ]
+}

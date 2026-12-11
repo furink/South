@@ -1,0 +1,42 @@
+[
+  {
+    "termoRoadmap": "na Promoção a OS",
+    "equivalenteCabecalho": "no Momento da Promoção",
+    "aplicacao": "Variação de regência/redação do momento de promoção"
+  },
+  {
+    "termoRoadmap": "OS",
+    "equivalenteCabecalho": "Ordem de Serviço",
+    "aplicacao": "Expansão de sigla canônica"
+  },
+  {
+    "termoRoadmap": "default",
+    "equivalenteCabecalho": "padrão",
+    "aplicacao": "Tradução de termo técnico"
+  },
+  {
+    "termoRoadmap": "&",
+    "equivalenteCabecalho": "e",
+    "aplicacao": "Conjunção aditiva alternativa"
+  },
+  {
+    "termoRoadmap": "horas",
+    "equivalenteCabecalho": "formato HH:mm na Pré-OS",
+    "aplicacao": "Especificação de formato e tela"
+  },
+  {
+    "termoRoadmap": "HH:mm",
+    "equivalenteCabecalho": "formato HH:mm na Pré-OS",
+    "aplicacao": "Especificação de formato e tela"
+  },
+  {
+    "termoRoadmap": "Desktop Only",
+    "equivalenteCabecalho": "Anotações Locais no Desktop",
+    "aplicacao": "Tradução e especificação de escopo"
+  },
+  {
+    "termoRoadmap": "Perfil",
+    "equivalenteCabecalho": "Perfil de Usuário",
+    "aplicacao": "Qualificação de entidade"
+  }
+]

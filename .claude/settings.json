@@ -1,0 +1,28 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agents/bin/agt_ia_hook.mjs --ativo true --origem claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .agents/bin/agt_ia_hook.mjs --ativo false --origem claude",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

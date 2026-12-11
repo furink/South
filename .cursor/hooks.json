@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "node .agents/bin/agt_ia_hook.mjs --ativo true --origem cursor",
+        "timeout": 5
+      }
+    ],
+    "stop": [
+      {
+        "command": "node .agents/bin/agt_ia_hook.mjs --ativo false --origem cursor",
+        "timeout": 5
+      }
+    ]
+  }
+}

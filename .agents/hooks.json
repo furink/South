@@ -1,0 +1,20 @@
+{
+  "gruppenexus-ia-atividade": {
+    "enabled": true,
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "node ./bin/agt_ia_hook.mjs --ativo true --origem antigravity",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./bin/agt_ia_hook.mjs --ativo false --origem antigravity",
+        "timeout": 5
+      }
+    ]
+  }
+}
+

@@ -1,0 +1,33 @@
+# Glossário — South
+
+## Índice Alfabético
+
+| Sigla / Termo | Descrição | Aplicação no Projeto |
+|---|---|---|
+| CSS | *Cascading Style Sheets* — linguagem de folhas de estilo para estilização de interfaces web | Definição dos tokens visuais e temas (Clean e Dark) do Design System em `src/renderer/styles/` |
+| DDL | *Data Definition Language* — subconjunto do SQL para definição e inspeção de estruturas de banco de dados | Geração e visualização da estrutura de tabelas, *views* e índices no Navegador de Objetos |
+| Electron | Framework para construção de aplicativos desktop multiplataforma com Node.js e Chromium | Base do aplicativo desktop South (`main`, `preload` e `renderer`) |
+| ERD | *Entity-Relationship Diagram* — diagrama visual de entidades e relacionamentos de um banco de dados | Recurso planejado para evolução pós-MVP para visualização gráfica de schemas |
+| ESLint | Ferramenta de análise estática de código JavaScript e TypeScript | Validação de qualidade e padronização de código via `npm run lint` |
+| IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |
+| JVM | *Java Virtual Machine* — máquina virtual utilizada por aplicações Java | Referência comparativa de desempenho e leveza frente a ferramentas tradicionais como o DBeaver |
+| MSSQL | *Microsoft SQL Server* — sistema gerenciador de banco de dados relacional da Microsoft | Um dos três motores de banco de dados suportados no MVP do South |
+| MVP | *Minimum Viable Product* — produto mínimo viável | Escopo inicial de entrega do South (conexões, navegador de objetos e editor SQL) |
+| React | Biblioteca JavaScript/TypeScript para construção de interfaces declarativas | Camada de interface do usuário em `src/renderer/` |
+| SGBD | Sistema Gerenciador de Banco de Dados | Domínio central do aplicativo South (cliente desktop para bancos relacionais) |
+| SQL | *Structured Query Language* — linguagem padrão para consulta e manipulação de bancos relacionais | Linguagem principal editada, formatada e executada no Editor SQL do South |
+| SSH | *Secure Shell* — protocolo criptográfico para comunicação segura e tunelamento de rede | Suporte a túneis SSH no Gerenciador de Conexões para acesso a bancos em redes privadas |
+| SSL | *Secure Sockets Layer* (e seu sucessor TLS) — protocolo de criptografia de transporte | Criptografia de conexões entre o South e servidores de banco de dados |
+| UI | *User Interface* — interface gráfica com o usuário | Telas, componentes, árvore de objetos, editor e grade de resultados em `src/renderer/` |
+| UX | *User Experience* — experiência de uso do aplicativo | Ergonomia, fluidez, atalhos de teclado e clareza visual no uso diário do South |
+| Vite | Ferramenta de build e servidor de desenvolvimento rápido para aplicações web | Empacotamento e hot-reload da camada `renderer` do Electron |
+| Vitest | Framework de testes unitários e de integração compatível com Vite e TypeScript | Execução da suíte de testes automatizados do South (`npm test`) |
+| Zustand | Biblioteca leve de gerenciamento de estado para React | Gerenciamento de estado de conexões ativas, abas do editor SQL e preferências de tema |
+
+## Siglas Dispensadas
+
+| Categoria | Siglas |
+|---|---|
+| Identificadores | `IDEIA`, `REC`, `BUG`, `RF`, `CT`, `ID` |
+| Formatos e Padrões Comuns | `CSV`, `JSON`, `YAML`, `MD`, `API`, `URL`, `HTTP`, `INDEX`, `AA`, `TLS` |
+| Cláusulas e Palavras-chave SQL | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `DROP`, `TRUNCATE`, `WHERE` |

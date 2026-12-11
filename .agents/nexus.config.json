@@ -1,0 +1,136 @@
+{
+  "$schema": "nexus.config.v1",
+  "projectName": "South",
+  "projectStack": "node-typescript",
+  "profile": "enterprise",
+  "installMode": "versioned",
+  "officePort": 3374,
+  "agentRunner": {
+    "activeProvider": "antigravity",
+    "defaultTier": "balanced",
+    "retryEscalation": [
+      "balanced",
+      "deep",
+      "deep"
+    ],
+    "timeoutMs": 1800000,
+    "providers": {
+      "antigravity": {
+        "modo": "cli",
+        "comando": "agy --mode accept-edits --dangerously-skip-permissions --model {model} -p \"Leia e execute integralmente as instruções em {promptFile}.\"",
+        "models": {
+          "fast": "gemini-4-hydrogen-medium",
+          "balanced": "gemini-pro-orchestrator-neon",
+          "deep": "gemini-4-carbon-high"
+        }
+      },
+      "claude": {
+        "modo": "cli",
+        "comando": "claude -p --model {model}",
+        "models": {
+          "fast": "haiku",
+          "balanced": "sonnet",
+          "deep": "opus"
+        }
+      },
+      "cursor": {
+        "modo": "vsix_assisted",
+        "fallbackComando": "cursor-agent -p --model {model}",
+        "models": {
+          "fast": "fast",
+          "balanced": "balanced",
+          "deep": "deep"
+        }
+      }
+    }
+  },
+  "ralph": {
+    "maxRetries": 3,
+    "contextoFrescoAlvo": "5-25%"
+  },
+  "docsDir": "project_docs",
+  "uiSourceDir": "src/renderer",
+  "codeDirs": [
+    "src",
+    "tests"
+  ],
+  "integrations": {
+    "alertaYaml": false,
+    "trello": false
+  },
+  "stackAdapters": {
+    "node-typescript": {
+      "lint": "npm run lint",
+      "test": "npm test",
+      "build": "npm run build",
+      "sourceExtensions": [
+        ".ts",
+        ".tsx",
+        ".mjs",
+        ".cjs",
+        ".js",
+        ".jsx"
+      ],
+      "defaultCodeDirs": [
+        "src",
+        "app",
+        "lib",
+        "tests",
+        "scripts",
+        "extensions"
+      ],
+      "defaultUiSourceDir": "src/renderer",
+      "testFilePattern": "^tests/.*\\.test\\.(?:mjs|cjs|js|ts|tsx)$",
+      "testExcludePrefixes": [
+        "tests/evals/",
+        "tests/e2e/"
+      ],
+      "testFileCmd": "npx vitest run {files}",
+      "guardrails": {
+        "yellow": [
+          "npm\\s+(i|install|uninstall|remove|rm|update|ci)\\b",
+          "yarn\\s+(add|remove)",
+          "pnpm\\s+(add|remove|install)",
+          "electron-builder",
+          "vite\\.config|tsconfig|webpack"
+        ],
+        "red": [
+          "npm\\s+publish",
+          "yarn\\s+publish",
+          "pnpm\\s+publish"
+        ]
+      }
+    }
+  },
+  "blastRadius": {
+    "writeScope": [
+      "src/",
+      "tests/",
+      "project_docs/",
+      "src/renderer/",
+      ".agents/",
+      ".claude/",
+      ".cursor/",
+      "CLAUDE.md",
+      "AGENTS.md"
+    ]
+  },
+  "harness": {
+    "heal": [
+      {
+        "name": "sync:harness",
+        "cmd": "node .agents/bin/sync_harness.mjs --sync"
+      }
+    ],
+    "verify": [
+      {
+        "name": "audit:harness",
+        "cmd": "node .agents/bin/sync_harness.mjs --check"
+      },
+      {
+        "name": "audit:docs",
+        "cmd": "node .agents/bin/audit_docs.mjs"
+      }
+    ]
+  }
+}

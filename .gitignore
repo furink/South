@@ -1,0 +1,94 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Diagnostic reports
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Runtime & OS
+pids
+*.pid
+*.seed
+*.pid.lock
+.DS_Store
+Thumbs.db
+.vscode
+
+# Coverage
+coverage
+*.lcov
+.nyc_output
+
+# Dependencies & caches
+node_modules/
+build/Release
+*.tsbuildinfo
+.npm
+.eslintcache
+.node_repl_history
+*.tgz
+.cache
+
+# Environment variables
+.env
+.env.test
+.env.*
+!.env.example
+!.env.sample
+
+# Vite & Electron build outputs
+.vite/
+out/
+dist/
+dist-electron/
+release/
+
+# Build artefacts & installers
+*.exe
+*.msi
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.asar
+
+# Code signing certificates and private keys
+*.p12
+*.key
+*.crt
+*.cer
+*.pfx
+*.pem
+*.base64.txt
+
+# Bancos de dados locais (desenvolvimento e testes do SGBD)
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# Claude Code — configurações locais por usuário
+.claude/settings.local.json
+
+# Obsidian (configuração local do vault de project_docs)
+project_docs/.obsidian/
+
+# Evidências geradas por testes E2E
+tests/e2e/evidencias/
+tmp/
+
+# GruppeNexus — Runtime local do harness e escritório virtual
+.agents/estado.json
+.agents/escritorio.pid
+.agents/inbox.json
+.agents/safe_point.json
+.agents/handoff.json
+.agents/ralph_prompt.md
+.agents/ralph.pause
+.agents/logs/
+.agents/migration_backup/

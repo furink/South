@@ -1,0 +1,222 @@
+{
+  "$schema": "nexus.harness.manifest.v1",
+  "version": "1.0.0",
+  "layers": {
+    "core": {
+      "upgradable": true,
+      "overwriteOnUpgrade": true,
+      "paths": [
+        ".agents/AGENTS.md",
+        ".agents/harness.manifest.json",
+        ".agents/hooks.json",
+        ".agents/rules/alerta_janela_contexto.md",
+        ".agents/rules/comportamento_escritorio_virtual.md",
+        ".agents/crachas/",
+        ".agents/subagentes/",
+        ".agents/skills/",
+        ".agents/estado.example.json",
+        ".agents/inbox.example.json",
+        ".agents/bin/",
+        "bin/",
+        "scripts/nexus_cli.mjs",
+        "scripts/sync_harness.mjs",
+        "scripts/harness_loop.mjs",
+        "scripts/harness_map.mjs",
+        "scripts/harness_estrategia.mjs",
+        "scripts/blast_radius.mjs",
+        "scripts/safe_point.mjs",
+        "scripts/nexus_ralph.mjs",
+        "scripts/evals_trajectory.mjs",
+        "scripts/agt_status.mjs",
+        "scripts/agt_ia_hook.mjs",
+        "scripts/audit_docs.mjs",
+        "scripts/escritorio/",
+        "scripts/lib/brownfield_reconciler.mjs",
+        "scripts/lib/stack_adapters.mjs",
+        "scripts/lib/nexus_profiles.mjs",
+        "scripts/lib/harness_layers.mjs",
+        "scripts/lib/harness_doctor.mjs",
+        "scripts/lib/migrate_local.mjs",
+        "scripts/lib/blast_radius.mjs",
+        "scripts/lib/handoff.mjs",
+        "scripts/lib/harness_status.mjs",
+        "scripts/lib/ralph_core.mjs",
+        "scripts/lib/ralph_live.mjs",
+        "scripts/lib/ralph_worktree.mjs",
+        "scripts/lib/agent_runner.mjs",
+        "scripts/lib/esforco_classificador.mjs",
+        "scripts/lib/estrategia_classificador.mjs",
+        "scripts/lib/yaml_subset.mjs",
+        "tests/evals/"
+      ]
+    },
+    "project": {
+      "upgradable": false,
+      "preserveOnUpgrade": true,
+      "paths": [
+        ".agents/nexus.config.json",
+        ".agents/AGENTS.project.md",
+        ".agents/memory/pitfalls.md",
+        ".agents/memory/",
+        ".agents/codebase_map.md",
+        ".agents/skills-custom/",
+        ".agents/subagentes-custom/",
+        ".agents/crachas-custom/",
+        ".agents/rules/project_specific.md",
+        "project_docs/",
+        ".alerta.yaml"
+      ]
+    },
+    "runtime": {
+      "upgradable": false,
+      "ephemeral": true,
+      "preserveOnUpgrade": true,
+      "paths": [
+        ".agents/estado.json",
+        ".agents/inbox.json",
+        ".agents/handoff.json",
+        ".agents/safe_point.json",
+        ".agents/ralph_prompt.md",
+        ".agents/ralph.pause",
+        ".agents/escritorio.pid",
+        ".agents/logs/",
+        ".agents/locks/",
+        ".agents/migration_backup/"
+      ]
+    },
+    "generated": {
+      "upgradable": false,
+      "regeneratedBy": "scripts/sync_harness.mjs",
+      "paths": [
+        "CLAUDE.md",
+        "AGENTS.md",
+        ".claude/skills/",
+        ".claude/agents/",
+        ".claude/settings.json",
+        ".cursor/rules/",
+        ".cursor/hooks.json"
+      ]
+    }
+  },
+  "skills": {
+    "coreDir": ".agents/skills",
+    "customDir": ".agents/skills-custom",
+    "catalog": {
+      "atualiza-repositorio": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "git-ops"
+      },
+      "commit-completo": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "git-ops"
+      },
+      "descricao-commit": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "git-ops"
+      },
+      "gruppe-nexus": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "office"
+      },
+      "ler-inbox": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "workflow"
+      },
+      "onboarding-projeto": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "onboarding"
+      },
+      "planejar-goal": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "planning"
+      },
+      "planejar-execucao": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "planning"
+      },
+      "preparar-ralph": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "workflow"
+      },
+      "resolve-conflitos": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "git-ops"
+      },
+      "status-contexto": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "observability"
+      },
+      "auditoria-docs": {
+        "tier": "core",
+        "profiles": ["enterprise"],
+        "category": "governance"
+      },
+      "ciclo-vida-recursos": {
+        "tier": "core",
+        "profiles": ["lite", "enterprise"],
+        "category": "governance"
+      },
+      "documentacao-projeto": {
+        "tier": "core",
+        "profiles": ["enterprise"],
+        "category": "governance"
+      },
+      "gerar-changelog": {
+        "tier": "core",
+        "profiles": ["enterprise"],
+        "category": "release"
+      },
+      "reverter-recurso": {
+        "tier": "core",
+        "profiles": ["enterprise"],
+        "category": "governance"
+      },
+      "sugerir-versao": {
+        "tier": "core",
+        "profiles": ["enterprise"],
+        "category": "release"
+      },
+      "sincronizar-novidades-versao": {
+        "tier": "pluggable",
+        "profiles": ["enterprise"],
+        "category": "domain-release",
+        "requiresConfig": "whatsNewFile",
+        "npmScripts": ["audit:whats-new", "sync:whats-new"],
+        "scripts": ["sync_whats_new.mjs"]
+      },
+      "sincronizar-trello": {
+        "tier": "pluggable",
+        "profiles": ["enterprise"],
+        "category": "domain-integration",
+        "featureFlag": "trello",
+        "defaultInEnterprise": true,
+        "scripts": ["sync_trello.mjs"]
+      },
+      "sincronizar-alerta-ideias": {
+        "tier": "pluggable",
+        "profiles": ["enterprise"],
+        "category": "domain-packaging",
+        "featureFlag": "alertaYaml",
+        "defaultInEnterprise": true
+      },
+      "planejar-pacote": {
+        "tier": "pluggable",
+        "profiles": ["enterprise"],
+        "category": "domain-packaging",
+        "featureFlag": "alertaYaml",
+        "defaultInEnterprise": true
+      }
+    }
+  }
+}

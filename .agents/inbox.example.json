@@ -1,0 +1,14 @@
+{
+  "ultima_atualizacao": "2026-11-12T12:00:00.000Z",
+  "itens": [
+    {
+      "id": "INB-001",
+      "criado_em": "2026-11-12T12:00:00.000Z",
+      "tipo": "demanda",
+      "personaSugerida": "AGT-001",
+      "texto": "Exemplo de demanda livre enfileirada pela Central de Operações do Escritório Virtual.",
+      "status": "pendente"
+    }
+  ]
+}
+
