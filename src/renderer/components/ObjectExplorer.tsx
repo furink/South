@@ -1,3 +1,4 @@
+import { memo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -58,22 +59,33 @@ interface TreeBranchProps {
   nodes: DatabaseObjectNode[];
   depth: number;
   explorer: ConnectionExplorerState;
+  branchLimits: Record<string, number>;
+  parentNodeId: string;
+  onShowMore: (branchId: string) => void;
   onToggleNode: (node: DatabaseObjectNode) => void;
   onSelectObject: (node: DatabaseObjectNode) => void;
 }
+
+const DEFAULT_BRANCH_LIMIT = 200;
 
 function TreeBranch({
   nodes,
   depth,
   explorer,
+  branchLimits,
+  parentNodeId,
+  onShowMore,
   onToggleNode,
   onSelectObject,
 }: TreeBranchProps) {
   const visibleNodes = filterTreeNodes(nodes, explorer.childrenByNodeId, explorer.searchQuery);
+  const limit = branchLimits[parentNodeId] ?? DEFAULT_BRANCH_LIMIT;
+  const renderedNodes = visibleNodes.slice(0, limit);
+  const remainingCount = visibleNodes.length - renderedNodes.length;
 
   return (
     <>
-      {visibleNodes.map((node) => {
+      {renderedNodes.map((node) => {
         const isExpanded = explorer.expandedIds.includes(node.id);
         const isLoading = explorer.loadingIds.includes(node.id);
         const isSelected = explorer.selectedNodeId === node.id;
@@ -171,6 +183,9 @@ function TreeBranch({
                     nodes={children}
                     depth={depth + 1}
                     explorer={explorer}
+                    branchLimits={branchLimits}
+                    parentNodeId={node.id}
+                    onShowMore={onShowMore}
                     onToggleNode={onToggleNode}
                     onSelectObject={onSelectObject}
                   />
@@ -180,17 +195,36 @@ function TreeBranch({
           </div>
         );
       })}
+      {remainingCount > 0 && (
+        <button
+          type="button"
+          className="south-tree-show-more"
+          style={{ paddingLeft: `${26 + depth * 14}px` }}
+          onClick={() => onShowMore(parentNodeId)}
+        >
+          Mostrar mais ({Math.min(remainingCount, DEFAULT_BRANCH_LIMIT)} de {remainingCount} restantes)
+        </button>
+      )}
     </>
   );
 }
 
-export function ObjectExplorer({
+export const ObjectExplorer = memo(function ObjectExplorer({
   explorer,
   onRefresh,
   onSearchChange,
   onToggleNode,
   onSelectObject,
 }: ObjectExplorerProps) {
+  const [branchLimits, setBranchLimits] = useState<Record<string, number>>({});
+
+  const handleShowMore = (branchId: string) => {
+    setBranchLimits((prev) => ({
+      ...prev,
+      [branchId]: (prev[branchId] ?? DEFAULT_BRANCH_LIMIT) + DEFAULT_BRANCH_LIMIT,
+    }));
+  };
+
   const filteredRoots = filterTreeNodes(
     explorer.rootNodes,
     explorer.childrenByNodeId,
@@ -249,6 +283,9 @@ export function ObjectExplorer({
             nodes={explorer.rootNodes}
             depth={0}
             explorer={explorer}
+            branchLimits={branchLimits}
+            parentNodeId="root"
+            onShowMore={handleShowMore}
             onToggleNode={onToggleNode}
             onSelectObject={onSelectObject}
           />
@@ -256,4 +293,4 @@ export function ObjectExplorer({
       </div>
     </section>
   );
-}
+});

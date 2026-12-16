@@ -6,19 +6,13 @@ import type {
   ConnectionTestPayload,
   ConnectionTestResult,
 } from '../../shared/database';
+import { cleanErrorMessage } from '../utils/errorMessage';
 
 function getBridge() {
   if (typeof window === 'undefined' || !window.southApi) {
     return null;
   }
   return window.southApi;
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-  return fallback;
 }
 
 interface ConnectionsState {
@@ -83,7 +77,7 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
     } catch (error) {
       set({
         isLoading: false,
-        error: getErrorMessage(error, 'Não foi possível carregar a lista de conexões.'),
+        error: cleanErrorMessage(error, 'Não foi possível carregar a lista de conexões.'),
       });
     }
   },
@@ -213,7 +207,7 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
         statuses: { ...state.statuses, [id]: result.status },
       }));
     } catch (error) {
-      const msg = getErrorMessage(error, 'Não foi possível conectar ao servidor.');
+      const msg = cleanErrorMessage(error, 'Não foi possível conectar ao servidor.');
       set((state) => ({
         statuses: { ...state.statuses, [id]: 'error' },
         connectionErrors: { ...state.connectionErrors, [id]: msg },
@@ -233,7 +227,7 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
         connectionErrors: { ...state.connectionErrors, [id]: '' },
       }));
     } catch (error) {
-      const msg = getErrorMessage(error, 'Não foi possível encerrar a conexão.');
+      const msg = cleanErrorMessage(error, 'Não foi possível encerrar a conexão.');
       set({ error: msg });
     }
   },

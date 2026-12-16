@@ -9,6 +9,8 @@ import type {
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
+  QueryExecutionRequest,
+  QueryExecutionResult,
 } from '../shared/database';
 import type { AppInfo, IPC_CHANNELS as SharedIpcChannels, SouthApi } from '../shared/ipc';
 
@@ -29,6 +31,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
+  QUERY_EXECUTE: 'south:query:execute',
+  QUERY_CANCEL: 'south:query:cancel',
 };
 
 const southApi: SouthApi = {
@@ -65,6 +69,10 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_LIST, request),
   getObjectDetails: (request: ObjectDetailsRequest): Promise<ObjectDetailsResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_GET_DETAILS, request),
+  executeQuery: (request: QueryExecutionRequest): Promise<QueryExecutionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUERY_EXECUTE, request),
+  cancelQuery: (queryId: string): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUERY_CANCEL, queryId),
 };
 
 contextBridge.exposeInMainWorld('southApi', southApi);

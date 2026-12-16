@@ -32,6 +32,8 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.CONNECTIONS_DISCONNECT).toBe('south:connections:disconnect');
     expect(IPC_CHANNELS.OBJECTS_LIST).toBe('south:objects:list');
     expect(IPC_CHANNELS.OBJECTS_GET_DETAILS).toBe('south:objects:get-details');
+    expect(IPC_CHANNELS.QUERY_EXECUTE).toBe('south:query:execute');
+    expect(IPC_CHANNELS.QUERY_CANCEL).toBe('south:query:cancel');
   });
 
   it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {

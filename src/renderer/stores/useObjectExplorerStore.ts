@@ -5,19 +5,13 @@ import type {
   ListObjectsParent,
   ObjectDetailsResult,
 } from '../../shared/database';
+import { cleanErrorMessage } from '../utils/errorMessage';
 
 function getBridge() {
   if (typeof window === 'undefined' || !window.southApi) {
     return null;
   }
   return window.southApi;
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message;
-  }
-  return fallback;
 }
 
 export function isInspectableKind(kind: DatabaseObjectNode['kind']): kind is InspectableObjectKind {
@@ -121,7 +115,7 @@ export const useObjectExplorerStore = create<ObjectExplorerStore>((set, get) => 
           [connectionId]: {
             ...(state.explorers[connectionId] ?? createInitialExplorerState()),
             isLoadingRoot: false,
-            error: getErrorMessage(error, 'Não foi possível carregar os objetos do servidor.'),
+            error: cleanErrorMessage(error, 'Não foi possível carregar os objetos do servidor.'),
           },
         },
       }));
@@ -230,7 +224,7 @@ export const useObjectExplorerStore = create<ObjectExplorerStore>((set, get) => 
             [connectionId]: {
               ...exp,
               loadingIds: exp.loadingIds.filter((id) => id !== node.id),
-              error: getErrorMessage(error, `Não foi possível carregar os itens de ${node.name}.`),
+              error: cleanErrorMessage(error, `Não foi possível carregar os itens de ${node.name}.`),
             },
           },
         };
@@ -298,7 +292,7 @@ export const useObjectExplorerStore = create<ObjectExplorerStore>((set, get) => 
               ...exp,
               selectedDetails: null,
               isLoadingDetails: false,
-              detailsError: getErrorMessage(
+              detailsError: cleanErrorMessage(
                 error,
                 `Não foi possível carregar os detalhes de ${node.name}.`,
               ),

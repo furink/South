@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -8,6 +8,7 @@ import {
   KeyRound,
   ListTree,
   Loader2,
+  Play,
   Table2,
   Zap,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ interface ObjectInspectorProps {
   details: ObjectDetailsResult | null;
   isLoading: boolean;
   error: string | null;
+  onQueryObject?: (details: ObjectDetailsResult) => void;
 }
 
 const KIND_LABELS: Record<InspectableObjectKind, string> = {
@@ -41,7 +43,12 @@ function getObjectIcon(kind: InspectableObjectKind) {
   }
 }
 
-export function ObjectInspector({ details, isLoading, error }: ObjectInspectorProps) {
+export const ObjectInspector = memo(function ObjectInspector({
+  details,
+  isLoading,
+  error,
+  onQueryObject,
+}: ObjectInspectorProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>('columns');
   const [copied, setCopied] = useState(false);
 
@@ -123,14 +130,27 @@ export function ObjectInspector({ details, isLoading, error }: ObjectInspectorPr
           </div>
         </div>
 
-        <button
-          type="button"
-          className="south-btn south-btn-compact"
-          onClick={() => void handleCopyDdl()}
-        >
-          {copied ? <Check size={13} /> : <Copy size={13} />}
-          <span>{copied ? 'Copiado' : 'Copiar DDL'}</span>
-        </button>
+        <div className="south-detail-actions">
+          {(details.kind === 'table' || details.kind === 'view') && onQueryObject && (
+            <button
+              type="button"
+              className="south-btn south-btn-primary south-btn-compact"
+              onClick={() => onQueryObject(details)}
+            >
+              <Play size={13} />
+              <span>Consultar</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className="south-btn south-btn-compact"
+            onClick={() => void handleCopyDdl()}
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            <span>{copied ? 'Copiado' : 'Copiar DDL'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="south-inspector-tabs" role="tablist">
@@ -304,4 +324,4 @@ export function ObjectInspector({ details, isLoading, error }: ObjectInspectorPr
       </div>
     </section>
   );
-}
+});

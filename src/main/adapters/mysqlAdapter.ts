@@ -1,4 +1,4 @@
-import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise';
+import mysql, { type FieldPacket, type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
 import type {
   ColumnMetadata,
   ConnectionConfig,
@@ -10,6 +10,7 @@ import type {
   ListObjectsParent,
   ObjectDetailsRequest,
   ObjectDetailsResult,
+  QueryColumn,
   QueryExecutionResult,
   ResolvedEndpoint,
   TriggerMetadata,
@@ -23,6 +24,7 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
+import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
@@ -532,10 +534,95 @@ export class MysqlAdapter implements DatabaseAdapter {
   }
 
   async executeQuery(
-    _connectionId: string,
-    _sql: string,
-    _options?: { maxRows?: number; signal?: AbortSignal },
+    connectionId: string,
+    sqlText: string,
+    options?: { maxRows?: number; signal?: AbortSignal },
   ): Promise<QueryExecutionResult> {
-    throw new Error('Execução de consultas será implementada na próxima etapa.');
+    const pool = this.getPool(connectionId);
+    const maxRows = clampMaxRows(options?.maxRows);
+    const startedAt = Date.now();
+    let conn: PoolConnection | null = null;
+    let aborted = false;
+
+    if (options?.signal?.aborted) {
+      throw new Error('Consulta cancelada pelo usuário.');
+    }
+
+    try {
+      conn = await pool.getConnection();
+      const threadId = conn.threadId;
+
+      const cancelHandler = () => {
+        aborted = true;
+        if (threadId) {
+          void pool.query('KILL QUERY ?', [threadId]).catch(() => undefined);
+        }
+      };
+
+      options?.signal?.addEventListener('abort', cancelHandler, { once: true });
+
+      try {
+        if (options?.signal?.aborted) {
+          throw new Error('Consulta cancelada pelo usuário.');
+        }
+
+        // Limita linhas diretamente no servidor MySQL/MariaDB sem reescrever a consulta do usuário.
+        await conn.query('SET SESSION sql_select_limit = ?', [maxRows + 1]);
+        try {
+          const [rawResult, fields] = await conn.query<RowDataPacket[] | ResultSetHeader>(sqlText);
+          const executionTimeMs = Date.now() - startedAt;
+
+          if (Array.isArray(rawResult)) {
+            const rawRows = rawResult as Record<string, unknown>[];
+            const fieldPackets = Array.isArray(fields) ? (fields as FieldPacket[]) : [];
+            const columns: QueryColumn[] =
+              fieldPackets.length > 0
+                ? fieldPackets.map((field) => ({
+                    name: field.name,
+                    dataType: String(field.columnType ?? ''),
+                  }))
+                : rawRows[0]
+                  ? Object.keys(rawRows[0]).map((name) => ({ name, dataType: '' }))
+                  : [];
+
+            const { rows, truncated } = normalizeQueryRows(rawRows, maxRows);
+            return {
+              columns,
+              rows,
+              rowCount: rows.length,
+              executionTimeMs,
+              truncated,
+            };
+          }
+
+          const header = rawResult as ResultSetHeader;
+          const affectedRows = typeof header.affectedRows === 'number' ? header.affectedRows : 0;
+          return {
+            columns: [],
+            rows: [],
+            rowCount: 0,
+            affectedRows,
+            executionTimeMs,
+            truncated: false,
+            message: `Comando executado com sucesso (${affectedRows} ${affectedRows === 1 ? 'registro afetado' : 'registros afetados'}).`,
+          };
+        } finally {
+          await conn.query('SET SESSION sql_select_limit = DEFAULT').catch(() => undefined);
+        }
+      } finally {
+        options?.signal?.removeEventListener('abort', cancelHandler);
+      }
+    } catch (error) {
+      if (aborted || options?.signal?.aborted) {
+        throw new Error('Consulta cancelada pelo usuário.');
+      }
+      const errCode = String((error as { code?: string })?.code ?? '');
+      if (errCode === 'ER_QUERY_INTERRUPTED') {
+        throw new Error('Consulta cancelada pelo usuário.');
+      }
+      throw new Error(sanitizeDatabaseError(error));
+    } finally {
+      conn?.release();
+    }
   }
 }

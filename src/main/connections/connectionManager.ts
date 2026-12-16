@@ -8,6 +8,8 @@ import type {
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
+  QueryExecutionRequest,
+  QueryExecutionResult,
   ResolvedEndpoint,
 } from '../../shared/database';
 import type { DatabaseEngine } from '../../shared/ipc';
@@ -28,6 +30,10 @@ export class ConnectionManager {
   private readonly registry: AdapterRegistry;
   private readonly tunnelOpener: TunnelOpener;
   private readonly activeSessions = new Map<string, ActiveSession>();
+  private readonly runningQueries = new Map<
+    string,
+    { connectionId: string; controller: AbortController }
+  >();
 
   constructor(
     repository: ConnectionRepository,
@@ -173,6 +179,12 @@ export class ConnectionManager {
     }
 
     this.activeSessions.delete(connectionId);
+    for (const [queryId, running] of this.runningQueries.entries()) {
+      if (running.connectionId === connectionId) {
+        running.controller.abort();
+        this.runningQueries.delete(queryId);
+      }
+    }
     const adapter = this.registry.get(session.engine);
     await adapter.disconnect(connectionId).catch(() => undefined);
     if (session.tunnel) {
@@ -208,5 +220,40 @@ export class ConnectionManager {
     const adapter = this.registry.get(session.engine);
     const { connectionId, ...detailsRequest } = request;
     return adapter.getObjectDetails(connectionId, detailsRequest);
+  }
+
+  async executeQuery(request: QueryExecutionRequest): Promise<QueryExecutionResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de executar consultas SQL.');
+    }
+    const sqlText = request.sql.trim();
+    if (!sqlText) {
+      throw new Error('Digite ou selecione uma consulta SQL para executar.');
+    }
+
+    const controller = new AbortController();
+    this.runningQueries.set(request.queryId, {
+      connectionId: request.connectionId,
+      controller,
+    });
+
+    try {
+      const adapter = this.registry.get(session.engine);
+      return await adapter.executeQuery(request.connectionId, sqlText, {
+        maxRows: request.maxRows,
+        signal: controller.signal,
+      });
+    } finally {
+      this.runningQueries.delete(request.queryId);
+    }
+  }
+
+  cancelQuery(queryId: string): boolean {
+    const running = this.runningQueries.get(queryId);
+    if (!running) return false;
+    this.runningQueries.delete(queryId);
+    running.controller.abort();
+    return true;
   }
 }

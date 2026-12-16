@@ -241,4 +241,53 @@ describe('ConnectionManager', () => {
       schema: 'public',
     });
   });
+
+  it('executa e cancela consultas SQL respeitando sessão ativa', async () => {
+    const saved = manager.saveConnection({
+      name: 'PG Query',
+      engine: 'postgresql',
+      environment: 'development',
+      host: 'localhost',
+      port: 5432,
+      database: 'postgres',
+      username: 'postgres',
+      password: 'pw',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: false,
+        host: '',
+        port: 22,
+        username: '',
+        authMethod: 'password',
+      },
+    });
+
+    await expect(
+      manager.executeQuery({
+        queryId: 'q-1',
+        connectionId: saved.id,
+        sql: 'SELECT 1',
+      }),
+    ).rejects.toThrow('Conecte-se ao servidor antes de executar consultas SQL.');
+
+    await manager.connect(saved.id);
+
+    vi.mocked(pgAdapter.executeQuery).mockImplementationOnce(async (_id, _sql, options) => {
+      return await new Promise((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => {
+          reject(new Error('Consulta cancelada pelo usuário.'));
+        });
+      });
+    });
+
+    const pendingPromise = manager.executeQuery({
+      queryId: 'q-cancel',
+      connectionId: saved.id,
+      sql: 'SELECT pg_sleep(10)',
+    });
+
+    expect(manager.cancelQuery('q-cancel')).toBe(true);
+    expect(manager.cancelQuery('q-inexistente')).toBe(false);
+    await expect(pendingPromise).rejects.toThrow('Consulta cancelada pelo usuário.');
+  });
 });

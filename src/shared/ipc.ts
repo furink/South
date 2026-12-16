@@ -8,6 +8,8 @@ import type {
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
+  QueryExecutionRequest,
+  QueryExecutionResult,
 } from './database';
 
 /**
@@ -42,6 +44,8 @@ export const IPC_CHANNELS = {
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
+  QUERY_EXECUTE: 'south:query:execute',
+  QUERY_CANCEL: 'south:query:cancel',
 } as const;
 
 export interface AppInfo {
@@ -67,4 +71,6 @@ export interface SouthApi {
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
+  executeQuery: (request: QueryExecutionRequest) => Promise<QueryExecutionResult>;
+  cancelQuery: (queryId: string) => Promise<boolean>;
 }

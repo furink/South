@@ -1,4 +1,4 @@
-import { Client, Pool } from 'pg';
+import { Client, Pool, type PoolClient } from 'pg';
 import type {
   ColumnMetadata,
   ConnectionConfig,
@@ -10,6 +10,7 @@ import type {
   ListObjectsParent,
   ObjectDetailsRequest,
   ObjectDetailsResult,
+  QueryColumn,
   QueryExecutionResult,
   ResolvedEndpoint,
   TriggerMetadata,
@@ -22,6 +23,7 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
+import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
@@ -45,6 +47,59 @@ function formatPgColumnType(row: {
       : `${base}(${row.numeric_precision})`;
   }
   return base;
+}
+
+/**
+ * Verifica se a consulta é uma única instrução SELECT/WITH elegível para cursor server-side.
+ */
+function stripTrailingSemicolonIfSingleSelect(sqlText: string): string | null {
+  let cleaned = '';
+  let i = 0;
+
+  while (i < sqlText.length) {
+    const ch = sqlText[i];
+    const next = sqlText[i + 1];
+    if (ch === '-' && next === '-') {
+      const end = sqlText.indexOf('\n', i);
+      i = end === -1 ? sqlText.length : end + 1;
+      cleaned += ' ';
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      const end = sqlText.indexOf('*/', i + 2);
+      i = end === -1 ? sqlText.length : end + 2;
+      cleaned += ' ';
+      continue;
+    }
+    if (ch === "'") {
+      let end = i + 1;
+      while (end < sqlText.length) {
+        if (sqlText[end] === "'" && sqlText[end + 1] === "'") {
+          end += 2;
+          continue;
+        }
+        if (sqlText[end] === "'") {
+          end += 1;
+          break;
+        }
+        end += 1;
+      }
+      cleaned += "''";
+      i = end;
+      continue;
+    }
+    cleaned += ch;
+    i += 1;
+  }
+
+  const trimmedCleaned = cleaned.trim().replace(/;+\s*$/, '');
+  if (!trimmedCleaned || trimmedCleaned.includes(';')) {
+    return null;
+  }
+  if (!/^(SELECT|WITH)\b/i.test(trimmedCleaned)) {
+    return null;
+  }
+  return sqlText.trim().replace(/;+\s*$/, '');
 }
 
 export class PostgresAdapter implements DatabaseAdapter {
@@ -509,10 +564,104 @@ export class PostgresAdapter implements DatabaseAdapter {
   }
 
   async executeQuery(
-    _connectionId: string,
-    _sql: string,
-    _options?: { maxRows?: number; signal?: AbortSignal },
+    connectionId: string,
+    sqlText: string,
+    options?: { maxRows?: number; signal?: AbortSignal },
   ): Promise<QueryExecutionResult> {
-    throw new Error('Execução de consultas será implementada na próxima etapa.');
+    const pool = this.getPool(connectionId);
+    const maxRows = clampMaxRows(options?.maxRows);
+    const startedAt = Date.now();
+    let client: PoolClient | null = null;
+    let aborted = false;
+
+    const onAbort = () => {
+      aborted = true;
+    };
+
+    if (options?.signal?.aborted) {
+      throw new Error('Consulta cancelada pelo usuário.');
+    }
+
+    try {
+      client = await pool.connect();
+      const pidResult = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const backendPid = pidResult.rows[0]?.pid;
+
+      const cancelHandler = () => {
+        onAbort();
+        if (backendPid) {
+          void pool.query('SELECT pg_cancel_backend($1)', [backendPid]).catch(() => undefined);
+        }
+      };
+
+      options?.signal?.addEventListener('abort', cancelHandler, { once: true });
+
+      try {
+        if (options?.signal?.aborted) {
+          throw new Error('Consulta cancelada pelo usuário.');
+        }
+
+        const cursorSql = stripTrailingSemicolonIfSingleSelect(sqlText);
+        const result = cursorSql
+          ? await (async () => {
+              await client.query('BEGIN');
+              try {
+                await client.query(`DECLARE _south_cur NO SCROLL CURSOR FOR ${cursorSql}`);
+                const fetched = await client.query<Record<string, unknown>>(
+                  `FETCH ${maxRows + 1} FROM _south_cur`,
+                );
+                await client.query('CLOSE _south_cur').catch(() => undefined);
+                await client.query('COMMIT').catch(() => undefined);
+                return fetched;
+              } catch (cursorErr) {
+                await client.query('ROLLBACK').catch(() => undefined);
+                throw cursorErr;
+              }
+            })()
+          : await client.query<Record<string, unknown>>(sqlText);
+        const executionTimeMs = Date.now() - startedAt;
+
+        const columns: QueryColumn[] = (result.fields ?? []).map((field) => ({
+          name: field.name,
+          dataType: String(field.dataTypeID ?? ''),
+        }));
+
+        const rawRows = Array.isArray(result.rows) ? result.rows : [];
+        if (columns.length > 0 || rawRows.length > 0) {
+          const { rows, truncated } = normalizeQueryRows(rawRows, maxRows);
+          return {
+            columns,
+            rows,
+            rowCount: rows.length,
+            executionTimeMs,
+            truncated,
+          };
+        }
+
+        const affectedRows = typeof result.rowCount === 'number' ? result.rowCount : 0;
+        return {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          affectedRows,
+          executionTimeMs,
+          truncated: false,
+          message: `Comando executado com sucesso (${affectedRows} ${affectedRows === 1 ? 'registro afetado' : 'registros afetados'}).`,
+        };
+      } finally {
+        options?.signal?.removeEventListener('abort', cancelHandler);
+      }
+    } catch (error) {
+      if (aborted || options?.signal?.aborted) {
+        throw new Error('Consulta cancelada pelo usuário.');
+      }
+      const errCode = String((error as { code?: string })?.code ?? '');
+      if (errCode === '57014') {
+        throw new Error('Consulta cancelada pelo usuário.');
+      }
+      throw new Error(sanitizeDatabaseError(error));
+    } finally {
+      client?.release();
+    }
   }
 }

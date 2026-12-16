@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
   Copy,
   Database,
@@ -40,7 +40,7 @@ const ENVIRONMENT_LABELS: Record<ConnectionEnvironment, string> = {
   production: 'Prod',
 };
 
-export function ConnectionsSidebar({
+export const ConnectionsSidebar = memo(function ConnectionsSidebar({
   connections,
   statuses,
   selectedConnectionId,
@@ -242,4 +242,4 @@ export function ConnectionsSidebar({
       )}
     </aside>
   );
-}
+});

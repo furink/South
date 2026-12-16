@@ -98,12 +98,21 @@ export interface QueryColumn {
   dataType: string;
 }
 
+export interface QueryExecutionRequest {
+  queryId: string;
+  connectionId: string;
+  sql: string;
+  maxRows?: number;
+}
+
 export interface QueryExecutionResult {
   columns: QueryColumn[];
   rows: Record<string, unknown>[];
   rowCount: number;
   executionTimeMs: number;
   truncated: boolean;
+  affectedRows?: number;
+  message?: string;
 }
 
 export type DatabaseObjectKind =

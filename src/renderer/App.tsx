@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Code2,
   Database,
+  FileCode2,
   Pencil,
   Plug,
   PlugZap,
@@ -15,13 +17,17 @@ import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
+import { ResultsGrid } from './components/ResultsGrid';
+import { SqlEditorPane } from './components/SqlEditorPane';
 import { TitleBar } from './components/TitleBar';
 import { useConnectionsStore } from './stores/useConnectionsStore';
 import {
   createInitialExplorerState,
   useObjectExplorerStore,
 } from './stores/useObjectExplorerStore';
+import { useQueryTabsStore } from './stores/useQueryTabsStore';
 import { useThemeStore } from './stores/useThemeStore';
+import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
 
 const MVP_ENGINES = [
   {
@@ -75,6 +81,7 @@ export function App() {
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [rightViewMode, setRightViewMode] = useState<'inspector' | 'sql'>('sql');
   const {
     explorers,
     loadRootObjects,
@@ -84,6 +91,21 @@ export function App() {
     setSearchQuery: setExplorerSearchQuery,
     clearConnection,
   } = useObjectExplorerStore();
+  const {
+    tabs,
+    activeTabId,
+    openNewTab,
+    ensureTabForConnection,
+    closeTab,
+    setActiveTab,
+    updateTabSql,
+    setTabMaxRows,
+    formatTabSql,
+    executeTabQuery,
+    cancelTabQuery,
+    dismissConfirmation,
+    closeTabsForConnection,
+  } = useQueryTabsStore();
 
   useEffect(() => {
     hydrateTheme();
@@ -103,17 +125,139 @@ export function App() {
   useEffect(() => {
     if (selectedConnection && selectedStatus === 'connected') {
       void loadRootObjects(selectedConnection.id);
+      ensureTabForConnection(selectedConnection.id);
     }
-  }, [selectedConnection, selectedStatus, loadRootObjects]);
+  }, [selectedConnection, selectedStatus, loadRootObjects, ensureTabForConnection]);
 
-  const handleDisconnect = async (id: string) => {
-    await disconnect(id);
-    clearConnection(id);
-  };
+  const handleDisconnect = useCallback(
+    async (id: string) => {
+      await disconnect(id);
+      clearConnection(id);
+      closeTabsForConnection(id);
+    },
+    [disconnect, clearConnection, closeTabsForConnection],
+  );
+
+  const handleDuplicate = useCallback(
+    (id: string) => {
+      void duplicateConnection(id);
+    },
+    [duplicateConnection],
+  );
+
+  const handleDelete = useCallback(
+    (id: string) => {
+      void deleteConnection(id);
+    },
+    [deleteConnection],
+  );
+
+  const handleConnect = useCallback(
+    (id: string) => {
+      void connect(id);
+    },
+    [connect],
+  );
+
+  const handleSidebarDisconnect = useCallback(
+    (id: string) => {
+      void handleDisconnect(id);
+    },
+    [handleDisconnect],
+  );
+
+  const handleRefreshExplorer = useCallback(() => {
+    if (selectedConnectionId) {
+      void refreshConnection(selectedConnectionId);
+    }
+  }, [selectedConnectionId, refreshConnection]);
+
+  const handleExplorerSearch = useCallback(
+    (query: string) => {
+      if (selectedConnectionId) {
+        setExplorerSearchQuery(selectedConnectionId, query);
+      }
+    },
+    [selectedConnectionId, setExplorerSearchQuery],
+  );
+
+  const handleToggleNode = useCallback(
+    (node: Parameters<typeof toggleNode>[1]) => {
+      if (selectedConnectionId) {
+        void toggleNode(selectedConnectionId, node);
+      }
+    },
+    [selectedConnectionId, toggleNode],
+  );
+
+  const handleSelectObject = useCallback(
+    (node: Parameters<typeof selectObject>[1]) => {
+      if (selectedConnectionId) {
+        setRightViewMode('inspector');
+        void selectObject(selectedConnectionId, node);
+      }
+    },
+    [selectedConnectionId, selectObject],
+  );
+
+  const handleQueryObject = useCallback(
+    (details: Parameters<typeof ObjectInspector>[0]['details']) => {
+      if (!selectedConnection || !details) return;
+      const sql = buildSelectPreviewSql(
+        selectedConnection.engine,
+        details.name,
+        details.schema,
+      );
+      openNewTab(selectedConnection.id, sql, details.name);
+      setRightViewMode('sql');
+    },
+    [selectedConnection, openNewTab],
+  );
 
   const activeExplorer = selectedConnection
     ? (explorers[selectedConnection.id] ?? createInitialExplorerState())
     : null;
+
+  const connectionTabs = useMemo(
+    () => (selectedConnection ? tabs.filter((t) => t.connectionId === selectedConnection.id) : []),
+    [tabs, selectedConnection],
+  );
+
+  const activeQueryTab = useMemo(() => {
+    if (connectionTabs.length === 0) return null;
+    return connectionTabs.find((t) => t.id === activeTabId) ?? connectionTabs[0];
+  }, [connectionTabs, activeTabId]);
+
+  const autocompleteItems = useMemo<AutocompleteItem[]>(() => {
+    if (!activeExplorer) return [];
+    const items: AutocompleteItem[] = [];
+    for (const node of activeExplorer.rootNodes) {
+      if (node.kind === 'schema') {
+        items.push({ label: node.name, kind: 'schema', detail: 'Schema' });
+      }
+    }
+    for (const children of Object.values(activeExplorer.childrenByNodeId)) {
+      for (const child of children) {
+        if (child.kind === 'table' || child.kind === 'view' || child.kind === 'column') {
+          items.push({
+            label: child.name,
+            kind: child.kind,
+            detail: child.schema ?? child.parentObject,
+          });
+        }
+      }
+    }
+    if (activeExplorer.selectedDetails) {
+      for (const col of activeExplorer.selectedDetails.columns) {
+        items.push({
+          label: col.name,
+          kind: 'column',
+          detail: col.dataType,
+        });
+      }
+    }
+    return items;
+  }, [activeExplorer]);
 
   return (
     <div className="south-shell">
@@ -129,18 +273,10 @@ export function App() {
           onSelect={selectConnection}
           onNewConnection={openNewModal}
           onEdit={openEditModal}
-          onDuplicate={(id) => {
-            void duplicateConnection(id);
-          }}
-          onDelete={(id) => {
-            void deleteConnection(id);
-          }}
-          onConnect={(id) => {
-            void connect(id);
-          }}
-          onDisconnect={(id) => {
-            void handleDisconnect(id);
-          }}
+          onDuplicate={handleDuplicate}
+          onDelete={handleDelete}
+          onConnect={handleConnect}
+          onDisconnect={handleSidebarDisconnect}
         />
 
         <main className={`south-main ${selectedConnection && selectedStatus === 'connected' ? 'south-main-explorer' : ''}`}>
@@ -158,6 +294,40 @@ export function App() {
                 </div>
 
                 <div className="south-detail-actions">
+                  <div className="south-view-switch" role="group" aria-label="Alternar área de trabalho">
+                    <button
+                      type="button"
+                      className={`south-btn south-btn-compact ${rightViewMode === 'sql' ? 'south-btn-primary' : ''}`}
+                      onClick={() => {
+                        ensureTabForConnection(selectedConnection.id);
+                        setRightViewMode('sql');
+                      }}
+                    >
+                      <Code2 size={13} />
+                      <span>Editor SQL</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`south-btn south-btn-compact ${rightViewMode === 'inspector' ? 'south-btn-primary' : ''}`}
+                      onClick={() => setRightViewMode('inspector')}
+                    >
+                      <FileCode2 size={13} />
+                      <span>Inspetor</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="south-btn south-btn-compact"
+                    onClick={() => {
+                      openNewTab(selectedConnection.id);
+                      setRightViewMode('sql');
+                    }}
+                  >
+                    <Plus size={13} />
+                    <span>Nova Consulta</span>
+                  </button>
+
                   <button
                     type="button"
                     className="south-btn south-btn-compact"
@@ -190,25 +360,48 @@ export function App() {
               <div className="south-explorer-body">
                 <ObjectExplorer
                   explorer={activeExplorer}
-                  onRefresh={() => {
-                    void refreshConnection(selectedConnection.id);
-                  }}
-                  onSearchChange={(query) => {
-                    setExplorerSearchQuery(selectedConnection.id, query);
-                  }}
-                  onToggleNode={(node) => {
-                    void toggleNode(selectedConnection.id, node);
-                  }}
-                  onSelectObject={(node) => {
-                    void selectObject(selectedConnection.id, node);
-                  }}
+                  onRefresh={handleRefreshExplorer}
+                  onSearchChange={handleExplorerSearch}
+                  onToggleNode={handleToggleNode}
+                  onSelectObject={handleSelectObject}
                 />
 
-                <ObjectInspector
-                  details={activeExplorer.selectedDetails}
-                  isLoading={activeExplorer.isLoadingDetails}
-                  error={activeExplorer.detailsError}
-                />
+                {rightViewMode === 'sql' ? (
+                  <div className="south-sql-workspace">
+                    <SqlEditorPane
+                      tabs={connectionTabs}
+                      activeTab={activeQueryTab}
+                      isProduction={selectedConnection.environment === 'production'}
+                      autocompleteItems={autocompleteItems}
+                      onSelectTab={setActiveTab}
+                      onNewTab={() => openNewTab(selectedConnection.id)}
+                      onCloseTab={closeTab}
+                      onSqlChange={updateTabSql}
+                      onMaxRowsChange={setTabMaxRows}
+                      onFormat={formatTabSql}
+                      onExecute={(tabId, opts) => {
+                        void executeTabQuery(tabId, opts);
+                      }}
+                      onCancel={(tabId) => {
+                        void cancelTabQuery(tabId);
+                      }}
+                      onDismissConfirmation={dismissConfirmation}
+                    />
+
+                    <ResultsGrid
+                      result={activeQueryTab?.result ?? null}
+                      isRunning={activeQueryTab?.isRunning ?? false}
+                      error={activeQueryTab?.error ?? null}
+                    />
+                  </div>
+                ) : (
+                  <ObjectInspector
+                    details={activeExplorer.selectedDetails}
+                    isLoading={activeExplorer.isLoadingDetails}
+                    error={activeExplorer.detailsError}
+                    onQueryObject={handleQueryObject}
+                  />
+                )}
               </div>
             </div>
           ) : selectedConnection ? (

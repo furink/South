@@ -5,6 +5,7 @@ import type {
   ConnectionTestPayload,
   ListObjectsRequest,
   ObjectDetailsRequest,
+  QueryExecutionRequest,
 } from '../shared/database';
 import { IPC_CHANNELS, type AppInfo } from '../shared/ipc';
 import { AdapterRegistry } from './adapters/adapterRegistry';
@@ -110,6 +111,14 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.OBJECTS_GET_DETAILS, (_event, request: ObjectDetailsRequest) => {
     return manager.getObjectDetails(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.QUERY_EXECUTE, (_event, request: QueryExecutionRequest) => {
+    return manager.executeQuery(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
+    return manager.cancelQuery(queryId);
   });
 }
 

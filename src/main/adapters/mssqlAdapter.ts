@@ -10,6 +10,7 @@ import type {
   ListObjectsParent,
   ObjectDetailsRequest,
   ObjectDetailsResult,
+  QueryColumn,
   QueryExecutionResult,
   ResolvedEndpoint,
   TriggerMetadata,
@@ -23,6 +24,7 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
+import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -574,10 +576,126 @@ export class MssqlAdapter implements DatabaseAdapter {
   }
 
   async executeQuery(
-    _connectionId: string,
-    _sql: string,
-    _options?: { maxRows?: number; signal?: AbortSignal },
+    connectionId: string,
+    sqlText: string,
+    options?: { maxRows?: number; signal?: AbortSignal },
   ): Promise<QueryExecutionResult> {
-    throw new Error('Execução de consultas será implementada na próxima etapa.');
+    const pool = this.getPool(connectionId);
+    const maxRows = clampMaxRows(options?.maxRows);
+    const startedAt = Date.now();
+
+    if (options?.signal?.aborted) {
+      throw new Error('Consulta cancelada pelo usuário.');
+    }
+
+    const request = pool.request();
+    request.stream = true;
+
+    let abortedByUser = false;
+    let limitReached = false;
+    let settled = false;
+    let hasRecordset = false;
+    let columns: QueryColumn[] = [];
+    const collectedRows: Record<string, unknown>[] = [];
+    let totalAffectedRows = 0;
+
+    return await new Promise<QueryExecutionResult>((resolve, reject) => {
+      const cleanup = () => {
+        options?.signal?.removeEventListener('abort', cancelHandler);
+      };
+
+      const finishSuccess = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const executionTimeMs = Date.now() - startedAt;
+
+        if (hasRecordset || columns.length > 0 || collectedRows.length > 0) {
+          const finalColumns =
+            columns.length > 0
+              ? columns
+              : collectedRows[0]
+                ? Object.keys(collectedRows[0]).map((name) => ({ name, dataType: '' }))
+                : [];
+          const { rows } = normalizeQueryRows(collectedRows, maxRows);
+          resolve({
+            columns: finalColumns,
+            rows,
+            rowCount: rows.length,
+            executionTimeMs,
+            truncated: limitReached,
+          });
+          return;
+        }
+
+        resolve({
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          affectedRows: totalAffectedRows,
+          executionTimeMs,
+          truncated: false,
+          message: `Comando executado com sucesso (${totalAffectedRows} ${totalAffectedRows === 1 ? 'registro afetado' : 'registros afetados'}).`,
+        });
+      };
+
+      const cancelHandler = () => {
+        abortedByUser = true;
+        request.cancel();
+      };
+
+      options?.signal?.addEventListener('abort', cancelHandler, { once: true });
+
+      request.on('recordset', (colMetadata) => {
+        if (limitReached || settled) return;
+        hasRecordset = true;
+        if (columns.length === 0 && colMetadata) {
+          const entries = Object.values(colMetadata as Record<string, { name: string; type?: { name?: string } }>);
+          columns = entries.map((col) => ({
+            name: col.name,
+            dataType: col.type?.name ? String(col.type.name) : '',
+          }));
+        }
+      });
+
+      request.on('row', (row: Record<string, unknown>) => {
+        if (limitReached || settled) return;
+        if (collectedRows.length >= maxRows) {
+          limitReached = true;
+          request.cancel();
+          finishSuccess();
+          return;
+        }
+        collectedRows.push(row);
+      });
+
+      request.on('rowsaffected', (rowCount: number) => {
+        if (typeof rowCount === 'number' && Number.isFinite(rowCount)) {
+          totalAffectedRows += rowCount;
+        }
+      });
+
+      request.on('error', (error: unknown) => {
+        if (settled) return;
+        const errCode = String((error as { code?: string })?.code ?? '').toUpperCase();
+        if (limitReached && !abortedByUser && errCode === 'ECANCEL') {
+          finishSuccess();
+          return;
+        }
+        settled = true;
+        cleanup();
+        if (abortedByUser || options?.signal?.aborted || errCode === 'ECANCEL') {
+          reject(new Error('Consulta cancelada pelo usuário.'));
+          return;
+        }
+        reject(new Error(sanitizeDatabaseError(error)));
+      });
+
+      request.on('done', () => {
+        finishSuccess();
+      });
+
+      request.query(sqlText);
+    });
   }
 }
