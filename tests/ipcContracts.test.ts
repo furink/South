@@ -1,0 +1,41 @@
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { describe, expect, it } from 'vitest';
+import { IPC_CHANNELS, SUPPORTED_ENGINES } from '../src/shared/ipc';
+
+describe('Contratos IPC e Motores Suportados', () => {
+  it('inclui os três motores definidos no MVP', () => {
+    expect(SUPPORTED_ENGINES).toEqual(['postgresql', 'mysql', 'mssql']);
+  });
+
+  it('define prefixo padronizado nos canais IPC', () => {
+    for (const channel of Object.values(IPC_CHANNELS)) {
+      expect(channel.startsWith('south:')).toBe(true);
+    }
+  });
+
+  it('expõe os canais IPC de controle da janela frameless', () => {
+    expect(IPC_CHANNELS.WINDOW_MINIMIZE).toBe('south:window:minimize');
+    expect(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE).toBe('south:window:toggle-maximize');
+    expect(IPC_CHANNELS.WINDOW_CLOSE).toBe('south:window:close');
+    expect(IPC_CHANNELS.WINDOW_IS_MAXIMIZED).toBe('south:window:is-maximized');
+    expect(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED).toBe('south:window:maximized-changed');
+  });
+
+  it('expõe os canais IPC de gerenciamento de conexões', () => {
+    expect(IPC_CHANNELS.CONNECTIONS_LIST).toBe('south:connections:list');
+    expect(IPC_CHANNELS.CONNECTIONS_SAVE).toBe('south:connections:save');
+    expect(IPC_CHANNELS.CONNECTIONS_DELETE).toBe('south:connections:delete');
+    expect(IPC_CHANNELS.CONNECTIONS_DUPLICATE).toBe('south:connections:duplicate');
+    expect(IPC_CHANNELS.CONNECTIONS_TEST).toBe('south:connections:test');
+    expect(IPC_CHANNELS.CONNECTIONS_CONNECT).toBe('south:connections:connect');
+    expect(IPC_CHANNELS.CONNECTIONS_DISCONNECT).toBe('south:connections:disconnect');
+  });
+
+  it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {
+    const preloadSource = readFileSync(resolve(__dirname, '../src/preload/index.ts'), 'utf-8');
+    const relativeImportRegex = /^\s*import\s+(?!type\b)[^;]+from\s+['"]\.\.?\/[^'"]+['"];?/gm;
+    const matches = preloadSource.match(relativeImportRegex) ?? [];
+    expect(matches).toEqual([]);
+  });
+});

@@ -1,0 +1,62 @@
+import type {
+  ConnectionConfig,
+  ConnectionSavePayload,
+  ConnectionSessionResult,
+  ConnectionTestPayload,
+  ConnectionTestResult,
+} from './database';
+
+/**
+ * Contratos compartilhados entre os processos main, preload e renderer do South.
+ */
+
+export type ThemeMode = 'clean' | 'dark';
+
+export type DatabaseEngine = 'postgresql' | 'mysql' | 'mssql';
+
+export type ConnectionEnvironment = 'development' | 'staging' | 'production';
+
+export const SUPPORTED_ENGINES: readonly DatabaseEngine[] = [
+  'postgresql',
+  'mysql',
+  'mssql',
+] as const;
+
+export const IPC_CHANNELS = {
+  APP_GET_INFO: 'south:app:get-info',
+  WINDOW_MINIMIZE: 'south:window:minimize',
+  WINDOW_TOGGLE_MAXIMIZE: 'south:window:toggle-maximize',
+  WINDOW_CLOSE: 'south:window:close',
+  WINDOW_IS_MAXIMIZED: 'south:window:is-maximized',
+  WINDOW_MAXIMIZED_CHANGED: 'south:window:maximized-changed',
+  CONNECTIONS_LIST: 'south:connections:list',
+  CONNECTIONS_SAVE: 'south:connections:save',
+  CONNECTIONS_DELETE: 'south:connections:delete',
+  CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
+  CONNECTIONS_TEST: 'south:connections:test',
+  CONNECTIONS_CONNECT: 'south:connections:connect',
+  CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
+} as const;
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  platform: string;
+  secureStorageAvailable: boolean;
+}
+
+export interface SouthApi {
+  getAppInfo: () => Promise<AppInfo>;
+  minimizeWindow: () => Promise<void>;
+  toggleMaximizeWindow: () => Promise<boolean>;
+  closeWindow: () => Promise<void>;
+  isWindowMaximized: () => Promise<boolean>;
+  onWindowMaximizedChange: (listener: (isMaximized: boolean) => void) => () => void;
+  listConnections: () => Promise<ConnectionConfig[]>;
+  saveConnection: (payload: ConnectionSavePayload) => Promise<ConnectionConfig>;
+  deleteConnection: (id: string) => Promise<void>;
+  duplicateConnection: (id: string) => Promise<ConnectionConfig>;
+  testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
+  connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+}

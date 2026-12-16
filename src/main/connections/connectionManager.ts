@@ -1,0 +1,189 @@
+import type {
+  ConnectionConfig,
+  ConnectionSavePayload,
+  ConnectionSessionResult,
+  ConnectionTestPayload,
+  ConnectionTestResult,
+  ResolvedEndpoint,
+} from '../../shared/database';
+import type { DatabaseEngine } from '../../shared/ipc';
+import type { AdapterRegistry } from '../adapters/adapterRegistry';
+import type { ActiveSshTunnel, TunnelOpener } from '../ssh/sshTunnelManager';
+import type { ConnectionRepository } from './connectionRepository';
+
+interface ActiveSession {
+  engine: DatabaseEngine;
+  tunnel: ActiveSshTunnel | null;
+}
+
+/**
+ * Orquestra conexões salvas, resolução de segredos, túneis SSH e sessões ativas.
+ */
+export class ConnectionManager {
+  private readonly repository: ConnectionRepository;
+  private readonly registry: AdapterRegistry;
+  private readonly tunnelOpener: TunnelOpener;
+  private readonly activeSessions = new Map<string, ActiveSession>();
+
+  constructor(
+    repository: ConnectionRepository,
+    registry: AdapterRegistry,
+    tunnelOpener: TunnelOpener,
+  ) {
+    this.repository = repository;
+    this.registry = registry;
+    this.tunnelOpener = tunnelOpener;
+  }
+
+  listConnections(): ConnectionConfig[] {
+    return this.repository.list();
+  }
+
+  saveConnection(payload: ConnectionSavePayload): ConnectionConfig {
+    return this.repository.save(payload);
+  }
+
+  async deleteConnection(id: string): Promise<void> {
+    if (this.activeSessions.has(id)) {
+      await this.disconnect(id);
+    }
+    this.repository.delete(id);
+  }
+
+  duplicateConnection(id: string): ConnectionConfig {
+    return this.repository.duplicate(id);
+  }
+
+  isConnected(id: string): boolean {
+    return this.activeSessions.has(id);
+  }
+
+  async testConnection(payload: ConnectionTestPayload): Promise<ConnectionTestResult> {
+    const adapter = this.registry.get(payload.engine);
+    const password =
+      payload.password !== undefined && payload.password !== ''
+        ? payload.password
+        : payload.id
+          ? this.repository.getDatabasePassword(payload.id)
+          : '';
+
+    const inputSshSecret =
+      payload.ssh.authMethod === 'privateKey' ? payload.sshPassphrase : payload.sshPassword;
+    const sshSecret =
+      inputSshSecret !== undefined && inputSshSecret !== ''
+        ? inputSshSecret
+        : payload.id
+          ? this.repository.getSshSecret(payload.id)
+          : '';
+
+    let tunnel: ActiveSshTunnel | null = null;
+    try {
+      const endpoint: ResolvedEndpoint = payload.ssh.enabled
+        ? (
+            tunnel = await this.tunnelOpener.openTunnel(
+              payload.ssh,
+              sshSecret,
+              payload.host,
+              payload.port,
+            )
+          ).localEndpoint
+        : { host: payload.host, port: payload.port };
+
+      return await adapter.testConnection(payload, endpoint, password);
+    } catch (error) {
+      return {
+        success: false,
+        latencyMs: 0,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível testar a conexão com o servidor.',
+      };
+    } finally {
+      if (tunnel) {
+        await tunnel.close().catch(() => undefined);
+      }
+    }
+  }
+
+  async connect(connectionId: string): Promise<ConnectionSessionResult> {
+    if (this.activeSessions.has(connectionId)) {
+      return {
+        connectionId,
+        status: 'connected',
+        message: 'Conexão já está ativa.',
+      };
+    }
+
+    const config = this.repository.getById(connectionId);
+    if (!config) {
+      throw new Error('Conexão não encontrada.');
+    }
+
+    const adapter = this.registry.get(config.engine);
+    const password = this.repository.getDatabasePassword(connectionId);
+    const sshSecret = this.repository.getSshSecret(connectionId);
+
+    let tunnel: ActiveSshTunnel | null = null;
+    try {
+      const endpoint: ResolvedEndpoint = config.ssh.enabled
+        ? (
+            tunnel = await this.tunnelOpener.openTunnel(
+              config.ssh,
+              sshSecret,
+              config.host,
+              config.port,
+            )
+          ).localEndpoint
+        : { host: config.host, port: config.port };
+
+      await adapter.connect(config, endpoint, password);
+      this.activeSessions.set(connectionId, {
+        engine: config.engine,
+        tunnel,
+      });
+
+      return {
+        connectionId,
+        status: 'connected',
+        message: 'Conexão estabelecida com sucesso.',
+      };
+    } catch (error) {
+      if (tunnel) {
+        await tunnel.close().catch(() => undefined);
+      }
+      throw error instanceof Error
+        ? error
+        : new Error('Não foi possível conectar ao banco de dados.');
+    }
+  }
+
+  async disconnect(connectionId: string): Promise<ConnectionSessionResult> {
+    const session = this.activeSessions.get(connectionId);
+    if (!session) {
+      return {
+        connectionId,
+        status: 'disconnected',
+        message: 'Conexão já estava desconectada.',
+      };
+    }
+
+    this.activeSessions.delete(connectionId);
+    const adapter = this.registry.get(session.engine);
+    await adapter.disconnect(connectionId).catch(() => undefined);
+    if (session.tunnel) {
+      await session.tunnel.close().catch(() => undefined);
+    }
+
+    return {
+      connectionId,
+      status: 'disconnected',
+      message: 'Conexão encerrada.',
+    };
+  }
+
+  async disconnectAll(): Promise<void> {
+    const ids = Array.from(this.activeSessions.keys());
+    await Promise.allSettled(ids.map((id) => this.disconnect(id)));
+  }
+}

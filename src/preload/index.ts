@@ -1,0 +1,60 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type {
+  ConnectionConfig,
+  ConnectionSavePayload,
+  ConnectionSessionResult,
+  ConnectionTestPayload,
+  ConnectionTestResult,
+} from '../shared/database';
+import type { AppInfo, IPC_CHANNELS as SharedIpcChannels, SouthApi } from '../shared/ipc';
+
+// Mantido inline porque o preload roda com sandbox: true e não permite require() de módulos relativos.
+const IPC_CHANNELS: typeof SharedIpcChannels = {
+  APP_GET_INFO: 'south:app:get-info',
+  WINDOW_MINIMIZE: 'south:window:minimize',
+  WINDOW_TOGGLE_MAXIMIZE: 'south:window:toggle-maximize',
+  WINDOW_CLOSE: 'south:window:close',
+  WINDOW_IS_MAXIMIZED: 'south:window:is-maximized',
+  WINDOW_MAXIMIZED_CHANGED: 'south:window:maximized-changed',
+  CONNECTIONS_LIST: 'south:connections:list',
+  CONNECTIONS_SAVE: 'south:connections:save',
+  CONNECTIONS_DELETE: 'south:connections:delete',
+  CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
+  CONNECTIONS_TEST: 'south:connections:test',
+  CONNECTIONS_CONNECT: 'south:connections:connect',
+  CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
+};
+
+const southApi: SouthApi = {
+  getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_INFO),
+  minimizeWindow: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_MINIMIZE),
+  toggleMaximizeWindow: (): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE),
+  closeWindow: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_CLOSE),
+  isWindowMaximized: (): Promise<boolean> => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_IS_MAXIMIZED),
+  onWindowMaximizedChange: (listener: (isMaximized: boolean) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, isMaximized: boolean): void => {
+      listener(isMaximized);
+    };
+    ipcRenderer.on(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
+    };
+  },
+  listConnections: (): Promise<ConnectionConfig[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_LIST),
+  saveConnection: (payload: ConnectionSavePayload): Promise<ConnectionConfig> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_SAVE, payload),
+  deleteConnection: (id: string): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DELETE, id),
+  duplicateConnection: (id: string): Promise<ConnectionConfig> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DUPLICATE, id),
+  testConnection: (payload: ConnectionTestPayload): Promise<ConnectionTestResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_TEST, payload),
+  connectDatabase: (id: string): Promise<ConnectionSessionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id),
+  disconnectDatabase: (id: string): Promise<ConnectionSessionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DISCONNECT, id),
+};
+
+contextBridge.exposeInMainWorld('southApi', southApi);

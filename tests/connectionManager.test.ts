@@ -1,0 +1,180 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AdapterRegistry } from '../src/main/adapters/adapterRegistry';
+import { ConnectionManager } from '../src/main/connections/connectionManager';
+import { ConnectionRepository } from '../src/main/connections/connectionRepository';
+import { SecretStore, type CipherBackend } from '../src/main/security/secretStore';
+import type { ActiveSshTunnel, TunnelOpener } from '../src/main/ssh/sshTunnelManager';
+import type { DatabaseAdapter } from '../src/shared/database';
+
+const mockCipher: CipherBackend = {
+  isAvailable: () => true,
+  encrypt: (plain: string) => Buffer.from(plain, 'utf8').toString('base64'),
+  decrypt: (cipher: string) => Buffer.from(cipher, 'base64').toString('utf8'),
+};
+
+function createMockAdapter(): DatabaseAdapter {
+  return {
+    engine: 'postgresql',
+    testConnection: vi.fn().mockResolvedValue({
+      success: true,
+      latencyMs: 12,
+      serverVersion: 'PostgreSQL 16.2',
+      message: 'Conexão estabelecida com sucesso.',
+    }),
+    connect: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn().mockResolvedValue(undefined),
+    listObjects: vi.fn().mockResolvedValue([]),
+    getObjectDdl: vi.fn().mockResolvedValue(''),
+    executeQuery: vi.fn().mockResolvedValue({
+      columns: [],
+      rows: [],
+      rowCount: 0,
+      executionTimeMs: 0,
+      truncated: false,
+    }),
+  };
+}
+
+describe('ConnectionManager', () => {
+  let tempDir: string;
+  let manager: ConnectionManager;
+  let pgAdapter: DatabaseAdapter;
+  let tunnelCloseMock: ReturnType<typeof vi.fn>;
+  let tunnelOpener: TunnelOpener;
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'south-manager-test-'));
+    const secretStore = new SecretStore(tempDir, mockCipher);
+    const repository = new ConnectionRepository(tempDir, secretStore);
+    pgAdapter = createMockAdapter();
+    const registry = new AdapterRegistry([pgAdapter]);
+
+    tunnelCloseMock = vi.fn().mockResolvedValue(undefined);
+    const mockTunnel: ActiveSshTunnel = {
+      localEndpoint: { host: '127.0.0.1', port: 45123 },
+      close: tunnelCloseMock,
+    };
+    tunnelOpener = {
+      openTunnel: vi.fn().mockResolvedValue(mockTunnel),
+    };
+
+    manager = new ConnectionManager(repository, registry, tunnelOpener);
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('usa segredo salvo no cofre e fecha o túnel SSH após testConnection', async () => {
+    const saved = manager.saveConnection({
+      name: 'PG via SSH',
+      engine: 'postgresql',
+      environment: 'staging',
+      host: 'db.internal',
+      port: 5432,
+      database: 'app',
+      username: 'app_user',
+      password: 'SavedDbPassword',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: true,
+        host: 'bastion.example.com',
+        port: 22,
+        username: 'ops',
+        authMethod: 'password',
+      },
+      sshPassword: 'SavedSshPassword',
+    });
+
+    const result = await manager.testConnection({
+      id: saved.id,
+      engine: 'postgresql',
+      host: 'db.internal',
+      port: 5432,
+      database: 'app',
+      username: 'app_user',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: true,
+        host: 'bastion.example.com',
+        port: 22,
+        username: 'ops',
+        authMethod: 'password',
+      },
+    });
+
+    expect(result.success).toBe(true);
+    expect(tunnelOpener.openTunnel).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'bastion.example.com' }),
+      'SavedSshPassword',
+      'db.internal',
+      5432,
+    );
+    expect(pgAdapter.testConnection).toHaveBeenCalledWith(
+      expect.anything(),
+      { host: '127.0.0.1', port: 45123 },
+      'SavedDbPassword',
+    );
+    expect(tunnelCloseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('fecha túnel SSH se adapter.connect falhar durante conexão com SSH', async () => {
+    const saved = manager.saveConnection({
+      name: 'PG Falha',
+      engine: 'postgresql',
+      environment: 'production',
+      host: 'db.internal',
+      port: 5432,
+      database: 'app',
+      username: 'app_user',
+      password: 'pw',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: true,
+        host: 'bastion.example.com',
+        port: 22,
+        username: 'ops',
+        authMethod: 'password',
+      },
+      sshPassword: 'ssh',
+    });
+
+    vi.mocked(pgAdapter.connect).mockRejectedValueOnce(new Error('Falha simulada'));
+
+    await expect(manager.connect(saved.id)).rejects.toThrow('Falha simulada');
+    expect(manager.isConnected(saved.id)).toBe(false);
+    expect(tunnelCloseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('gerencia ciclo completo connect, disconnect e disconnectAll', async () => {
+    const saved = manager.saveConnection({
+      name: 'PG Direto',
+      engine: 'postgresql',
+      environment: 'development',
+      host: 'localhost',
+      port: 5432,
+      database: 'postgres',
+      username: 'postgres',
+      password: 'pw',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: false,
+        host: '',
+        port: 22,
+        username: '',
+        authMethod: 'password',
+      },
+    });
+
+    const connected = await manager.connect(saved.id);
+    expect(connected.status).toBe('connected');
+    expect(manager.isConnected(saved.id)).toBe(true);
+
+    await manager.disconnectAll();
+    expect(manager.isConnected(saved.id)).toBe(false);
+    expect(pgAdapter.disconnect).toHaveBeenCalledWith(saved.id);
+  });
+});

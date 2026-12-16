@@ -9,6 +9,7 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
+| RF-001 | Gerenciador de Conexões (PG, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 
 ## Correções e Melhorias (Bugs)
 

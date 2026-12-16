@@ -10,18 +10,72 @@
 ## Perfil Técnico (Scanner Nível 0)
 
 ### Stack & Versões
-- Stack configurada: `node-typescript` (sem manifestos específicos adicionais na raiz).
+- **Ecossistema JS/TS (`package.json`):** Electron `43.4.0`, React `^19.2.8`, TypeScript `^5.9.3`
+- **Bundler / Assets:** Vite `^5.4.21`
+- **Dados & Persistência:** PostgreSQL/DBAL, MySQL
 
 ### Base de UI & Design System
-- **Pastas de UI / Layouts / Componentes:** `src/renderer/`
+- **Frameworks UI/CSS:** React
+- **Configurações & Tokens Visuais:** `src/renderer/styles/tokens.css`, `vite.config.ts`
+- **Pastas de UI / Layouts / Componentes:** `src/renderer/`, `src/renderer/components/`
 
 ### Inventário Estrutural
-- Estrutura enxuta / genérica (consulte a árvore em `## Estrutura` abaixo).
+- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 9 arquivo(s)
+- **Componentes React/Vue (`src/` / `resources/`):** 5 arquivo(s)
+- **Testes (`tests/`):** 6 arquivo(s)
+
+## Scripts npm
+
+- `build`
+- `build:electron`
+- `build:renderer`
+- `dev`
+- `lint`
+- `test`
+- `test:watch`
+- `typecheck`
 
 ## Estrutura
 
-- `src/` (0 arq.)
-  - `renderer/` (0 arq.)
+- `src/` (20 arq.)
+  - `main/` (9 arq.)
+    - `adapters/` (4 arq.)
+      - adapterRegistry.ts
+      - mssqlAdapter.ts
+      - mysqlAdapter.ts
+      - postgresAdapter.ts
+    - `connections/` (2 arq.)
+      - connectionManager.ts
+      - connectionRepository.ts
+    - `security/` (1 arq.)
+      - secretStore.ts
+    - `ssh/` (1 arq.)
+      - sshTunnelManager.ts
+    - index.ts
+  - `preload/` (1 arq.)
+    - index.ts
+  - `renderer/` (8 arq.)
+    - `components/` (3 arq.)
+      - ConnectionModal.tsx
+      - ConnectionsSidebar.tsx
+      - TitleBar.tsx
+    - `stores/` (2 arq.)
+      - useConnectionsStore.ts
+      - useThemeStore.ts
+    - `styles/` (0 arq.)
+    - App.tsx
+    - env.d.ts
+    - main.tsx
+  - `shared/` (2 arq.)
+    - database.ts
+    - ipc.ts
+- `tests/` (6 arq.)
+  - connectionManager.test.ts
+  - connectionRepository.test.ts
+  - connectionsStore.test.ts
+  - ipcContracts.test.ts
+  - secretStore.test.ts
+  - themeStore.test.ts
 - `project_docs/` (7 arq.)
   - `correcoes/` (1 arq.)
   - `historico_harness/` (0 arq.)

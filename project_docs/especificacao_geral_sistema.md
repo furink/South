@@ -1,8 +1,8 @@
 # Especificação Geral do Sistema — South
 
 **Versão do Documento:** 1.0  
-**Última atualização:** 11-12-2026  
-**Status:** Planejamento Inicial (Greenfield)
+**Última atualização:** 16-12-2026  
+**Status:** Em Desenvolvimento (MVP)
 
 ---
 
@@ -103,7 +103,7 @@ project_docs/       # Documentação canônica do projeto
 
 | ID | Requisito | Prioridade | Status | Módulo |
 |---|---|---|---|---|
-| RF-001 | Cadastro, edição, remoção e teste de conexões para PostgreSQL, MySQL/MariaDB e MSSQL com credenciais criptografadas, SSL e SSH | Alta | 📋 Planejado | Gerenciador de Conexões |
+| RF-001 | Cadastro, edição, remoção e teste de conexões para PostgreSQL, MySQL/MariaDB e MSSQL com credenciais criptografadas, SSL e SSH | Alta | ✅ Concluído | Gerenciador de Conexões |
 | RF-002 | Navegador hierárquico de objetos (bancos, schemas, tabelas, views, colunas, índices) com inspeção de DDL | Alta | 📋 Planejado | Navegador de Objetos |
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação e execução parcial/total | Alta | 📋 Planejado | Editor SQL |
 | RF-004 | Visualização tabular dos resultados de consultas com tempo de execução, contagem de linhas e feedback de erros | Alta | 📋 Planejado | Editor SQL |
@@ -125,6 +125,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
+| RF-001 | Gerenciador de conexões (PostgreSQL, MySQL/MariaDB e MSSQL) com criptografia nativa (safeStorage), SSL/TLS, túnel SSH e teste de conexão | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 
 ### 8.2 Recursos em Desenvolvimento
 

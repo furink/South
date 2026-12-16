@@ -1,0 +1,566 @@
+import { useEffect, useState } from 'react';
+import { CheckCircle2, Eye, EyeOff, Loader2, Shield, Terminal, X, XCircle } from 'lucide-react';
+import {
+  DEFAULT_PORTS,
+  type ConnectionConfig,
+  type ConnectionSavePayload,
+  type ConnectionTestPayload,
+  type ConnectionTestResult,
+  type SshAuthMethod,
+} from '../../shared/database';
+import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
+
+interface ConnectionModalProps {
+  isOpen: boolean;
+  editingConnection: ConnectionConfig | null;
+  onClose: () => void;
+  onSave: (payload: ConnectionSavePayload) => Promise<ConnectionConfig>;
+  onTest: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
+}
+
+const ENGINE_OPTIONS: Array<{ value: DatabaseEngine; label: string }> = [
+  { value: 'postgresql', label: 'PostgreSQL' },
+  { value: 'mysql', label: 'MySQL / MariaDB' },
+  { value: 'mssql', label: 'SQL Server (MSSQL)' },
+];
+
+const ENVIRONMENT_OPTIONS: Array<{ value: ConnectionEnvironment; label: string }> = [
+  { value: 'development', label: 'Desenvolvimento' },
+  { value: 'staging', label: 'Homologação' },
+  { value: 'production', label: 'Produção' },
+];
+
+interface FormState {
+  name: string;
+  engine: DatabaseEngine;
+  environment: ConnectionEnvironment;
+  group: string;
+  host: string;
+  port: string;
+  database: string;
+  username: string;
+  password: string;
+  sslEnabled: boolean;
+  sslRejectUnauthorized: boolean;
+  sshEnabled: boolean;
+  sshHost: string;
+  sshPort: string;
+  sshUsername: string;
+  sshAuthMethod: SshAuthMethod;
+  sshPrivateKeyPath: string;
+  sshPassword: string;
+  sshPassphrase: string;
+}
+
+function buildInitialState(conn: ConnectionConfig | null): FormState {
+  if (!conn) {
+    return {
+      name: '',
+      engine: 'postgresql',
+      environment: 'development',
+      group: '',
+      host: 'localhost',
+      port: String(DEFAULT_PORTS.postgresql),
+      database: 'postgres',
+      username: 'postgres',
+      password: '',
+      sslEnabled: false,
+      sslRejectUnauthorized: true,
+      sshEnabled: false,
+      sshHost: '',
+      sshPort: '22',
+      sshUsername: '',
+      sshAuthMethod: 'password',
+      sshPrivateKeyPath: '',
+      sshPassword: '',
+      sshPassphrase: '',
+    };
+  }
+
+  return {
+    name: conn.name,
+    engine: conn.engine,
+    environment: conn.environment,
+    group: conn.group ?? '',
+    host: conn.host,
+    port: String(conn.port),
+    database: conn.database,
+    username: conn.username,
+    password: '',
+    sslEnabled: conn.ssl.enabled,
+    sslRejectUnauthorized: conn.ssl.rejectUnauthorized,
+    sshEnabled: conn.ssh.enabled,
+    sshHost: conn.ssh.host,
+    sshPort: String(conn.ssh.port || 22),
+    sshUsername: conn.ssh.username,
+    sshAuthMethod: conn.ssh.authMethod,
+    sshPrivateKeyPath: conn.ssh.privateKeyPath ?? '',
+    sshPassword: '',
+    sshPassphrase: '',
+  };
+}
+
+export function ConnectionModal({
+  isOpen,
+  editingConnection,
+  onClose,
+  onSave,
+  onTest,
+}: ConnectionModalProps) {
+  const [form, setForm] = useState<FormState>(() => buildInitialState(editingConnection));
+  const [showPassword, setShowPassword] = useState(false);
+  const [showSshSecret, setShowSshSecret] = useState(false);
+  const [isTesting, setIsTesting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      setForm(buildInitialState(editingConnection));
+      setShowPassword(false);
+      setShowSshSecret(false);
+      setTestResult(null);
+      setFormError(null);
+    }
+  }, [isOpen, editingConnection]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const updateField = <K extends keyof FormState>(key: K, value: FormState[K]): void => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setFormError(null);
+  };
+
+  const handleEngineChange = (nextEngine: DatabaseEngine): void => {
+    setForm((prev) => {
+      const currentDefault = String(DEFAULT_PORTS[prev.engine]);
+      const shouldUpdatePort = !editingConnection && prev.port === currentDefault;
+      return {
+        ...prev,
+        engine: nextEngine,
+        port: shouldUpdatePort ? String(DEFAULT_PORTS[nextEngine]) : prev.port,
+      };
+    });
+    setTestResult(null);
+    setFormError(null);
+  };
+
+  const parsePort = (raw: string, fallback: number): number => {
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+
+  const buildSshConfig = () => ({
+    enabled: form.sshEnabled,
+    host: form.sshHost.trim(),
+    port: parsePort(form.sshPort, 22),
+    username: form.sshUsername.trim(),
+    authMethod: form.sshAuthMethod,
+    privateKeyPath:
+      form.sshAuthMethod === 'privateKey' && form.sshPrivateKeyPath.trim()
+        ? form.sshPrivateKeyPath.trim()
+        : undefined,
+  });
+
+  const handleTest = async (): Promise<void> => {
+    setIsTesting(true);
+    setTestResult(null);
+    setFormError(null);
+
+    try {
+      const payload: ConnectionTestPayload = {
+        id: editingConnection?.id,
+        engine: form.engine,
+        host: form.host.trim(),
+        port: parsePort(form.port, DEFAULT_PORTS[form.engine]),
+        database: form.database.trim(),
+        username: form.username.trim(),
+        password: form.password || undefined,
+        ssl: {
+          enabled: form.sslEnabled,
+          rejectUnauthorized: form.sslRejectUnauthorized,
+        },
+        ssh: buildSshConfig(),
+        sshPassword: form.sshPassword || undefined,
+        sshPassphrase: form.sshPassphrase || undefined,
+      };
+
+      const result = await onTest(payload);
+      setTestResult(result);
+    } catch (error) {
+      setTestResult({
+        success: false,
+        latencyMs: 0,
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível concluir o teste de conexão.',
+      });
+    } finally {
+      setIsTesting(false);
+    }
+  };
+
+  const handleSubmit = async (event: React.FormEvent): Promise<void> => {
+    event.preventDefault();
+    setIsSaving(true);
+    setFormError(null);
+
+    try {
+      const payload: ConnectionSavePayload = {
+        id: editingConnection?.id,
+        name: form.name,
+        engine: form.engine,
+        environment: form.environment,
+        group: form.group || undefined,
+        host: form.host,
+        port: parsePort(form.port, DEFAULT_PORTS[form.engine]),
+        database: form.database,
+        username: form.username,
+        password: form.password || undefined,
+        ssl: {
+          enabled: form.sslEnabled,
+          rejectUnauthorized: form.sslRejectUnauthorized,
+        },
+        ssh: buildSshConfig(),
+        sshPassword: form.sshPassword || undefined,
+        sshPassphrase: form.sshPassphrase || undefined,
+      };
+
+      await onSave(payload);
+    } catch (error) {
+      setFormError(
+        error instanceof Error ? error.message : 'Não foi possível salvar os dados da conexão.',
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="south-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="conn-modal-title">
+      <div className="south-modal">
+        <div className="south-modal-header">
+          <div>
+            <h2 id="conn-modal-title">
+              {editingConnection ? 'Editar Conexão' : 'Nova Conexão'}
+            </h2>
+            <p className="south-modal-subtitle">
+              As senhas são protegidas automaticamente pelo cofre seguro do sistema.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="south-icon-btn"
+            onClick={onClose}
+            aria-label="Fechar janela de conexão"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <form className="south-modal-body" onSubmit={handleSubmit}>
+          <div className="south-form-grid">
+            <label className="south-field south-col-span-2">
+              <span>Nome da conexão</span>
+              <input
+                type="text"
+                value={form.name}
+                onChange={(e) => updateField('name', e.target.value)}
+                placeholder="Ex.: Banco Principal - Homologação"
+                required
+              />
+            </label>
+
+            <label className="south-field">
+              <span>Motor do banco</span>
+              <select
+                value={form.engine}
+                onChange={(e) => handleEngineChange(e.target.value as DatabaseEngine)}
+              >
+                {ENGINE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="south-field">
+              <span>Ambiente</span>
+              <select
+                value={form.environment}
+                onChange={(e) => updateField('environment', e.target.value as ConnectionEnvironment)}
+              >
+                {ENVIRONMENT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="south-field">
+              <span>Grupo (opcional)</span>
+              <input
+                type="text"
+                value={form.group}
+                onChange={(e) => updateField('group', e.target.value)}
+                placeholder="Ex.: Clientes, Analytics"
+              />
+            </label>
+
+            <label className="south-field">
+              <span>Banco de dados</span>
+              <input
+                type="text"
+                value={form.database}
+                onChange={(e) => updateField('database', e.target.value)}
+                placeholder="Ex.: postgres"
+              />
+            </label>
+
+            <label className="south-field">
+              <span>Servidor (Host)</span>
+              <input
+                type="text"
+                value={form.host}
+                onChange={(e) => updateField('host', e.target.value)}
+                placeholder="localhost ou endereço IP"
+                required
+              />
+            </label>
+
+            <label className="south-field">
+              <span>Porta</span>
+              <input
+                type="number"
+                min={1}
+                max={65535}
+                value={form.port}
+                onChange={(e) => updateField('port', e.target.value)}
+                required
+              />
+            </label>
+
+            <label className="south-field">
+              <span>Usuário</span>
+              <input
+                type="text"
+                value={form.username}
+                onChange={(e) => updateField('username', e.target.value)}
+                placeholder="Usuário do banco"
+                required
+              />
+            </label>
+
+            <label className="south-field">
+              <span>Senha</span>
+              <div className="south-input-with-action">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={form.password}
+                  onChange={(e) => updateField('password', e.target.value)}
+                  placeholder={
+                    editingConnection?.hasPassword
+                      ? '•••••••• (mantida no cofre seguro)'
+                      : 'Digite a senha'
+                  }
+                />
+                <button
+                  type="button"
+                  className="south-input-eye-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </label>
+          </div>
+
+          <div className="south-section-box">
+            <label className="south-checkbox-row">
+              <input
+                type="checkbox"
+                checked={form.sslEnabled}
+                onChange={(e) => updateField('sslEnabled', e.target.checked)}
+              />
+              <Shield size={15} />
+              <span>Usar conexão criptografada (SSL / TLS)</span>
+            </label>
+
+            {form.sslEnabled && (
+              <label className="south-checkbox-row south-checkbox-nested">
+                <input
+                  type="checkbox"
+                  checked={form.sslRejectUnauthorized}
+                  onChange={(e) => updateField('sslRejectUnauthorized', e.target.checked)}
+                />
+                <span>Validar certificado do servidor</span>
+              </label>
+            )}
+          </div>
+
+          <div className="south-section-box">
+            <label className="south-checkbox-row">
+              <input
+                type="checkbox"
+                checked={form.sshEnabled}
+                onChange={(e) => updateField('sshEnabled', e.target.checked)}
+              />
+              <Terminal size={15} />
+              <span>Conectar através de túnel SSH</span>
+            </label>
+
+            {form.sshEnabled && (
+              <div className="south-form-grid south-nested-grid">
+                <label className="south-field">
+                  <span>Servidor SSH</span>
+                  <input
+                    type="text"
+                    value={form.sshHost}
+                    onChange={(e) => updateField('sshHost', e.target.value)}
+                    placeholder="bastion.empresa.com"
+                  />
+                </label>
+
+                <label className="south-field">
+                  <span>Porta SSH</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={65535}
+                    value={form.sshPort}
+                    onChange={(e) => updateField('sshPort', e.target.value)}
+                  />
+                </label>
+
+                <label className="south-field">
+                  <span>Usuário SSH</span>
+                  <input
+                    type="text"
+                    value={form.sshUsername}
+                    onChange={(e) => updateField('sshUsername', e.target.value)}
+                    placeholder="ubuntu"
+                  />
+                </label>
+
+                <label className="south-field">
+                  <span>Autenticação SSH</span>
+                  <select
+                    value={form.sshAuthMethod}
+                    onChange={(e) => updateField('sshAuthMethod', e.target.value as SshAuthMethod)}
+                  >
+                    <option value="password">Senha</option>
+                    <option value="privateKey">Chave Privada</option>
+                  </select>
+                </label>
+
+                {form.sshAuthMethod === 'privateKey' && (
+                  <label className="south-field south-col-span-2">
+                    <span>Caminho da chave privada</span>
+                    <input
+                      type="text"
+                      value={form.sshPrivateKeyPath}
+                      onChange={(e) => updateField('sshPrivateKeyPath', e.target.value)}
+                      placeholder="C:\Users\usuario\.ssh\id_ed25519"
+                    />
+                  </label>
+                )}
+
+                <label className="south-field south-col-span-2">
+                  <span>
+                    {form.sshAuthMethod === 'privateKey'
+                      ? 'Frase secreta da chave (opcional)'
+                      : 'Senha SSH'}
+                  </span>
+                  <div className="south-input-with-action">
+                    <input
+                      type={showSshSecret ? 'text' : 'password'}
+                      value={
+                        form.sshAuthMethod === 'privateKey' ? form.sshPassphrase : form.sshPassword
+                      }
+                      onChange={(e) =>
+                        updateField(
+                          form.sshAuthMethod === 'privateKey' ? 'sshPassphrase' : 'sshPassword',
+                          e.target.value,
+                        )
+                      }
+                      placeholder={
+                        editingConnection?.hasSshSecret
+                          ? '•••••••• (mantida no cofre seguro)'
+                          : 'Digite a credencial SSH'
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="south-input-eye-btn"
+                      onClick={() => setShowSshSecret((prev) => !prev)}
+                      aria-label={showSshSecret ? 'Ocultar credencial SSH' : 'Mostrar credencial SSH'}
+                    >
+                      {showSshSecret ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </label>
+              </div>
+            )}
+          </div>
+
+          {testResult && (
+            <div
+              className={`south-feedback ${
+                testResult.success ? 'south-feedback-success' : 'south-feedback-error'
+              }`}
+              role="status"
+            >
+              {testResult.success ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+              <div>
+                <strong>{testResult.message}</strong>
+                {testResult.success && (
+                  <span>
+                    {' '}
+                    {testResult.serverVersion ? `${testResult.serverVersion} • ` : ''}
+                    Latência: {testResult.latencyMs} ms
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {formError && (
+            <div className="south-feedback south-feedback-error" role="alert">
+              <XCircle size={16} />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="south-modal-footer">
+            <button
+              type="button"
+              className="south-btn"
+              onClick={handleTest}
+              disabled={isTesting || isSaving}
+            >
+              {isTesting && <Loader2 size={14} className="south-spin" />}
+              <span>{isTesting ? 'Testando...' : 'Testar Conexão'}</span>
+            </button>
+
+            <div className="south-modal-footer-right">
+              <button type="button" className="south-btn" onClick={onClose} disabled={isSaving}>
+                Cancelar
+              </button>
+              <button type="submit" className="south-btn south-btn-primary" disabled={isSaving}>
+                {isSaving && <Loader2 size={14} className="south-spin" />}
+                <span>{isSaving ? 'Salvando...' : 'Salvar Conexão'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

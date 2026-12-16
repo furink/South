@@ -1,0 +1,188 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   South — Design System Tokens
+   Base adaptada do Design System do GruppeDesktop (Clean & Dark)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+/* ── Tokens — Modo Clean (padrão) ──────────────────────────────────────────── */
+:root {
+  color-scheme: light;
+
+  /* Cores de marca e superfície */
+  --color-brand: #0047BB;
+  --color-brand-hover: #0039A6;
+  --color-brand-light: #E8F0FF;
+  --color-brand-bg: rgba(0, 71, 187, 0.08);
+  --color-bg: #EEF2F9;
+  --color-bg-secondary: #F8FAFC;
+  --color-bg-tertiary: #FFFFFF;
+  --color-sidebar: #FFFFFF;
+  --color-card: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-hover: #F1F5F9;
+
+  /* Texto */
+  --color-text: #0F172A;
+  --color-text-primary: #0F172A;
+  --color-text-secondary: #475569;
+  --color-text-muted: #94A3B8;
+
+  /* Bordas e estados */
+  --color-border: #E2E8F0;
+  --color-border-hover: #CBD5E1;
+  --color-border-subtle: #E2E8F0;
+  --color-active-bg: rgba(0, 71, 187, 0.08);
+  --color-active-text: #0047BB;
+  --color-danger: #DC2626;
+  --color-danger-bg: rgba(220, 38, 38, 0.1);
+  --color-success: #16A34A;
+  --color-success-bg: rgba(22, 163, 74, 0.1);
+  --color-warning: #D97706;
+  --color-warning-bg: rgba(217, 119, 6, 0.12);
+  --color-overlay: rgba(15, 23, 42, 0.45);
+
+  /* Tooltip e Dropdown */
+  --color-tooltip-bg: #FFFFFF;
+  --color-tooltip-text: #0F172A;
+  --color-tooltip-border: #E2E8F0;
+  --color-dropdown-bg: #FFFFFF;
+  --color-dropdown-border: #CBD5E1;
+  --color-dropdown-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.18), 0 8px 10px -6px rgba(0, 0, 0, 0.12);
+
+  /* Scrollbar */
+  --scrollbar-width: 8px;
+  --scrollbar-track: rgba(0, 71, 187, 0.05);
+  --scrollbar-thumb: #0047BB;
+  --scrollbar-thumb-hover: #0039A6;
+  --scrollbar-thumb-active: #002D80;
+
+  /* Sombras */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.16);
+
+  /* Raios de borda */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+
+  /* Espaçamentos */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Tipografia */
+  --font-family-base: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-family: var(--font-family-base);
+  --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  --font-size-xs: 11px;
+  --font-size-sm: 13px;
+  --font-size-md: 14px;
+  --font-size-lg: 15px;
+  --font-size-xl: 18px;
+  --font-size-2xl: 28px;
+
+  /* Transições */
+  --transition-instant: 100ms;
+  --transition-fast: 150ms;
+  --transition-normal: 250ms;
+  --transition-slow: 350ms;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Layout do workspace SGBD */
+  --sidebar-width: 280px;
+  --topbar-height: 48px;
+  --statusbar-height: 28px;
+
+  /* Extensões SGBD — Editor SQL e Grade */
+  --sql-keyword: #0047BB;
+  --sql-string: #15803D;
+  --sql-number: #B45309;
+  --sql-comment: #64748B;
+  --sql-identifier: #0F172A;
+  --grid-header-bg: #F8FAFC;
+  --grid-row-stripe: #FAFBFD;
+  --grid-null-text: #94A3B8;
+
+  /* Ambientes de conexão */
+  --env-dev: #16A34A;
+  --env-staging: #D97706;
+  --env-prod: #DC2626;
+}
+
+/* ── Tokens — Modo Dark ────────────────────────────────────────────────────── */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --color-brand: #4D8EFF;
+  --color-brand-hover: #6BA3FF;
+  --color-brand-light: rgba(77, 142, 255, 0.12);
+  --color-brand-bg: rgba(77, 142, 255, 0.15);
+  --color-bg: #0F1117;
+  --color-bg-secondary: #141721;
+  --color-bg-tertiary: #1E2130;
+  --color-sidebar: #1A1D27;
+  --color-card: #1E2130;
+  --color-surface: #1E2130;
+  --color-surface-hover: #282D3F;
+
+  --color-text: #F1F5F9;
+  --color-text-primary: #F1F5F9;
+  --color-text-secondary: #94A3B8;
+  --color-text-muted: #64748B;
+
+  --color-border: #2D3148;
+  --color-border-hover: #3D4362;
+  --color-border-subtle: #2D3148;
+  --color-active-bg: rgba(77, 142, 255, 0.15);
+  --color-active-text: #4D8EFF;
+  --color-danger: #F87171;
+  --color-danger-bg: rgba(248, 113, 113, 0.14);
+  --color-success: #4ADE80;
+  --color-success-bg: rgba(74, 222, 128, 0.14);
+  --color-warning: #FBBF24;
+  --color-warning-bg: rgba(251, 191, 36, 0.14);
+  --color-overlay: rgba(0, 0, 0, 0.65);
+
+  --color-tooltip-bg: #1E2130;
+  --color-tooltip-text: #F1F5F9;
+  --color-tooltip-border: #2D3148;
+  --color-dropdown-bg: #1E2130;
+  --color-dropdown-border: #3D4362;
+  --color-dropdown-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+
+  --scrollbar-track: rgba(77, 142, 255, 0.06);
+  --scrollbar-thumb: #4D8EFF;
+  --scrollbar-thumb-hover: #6BA3FF;
+  --scrollbar-thumb-active: #82B3FF;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 16px 40px rgba(0, 0, 0, 0.6);
+
+  /* Extensões SGBD — Editor SQL e Grade (Dark) */
+  --sql-keyword: #6BA3FF;
+  --sql-string: #4ADE80;
+  --sql-number: #FBBF24;
+  --sql-comment: #64748B;
+  --sql-identifier: #F1F5F9;
+  --grid-header-bg: #141721;
+  --grid-row-stripe: #181B26;
+  --grid-null-text: #64748B;
+
+  --env-dev: #4ADE80;
+  --env-staging: #FBBF24;
+  --env-prod: #F87171;
+}
