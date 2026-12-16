@@ -535,7 +535,7 @@ export function App() {
 
       <footer className="south-statusbar">
         <span>
-          South {appInfo ? `v${appInfo.version}` : 'v0.1.0'} — {connectedCount}{' '}
+          South {appInfo ? `v${appInfo.version}` : 'v1.0.0'} — {connectedCount}{' '}
           {connectedCount === 1 ? 'conexão ativa' : 'conexões ativas'}
         </span>
         {appInfo?.secureStorageAvailable && (

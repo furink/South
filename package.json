@@ -1,7 +1,7 @@
 {
   "name": "south",
   "productName": "South",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Aplicativo desktop cliente de SGBD leve e moderno (PostgreSQL, MySQL/MariaDB e MSSQL)",
   "main": "dist-electron/main/index.js",
   "private": true,
