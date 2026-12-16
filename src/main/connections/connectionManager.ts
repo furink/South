@@ -4,6 +4,10 @@ import type {
   ConnectionSessionResult,
   ConnectionTestPayload,
   ConnectionTestResult,
+  DatabaseObjectNode,
+  ListObjectsRequest,
+  ObjectDetailsRequest,
+  ObjectDetailsResult,
   ResolvedEndpoint,
 } from '../../shared/database';
 import type { DatabaseEngine } from '../../shared/ipc';
@@ -185,5 +189,24 @@ export class ConnectionManager {
   async disconnectAll(): Promise<void> {
     const ids = Array.from(this.activeSessions.keys());
     await Promise.allSettled(ids.map((id) => this.disconnect(id)));
+  }
+
+  async listObjects(request: ListObjectsRequest): Promise<DatabaseObjectNode[]> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de explorar os objetos.');
+    }
+    const adapter = this.registry.get(session.engine);
+    return adapter.listObjects(request.connectionId, request.parent);
+  }
+
+  async getObjectDetails(request: ObjectDetailsRequest): Promise<ObjectDetailsResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de explorar os objetos.');
+    }
+    const adapter = this.registry.get(session.engine);
+    const { connectionId, ...detailsRequest } = request;
+    return adapter.getObjectDetails(connectionId, detailsRequest);
   }
 }

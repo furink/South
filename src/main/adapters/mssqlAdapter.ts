@@ -1,16 +1,52 @@
 import sql from 'mssql';
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseAdapter,
-  DatabaseObjectSummary,
+  DatabaseObjectNode,
+  IndexMetadata,
+  ListObjectsParent,
+  ObjectDetailsRequest,
+  ObjectDetailsResult,
   QueryExecutionResult,
   ResolvedEndpoint,
+  TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
+import {
+  buildIndexDdl,
+  buildSchemaFolders,
+  buildTableDdl,
+  buildTableFolders,
+  buildViewFolders,
+  formatQualifiedName,
+} from './ddlBuilder';
 
 const CONNECT_TIMEOUT_MS = 10_000;
+const REQUEST_TIMEOUT_MS = 30_000;
+
+function formatMssqlColumnType(row: {
+  data_type: string;
+  max_length: number;
+  precision: number;
+  scale: number;
+}): string {
+  const type = row.data_type.toLowerCase();
+  if (type === 'nvarchar' || type === 'nchar') {
+    const len = row.max_length === -1 ? 'MAX' : String(Math.floor(row.max_length / 2));
+    return `${row.data_type}(${len})`;
+  }
+  if (type === 'varchar' || type === 'char' || type === 'varbinary' || type === 'binary') {
+    const len = row.max_length === -1 ? 'MAX' : String(row.max_length);
+    return `${row.data_type}(${len})`;
+  }
+  if (type === 'decimal' || type === 'numeric') {
+    return row.scale > 0 ? `${row.data_type}(${row.precision},${row.scale})` : `${row.data_type}(${row.precision})`;
+  }
+  return row.data_type;
+}
 
 function buildMssqlConfig(
   config: Pick<ConnectionTestPayload, 'database' | 'username' | 'ssl'>,
@@ -24,7 +60,7 @@ function buildMssqlConfig(
     user: config.username,
     password: secretPassword,
     connectionTimeout: CONNECT_TIMEOUT_MS,
-    requestTimeout: CONNECT_TIMEOUT_MS,
+    requestTimeout: REQUEST_TIMEOUT_MS,
     pool: {
       max: 5,
       min: 0,
@@ -40,6 +76,207 @@ function buildMssqlConfig(
 export class MssqlAdapter implements DatabaseAdapter {
   readonly engine = 'mssql' as const;
   private readonly pools = new Map<string, sql.ConnectionPool>();
+
+  private getPool(connectionId: string): sql.ConnectionPool {
+    const pool = this.pools.get(connectionId);
+    if (!pool) {
+      throw new Error('Sessão do SQL Server não está ativa.');
+    }
+    return pool;
+  }
+
+  private async fetchColumns(
+    pool: sql.ConnectionPool,
+    schema: string,
+    tableName: string,
+  ): Promise<ColumnMetadata[]> {
+    const colRes = await pool
+      .request()
+      .input('schema', sql.NVarChar, schema)
+      .input('objectName', sql.NVarChar, tableName)
+      .query<{
+        column_name: string;
+        data_type: string;
+        max_length: number;
+        precision: number;
+        scale: number;
+        is_nullable: boolean;
+        default_definition: string | null;
+      }>(
+        `SELECT
+           c.name AS column_name,
+           tp.name AS data_type,
+           c.max_length,
+           c.precision,
+           c.scale,
+           c.is_nullable,
+           dc.definition AS default_definition
+         FROM sys.columns c
+         JOIN sys.types tp ON tp.user_type_id = c.user_type_id
+         JOIN sys.objects o ON o.object_id = c.object_id
+         JOIN sys.schemas s ON s.schema_id = o.schema_id
+         LEFT JOIN sys.default_constraints dc ON dc.object_id = c.default_object_id
+         WHERE s.name = @schema AND o.name = @objectName
+         ORDER BY c.column_id`,
+      );
+
+    const pkRes = await pool
+      .request()
+      .input('schema', sql.NVarChar, schema)
+      .input('objectName', sql.NVarChar, tableName)
+      .query<{ column_name: string }>(
+        `SELECT c.name AS column_name
+         FROM sys.indexes i
+         JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+         JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+         JOIN sys.objects o ON o.object_id = i.object_id
+         JOIN sys.schemas s ON s.schema_id = o.schema_id
+         WHERE s.name = @schema AND o.name = @objectName AND i.is_primary_key = 1`,
+      );
+
+    const fkRes = await pool
+      .request()
+      .input('schema', sql.NVarChar, schema)
+      .input('objectName', sql.NVarChar, tableName)
+      .query<{
+        column_name: string;
+        ref_schema: string;
+        ref_table: string;
+        ref_column: string;
+      }>(
+        `SELECT
+           pc.name AS column_name,
+           rs.name AS ref_schema,
+           rt.name AS ref_table,
+           rc.name AS ref_column
+         FROM sys.foreign_key_columns fkc
+         JOIN sys.tables pt ON pt.object_id = fkc.parent_object_id
+         JOIN sys.schemas ps ON ps.schema_id = pt.schema_id
+         JOIN sys.columns pc ON pc.object_id = fkc.parent_object_id AND pc.column_id = fkc.parent_column_id
+         JOIN sys.tables rt ON rt.object_id = fkc.referenced_object_id
+         JOIN sys.schemas rs ON rs.schema_id = rt.schema_id
+         JOIN sys.columns rc ON rc.object_id = fkc.referenced_object_id AND rc.column_id = fkc.referenced_column_id
+         WHERE ps.name = @schema AND pt.name = @objectName`,
+      );
+
+    const pkColumns = new Set(pkRes.recordset.map((row) => row.column_name));
+    const fkTargets = new Map<string, string>();
+    for (const row of fkRes.recordset) {
+      fkTargets.set(row.column_name, `${row.ref_schema}.${row.ref_table}.${row.ref_column}`);
+    }
+
+    return colRes.recordset.map((row) => {
+      const fkTarget = fkTargets.get(row.column_name);
+      return {
+        name: row.column_name,
+        dataType: formatMssqlColumnType(row),
+        nullable: Boolean(row.is_nullable),
+        defaultValue: row.default_definition,
+        isPrimaryKey: pkColumns.has(row.column_name),
+        isForeignKey: fkTargets.has(row.column_name),
+        foreignKeyTarget: fkTarget,
+      };
+    });
+  }
+
+  private async fetchIndexes(
+    pool: sql.ConnectionPool,
+    schema: string,
+    tableName: string,
+  ): Promise<IndexMetadata[]> {
+    const res = await pool
+      .request()
+      .input('schema', sql.NVarChar, schema)
+      .input('objectName', sql.NVarChar, tableName)
+      .query<{
+        index_name: string;
+        is_unique: boolean;
+        is_primary_key: boolean;
+        column_name: string;
+      }>(
+        `SELECT
+           i.name AS index_name,
+           i.is_unique,
+           i.is_primary_key,
+           c.name AS column_name
+         FROM sys.indexes i
+         JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+         JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+         JOIN sys.objects o ON o.object_id = i.object_id
+         JOIN sys.schemas s ON s.schema_id = o.schema_id
+         WHERE s.name = @schema
+           AND o.name = @objectName
+           AND i.name IS NOT NULL
+           AND ic.is_included_column = 0
+         ORDER BY i.is_primary_key DESC, i.name, ic.key_ordinal`,
+      );
+
+    const grouped = new Map<string, IndexMetadata>();
+    for (const row of res.recordset) {
+      const existing = grouped.get(row.index_name);
+      if (existing) {
+        existing.columns.push(row.column_name);
+      } else {
+        grouped.set(row.index_name, {
+          name: row.index_name,
+          columns: [row.column_name],
+          isUnique: Boolean(row.is_unique),
+          isPrimary: Boolean(row.is_primary_key),
+        });
+      }
+    }
+
+    return Array.from(grouped.values());
+  }
+
+  private async fetchTriggers(
+    pool: sql.ConnectionPool,
+    schema: string,
+    tableName: string,
+  ): Promise<TriggerMetadata[]> {
+    const res = await pool
+      .request()
+      .input('schema', sql.NVarChar, schema)
+      .input('objectName', sql.NVarChar, tableName)
+      .query<{
+        trigger_name: string;
+        is_instead_of_trigger: boolean;
+        event_type: string | null;
+      }>(
+        `SELECT
+           tr.name AS trigger_name,
+           tr.is_instead_of_trigger,
+           te.type_desc AS event_type
+         FROM sys.triggers tr
+         JOIN sys.objects o ON o.object_id = tr.parent_id
+         JOIN sys.schemas s ON s.schema_id = o.schema_id
+         LEFT JOIN sys.trigger_events te ON te.object_id = tr.object_id
+         WHERE s.name = @schema AND o.name = @objectName
+         ORDER BY tr.name, te.type_desc`,
+      );
+
+    const grouped = new Map<string, { timing: string; events: string[] }>();
+    for (const row of res.recordset) {
+      const timing = row.is_instead_of_trigger ? 'INSTEAD OF' : 'AFTER';
+      const existing = grouped.get(row.trigger_name);
+      if (existing) {
+        if (row.event_type && !existing.events.includes(row.event_type)) {
+          existing.events.push(row.event_type);
+        }
+      } else {
+        grouped.set(row.trigger_name, {
+          timing,
+          events: row.event_type ? [row.event_type] : [],
+        });
+      }
+    }
+
+    return Array.from(grouped.entries()).map(([name, info]) => ({
+      name,
+      timing: info.timing,
+      event: info.events.join(', ') || 'DML',
+    }));
+  }
 
   async testConnection(
     config: ConnectionTestPayload,
@@ -96,12 +333,244 @@ export class MssqlAdapter implements DatabaseAdapter {
     await pool.close().catch(() => undefined);
   }
 
-  async listObjects(_connectionId: string, _parentPath?: string): Promise<DatabaseObjectSummary[]> {
-    throw new Error('Navegador de objetos será implementado na próxima etapa.');
+  async listObjects(
+    connectionId: string,
+    parent?: ListObjectsParent,
+  ): Promise<DatabaseObjectNode[]> {
+    const pool = this.getPool(connectionId);
+
+    try {
+      if (!parent) {
+        const res = await pool.request().query<{ schema_name: string }>(
+          `SELECT s.name AS schema_name
+           FROM sys.schemas s
+           WHERE s.name NOT IN ('sys', 'INFORMATION_SCHEMA', 'guest')
+             AND s.name NOT LIKE 'db[_]%'
+             AND (
+               s.name = 'dbo'
+               OR EXISTS (
+                 SELECT 1 FROM sys.objects o
+                 WHERE o.schema_id = s.schema_id AND o.type IN ('U', 'V')
+               )
+             )
+           ORDER BY CASE WHEN s.name = 'dbo' THEN 0 ELSE 1 END, s.name`,
+        );
+
+        return res.recordset.map((row) => ({
+          id: `schema:${row.schema_name}`,
+          name: row.schema_name,
+          kind: 'schema',
+          schema: row.schema_name,
+          hasChildren: true,
+        }));
+      }
+
+      if (parent.kind === 'schema') {
+        return buildSchemaFolders(parent.name);
+      }
+
+      if (parent.kind === 'table' && parent.schema) {
+        return buildTableFolders(parent.schema, parent.name);
+      }
+
+      if (parent.kind === 'view' && parent.schema) {
+        return buildViewFolders(parent.schema, parent.name);
+      }
+
+      if (parent.kind === 'folder' && parent.schema) {
+        if (parent.folderCategory === 'tables') {
+          const res = await pool
+            .request()
+            .input('schema', sql.NVarChar, parent.schema)
+            .query<{ name: string }>(
+              `SELECT t.name
+               FROM sys.tables t
+               JOIN sys.schemas s ON s.schema_id = t.schema_id
+               WHERE s.name = @schema
+               ORDER BY t.name`,
+            );
+          return res.recordset.map((row) => ({
+            id: `table:${parent.schema}:${row.name}`,
+            name: row.name,
+            kind: 'table',
+            schema: parent.schema,
+            hasChildren: true,
+          }));
+        }
+
+        if (parent.folderCategory === 'views') {
+          const res = await pool
+            .request()
+            .input('schema', sql.NVarChar, parent.schema)
+            .query<{ name: string }>(
+              `SELECT v.name
+               FROM sys.views v
+               JOIN sys.schemas s ON s.schema_id = v.schema_id
+               WHERE s.name = @schema
+               ORDER BY v.name`,
+            );
+          return res.recordset.map((row) => ({
+            id: `view:${parent.schema}:${row.name}`,
+            name: row.name,
+            kind: 'view',
+            schema: parent.schema,
+            hasChildren: true,
+          }));
+        }
+
+        if (parent.folderCategory === 'columns' && parent.parentObject) {
+          const columns = await this.fetchColumns(pool, parent.schema, parent.parentObject);
+          return columns.map((col) => ({
+            id: `column:${parent.schema}:${parent.parentObject}:${col.name}`,
+            name: col.name,
+            kind: 'column',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: `${col.dataType}${col.nullable ? '' : ' • NOT NULL'}`,
+            isPrimaryKey: col.isPrimaryKey,
+            isForeignKey: col.isForeignKey,
+          }));
+        }
+
+        if (parent.folderCategory === 'indexes' && parent.parentObject) {
+          const indexes = await this.fetchIndexes(pool, parent.schema, parent.parentObject);
+          return indexes.map((idx) => ({
+            id: `index:${parent.schema}:${parent.parentObject}:${idx.name}`,
+            name: idx.name,
+            kind: 'index',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: idx.isPrimary ? 'PK' : idx.isUnique ? 'UNIQUE' : idx.columns.join(', '),
+          }));
+        }
+
+        if (parent.folderCategory === 'triggers' && parent.parentObject) {
+          const triggers = await this.fetchTriggers(pool, parent.schema, parent.parentObject);
+          return triggers.map((tr) => ({
+            id: `trigger:${parent.schema}:${parent.parentObject}:${tr.name}`,
+            name: tr.name,
+            kind: 'trigger',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: `${tr.timing} ${tr.event}`,
+          }));
+        }
+      }
+
+      return [];
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
-  async getObjectDdl(_connectionId: string, _objectName: string, _schema?: string): Promise<string> {
-    throw new Error('Inspeção de estrutura será implementada na próxima etapa.');
+  async getObjectDetails(
+    connectionId: string,
+    request: Omit<ObjectDetailsRequest, 'connectionId'>,
+  ): Promise<ObjectDetailsResult> {
+    const pool = this.getPool(connectionId);
+    const schema = request.schema || 'dbo';
+
+    try {
+      if (request.kind === 'table') {
+        const [columns, indexes, triggers] = await Promise.all([
+          this.fetchColumns(pool, schema, request.name),
+          this.fetchIndexes(pool, schema, request.name),
+          this.fetchTriggers(pool, schema, request.name),
+        ]);
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'table',
+          ddl: buildTableDdl('mssql', request.name, schema, columns, indexes),
+          columns,
+          indexes,
+          triggers,
+        };
+      }
+
+      if (request.kind === 'view') {
+        const [columns, defRes] = await Promise.all([
+          this.fetchColumns(pool, schema, request.name),
+          pool
+            .request()
+            .input('schema', sql.NVarChar, schema)
+            .input('objectName', sql.NVarChar, request.name)
+            .query<{ definition: string | null }>(
+              `SELECT OBJECT_DEFINITION(v.object_id) AS definition
+               FROM sys.views v
+               JOIN sys.schemas s ON s.schema_id = v.schema_id
+               WHERE s.name = @schema AND v.name = @objectName`,
+            ),
+        ]);
+
+        const rawDef = defRes.recordset[0]?.definition?.trim() ?? '';
+        const qualified = formatQualifiedName('mssql', request.name, schema);
+        const ddl = rawDef || `-- Definição não disponível para a view ${qualified}.`;
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'view',
+          ddl,
+          columns,
+          indexes: [],
+          triggers: [],
+        };
+      }
+
+      if (request.kind === 'index') {
+        const tableName = request.parentObject ?? '';
+        const indexes = tableName ? await this.fetchIndexes(pool, schema, tableName) : [];
+        const targetIndex = indexes.find((idx) => idx.name === request.name);
+
+        const ddl =
+          targetIndex && tableName
+            ? buildIndexDdl('mssql', targetIndex, tableName, schema)
+            : `-- Definição não disponível para o índice ${request.name}.`;
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'index',
+          ddl,
+          columns: [],
+          indexes: [],
+          triggers: [],
+        };
+      }
+
+      const trigRes = await pool
+        .request()
+        .input('schema', sql.NVarChar, schema)
+        .input('objectName', sql.NVarChar, request.name)
+        .query<{ definition: string | null }>(
+          `SELECT OBJECT_DEFINITION(tr.object_id) AS definition
+           FROM sys.triggers tr
+           JOIN sys.objects o ON o.object_id = tr.parent_id
+           JOIN sys.schemas s ON s.schema_id = o.schema_id
+           WHERE s.name = @schema AND tr.name = @objectName`,
+        );
+
+      const trigDef =
+        trigRes.recordset[0]?.definition?.trim() ||
+        `-- Definição não disponível para a trigger ${request.name}.`;
+
+      return {
+        name: request.name,
+        schema,
+        kind: 'trigger',
+        ddl: trigDef,
+        columns: [],
+        indexes: [],
+        triggers: [],
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
   async executeQuery(

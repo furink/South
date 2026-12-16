@@ -27,7 +27,15 @@ function createMockAdapter(): DatabaseAdapter {
     connect: vi.fn().mockResolvedValue(undefined),
     disconnect: vi.fn().mockResolvedValue(undefined),
     listObjects: vi.fn().mockResolvedValue([]),
-    getObjectDdl: vi.fn().mockResolvedValue(''),
+    getObjectDetails: vi.fn().mockResolvedValue({
+      name: 'users',
+      schema: 'public',
+      kind: 'table',
+      ddl: 'CREATE TABLE "public"."users" ();',
+      columns: [],
+      indexes: [],
+      triggers: [],
+    }),
     executeQuery: vi.fn().mockResolvedValue({
       columns: [],
       rows: [],
@@ -176,5 +184,61 @@ describe('ConnectionManager', () => {
     await manager.disconnectAll();
     expect(manager.isConnected(saved.id)).toBe(false);
     expect(pgAdapter.disconnect).toHaveBeenCalledWith(saved.id);
+  });
+
+  it('delega listObjects e getObjectDetails apenas quando há sessão ativa', async () => {
+    const saved = manager.saveConnection({
+      name: 'PG Explorer',
+      engine: 'postgresql',
+      environment: 'development',
+      host: 'localhost',
+      port: 5432,
+      database: 'postgres',
+      username: 'postgres',
+      password: 'pw',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: false,
+        host: '',
+        port: 22,
+        username: '',
+        authMethod: 'password',
+      },
+    });
+
+    await expect(manager.listObjects({ connectionId: saved.id })).rejects.toThrow(
+      'Conecte-se ao servidor antes de explorar os objetos.',
+    );
+    await expect(
+      manager.getObjectDetails({
+        connectionId: saved.id,
+        kind: 'table',
+        name: 'users',
+        schema: 'public',
+      }),
+    ).rejects.toThrow('Conecte-se ao servidor antes de explorar os objetos.');
+
+    await manager.connect(saved.id);
+
+    vi.mocked(pgAdapter.listObjects).mockResolvedValueOnce([
+      { id: 'schema:public', name: 'public', kind: 'schema', schema: 'public', hasChildren: true },
+    ]);
+
+    const objects = await manager.listObjects({ connectionId: saved.id });
+    expect(objects).toHaveLength(1);
+    expect(pgAdapter.listObjects).toHaveBeenCalledWith(saved.id, undefined);
+
+    const details = await manager.getObjectDetails({
+      connectionId: saved.id,
+      kind: 'table',
+      name: 'users',
+      schema: 'public',
+    });
+    expect(details.name).toBe('users');
+    expect(pgAdapter.getObjectDetails).toHaveBeenCalledWith(saved.id, {
+      kind: 'table',
+      name: 'users',
+      schema: 'public',
+    });
   });
 });

@@ -1,14 +1,28 @@
 import mysql, { type Pool, type RowDataPacket } from 'mysql2/promise';
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseAdapter,
-  DatabaseObjectSummary,
+  DatabaseObjectNode,
+  IndexMetadata,
+  ListObjectsParent,
+  ObjectDetailsRequest,
+  ObjectDetailsResult,
   QueryExecutionResult,
   ResolvedEndpoint,
+  TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
+import {
+  buildIndexDdl,
+  buildSchemaFolders,
+  buildTableDdl,
+  buildTableFolders,
+  buildViewFolders,
+  formatQualifiedName,
+} from './ddlBuilder';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
@@ -16,9 +30,177 @@ interface VersionRow extends RowDataPacket {
   version: string;
 }
 
+interface SchemaRow extends RowDataPacket {
+  schema_name: string;
+}
+
+interface TableNameRow extends RowDataPacket {
+  table_name: string;
+}
+
+interface MysqlColumnRow extends RowDataPacket {
+  column_name: string;
+  column_type: string;
+  is_nullable: string;
+  column_default: string | null;
+  column_key: string;
+}
+
+interface MysqlFkRow extends RowDataPacket {
+  column_name: string;
+  ref_schema: string | null;
+  ref_table: string | null;
+  ref_column: string | null;
+}
+
+interface MysqlIndexRow extends RowDataPacket {
+  index_name: string;
+  non_unique: number;
+  column_name: string;
+  seq_in_index: number;
+}
+
+interface MysqlTriggerRow extends RowDataPacket {
+  trigger_name: string;
+  action_timing: string;
+  event_manipulation: string;
+  event_object_table: string;
+  action_statement: string;
+}
+
+interface MysqlViewRow extends RowDataPacket {
+  view_definition: string | null;
+}
+
+interface MysqlShowCreateRow extends RowDataPacket {
+  'Create Table'?: string;
+}
+
 export class MysqlAdapter implements DatabaseAdapter {
   readonly engine = 'mysql' as const;
   private readonly pools = new Map<string, Pool>();
+
+  private getPool(connectionId: string): Pool {
+    const pool = this.pools.get(connectionId);
+    if (!pool) {
+      throw new Error('Sessão do MySQL / MariaDB não está ativa.');
+    }
+    return pool;
+  }
+
+  private async fetchColumns(
+    pool: Pool,
+    schema: string,
+    tableName: string,
+  ): Promise<ColumnMetadata[]> {
+    const [colRows] = await pool.query<MysqlColumnRow[]>(
+      `SELECT
+         COLUMN_NAME AS column_name,
+         COLUMN_TYPE AS column_type,
+         IS_NULLABLE AS is_nullable,
+         COLUMN_DEFAULT AS column_default,
+         COLUMN_KEY AS column_key
+       FROM information_schema.columns
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+       ORDER BY ORDINAL_POSITION`,
+      [schema, tableName],
+    );
+
+    const [fkRows] = await pool.query<MysqlFkRow[]>(
+      `SELECT
+         COLUMN_NAME AS column_name,
+         REFERENCED_TABLE_SCHEMA AS ref_schema,
+         REFERENCED_TABLE_NAME AS ref_table,
+         REFERENCED_COLUMN_NAME AS ref_column
+       FROM information_schema.key_column_usage
+       WHERE TABLE_SCHEMA = ?
+         AND TABLE_NAME = ?
+         AND REFERENCED_TABLE_NAME IS NOT NULL`,
+      [schema, tableName],
+    );
+
+    const fkTargets = new Map<string, string>();
+    for (const row of fkRows) {
+      const target =
+        row.ref_schema && row.ref_table && row.ref_column
+          ? `${row.ref_schema}.${row.ref_table}.${row.ref_column}`
+          : '';
+      fkTargets.set(row.column_name, target);
+    }
+
+    return colRows.map((row) => {
+      const fkTarget = fkTargets.get(row.column_name);
+      return {
+        name: row.column_name,
+        dataType: row.column_type,
+        nullable: row.is_nullable === 'YES',
+        defaultValue: row.column_default,
+        isPrimaryKey: row.column_key === 'PRI',
+        isForeignKey: fkTargets.has(row.column_name),
+        foreignKeyTarget: fkTarget || undefined,
+      };
+    });
+  }
+
+  private async fetchIndexes(
+    pool: Pool,
+    schema: string,
+    tableName: string,
+  ): Promise<IndexMetadata[]> {
+    const [rows] = await pool.query<MysqlIndexRow[]>(
+      `SELECT
+         INDEX_NAME AS index_name,
+         NON_UNIQUE AS non_unique,
+         COLUMN_NAME AS column_name,
+         SEQ_IN_INDEX AS seq_in_index
+       FROM information_schema.statistics
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
+       ORDER BY CASE WHEN INDEX_NAME = 'PRIMARY' THEN 0 ELSE 1 END, INDEX_NAME, SEQ_IN_INDEX`,
+      [schema, tableName],
+    );
+
+    const grouped = new Map<string, IndexMetadata>();
+    for (const row of rows) {
+      const existing = grouped.get(row.index_name);
+      if (existing) {
+        existing.columns.push(row.column_name);
+      } else {
+        grouped.set(row.index_name, {
+          name: row.index_name,
+          columns: [row.column_name],
+          isUnique: Number(row.non_unique) === 0,
+          isPrimary: row.index_name === 'PRIMARY',
+        });
+      }
+    }
+
+    return Array.from(grouped.values());
+  }
+
+  private async fetchTriggers(
+    pool: Pool,
+    schema: string,
+    tableName: string,
+  ): Promise<TriggerMetadata[]> {
+    const [rows] = await pool.query<MysqlTriggerRow[]>(
+      `SELECT
+         TRIGGER_NAME AS trigger_name,
+         ACTION_TIMING AS action_timing,
+         EVENT_MANIPULATION AS event_manipulation,
+         EVENT_OBJECT_TABLE AS event_object_table,
+         ACTION_STATEMENT AS action_statement
+       FROM information_schema.triggers
+       WHERE TRIGGER_SCHEMA = ? AND EVENT_OBJECT_TABLE = ?
+       ORDER BY TRIGGER_NAME`,
+      [schema, tableName],
+    );
+
+    return rows.map((row) => ({
+      name: row.trigger_name,
+      timing: row.action_timing,
+      event: row.event_manipulation,
+    }));
+  }
 
   async testConnection(
     config: ConnectionTestPayload,
@@ -96,12 +278,257 @@ export class MysqlAdapter implements DatabaseAdapter {
     await pool.end().catch(() => undefined);
   }
 
-  async listObjects(_connectionId: string, _parentPath?: string): Promise<DatabaseObjectSummary[]> {
-    throw new Error('Navegador de objetos será implementado na próxima etapa.');
+  async listObjects(
+    connectionId: string,
+    parent?: ListObjectsParent,
+  ): Promise<DatabaseObjectNode[]> {
+    const pool = this.getPool(connectionId);
+
+    try {
+      if (!parent) {
+        const [rows] = await pool.query<SchemaRow[]>(
+          `SELECT SCHEMA_NAME AS schema_name
+           FROM information_schema.schemata
+           WHERE SCHEMA_NAME NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys')
+           ORDER BY CASE WHEN SCHEMA_NAME = DATABASE() THEN 0 ELSE 1 END, SCHEMA_NAME`,
+        );
+
+        return rows.map((row) => ({
+          id: `schema:${row.schema_name}`,
+          name: row.schema_name,
+          kind: 'schema',
+          schema: row.schema_name,
+          hasChildren: true,
+        }));
+      }
+
+      if (parent.kind === 'schema') {
+        return buildSchemaFolders(parent.name);
+      }
+
+      if (parent.kind === 'table' && parent.schema) {
+        return buildTableFolders(parent.schema, parent.name);
+      }
+
+      if (parent.kind === 'view' && parent.schema) {
+        return buildViewFolders(parent.schema, parent.name);
+      }
+
+      if (parent.kind === 'folder' && parent.schema) {
+        if (parent.folderCategory === 'tables') {
+          const [rows] = await pool.query<TableNameRow[]>(
+            `SELECT TABLE_NAME AS table_name
+             FROM information_schema.tables
+             WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE'
+             ORDER BY TABLE_NAME`,
+            [parent.schema],
+          );
+          return rows.map((row) => ({
+            id: `table:${parent.schema}:${row.table_name}`,
+            name: row.table_name,
+            kind: 'table',
+            schema: parent.schema,
+            hasChildren: true,
+          }));
+        }
+
+        if (parent.folderCategory === 'views') {
+          const [rows] = await pool.query<TableNameRow[]>(
+            `SELECT TABLE_NAME AS table_name
+             FROM information_schema.tables
+             WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'VIEW'
+             ORDER BY TABLE_NAME`,
+            [parent.schema],
+          );
+          return rows.map((row) => ({
+            id: `view:${parent.schema}:${row.table_name}`,
+            name: row.table_name,
+            kind: 'view',
+            schema: parent.schema,
+            hasChildren: true,
+          }));
+        }
+
+        if (parent.folderCategory === 'columns' && parent.parentObject) {
+          const columns = await this.fetchColumns(pool, parent.schema, parent.parentObject);
+          return columns.map((col) => ({
+            id: `column:${parent.schema}:${parent.parentObject}:${col.name}`,
+            name: col.name,
+            kind: 'column',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: `${col.dataType}${col.nullable ? '' : ' • NOT NULL'}`,
+            isPrimaryKey: col.isPrimaryKey,
+            isForeignKey: col.isForeignKey,
+          }));
+        }
+
+        if (parent.folderCategory === 'indexes' && parent.parentObject) {
+          const indexes = await this.fetchIndexes(pool, parent.schema, parent.parentObject);
+          return indexes.map((idx) => ({
+            id: `index:${parent.schema}:${parent.parentObject}:${idx.name}`,
+            name: idx.name,
+            kind: 'index',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: idx.isPrimary ? 'PK' : idx.isUnique ? 'UNIQUE' : idx.columns.join(', '),
+          }));
+        }
+
+        if (parent.folderCategory === 'triggers' && parent.parentObject) {
+          const triggers = await this.fetchTriggers(pool, parent.schema, parent.parentObject);
+          return triggers.map((tr) => ({
+            id: `trigger:${parent.schema}:${parent.parentObject}:${tr.name}`,
+            name: tr.name,
+            kind: 'trigger',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: `${tr.timing} ${tr.event}`,
+          }));
+        }
+      }
+
+      return [];
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
-  async getObjectDdl(_connectionId: string, _objectName: string, _schema?: string): Promise<string> {
-    throw new Error('Inspeção de estrutura será implementada na próxima etapa.');
+  async getObjectDetails(
+    connectionId: string,
+    request: Omit<ObjectDetailsRequest, 'connectionId'>,
+  ): Promise<ObjectDetailsResult> {
+    const pool = this.getPool(connectionId);
+    const schema = request.schema;
+    if (!schema) {
+      throw new Error('Selecione um banco/schema para inspecionar o objeto.');
+    }
+
+    try {
+      if (request.kind === 'table') {
+        const [existsRows] = await pool.query<TableNameRow[]>(
+          `SELECT TABLE_NAME AS table_name
+           FROM information_schema.tables
+           WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND TABLE_TYPE = 'BASE TABLE'`,
+          [schema, request.name],
+        );
+
+        const [columns, indexes, triggers] = await Promise.all([
+          this.fetchColumns(pool, schema, request.name),
+          this.fetchIndexes(pool, schema, request.name),
+          this.fetchTriggers(pool, schema, request.name),
+        ]);
+
+        let ddl = '';
+        if (existsRows.length > 0) {
+          try {
+            const qualified = formatQualifiedName('mysql', request.name, schema);
+            const [showRows] = await pool.query<MysqlShowCreateRow[]>(`SHOW CREATE TABLE ${qualified}`);
+            const rawCreate = showRows[0]?.['Create Table'];
+            if (rawCreate) {
+              ddl = rawCreate.endsWith(';') ? rawCreate : `${rawCreate};`;
+            }
+          } catch {
+            ddl = '';
+          }
+        }
+
+        if (!ddl) {
+          ddl = buildTableDdl('mysql', request.name, schema, columns, indexes);
+        }
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'table',
+          ddl,
+          columns,
+          indexes,
+          triggers,
+        };
+      }
+
+      if (request.kind === 'view') {
+        const [columns, [viewRows]] = await Promise.all([
+          this.fetchColumns(pool, schema, request.name),
+          pool.query<MysqlViewRow[]>(
+            `SELECT VIEW_DEFINITION AS view_definition
+             FROM information_schema.views
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?`,
+            [schema, request.name],
+          ),
+        ]);
+
+        const rawDef = viewRows[0]?.view_definition?.trim() ?? '';
+        const qualified = formatQualifiedName('mysql', request.name, schema);
+        const ddl = rawDef
+          ? `CREATE OR REPLACE VIEW ${qualified} AS\n${rawDef};`
+          : `-- Definição não disponível para a view ${qualified}.`;
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'view',
+          ddl,
+          columns,
+          indexes: [],
+          triggers: [],
+        };
+      }
+
+      if (request.kind === 'index') {
+        const tableName = request.parentObject ?? '';
+        const indexes = tableName ? await this.fetchIndexes(pool, schema, tableName) : [];
+        const targetIndex = indexes.find((idx) => idx.name === request.name);
+
+        const ddl =
+          targetIndex && tableName
+            ? buildIndexDdl('mysql', targetIndex, tableName, schema)
+            : `-- Definição não disponível para o índice ${request.name}.`;
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'index',
+          ddl,
+          columns: [],
+          indexes: [],
+          triggers: [],
+        };
+      }
+
+      const [trigRows] = await pool.query<MysqlTriggerRow[]>(
+        `SELECT
+           TRIGGER_NAME AS trigger_name,
+           ACTION_TIMING AS action_timing,
+           EVENT_MANIPULATION AS event_manipulation,
+           EVENT_OBJECT_TABLE AS event_object_table,
+           ACTION_STATEMENT AS action_statement
+         FROM information_schema.triggers
+         WHERE TRIGGER_SCHEMA = ? AND TRIGGER_NAME = ?`,
+        [schema, request.name],
+      );
+
+      const trig = trigRows[0];
+      const ddl = trig
+        ? `CREATE TRIGGER ${formatQualifiedName('mysql', trig.trigger_name, schema)}\n  ${trig.action_timing} ${trig.event_manipulation} ON ${formatQualifiedName('mysql', trig.event_object_table, schema)}\n  FOR EACH ROW\n  ${trig.action_statement};`
+        : `-- Definição não disponível para a trigger ${request.name}.`;
+
+      return {
+        name: request.name,
+        schema,
+        kind: 'trigger',
+        ddl,
+        columns: [],
+        indexes: [],
+        triggers: [],
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
   async executeQuery(

@@ -5,6 +5,10 @@ import type {
   ConnectionSessionResult,
   ConnectionTestPayload,
   ConnectionTestResult,
+  DatabaseObjectNode,
+  ListObjectsRequest,
+  ObjectDetailsRequest,
+  ObjectDetailsResult,
 } from '../shared/database';
 import type { AppInfo, IPC_CHANNELS as SharedIpcChannels, SouthApi } from '../shared/ipc';
 
@@ -21,8 +25,10 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_DELETE: 'south:connections:delete',
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
-  CONNECTIONS_CONNECT: 'south:connections:connect',
+    CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
+  OBJECTS_LIST: 'south:objects:list',
+  OBJECTS_GET_DETAILS: 'south:objects:get-details',
 };
 
 const southApi: SouthApi = {
@@ -55,6 +61,10 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id),
   disconnectDatabase: (id: string): Promise<ConnectionSessionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DISCONNECT, id),
+  listObjects: (request: ListObjectsRequest): Promise<DatabaseObjectNode[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_LIST, request),
+  getObjectDetails: (request: ObjectDetailsRequest): Promise<ObjectDetailsResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_GET_DETAILS, request),
 };
 
 contextBridge.exposeInMainWorld('southApi', southApi);

@@ -1,20 +1,212 @@
 import { Client, Pool } from 'pg';
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseAdapter,
-  DatabaseObjectSummary,
+  DatabaseObjectNode,
+  IndexMetadata,
+  ListObjectsParent,
+  ObjectDetailsRequest,
+  ObjectDetailsResult,
   QueryExecutionResult,
   ResolvedEndpoint,
+  TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
+import {
+  buildSchemaFolders,
+  buildTableDdl,
+  buildTableFolders,
+  buildViewFolders,
+  formatQualifiedName,
+} from './ddlBuilder';
 
 const CONNECT_TIMEOUT_MS = 10_000;
+
+function formatPgColumnType(row: {
+  data_type: string;
+  udt_name: string;
+  character_maximum_length: number | null;
+  numeric_precision: number | null;
+  numeric_scale: number | null;
+}): string {
+  const base = row.data_type === 'USER-DEFINED' ? row.udt_name : row.data_type;
+  if (row.character_maximum_length !== null) {
+    return `${base}(${row.character_maximum_length})`;
+  }
+  if (
+    row.numeric_precision !== null &&
+    (base === 'numeric' || base === 'decimal')
+  ) {
+    return row.numeric_scale !== null && row.numeric_scale > 0
+      ? `${base}(${row.numeric_precision},${row.numeric_scale})`
+      : `${base}(${row.numeric_precision})`;
+  }
+  return base;
+}
 
 export class PostgresAdapter implements DatabaseAdapter {
   readonly engine = 'postgresql' as const;
   private readonly pools = new Map<string, Pool>();
+
+  private getPool(connectionId: string): Pool {
+    const pool = this.pools.get(connectionId);
+    if (!pool) {
+      throw new Error('Sessão do PostgreSQL não está ativa.');
+    }
+    return pool;
+  }
+
+  private async fetchColumns(
+    pool: Pool,
+    schema: string,
+    tableName: string,
+  ): Promise<ColumnMetadata[]> {
+    const colResult = await pool.query<{
+      column_name: string;
+      data_type: string;
+      udt_name: string;
+      is_nullable: string;
+      column_default: string | null;
+      character_maximum_length: number | null;
+      numeric_precision: number | null;
+      numeric_scale: number | null;
+    }>(
+      `SELECT
+         column_name,
+         data_type,
+         udt_name,
+         is_nullable,
+         column_default,
+         character_maximum_length,
+         numeric_precision,
+         numeric_scale
+       FROM information_schema.columns
+       WHERE table_schema = $1 AND table_name = $2
+       ORDER BY ordinal_position`,
+      [schema, tableName],
+    );
+
+    const keyResult = await pool.query<{
+      column_name: string;
+      constraint_type: string;
+      ref_schema: string | null;
+      ref_table: string | null;
+      ref_column: string | null;
+    }>(
+      `SELECT
+         kcu.column_name,
+         tc.constraint_type,
+         ccu.table_schema AS ref_schema,
+         ccu.table_name AS ref_table,
+         ccu.column_name AS ref_column
+       FROM information_schema.table_constraints tc
+       JOIN information_schema.key_column_usage kcu
+         ON tc.constraint_name = kcu.constraint_name
+        AND tc.table_schema = kcu.table_schema
+       LEFT JOIN information_schema.constraint_column_usage ccu
+         ON tc.constraint_type = 'FOREIGN KEY'
+        AND ccu.constraint_name = tc.constraint_name
+        AND ccu.constraint_schema = tc.constraint_schema
+       WHERE tc.table_schema = $1
+         AND tc.table_name = $2
+         AND tc.constraint_type IN ('PRIMARY KEY', 'FOREIGN KEY')`,
+      [schema, tableName],
+    );
+
+    const pkColumns = new Set<string>();
+    const fkTargets = new Map<string, string>();
+    for (const row of keyResult.rows) {
+      if (row.constraint_type === 'PRIMARY KEY') {
+        pkColumns.add(row.column_name);
+      } else if (row.constraint_type === 'FOREIGN KEY') {
+        const target =
+          row.ref_schema && row.ref_table && row.ref_column
+            ? `${row.ref_schema}.${row.ref_table}.${row.ref_column}`
+            : undefined;
+        fkTargets.set(row.column_name, target ?? '');
+      }
+    }
+
+    return colResult.rows.map((row) => {
+      const fkTarget = fkTargets.get(row.column_name);
+      return {
+        name: row.column_name,
+        dataType: formatPgColumnType(row),
+        nullable: row.is_nullable === 'YES',
+        defaultValue: row.column_default,
+        isPrimaryKey: pkColumns.has(row.column_name),
+        isForeignKey: fkTargets.has(row.column_name),
+        foreignKeyTarget: fkTarget || undefined,
+      };
+    });
+  }
+
+  private async fetchIndexes(
+    pool: Pool,
+    schema: string,
+    tableName: string,
+  ): Promise<IndexMetadata[]> {
+    const res = await pool.query<{
+      index_name: string;
+      is_unique: boolean;
+      is_primary: boolean;
+      columns: string[];
+    }>(
+      `SELECT
+         i.relname AS index_name,
+         ix.indisunique AS is_unique,
+         ix.indisprimary AS is_primary,
+         ARRAY_AGG(COALESCE(a.attname, '(expr)') ORDER BY ord.n) AS columns
+       FROM pg_class t
+       JOIN pg_namespace n ON n.oid = t.relnamespace
+       JOIN pg_index ix ON ix.indrelid = t.oid
+       JOIN pg_class i ON i.oid = ix.indexrelid
+       CROSS JOIN LATERAL unnest(ix.indkey) WITH ORDINALITY AS ord(attnum, n)
+       LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ord.attnum
+       WHERE n.nspname = $1 AND t.relname = $2
+       GROUP BY i.relname, ix.indisunique, ix.indisprimary
+       ORDER BY ix.indisprimary DESC, i.relname`,
+      [schema, tableName],
+    );
+
+    return res.rows.map((row) => ({
+      name: row.index_name,
+      columns: Array.isArray(row.columns) ? row.columns : [],
+      isUnique: Boolean(row.is_unique),
+      isPrimary: Boolean(row.is_primary),
+    }));
+  }
+
+  private async fetchTriggers(
+    pool: Pool,
+    schema: string,
+    tableName: string,
+  ): Promise<TriggerMetadata[]> {
+    const res = await pool.query<{
+      trigger_name: string;
+      action_timing: string;
+      events: string;
+    }>(
+      `SELECT
+         trigger_name,
+         action_timing,
+         STRING_AGG(event_manipulation, ', ' ORDER BY event_manipulation) AS events
+       FROM information_schema.triggers
+       WHERE event_object_schema = $1 AND event_object_table = $2
+       GROUP BY trigger_name, action_timing
+       ORDER BY trigger_name`,
+      [schema, tableName],
+    );
+
+    return res.rows.map((row) => ({
+      name: row.trigger_name,
+      timing: row.action_timing,
+      event: row.events,
+    }));
+  }
 
   async testConnection(
     config: ConnectionTestPayload,
@@ -89,12 +281,231 @@ export class PostgresAdapter implements DatabaseAdapter {
     await pool.end().catch(() => undefined);
   }
 
-  async listObjects(_connectionId: string, _parentPath?: string): Promise<DatabaseObjectSummary[]> {
-    throw new Error('Navegador de objetos será implementado na próxima etapa.');
+  async listObjects(
+    connectionId: string,
+    parent?: ListObjectsParent,
+  ): Promise<DatabaseObjectNode[]> {
+    const pool = this.getPool(connectionId);
+
+    try {
+      if (!parent) {
+        const res = await pool.query<{ schema_name: string }>(
+          `SELECT schema_name
+           FROM information_schema.schemata
+           WHERE schema_name NOT IN ('pg_catalog', 'information_schema')
+             AND schema_name NOT LIKE 'pg\\_toast%' ESCAPE '\\'
+             AND schema_name NOT LIKE 'pg\\_temp\\_%' ESCAPE '\\'
+           ORDER BY CASE WHEN schema_name = 'public' THEN 0 ELSE 1 END, schema_name`,
+        );
+
+        return res.rows.map((row) => ({
+          id: `schema:${row.schema_name}`,
+          name: row.schema_name,
+          kind: 'schema',
+          schema: row.schema_name,
+          hasChildren: true,
+        }));
+      }
+
+      if (parent.kind === 'schema') {
+        return buildSchemaFolders(parent.name);
+      }
+
+      if (parent.kind === 'table' && parent.schema) {
+        return buildTableFolders(parent.schema, parent.name);
+      }
+
+      if (parent.kind === 'view' && parent.schema) {
+        return buildViewFolders(parent.schema, parent.name);
+      }
+
+      if (parent.kind === 'folder' && parent.schema) {
+        if (parent.folderCategory === 'tables') {
+          const res = await pool.query<{ table_name: string }>(
+            `SELECT table_name
+             FROM information_schema.tables
+             WHERE table_schema = $1 AND table_type = 'BASE TABLE'
+             ORDER BY table_name`,
+            [parent.schema],
+          );
+          return res.rows.map((row) => ({
+            id: `table:${parent.schema}:${row.table_name}`,
+            name: row.table_name,
+            kind: 'table',
+            schema: parent.schema,
+            hasChildren: true,
+          }));
+        }
+
+        if (parent.folderCategory === 'views') {
+          const res = await pool.query<{ table_name: string }>(
+            `SELECT table_name
+             FROM information_schema.tables
+             WHERE table_schema = $1 AND table_type = 'VIEW'
+             ORDER BY table_name`,
+            [parent.schema],
+          );
+          return res.rows.map((row) => ({
+            id: `view:${parent.schema}:${row.table_name}`,
+            name: row.table_name,
+            kind: 'view',
+            schema: parent.schema,
+            hasChildren: true,
+          }));
+        }
+
+        if (parent.folderCategory === 'columns' && parent.parentObject) {
+          const columns = await this.fetchColumns(pool, parent.schema, parent.parentObject);
+          return columns.map((col) => ({
+            id: `column:${parent.schema}:${parent.parentObject}:${col.name}`,
+            name: col.name,
+            kind: 'column',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: `${col.dataType}${col.nullable ? '' : ' • NOT NULL'}`,
+            isPrimaryKey: col.isPrimaryKey,
+            isForeignKey: col.isForeignKey,
+          }));
+        }
+
+        if (parent.folderCategory === 'indexes' && parent.parentObject) {
+          const indexes = await this.fetchIndexes(pool, parent.schema, parent.parentObject);
+          return indexes.map((idx) => ({
+            id: `index:${parent.schema}:${parent.parentObject}:${idx.name}`,
+            name: idx.name,
+            kind: 'index',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: idx.isPrimary ? 'PK' : idx.isUnique ? 'UNIQUE' : idx.columns.join(', '),
+          }));
+        }
+
+        if (parent.folderCategory === 'triggers' && parent.parentObject) {
+          const triggers = await this.fetchTriggers(pool, parent.schema, parent.parentObject);
+          return triggers.map((tr) => ({
+            id: `trigger:${parent.schema}:${parent.parentObject}:${tr.name}`,
+            name: tr.name,
+            kind: 'trigger',
+            schema: parent.schema,
+            parentObject: parent.parentObject,
+            hasChildren: false,
+            detail: `${tr.timing} ${tr.event}`,
+          }));
+        }
+      }
+
+      return [];
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
-  async getObjectDdl(_connectionId: string, _objectName: string, _schema?: string): Promise<string> {
-    throw new Error('Inspeção de estrutura será implementada na próxima etapa.');
+  async getObjectDetails(
+    connectionId: string,
+    request: Omit<ObjectDetailsRequest, 'connectionId'>,
+  ): Promise<ObjectDetailsResult> {
+    const pool = this.getPool(connectionId);
+    const schema = request.schema || 'public';
+
+    try {
+      if (request.kind === 'table') {
+        const [columns, indexes, triggers] = await Promise.all([
+          this.fetchColumns(pool, schema, request.name),
+          this.fetchIndexes(pool, schema, request.name),
+          this.fetchTriggers(pool, schema, request.name),
+        ]);
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'table',
+          ddl: buildTableDdl('postgresql', request.name, schema, columns, indexes),
+          columns,
+          indexes,
+          triggers,
+        };
+      }
+
+      if (request.kind === 'view') {
+        const [columns, defResult] = await Promise.all([
+          this.fetchColumns(pool, schema, request.name),
+          pool.query<{ definition: string | null }>(
+            `SELECT pg_get_viewdef(c.oid, true) AS definition
+             FROM pg_class c
+             JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = $1 AND c.relname = $2 AND c.relkind = 'v'`,
+            [schema, request.name],
+          ),
+        ]);
+
+        const rawDef = defResult.rows[0]?.definition?.trim() ?? '';
+        const qualified = formatQualifiedName('postgresql', request.name, schema);
+        const ddl = rawDef
+          ? `CREATE OR REPLACE VIEW ${qualified} AS\n${rawDef}`
+          : `-- Definição não disponível para a view ${qualified}.`;
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'view',
+          ddl,
+          columns,
+          indexes: [],
+          triggers: [],
+        };
+      }
+
+      if (request.kind === 'index') {
+        const res = await pool.query<{ indexdef: string | null }>(
+          `SELECT indexdef
+           FROM pg_indexes
+           WHERE schemaname = $1 AND indexname = $2`,
+          [schema, request.name],
+        );
+        const ddl =
+          res.rows[0]?.indexdef?.trim() ||
+          `-- Definição não disponível para o índice ${request.name}.`;
+
+        return {
+          name: request.name,
+          schema,
+          kind: 'index',
+          ddl: ddl.endsWith(';') ? ddl : `${ddl};`,
+          columns: [],
+          indexes: [],
+          triggers: [],
+        };
+      }
+
+      const trigRes = await pool.query<{ definition: string | null }>(
+        `SELECT pg_get_triggerdef(t.oid) AS definition
+         FROM pg_trigger t
+         JOIN pg_class c ON c.oid = t.tgrelid
+         JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE NOT t.tgisinternal
+           AND n.nspname = $1
+           AND t.tgname = $2
+           AND ($3::text IS NULL OR c.relname = $3)`,
+        [schema, request.name, request.parentObject ?? null],
+      );
+      const trigDef =
+        trigRes.rows[0]?.definition?.trim() ||
+        `-- Definição não disponível para a trigger ${request.name}.`;
+
+      return {
+        name: request.name,
+        schema,
+        kind: 'trigger',
+        ddl: trigDef.endsWith(';') ? trigDef : `${trigDef};`,
+        columns: [],
+        indexes: [],
+        triggers: [],
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
   async executeQuery(

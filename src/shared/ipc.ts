@@ -4,6 +4,10 @@ import type {
   ConnectionSessionResult,
   ConnectionTestPayload,
   ConnectionTestResult,
+  DatabaseObjectNode,
+  ListObjectsRequest,
+  ObjectDetailsRequest,
+  ObjectDetailsResult,
 } from './database';
 
 /**
@@ -34,8 +38,10 @@ export const IPC_CHANNELS = {
   CONNECTIONS_DELETE: 'south:connections:delete',
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
-  CONNECTIONS_CONNECT: 'south:connections:connect',
+    CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
+  OBJECTS_LIST: 'south:objects:list',
+  OBJECTS_GET_DETAILS: 'south:objects:get-details',
 } as const;
 
 export interface AppInfo {
@@ -59,4 +65,6 @@ export interface SouthApi {
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
   connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
+  getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
 }

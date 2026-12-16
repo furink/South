@@ -106,10 +106,82 @@ export interface QueryExecutionResult {
   truncated: boolean;
 }
 
-export interface DatabaseObjectSummary {
+export type DatabaseObjectKind =
+  | 'database'
+  | 'schema'
+  | 'folder'
+  | 'table'
+  | 'view'
+  | 'column'
+  | 'index'
+  | 'trigger';
+
+export type FolderCategory = 'tables' | 'views' | 'columns' | 'indexes' | 'triggers';
+
+export type InspectableObjectKind = 'table' | 'view' | 'index' | 'trigger';
+
+export interface DatabaseObjectNode {
+  id: string;
+  name: string;
+  kind: DatabaseObjectKind;
+  schema?: string;
+  parentObject?: string;
+  folderCategory?: FolderCategory;
+  hasChildren: boolean;
+  detail?: string;
+  isPrimaryKey?: boolean;
+  isForeignKey?: boolean;
+}
+
+export type ListObjectsParent = Pick<
+  DatabaseObjectNode,
+  'kind' | 'name' | 'schema' | 'parentObject' | 'folderCategory'
+>;
+
+export interface ListObjectsRequest {
+  connectionId: string;
+  parent?: ListObjectsParent;
+}
+
+export interface ObjectDetailsRequest {
+  connectionId: string;
+  kind: InspectableObjectKind;
   name: string;
   schema?: string;
-  kind: 'database' | 'schema' | 'table' | 'view' | 'index' | 'trigger';
+  parentObject?: string;
+}
+
+export interface ColumnMetadata {
+  name: string;
+  dataType: string;
+  nullable: boolean;
+  defaultValue: string | null;
+  isPrimaryKey: boolean;
+  isForeignKey: boolean;
+  foreignKeyTarget?: string;
+}
+
+export interface IndexMetadata {
+  name: string;
+  columns: string[];
+  isUnique: boolean;
+  isPrimary: boolean;
+}
+
+export interface TriggerMetadata {
+  name: string;
+  timing: string;
+  event: string;
+}
+
+export interface ObjectDetailsResult {
+  name: string;
+  schema?: string;
+  kind: InspectableObjectKind;
+  ddl: string;
+  columns: ColumnMetadata[];
+  indexes: IndexMetadata[];
+  triggers: TriggerMetadata[];
 }
 
 /**
@@ -128,8 +200,11 @@ export interface DatabaseAdapter {
     secretPassword: string,
   ): Promise<void>;
   disconnect(connectionId: string): Promise<void>;
-  listObjects(connectionId: string, parentPath?: string): Promise<DatabaseObjectSummary[]>;
-  getObjectDdl(connectionId: string, objectName: string, schema?: string): Promise<string>;
+  listObjects(connectionId: string, parent?: ListObjectsParent): Promise<DatabaseObjectNode[]>;
+  getObjectDetails(
+    connectionId: string,
+    request: Omit<ObjectDetailsRequest, 'connectionId'>,
+  ): Promise<ObjectDetailsResult>;
   executeQuery(
     connectionId: string,
     sql: string,

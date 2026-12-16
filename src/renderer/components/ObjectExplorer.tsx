@@ -1,0 +1,259 @@
+import {
+  ChevronDown,
+  ChevronRight,
+  Columns3,
+  Database,
+  Eye,
+  Folder,
+  KeyRound,
+  Layers,
+  ListTree,
+  Loader2,
+  RefreshCw,
+  Search,
+  Table2,
+  Zap,
+} from 'lucide-react';
+import type { DatabaseObjectNode } from '../../shared/database';
+import {
+  filterTreeNodes,
+  isInspectableKind,
+  type ConnectionExplorerState,
+} from '../stores/useObjectExplorerStore';
+
+interface ObjectExplorerProps {
+  explorer: ConnectionExplorerState;
+  onRefresh: () => void;
+  onSearchChange: (query: string) => void;
+  onToggleNode: (node: DatabaseObjectNode) => void;
+  onSelectObject: (node: DatabaseObjectNode) => void;
+}
+
+function renderNodeIcon(node: DatabaseObjectNode) {
+  switch (node.kind) {
+    case 'database':
+      return <Database size={14} className="south-tree-icon" />;
+    case 'schema':
+      return <Layers size={14} className="south-tree-icon south-tree-icon-schema" />;
+    case 'folder':
+      return <Folder size={14} className="south-tree-icon south-tree-icon-folder" />;
+    case 'table':
+      return <Table2 size={14} className="south-tree-icon south-tree-icon-table" />;
+    case 'view':
+      return <Eye size={14} className="south-tree-icon south-tree-icon-view" />;
+    case 'column':
+      return node.isPrimaryKey ? (
+        <KeyRound size={13} className="south-tree-icon south-tree-icon-pk" />
+      ) : (
+        <Columns3 size={13} className="south-tree-icon" />
+      );
+    case 'index':
+      return <ListTree size={13} className="south-tree-icon south-tree-icon-index" />;
+    case 'trigger':
+      return <Zap size={13} className="south-tree-icon south-tree-icon-trigger" />;
+  }
+}
+
+interface TreeBranchProps {
+  nodes: DatabaseObjectNode[];
+  depth: number;
+  explorer: ConnectionExplorerState;
+  onToggleNode: (node: DatabaseObjectNode) => void;
+  onSelectObject: (node: DatabaseObjectNode) => void;
+}
+
+function TreeBranch({
+  nodes,
+  depth,
+  explorer,
+  onToggleNode,
+  onSelectObject,
+}: TreeBranchProps) {
+  const visibleNodes = filterTreeNodes(nodes, explorer.childrenByNodeId, explorer.searchQuery);
+
+  return (
+    <>
+      {visibleNodes.map((node) => {
+        const isExpanded = explorer.expandedIds.includes(node.id);
+        const isLoading = explorer.loadingIds.includes(node.id);
+        const isSelected = explorer.selectedNodeId === node.id;
+        const children = explorer.childrenByNodeId[node.id] ?? [];
+        const hasLoadedChildren = Object.prototype.hasOwnProperty.call(
+          explorer.childrenByNodeId,
+          node.id,
+        );
+        const inspectable = isInspectableKind(node.kind);
+
+        const handleRowClick = () => {
+          if (inspectable) {
+            onSelectObject(node);
+          } else if (node.hasChildren) {
+            onToggleNode(node);
+          }
+        };
+
+        return (
+          <div key={node.id}>
+            <div
+              className={`south-tree-row ${isSelected ? 'is-selected' : ''}`}
+              style={{ paddingLeft: `${8 + depth * 14}px` }}
+              onClick={handleRowClick}
+              onDoubleClick={() => {
+                if (node.hasChildren) {
+                  onToggleNode(node);
+                }
+              }}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleRowClick();
+                } else if (e.key === 'ArrowRight' && node.hasChildren && !isExpanded) {
+                  e.preventDefault();
+                  onToggleNode(node);
+                } else if (e.key === 'ArrowLeft' && node.hasChildren && isExpanded) {
+                  e.preventDefault();
+                  onToggleNode(node);
+                }
+              }}
+            >
+              {node.hasChildren ? (
+                <button
+                  type="button"
+                  className="south-tree-toggle"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleNode(node);
+                  }}
+                  aria-label={isExpanded ? `Recolher ${node.name}` : `Expandir ${node.name}`}
+                >
+                  {isLoading ? (
+                    <Loader2 size={12} className="south-spin" />
+                  ) : isExpanded ? (
+                    <ChevronDown size={13} />
+                  ) : (
+                    <ChevronRight size={13} />
+                  )}
+                </button>
+              ) : (
+                <span className="south-tree-toggle-spacer" aria-hidden="true" />
+              )}
+
+              {renderNodeIcon(node)}
+
+              <span className="south-tree-label" title={node.name}>
+                {node.name}
+              </span>
+
+              {node.isPrimaryKey && <span className="south-tree-badge">PK</span>}
+              {!node.isPrimaryKey && node.isForeignKey && (
+                <span className="south-tree-badge south-tree-badge-fk">FK</span>
+              )}
+              {node.detail && (
+                <span className="south-tree-detail" title={node.detail}>
+                  {node.detail}
+                </span>
+              )}
+            </div>
+
+            {isExpanded && hasLoadedChildren && (
+              <div className="south-tree-children">
+                {children.length === 0 ? (
+                  <div
+                    className="south-tree-empty-branch"
+                    style={{ paddingLeft: `${26 + (depth + 1) * 14}px` }}
+                  >
+                    Nenhum item encontrado
+                  </div>
+                ) : (
+                  <TreeBranch
+                    nodes={children}
+                    depth={depth + 1}
+                    explorer={explorer}
+                    onToggleNode={onToggleNode}
+                    onSelectObject={onSelectObject}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+export function ObjectExplorer({
+  explorer,
+  onRefresh,
+  onSearchChange,
+  onToggleNode,
+  onSelectObject,
+}: ObjectExplorerProps) {
+  const filteredRoots = filterTreeNodes(
+    explorer.rootNodes,
+    explorer.childrenByNodeId,
+    explorer.searchQuery,
+  );
+
+  return (
+    <section className="south-explorer-panel" aria-label="Navegador de objetos do banco">
+      <div className="south-explorer-header">
+        <span className="south-section-title">Objetos</span>
+        <button
+          type="button"
+          className="south-icon-btn south-icon-btn-sm"
+          onClick={onRefresh}
+          disabled={explorer.isLoadingRoot}
+          title="Atualizar objetos"
+          aria-label="Atualizar objetos"
+        >
+          <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
+        </button>
+      </div>
+
+      <div className="south-search-box">
+        <Search size={13} className="south-search-icon" />
+        <input
+          type="search"
+          value={explorer.searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder="Filtrar objetos carregados..."
+          aria-label="Filtrar objetos"
+        />
+      </div>
+
+      {explorer.error && (
+        <div className="south-feedback south-feedback-error" role="alert">
+          <span>{explorer.error}</span>
+        </div>
+      )}
+
+      <div className="south-tree-scroll">
+        {explorer.isLoadingRoot && explorer.rootNodes.length === 0 ? (
+          <div className="south-tree-state">
+            <Loader2 size={16} className="south-spin" />
+            <span>Carregando estrutura do banco...</span>
+          </div>
+        ) : explorer.rootNodes.length === 0 ? (
+          <div className="south-tree-state">
+            <span>Nenhum schema ou objeto disponível nesta conexão.</span>
+          </div>
+        ) : filteredRoots.length === 0 ? (
+          <div className="south-tree-state">
+            <span>Nenhum objeto carregado corresponde ao filtro.</span>
+          </div>
+        ) : (
+          <TreeBranch
+            nodes={explorer.rootNodes}
+            depth={0}
+            explorer={explorer}
+            onToggleNode={onToggleNode}
+            onSelectObject={onSelectObject}
+          />
+        )}
+      </div>
+    </section>
+  );
+}

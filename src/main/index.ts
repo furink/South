@@ -1,6 +1,11 @@
 import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
 import path from 'path';
-import type { ConnectionSavePayload, ConnectionTestPayload } from '../shared/database';
+import type {
+  ConnectionSavePayload,
+  ConnectionTestPayload,
+  ListObjectsRequest,
+  ObjectDetailsRequest,
+} from '../shared/database';
 import { IPC_CHANNELS, type AppInfo } from '../shared/ipc';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
@@ -97,6 +102,14 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DISCONNECT, (_event, id: string) => {
     return manager.disconnect(id);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.OBJECTS_LIST, (_event, request: ListObjectsRequest) => {
+    return manager.listObjects(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.OBJECTS_GET_DETAILS, (_event, request: ObjectDetailsRequest) => {
+    return manager.getObjectDetails(request);
   });
 }
 

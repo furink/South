@@ -13,8 +13,14 @@ import {
 import type { AppInfo, ConnectionEnvironment, DatabaseEngine } from '../shared/ipc';
 import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar } from './components/ConnectionsSidebar';
+import { ObjectExplorer } from './components/ObjectExplorer';
+import { ObjectInspector } from './components/ObjectInspector';
 import { TitleBar } from './components/TitleBar';
 import { useConnectionsStore } from './stores/useConnectionsStore';
+import {
+  createInitialExplorerState,
+  useObjectExplorerStore,
+} from './stores/useObjectExplorerStore';
 import { useThemeStore } from './stores/useThemeStore';
 
 const MVP_ENGINES = [
@@ -69,6 +75,15 @@ export function App() {
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const {
+    explorers,
+    loadRootObjects,
+    refreshConnection,
+    toggleNode,
+    selectObject,
+    setSearchQuery: setExplorerSearchQuery,
+    clearConnection,
+  } = useObjectExplorerStore();
 
   useEffect(() => {
     hydrateTheme();
@@ -84,6 +99,21 @@ export function App() {
     : 'disconnected';
   const selectedError = selectedConnection ? connectionErrors[selectedConnection.id] : '';
   const connectedCount = Object.values(statuses).filter((s) => s === 'connected').length;
+
+  useEffect(() => {
+    if (selectedConnection && selectedStatus === 'connected') {
+      void loadRootObjects(selectedConnection.id);
+    }
+  }, [selectedConnection, selectedStatus, loadRootObjects]);
+
+  const handleDisconnect = async (id: string) => {
+    await disconnect(id);
+    clearConnection(id);
+  };
+
+  const activeExplorer = selectedConnection
+    ? (explorers[selectedConnection.id] ?? createInitialExplorerState())
+    : null;
 
   return (
     <div className="south-shell">
@@ -109,12 +139,79 @@ export function App() {
             void connect(id);
           }}
           onDisconnect={(id) => {
-            void disconnect(id);
+            void handleDisconnect(id);
           }}
         />
 
-        <main className="south-main">
-          {selectedConnection ? (
+        <main className={`south-main ${selectedConnection && selectedStatus === 'connected' ? 'south-main-explorer' : ''}`}>
+          {selectedConnection && selectedStatus === 'connected' && activeExplorer ? (
+            <div className="south-connected-workspace">
+              <header className="south-session-bar">
+                <div className="south-session-meta">
+                  <span className="south-status-dot south-status-connected" />
+                  <strong>{selectedConnection.name}</strong>
+                  <span className="south-detail-subtitle">
+                    {ENGINE_NAMES[selectedConnection.engine]} •{' '}
+                    {selectedConnection.database || 'Padrão do servidor'} •{' '}
+                    {ENVIRONMENT_NAMES[selectedConnection.environment]}
+                  </span>
+                </div>
+
+                <div className="south-detail-actions">
+                  <button
+                    type="button"
+                    className="south-btn south-btn-compact"
+                    onClick={() => openEditModal(selectedConnection)}
+                  >
+                    <Pencil size={13} />
+                    <span>Editar</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="south-btn south-btn-compact"
+                    onClick={() => void handleDisconnect(selectedConnection.id)}
+                  >
+                    <PlugZap size={13} />
+                    <span>Desconectar</span>
+                  </button>
+                </div>
+              </header>
+
+              {selectedConnection.environment === 'production' && (
+                <div className="south-prod-banner">
+                  <AlertTriangle size={15} />
+                  <span>
+                    Conexão marcada como <strong>Produção</strong>. Tenha atenção redobrada ao
+                    executar alterações de dados ou estrutura.
+                  </span>
+                </div>
+              )}
+
+              <div className="south-explorer-body">
+                <ObjectExplorer
+                  explorer={activeExplorer}
+                  onRefresh={() => {
+                    void refreshConnection(selectedConnection.id);
+                  }}
+                  onSearchChange={(query) => {
+                    setExplorerSearchQuery(selectedConnection.id, query);
+                  }}
+                  onToggleNode={(node) => {
+                    void toggleNode(selectedConnection.id, node);
+                  }}
+                  onSelectObject={(node) => {
+                    void selectObject(selectedConnection.id, node);
+                  }}
+                />
+
+                <ObjectInspector
+                  details={activeExplorer.selectedDetails}
+                  isLoading={activeExplorer.isLoadingDetails}
+                  error={activeExplorer.detailsError}
+                />
+              </div>
+            </div>
+          ) : selectedConnection ? (
             <section className="south-welcome-card">
               <div className="south-detail-header">
                 <div className="south-detail-title">
@@ -140,28 +237,17 @@ export function App() {
                     <span>Editar</span>
                   </button>
 
-                  {selectedStatus === 'connected' ? (
-                    <button
-                      type="button"
-                      className="south-btn"
-                      onClick={() => void disconnect(selectedConnection.id)}
-                    >
-                      <PlugZap size={14} />
-                      <span>Desconectar</span>
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="south-btn south-btn-primary"
-                      disabled={selectedStatus === 'connecting'}
-                      onClick={() => void connect(selectedConnection.id)}
-                    >
-                      <Plug size={14} />
-                      <span>
-                        {selectedStatus === 'connecting' ? 'Conectando...' : 'Conectar'}
-                      </span>
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="south-btn south-btn-primary"
+                    disabled={selectedStatus === 'connecting'}
+                    onClick={() => void connect(selectedConnection.id)}
+                  >
+                    <Plug size={14} />
+                    <span>
+                      {selectedStatus === 'connecting' ? 'Conectando...' : 'Conectar'}
+                    </span>
+                  </button>
                 </div>
               </div>
 
@@ -213,9 +299,7 @@ export function App() {
 
               <div className="south-status-callout">
                 <strong>
-                  {selectedStatus === 'connected'
-                    ? 'Sessão ativa e pronta para navegação de objetos e consultas SQL.'
-                    : 'Conexão salva no perfil local. Clique em Conectar para abrir a sessão.'}
+                  Conexão salva no perfil local. Clique em Conectar para abrir a sessão.
                 </strong>
                 <p>
                   {selectedConnection.hasPassword
