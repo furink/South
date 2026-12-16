@@ -133,7 +133,7 @@ body,
 
 .south-window-btn-close:hover {
   background: var(--color-danger);
-  color: var(--color-bg-tertiary);
+  color: var(--color-on-danger);
 }
 
 .south-brand {
@@ -153,7 +153,7 @@ body,
   height: 28px;
   border-radius: var(--radius-md);
   background: var(--color-brand);
-  color: var(--color-bg-tertiary);
+  color: var(--color-on-brand);
 }
 
 .south-topbar-actions {
@@ -187,7 +187,7 @@ body,
 .south-btn-primary {
   background: var(--color-brand);
   border-color: var(--color-brand);
-  color: var(--color-bg-tertiary);
+  color: var(--color-on-brand);
 }
 
 .south-btn-primary:hover {
@@ -528,7 +528,7 @@ body,
 .south-btn-danger {
   background: var(--color-danger);
   border-color: var(--color-danger);
-  color: var(--color-bg-tertiary);
+  color: var(--color-on-danger);
 }
 
 /* Painel de Detalhes da Conexão */

@@ -2,7 +2,7 @@
 
 **Versão do Documento:** 1.0  
 **Última atualização:** 16-12-2026  
-**Status:** Em Desenvolvimento (MVP)
+**Status:** MVP Concluído
 
 ---
 
@@ -107,7 +107,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-002 | Navegador hierárquico de objetos (bancos, schemas, tabelas, views, colunas, índices) com inspeção de DDL | Alta | ✅ Concluído | Navegador de Objetos |
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação e execução parcial/total | Alta | ✅ Concluído | Editor SQL |
 | RF-004 | Visualização tabular dos resultados de consultas com tempo de execução, contagem de linhas e feedback de erros | Alta | ✅ Concluído | Editor SQL |
-| RF-005 | Alternância de tema Claro (Clean) e Escuro (Dark) baseada no Design System adaptado do GruppeDesktop | Média | 📋 Planejado | Interface & UX |
+| RF-005 | Alternância de tema Claro (Clean) e Escuro (Dark) baseada no Design System adaptado do GruppeDesktop | Média | ✅ Concluído | Interface & UX |
 
 ---
 
@@ -129,6 +129,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-002 | Navegador hierárquico de objetos (árvore lazy de schemas, tabelas, views, colunas, índices e triggers) e inspeção de estrutura/DDL para PostgreSQL, MySQL/MariaDB e MSSQL | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação, trava de Produção, execução por instrução no cursor e cancelamento assíncrono | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-004 | Grade tabular de resultados de consultas com limite de linhas no servidor, tempo de execução, contagem de registros e feedback amigável de erros | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
+| RF-005 | Alternância entre modo Claro (Clean) e Escuro (Dark) com tokens CSS semânticos, detecção automática do sistema e persistência local | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 
 ### 8.2 Recursos em Desenvolvimento
 

@@ -14,6 +14,7 @@
   --color-brand-hover: #0039A6;
   --color-brand-light: #E8F0FF;
   --color-brand-bg: rgba(0, 71, 187, 0.08);
+  --color-on-brand: #FFFFFF;
   --color-bg: #EEF2F9;
   --color-bg-secondary: #F8FAFC;
   --color-bg-tertiary: #FFFFFF;
@@ -36,6 +37,7 @@
   --color-active-text: #0047BB;
   --color-danger: #DC2626;
   --color-danger-bg: rgba(220, 38, 38, 0.1);
+  --color-on-danger: #FFFFFF;
   --color-success: #16A34A;
   --color-success-bg: rgba(22, 163, 74, 0.1);
   --color-warning: #D97706;
@@ -129,6 +131,7 @@
   --color-brand-hover: #6BA3FF;
   --color-brand-light: rgba(77, 142, 255, 0.12);
   --color-brand-bg: rgba(77, 142, 255, 0.15);
+  --color-on-brand: #FFFFFF;
   --color-bg: #0F1117;
   --color-bg-secondary: #141721;
   --color-bg-tertiary: #1E2130;
@@ -149,6 +152,7 @@
   --color-active-text: #4D8EFF;
   --color-danger: #F87171;
   --color-danger-bg: rgba(248, 113, 113, 0.14);
+  --color-on-danger: #FFFFFF;
   --color-success: #4ADE80;
   --color-success-bg: rgba(74, 222, 128, 0.14);
   --color-warning: #FBBF24;

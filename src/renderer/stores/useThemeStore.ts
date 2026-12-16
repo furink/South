@@ -13,11 +13,20 @@ function applyThemeToDocument(theme: ThemeMode): void {
 }
 
 function readInitialTheme(): ThemeMode {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return 'clean';
   }
-  const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return saved === 'dark' ? 'dark' : 'clean';
+  const saved = window.localStorage?.getItem(THEME_STORAGE_KEY);
+  if (saved === 'dark' || saved === 'clean') {
+    return saved;
+  }
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-color-scheme: dark)').matches
+  ) {
+    return 'dark';
+  }
+  return 'clean';
 }
 
 interface ThemeState {
