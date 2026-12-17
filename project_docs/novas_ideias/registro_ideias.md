@@ -31,7 +31,7 @@
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
 | IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
-| IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `novos_recursos/rec_012_animacao_abertura_sistema/` (REC-012) |
+| IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` (REC-012) |
 
 ## Registro Detalhado de Ideias
 
@@ -908,7 +908,7 @@ Fechamento completo do ciclo de entregas e atualizações do pacote v1 (`REC-005
 
 ### IDEIA-030: Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°")
 
-- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, recurso `REC-012`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-012`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** ⚡ Low

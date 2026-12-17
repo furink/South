@@ -6,7 +6,6 @@
 |---|---|---|:---:|---|---|---|
 | REC-009 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_009_pagina_configuracoes_sistema/` |
 | REC-010 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_010_auto_update_github_releases/` |
-| REC-012 | Animação de Abertura do Sistema (Rumo ao Sul • 180°) | 🔄 | ⚡ Low | 17-12-2026 | — | Ver `novos_recursos/rec_012_animacao_abertura_sistema/` |
 
 ## Recursos — Implementados
 
@@ -21,6 +20,7 @@
 | REC-007 | Explorador de Objetos no Painel Lateral Direito Ocultável | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md` |
 | REC-008 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` |
 | REC-011 | Modal de Novidades da Versão (WhatsNewModal) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` |
+| REC-012 | Animação de Abertura do Sistema (Rumo ao Sul • 180°) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -60,7 +60,7 @@
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | 17-12-2026 | Accent Color, Tipografia UI, posição de Toasts, modo compacto e wallpaper opcional integrados à IDEIA-026 |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |
 | IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
-| IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | 17-12-2026 | Ver `novos_recursos/rec_012_animacao_abertura_sistema/` (REC-012) |
+| IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` (REC-012) |
 
 ## Correções e Melhorias (Bugs)
 

@@ -6,7 +6,7 @@ ideia:
   - IDEIA-030
 rf:
   - RF-017
-status: em_andamento
+status: concluido
 criado: 2026-12-17
 atualizado: 2026-12-17
 ---
@@ -55,13 +55,13 @@ Implementar a animação de abertura autoral do South (**Conceito A — "Rumo ao
 - Blindagem estrita de termos técnicos internos na UI.
 
 ## Critérios de Aceite
-- [ ] Coreografia completa do Conceito A ("Rumo ao Sul • 180°") implementada em React + CSS + SVG inline + `requestAnimationFrame`.
-- [ ] Sincronização com carregamento inicial (`pronto`), guarda de visibilidade, pular por clique/teclado e suporte a `prefers-reduced-motion`.
-- [ ] Saída em íris losangular (`clip-path: polygon(evenodd, ...)`) com `pointer-events: none` e sem colisão de IDs SVG com `<SouthLogo />`.
-- [ ] Orquestração no `App.tsx` impedindo sobreposição com `WhatsNewModal` (`REC-011`) no startup.
-- [ ] Paridade visual nos modos Clean, Dark e Dev usando apenas tokens CSS.
-- [ ] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
-- [ ] Homologação aprovada pelo usuário.
+- [x] Coreografia completa do Conceito A ("Rumo ao Sul • 180°") implementada em React + CSS + SVG inline + `requestAnimationFrame`.
+- [x] Sincronização com carregamento inicial (`pronto`), guarda de visibilidade, pular por clique/teclado e suporte a `prefers-reduced-motion`.
+- [x] Saída em íris losangular (`clip-path: polygon(evenodd, ...)`) com `pointer-events: none` e sem colisão de IDs SVG com `<SouthLogo />`.
+- [x] Orquestração no `App.tsx` impedindo sobreposição com `WhatsNewModal` (`REC-011`) no startup.
+- [x] Paridade visual nos modos Clean, Dark e Dev usando apenas tokens CSS.
+- [x] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
+- [x] Homologação aprovada pelo usuário.
 
 ## Dependências
 - `SouthLogo.tsx` (`REC-002`), `REC-003` (Modo Dev) e `REC-011` (`WhatsNewModal`, orquestração no startup).
@@ -70,5 +70,7 @@ Implementar a animação de abertura autoral do South (**Conceito A — "Rumo ao
 
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_012_animacao_abertura_sistema.md](../../recursos_implementados/rec_012_animacao_abertura_sistema.md)
 - **Ideia de Origem:** [IDEIA-030: Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°")](../../novas_ideias/registro_ideias.md#ideia-030)
-- **Requisito Funcional:** [RF-017](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-017](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

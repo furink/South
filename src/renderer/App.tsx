@@ -20,6 +20,7 @@ import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
 import { ResultsGrid } from './components/ResultsGrid';
+import { SplashScreen } from './components/SplashScreen/SplashScreen';
 import { SqlEditorPane } from './components/SqlEditorPane';
 import { TitleBar } from './components/TitleBar';
 import { Tooltip } from './components/Tooltip';
@@ -38,6 +39,7 @@ import {
   writeExplorerCollapsed,
 } from './utils/explorerLayout';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
+import { readSplashEnabled } from './utils/splashUtils';
 import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
 
 const MVP_ENGINES = [
@@ -100,6 +102,8 @@ export function App() {
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() =>
     shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
   );
+  const [isAppReady, setIsAppReady] = useState(false);
+  const [showSplash, setShowSplash] = useState<boolean>(readSplashEnabled);
   const {
     explorers,
     loadRootObjects,
@@ -126,11 +130,27 @@ export function App() {
   } = useQueryTabsStore();
 
   useEffect(() => {
+    let active = true;
     hydrateTheme();
-    void loadConnections();
+
+    const bootTasks: Array<Promise<unknown>> = [loadConnections()];
     if (window.southApi) {
-      void window.southApi.getAppInfo().then(setAppInfo);
+      bootTasks.push(
+        window.southApi.getAppInfo().then((info) => {
+          if (active) setAppInfo(info);
+        }),
+      );
     }
+
+    void Promise.allSettled(bootTasks).finally(() => {
+      if (active) {
+        setIsAppReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
   }, [hydrateTheme, loadConnections]);
 
   useEffect(() => {
@@ -666,9 +686,17 @@ export function App() {
       />
 
       <WhatsNewModal
-        isOpen={isWhatsNewOpen}
+        isOpen={isWhatsNewOpen && !showSplash}
         onClose={() => setIsWhatsNewOpen(false)}
       />
+
+      {showSplash && (
+        <SplashScreen
+          ready={isAppReady}
+          isDev={appInfo?.isDev ?? false}
+          onComplete={() => setShowSplash(false)}
+        />
+      )}
     </div>
   );
 }
