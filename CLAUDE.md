@@ -72,11 +72,13 @@ As regras, convenções e skills deste projeto vivem em `.agents/`, fonte única
 Cada procedimento tem uma única fonte com os passos detalhados (a skill dona). A legenda unificada de status e os diagramas estão na seção 3 de `project_docs/convencoes.md`.
 
 ### Invariantes (nunca podem ser violadas)
+- **Nunca promover uma ideia fora da branch planejada:** se a ideia constar sob uma branch no mapa `branches` do `.alerta.yaml` e essa branch for diferente da branch atual do Git, a promoção é bloqueada e o agente exibe um alerta informando a branch correta.
 - **Nunca concluir um recurso sem a aprovação explícita dos testes pelo usuário:** ao terminar a codificação e a validação técnica (`npm run lint`, `npm test`, `npm run build`), o recurso passa obrigatoriamente por `🧪 Em Testes`; ele não é marcado como `✅ Concluído` e não é registrado em `recursos_implementados/` antes dessa aprovação.
 - **Bug nunca vira ideia:** defeitos, regressões ou falhas em recursos já existentes são registrados como `BUG-XXX` em `project_docs/correcoes/registro_correcoes.md`, nunca em `registro_ideias.md`.
 
 ### Procedimentos e skills donas
 - **Registrar nova ideia** → skill `ciclo-vida-recursos` (Fase 1).
+- **Planejar ideias em pacote** (`.alerta.yaml`, `📋 Planejada`, seção 8.3 da especificação geral) → skill `sincronizar-alerta-ideias`; sugestão de pacote pela skill `planejar-pacote`.
 - **Promover ideia a recurso** → skill `ciclo-vida-recursos` (Fase 2).
 - **Fase de testes e homologação (`🧪 Em Testes`)** → skill `ciclo-vida-recursos` (Fase 2.5).
 - **Concluir recurso (`✅ Concluído`)** → skill `ciclo-vida-recursos` (Fase 3).

@@ -19,34 +19,34 @@
 
 | # | Ideia | Status | Prioridade | Registrada em | Observações |
 |---|---|---|---|---|---|
-| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 💡 Nova | Média | 16-12-2026 | Provedor GitHub público + fluxo híbrido macOS |
-| IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 💡 Nova | Média | 16-12-2026 | Modo compacto recolhível inspirado no GruppeDesktop |
-| IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 💡 Nova | Média | 16-12-2026 | Canto inferior esquerdo + dropdown (Configurações e Novidades da Versão) |
-| IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 💡 Nova | Alta | 16-12-2026 | Conceito A aprovado (Janela, Barra de Tarefas, System Tray, Menu Iniciar e Instaladores) |
-| IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 💡 Nova | Média | 16-12-2026 | Clean das 08:00 às 18:00 e Dark no restante do dia (integra com IDEIA-003) |
-| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 💡 Nova | Média | 16-12-2026 | Mover painel Objetos para o lado direito com opção de ocultar/exibir |
-| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 💡 Nova | Alta | 17-12-2026 | Componente global de Tooltip estilizado + regra estrita proibindo title nativo |
-| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 💡 Nova | Alta | 17-12-2026 | Dropdown estilizado ao lado de Sugestões com contexto isolado por aba |
-| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 💡 Nova | Média | 17-12-2026 | Badge Dev na TitleBar, acento âmbar via tokens CSS e sufixo [Dev] na janela/tray |
-| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 💡 Nova | Alta | 17-12-2026 | Commit/Rollback, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
-| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 💡 Nova | Alta | 17-12-2026 | Estender guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE tautológico e políticas |
-| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 💡 Nova | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |
-| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 💡 Nova | Média | 17-12-2026 | Controle segmentado de 3 modos na barra da grade + Pan temporário e sinergia com IDEIA-012 |
-| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 💡 Nova | Baixa | 17-12-2026 | Destacar células com valor igual ao selecionado em toda a grade, independente da coluna |
-| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 💡 Nova | Média | 17-12-2026 | Visualizador JSON/Texto (com busca interna), Data (formatos brasileiros/Ymd), XML, HTML e Binário |
-| IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 💡 Nova | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
-| IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 💡 Nova | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
-| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 💡 Nova | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
-| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 💡 Nova | Média | 17-12-2026 | Campo híbrido (digitável + busca) carregado sob demanda e via Testar Conexão |
-| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 💡 Nova | Alta | 17-12-2026 | Sugestões por contexto da cláusula, carga sob demanda de colunas, blindagem de cursor e sinergia com BUG-001/IDEIA-008 |
-| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 💡 Nova | Alta | 17-12-2026 | Edição em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
-| IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 💡 Nova | Alta | 17-12-2026 | Aba lazy no Inspetor reutilizando Grade de Resultados com filtro SQL/clique rápido, paginação, pin de colunas e edição inline |
-| IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 💡 Nova | Média | 17-12-2026 | Painel único por seções (PK, UNIQUE, FK, Referenciada por, CHECK) com navegação por clique e cópia de JOIN |
-| IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 💡 Nova | Alta | 17-12-2026 | Gestão visual de colunas e chaves com staging, preview DDL por dialeto, análise de impacto e seletor de tipos |
-| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 💡 Nova | Média | 17-12-2026 | Novo estilo South (minúsculas, vírgula à esquerda, espaço em parênteses) alternável com Clássico e preparado para Configurações |
-| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 💡 Nova | Alta | 17-12-2026 | Central com busca Ctrl+F, Geral, Editor/Formatador (Clássico/South com preview), Segurança e Backup |
-| IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 💡 Nova | Média | 17-12-2026 | Accent Color, Tipografia UI, posição de Toasts, modo compacto e wallpaper opcional integrados à IDEIA-026 |
-| IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 💡 Nova | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |
+| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 📋 Planejada | Média | 16-12-2026 | Provedor GitHub público + fluxo híbrido macOS |
+| IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 📋 Planejada | Média | 16-12-2026 | Modo compacto recolhível inspirado no GruppeDesktop |
+| IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 📋 Planejada | Média | 16-12-2026 | Canto inferior esquerdo + dropdown (Configurações e Novidades da Versão) |
+| IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 📋 Planejada | Alta | 16-12-2026 | Conceito A aprovado (Janela, Barra de Tarefas, System Tray, Menu Iniciar e Instaladores) |
+| IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 📋 Planejada | Média | 16-12-2026 | Clean das 08:00 às 18:00 e Dark no restante do dia (integra com IDEIA-003) |
+| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 📋 Planejada | Média | 16-12-2026 | Mover painel Objetos para o lado direito com opção de ocultar/exibir |
+| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 📋 Planejada | Alta | 17-12-2026 | Componente global de Tooltip estilizado + regra estrita proibindo title nativo |
+| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 📋 Planejada | Alta | 17-12-2026 | Dropdown estilizado ao lado de Sugestões com contexto isolado por aba |
+| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 📋 Planejada | Média | 17-12-2026 | Badge Dev na TitleBar, acento âmbar via tokens CSS e sufixo [Dev] na janela/tray |
+| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 📋 Planejada | Alta | 17-12-2026 | Commit/Rollback, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
+| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 📋 Planejada | Alta | 17-12-2026 | Estender guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE tautológico e políticas |
+| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |
+| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 📋 Planejada | Média | 17-12-2026 | Controle segmentado de 3 modos na barra da grade + Pan temporário e sinergia com IDEIA-012 |
+| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 📋 Planejada | Baixa | 17-12-2026 | Destacar células com valor igual ao selecionado em toda a grade, independente da coluna |
+| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 📋 Planejada | Média | 17-12-2026 | Visualizador JSON/Texto (com busca interna), Data (formatos brasileiros/Ymd), XML, HTML e Binário |
+| IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
+| IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
+| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
+| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 📋 Planejada | Média | 17-12-2026 | Campo híbrido (digitável + busca) carregado sob demanda e via Testar Conexão |
+| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 📋 Planejada | Alta | 17-12-2026 | Sugestões por contexto da cláusula, carga sob demanda de colunas, blindagem de cursor e sinergia com BUG-001/IDEIA-008 |
+| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | 17-12-2026 | Edição em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
+| IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | 17-12-2026 | Aba lazy no Inspetor reutilizando Grade de Resultados com filtro SQL/clique rápido, paginação, pin de colunas e edição inline |
+| IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | 17-12-2026 | Painel único por seções (PK, UNIQUE, FK, Referenciada por, CHECK) com navegação por clique e cópia de JOIN |
+| IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | 17-12-2026 | Gestão visual de colunas e chaves com staging, preview DDL por dialeto, análise de impacto e seletor de tipos |
+| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 📋 Planejada | Média | 17-12-2026 | Novo estilo South (minúsculas, vírgula à esquerda, espaço em parênteses) alternável com Clássico e preparado para Configurações |
+| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 📋 Planejada | Alta | 17-12-2026 | Central com busca Ctrl+F, Geral, Editor/Formatador (Clássico/South com preview), Segurança e Backup |
+| IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | 17-12-2026 | Accent Color, Tipografia UI, posição de Toasts, modo compacto e wallpaper opcional integrados à IDEIA-026 |
+| IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |
 
 ## Correções e Melhorias (Bugs)
 

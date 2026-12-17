@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
-**Versão do Documento:** 1.0  
-**Última atualização:** 16-12-2026  
+**Versão do Documento:** 1.1  
+**Última atualização:** 17-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -135,3 +135,13 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
+
+### 8.3 Recursos Planejados em Pacotes de Atualização
+
+| Branch | Ideias Planejadas | Foco Principal | Status |
+|---|---|---|---|
+| `feature/pacote-atualizacoes-v1` | IDEIA-001, IDEIA-002, IDEIA-003, IDEIA-004, IDEIA-005, IDEIA-006, IDEIA-007, IDEIA-009, IDEIA-019, IDEIA-026 | Fundação Visual, Layout 3 Colunas, Modo Dev, Combobox de Banco, Central de Configurações e Auto-Update Multiplataforma | 📋 Planejada |
+| `feature/pacote-atualizacoes-v2` | IDEIA-008, IDEIA-010, IDEIA-011, IDEIA-020, IDEIA-025 | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 📋 Planejada |
+| `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
+| `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
+| `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Customização Visual e Atalhos Customizáveis | 📋 Planejada |

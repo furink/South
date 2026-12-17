@@ -2,40 +2,40 @@
 
 | ID | Título | Status | Prioridade | Complexidade | Esforço | Branch Planejada | Observações |
 |---|---|---|---|---|---|---|---|
-| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 💡 Nova | Média | Média | 🧠 High | — | Provedor GitHub público com fluxo híbrido no macOS |
-| IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 💡 Nova | Média | Baixa | ⚡ Low | — | Versão compacta recolhível inspirada no GruppeDesktop |
-| IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 💡 Nova | Média | Baixa | ⚡ Low | — | Seletor no canto inferior esquerdo + dropdown com Configurações e Novidades da Versão |
-| IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 💡 Nova | Alta | Baixa | ⚡ Low | — | Conceito A aprovado (Bússola Sul + Dados) para Janela, Taskbar, Tray, Menu Iniciar e Instaladores |
-| IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 💡 Nova | Média | Baixa | ⚡ Low | — | Clean das 08:00 às 18:00 e Dark no restante do dia; integra com seletor Auto (IDEIA-003) |
-| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 💡 Nova | Média | Baixa | ⚡ Low | — | Mover painel Objetos para a direita com botão de ocultar/exibir (layout 3 colunas equilibrado) |
-| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 💡 Nova | Alta | Baixa | ⚡ Low | — | Componente global de Tooltip estilizado (Clean/Dark) substituindo 100% dos atributos title nativos |
-| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 💡 Nova | Alta | Média | 🧠 High | — | Dropdown estilizado ao lado de Sugestões para escolher base/esquema ativo por aba |
-| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 💡 Nova | Média | Baixa | ⚡ Low | — | Badge Dev na TitleBar, acento visual âmbar via tokens CSS e sufixo [Dev] na janela/tray |
-| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 💡 Nova | Alta | Alta | 🧠 High | — | Commit/Rollback por aba, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
-| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 💡 Nova | Alta | Média | ⚡ Low | — | Expandir guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE sempre verdadeiro e política por ambiente |
-| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 💡 Nova | Média | Média | 🧠 High | — | Estatísticas em tempo real (soma, média, mínimo, máximo, mediana, moda, nulos) com modo widget flutuante |
-| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 💡 Nova | Média | Baixa | ⚡ Low | — | Controle segmentado [Padrão \| Pan \| Seleção] na barra da grade + Pan temporário e sinergia com IDEIA-012 |
-| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Destacar automaticamente todas as células com o mesmo valor da célula selecionada, independente da coluna |
-| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 💡 Nova | Média | Média | 🧠 High | — | Visualizador de célula (JSON, Texto, Data DD-MM-YYYY/Ymd, XML, HTML, Binário) com busca interna em JSON/Texto |
-| IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 💡 Nova | Média | Baixa | ⚡ Low | — | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
-| IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 💡 Nova | Alta | Média | 🧠 High | — | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
-| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 💡 Nova | Média | Alta | 🧠 High | — | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
-| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 💡 Nova | Média | Baixa | ⚡ Low | — | Campo híbrido (digitável + busca na lista) carregado sob demanda e via Testar Conexão |
-| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 💡 Nova | Alta | Alta | 🧠 High | — | Sugestões por contexto da cláusula, resolução de tabelas/aliases, carga sob demanda de colunas e blindagem de cursor |
-| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 💡 Nova | Alta | Alta | 🧠 High | — | Edição direta em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
-| IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 💡 Nova | Alta | Média | 🧠 High | — | Visualização lazy de registros na tabela com filtro SQL/clique rápido, paginação server-side, pin de colunas e edição inline |
-| IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 💡 Nova | Média | Média | ⚡ Low | — | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
-| IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 💡 Nova | Alta | Alta | 🧠 High | — | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
-| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 💡 Nova | Média | Baixa | ⚡ Low | — | Novo estilo South (minúsculas, vírgula à esquerda, indentação por cláusula, espaços em parênteses) alternável com o Clássico |
-| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 💡 Nova | Alta | Média | 🧠 High | — | Central de configurações com busca Ctrl+F, preview ao vivo do formatador Clássico/South e rodapé com versão/updates |
-| IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 💡 Nova | Média | Média | 🧠 High | — | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
-| IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
+| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v1` | Provedor GitHub público com fluxo híbrido no macOS |
+| IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Versão compacta recolhível inspirada no GruppeDesktop |
+| IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Seletor no canto inferior esquerdo + dropdown com Configurações e Novidades da Versão |
+| IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 📋 Planejada | Alta | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Conceito A aprovado (Bússola Sul + Dados) para Janela, Taskbar, Tray, Menu Iniciar e Instaladores |
+| IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Clean das 08:00 às 18:00 e Dark no restante do dia; integra com seletor Auto (IDEIA-003) |
+| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Mover painel Objetos para a direita com botão de ocultar/exibir (layout 3 colunas equilibrado) |
+| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 📋 Planejada | Alta | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Componente global de Tooltip estilizado (Clean/Dark) substituindo 100% dos atributos title nativos |
+| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v2` | Dropdown estilizado ao lado de Sugestões para escolher base/esquema ativo por aba |
+| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Badge Dev na TitleBar, acento visual âmbar via tokens CSS e sufixo [Dev] na janela/tray |
+| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Commit/Rollback por aba, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
+| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v2` | Expandir guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE sempre verdadeiro e política por ambiente |
+| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v3` | Estatísticas em tempo real (soma, média, mínimo, máximo, mediana, moda, nulos) com modo widget flutuante |
+| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Controle segmentado [Padrão \| Pan \| Seleção] na barra da grade + Pan temporário e sinergia com IDEIA-012 |
+| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Destacar automaticamente todas as células com o mesmo valor da célula selecionada, independente da coluna |
+| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v3` | Visualizador de célula (JSON, Texto, Data DD-MM-YYYY/Ymd, XML, HTML, Binário) com busca interna em JSON/Texto |
+| IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
+| IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
+| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
+| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Campo híbrido (digitável + busca na lista) carregado sob demanda e via Testar Conexão |
+| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Sugestões por contexto da cláusula, resolução de tabelas/aliases, carga sob demanda de colunas e blindagem de cursor |
+| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Edição direta em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
+| IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v4` | Visualização lazy de registros na tabela com filtro SQL/clique rápido, paginação server-side, pin de colunas e edição inline |
+| IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v4` | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
+| IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v4` | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
+| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v2` | Novo estilo South (minúsculas, vírgula à esquerda, indentação por cláusula, espaços em parênteses) alternável com o Clássico |
+| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v1` | Central de configurações com busca Ctrl+F, preview ao vivo do formatador Clássico/South e rodapé com versão/updates |
+| IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
+| IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
 
 ## Registro Detalhado de Ideias
 
 ### IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -63,7 +63,7 @@ Redução de atrito na adoção de novas versões em Windows, Linux e macOS, exp
 
 ### IDEIA-002: Menu Lateral de Conexões Colapsável (Modo Compacto)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -88,7 +88,7 @@ Melhor aproveitamento de tela (especialmente em notebooks e monitores menores), 
 
 ### IDEIA-003: Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -116,7 +116,7 @@ Interface mais limpa e organizada, acesso rápido ao modo de tema (`Clean`, `Dar
 
 ### IDEIA-004: Identidade Visual e Conjunto Completo de Ícones do South
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Alta
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -143,7 +143,7 @@ Reconhecimento imediato do aplicativo na Barra de Tarefas, Menu Iniciar e System
 
 ### IDEIA-005: Modo de Tema Automático por Horário do Dia (Clean/Dark)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -170,7 +170,7 @@ Experiência mais ergonômica para uso prolongado do cliente de banco de dados e
 
 ### IDEIA-006: Explorador de Objetos no Painel Lateral Direito Ocultável
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -197,7 +197,7 @@ Ganho imediato de ergonomia e área útil para consultas e grades largas, transi
 
 ### IDEIA-007: Sistema Unificado de Tooltips Estilizadas (Clean/Dark)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Alta
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -223,7 +223,7 @@ Coesão visual total em toda a interface (barra lateral colapsada, explorador de
 
 ### IDEIA-008: Seletor de Base de Dados Ativa por Aba do Editor SQL
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -252,7 +252,7 @@ Maior segurança e previsibilidade ao consultar múltiplas bases na mesma conex�
 
 ### IDEIA-009: Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -279,7 +279,7 @@ Identificação instantânea do ambiente em execução em todas as superfícies 
 
 ### IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
 - **Prioridade:** Alta
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -313,7 +313,7 @@ Elevação drástica da segurança operacional do South, paridade com ferramenta
 
 ### IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** ⚡ Low
@@ -344,7 +344,7 @@ Redução expressiva do risco de corrupção ou perda de dados em bases comparti
 
 ### IDEIA-012: Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -377,7 +377,7 @@ Grande ganho de produtividade na análise exploratória de dados, ergonomia supe
 
 ### IDEIA-013: Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -408,7 +408,7 @@ Experiência de navegação e seleção superior na Grade de Resultados, troca e
 
 ### IDEIA-014: Destaque (Highlight) de Valores Iguais na Grade de Resultados
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
 - **Prioridade:** Baixa
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -435,7 +435,7 @@ Leitura e conferência muito mais rápidas na Grade de Resultados, com custo com
 
 ### IDEIA-015: Painel de Visualização e Formatação de Valor de Célula
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -465,7 +465,7 @@ Muito mais agilidade na depuração de colunas JSON e textos extensos, conversã
 
 ### IDEIA-016: Paleta de Comandos Unificada (Ctrl+K)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v5`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -490,7 +490,7 @@ Produtividade e sensação de fluidez típicas de ferramentas modernas de engenh
 
 ### IDEIA-017: Histórico Automático de Consultas Executadas e Favoritos (Snippets)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v5`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -516,7 +516,7 @@ Ganho direto de produtividade no cotidiano, reutilização segura de consultas v
 
 ### IDEIA-018: Comparador Visual de Resultados entre Duas Abas (Diff de Dados)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
 - **Prioridade:** Média
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -542,7 +542,7 @@ Diferencial de alto valor para validação rápida entre ambientes (Desenvolvime
 
 ### IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -573,7 +573,7 @@ Redução de falhas na configuração inicial de conexões, ganho de produtivida
 
 ### IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
 - **Prioridade:** Alta
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -609,7 +609,7 @@ Experiência de edição SQL em nível profissional com alto ganho de produtivid
 
 ### IDEIA-021: Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
 - **Prioridade:** Alta
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -649,7 +649,7 @@ Ganho expressivo de produtividade na manutenção diária de registros, reduçã
 
 ### IDEIA-022: Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v4`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -680,7 +680,7 @@ Redução de cliques e tempo na inspeção diária de tabelas (especialmente tab
 
 ### IDEIA-023: Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v4`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** ⚡ Low
@@ -716,7 +716,7 @@ Leitura estrutural mais rápida e clara do modelo relacional, prevenção de exc
 
 ### IDEIA-024: Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v4`)
 - **Prioridade:** Alta
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -753,7 +753,7 @@ Redução significativa de erros de sintaxe em alterações estruturais multi-SG
 
 ### IDEIA-025: Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -790,7 +790,7 @@ Maior legibilidade de consultas extensas no Editor SQL, padronização visual al
 
 ### IDEIA-026: Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -823,7 +823,7 @@ Base arquitetural extensível para todas as preferências do South, melhor ergon
 
 ### IDEIA-027: Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v5`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -852,7 +852,7 @@ Maior conforto visual em jornadas longas, melhor aproveitamento de tela em noteb
 
 ### IDEIA-028: Atalhos de Teclado Customizáveis com Detecção de Conflitos
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v5`)
 - **Prioridade:** Baixa
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
