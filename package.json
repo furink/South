@@ -27,6 +27,8 @@
     "audit:frontmatter": "node .agents/bin/audit_frontmatter.mjs --check",
     "audit:links": "node .agents/bin/audit_links.mjs --check",
     "sync:status": "node .agents/bin/sync_status.mjs",
+    "sync:whats-new": "node .agents/bin/sync_whats_new.mjs --sync",
+    "audit:whats-new": "node .agents/bin/sync_whats_new.mjs --check",
     "pre-commit": "node scripts/pre_commit_check.mjs",
     "pre-push": "node scripts/pre_push_check.mjs",
     "release:check": "node scripts/release_check.mjs",

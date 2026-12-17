@@ -46,6 +46,7 @@ interface ConnectionsSidebarProps {
   onDelete: (id: string) => void;
   onConnect: (id: string) => void;
   onDisconnect: (id: string) => void;
+  onOpenWhatsNew?: () => void;
 }
 
 const ENGINE_BADGES: Record<DatabaseEngine, string> = {
@@ -125,6 +126,7 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
   onDelete,
   onConnect,
   onDisconnect,
+  onOpenWhatsNew,
 }: ConnectionsSidebarProps) {
   const { preference, theme, setThemePreference } = useThemeStore();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -510,7 +512,11 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
                 className="south-sidebar-dropdown-item"
                 onClick={() => {
                   setIsSystemMenuOpen(false);
-                  showTemporaryNotice('Em breve: Novidades da versão');
+                  if (onOpenWhatsNew) {
+                    onOpenWhatsNew();
+                  } else {
+                    showTemporaryNotice('Em breve: Novidades da versão');
+                  }
                 }}
               >
                 <Megaphone size={14} />

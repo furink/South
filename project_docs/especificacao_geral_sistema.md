@@ -114,6 +114,12 @@ project_docs/       # Documentação canônica do projeto
 | RF-009 | Menu lateral de conexões colapsável em modo compacto (rail de ícones, atalho `Ctrl+B` e persistência local) (`REC-004`) | Média | ✅ Concluído | Interface & UX |
 | RF-010 | Rodapé do menu lateral com seletor segmentado de tema (`Clean \| Dark \| Auto`) e menu dropdown do sistema (`REC-005`) | Média | ✅ Concluído | Interface & UX |
 | RF-011 | Modo de tema automático por horário do dia (`08:00–17:59` Clean e `18:00–07:59` Dark) com atualização em tempo real (`REC-006`) | Média | ✅ Concluído | Interface & UX |
+| RF-012 | Explorador de Objetos posicionado no painel lateral direito com opção de ocultar/exibir e persistência local (`REC-007`) | Média | ✅ Concluído | Navegador de Objetos |
+| RF-013 | Seletor pesquisável (Combobox) híbrido de banco de dados no cadastro/edição de conexão (`REC-008`) | Média | ✅ Concluído | Gerenciador de Conexões |
+| RF-014 | Página dedicada de Configurações do sistema (Geral, Editor/Formatador, Segurança e Backup) com busca `Ctrl+F` (`REC-009`) | Alta | 🔄 Em Andamento | Interface & UX |
+| RF-015 | Atualização automática multiplataforma via GitHub Releases com fluxo híbrido macOS (`REC-010`) | Média | 🔄 Em Andamento | Infraestrutura |
+| RF-016 | Modal de Novidades da Versão (`WhatsNewModal`) offline com histórico, filtros, abertura automática por versão e automação de sincronização (`REC-011`) | Média | ✅ Concluído | Interface & UX |
+| RF-017 | Animação de abertura autoral do sistema ("Rumo ao Sul • 180°") com saída em íris losangular, acessibilidade e sincronização de inicialização (`REC-012`) | Média | 🔄 Em Andamento | Identidade Visual |
 
 ---
 
@@ -131,6 +137,9 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
+| [REC-011](recursos_implementados/rec_011_modal_novidades_versao.md) (`RF-016`) | Modal de Novidades da Versão (`WhatsNewModal`): portal offline, histórico por abas, filtros por categoria, detecção automática no startup e automação `sync:whats-new` | 17-12-2026 | [rec_011_modal_novidades_versao.md](recursos_implementados/rec_011_modal_novidades_versao.md) |
+| [REC-008](recursos_implementados/rec_008_combobox_banco_dados_conexao.md) (`RF-013`) | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão: campo híbrido com listagem sob demanda para PostgreSQL, MySQL/MariaDB e MSSQL | 17-12-2026 | [rec_008_combobox_banco_dados_conexao.md](recursos_implementados/rec_008_combobox_banco_dados_conexao.md) |
+| [REC-007](recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md) (`RF-012`) | Explorador de Objetos no Painel Lateral Direito Ocultável: layout em 3 colunas, botão e atalho `Ctrl+Shift+O` para ocultar/exibir e persistência local | 17-12-2026 | [rec_007_explorador_objetos_direita_ocultavel.md](recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md) |
 | [REC-004](recursos_implementados/rec_004_menu_lateral_colapsavel.md) (`RF-009`) | Menu Lateral de Conexões Colapsável (Modo Compacto): rail de ícones com indicador de status, `<Tooltip>` informativa, botão recolher/expandir e atalho `Ctrl+B` | 17-12-2026 | [rec_004_menu_lateral_colapsavel.md](recursos_implementados/rec_004_menu_lateral_colapsavel.md) |
 | [REC-005](recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md) (`RF-010`) | Rodapé do Menu Lateral com Seletor de Tema (`Clean \| Dark \| Auto`) e Menu Dropdown do Sistema (`Configurações` e `Novidades da Versão`) | 17-12-2026 | [rec_005_rodape_tema_dropdown_sistema.md](recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md) |
 | [REC-006](recursos_implementados/rec_006_tema_automatico_horario.md) (`RF-011`) | Modo de Tema Automático por Horário do Dia (`08:00–17:59` Clean e `18:00–07:59` Dark) integrado ao `useThemeStore` com atualização em tempo real | 17-12-2026 | [rec_006_tema_automatico_horario.md](recursos_implementados/rec_006_tema_automatico_horario.md) |
@@ -147,13 +156,15 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — |
+| [REC-009](novos_recursos/rec_009_pagina_configuracoes_sistema/especificacao.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 🔄 Em Andamento |
+| [REC-010](novos_recursos/rec_010_auto_update_github_releases/especificacao.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 🔄 Em Andamento |
+| [REC-012](novos_recursos/rec_012_animacao_abertura_sistema/especificacao.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 🔄 Em Andamento |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
 | Branch | Ideias Planejadas | Foco Principal | Status |
 |---|---|---|---|
-| `feature/pacote-atualizacoes-v1` | IDEIA-001, IDEIA-006, IDEIA-019, IDEIA-026 | Layout 3 Colunas, Combobox de Banco, Central de Configurações e Auto-Update Multiplataforma | 📋 Planejada |
+| `feature/pacote-atualizacoes-v1` | IDEIA-030 (em fechamento com REC-001 a REC-012) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v2` | IDEIA-008, IDEIA-010, IDEIA-011, IDEIA-020, IDEIA-025 | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 📋 Planejada |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |

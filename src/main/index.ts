@@ -120,6 +120,13 @@ function registerIpcHandlers(): void {
     return manager.testConnection(payload);
   });
 
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_LIST_DATABASES,
+    (_event, payload: ConnectionTestPayload) => {
+      return manager.listDatabases(payload);
+    },
+  );
+
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, (_event, id: string) => {
     return manager.connect(id);
   });

@@ -27,7 +27,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_DELETE: 'south:connections:delete',
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
-    CONNECTIONS_CONNECT: 'south:connections:connect',
+  CONNECTIONS_LIST_DATABASES: 'south:connections:list-databases',
+  CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
@@ -61,6 +62,8 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DUPLICATE, id),
   testConnection: (payload: ConnectionTestPayload): Promise<ConnectionTestResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_TEST, payload),
+  listDatabases: (payload: ConnectionTestPayload): Promise<string[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_LIST_DATABASES, payload),
   connectDatabase: (id: string): Promise<ConnectionSessionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id),
   disconnectDatabase: (id: string): Promise<ConnectionSessionResult> =>

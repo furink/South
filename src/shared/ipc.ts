@@ -41,7 +41,8 @@ export const IPC_CHANNELS = {
   CONNECTIONS_DELETE: 'south:connections:delete',
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
-    CONNECTIONS_CONNECT: 'south:connections:connect',
+  CONNECTIONS_LIST_DATABASES: 'south:connections:list-databases',
+  CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
@@ -69,6 +70,7 @@ export interface SouthApi {
   deleteConnection: (id: string) => Promise<void>;
   duplicateConnection: (id: string) => Promise<ConnectionConfig>;
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
+  listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
   connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;

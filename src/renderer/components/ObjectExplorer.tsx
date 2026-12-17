@@ -10,6 +10,7 @@ import {
   Layers,
   ListTree,
   Loader2,
+  PanelRightClose,
   RefreshCw,
   Search,
   Table2,
@@ -25,10 +26,12 @@ import { Tooltip } from './Tooltip';
 
 interface ObjectExplorerProps {
   explorer: ConnectionExplorerState;
+  isCollapsed?: boolean;
   onRefresh: () => void;
   onSearchChange: (query: string) => void;
   onToggleNode: (node: DatabaseObjectNode) => void;
   onSelectObject: (node: DatabaseObjectNode) => void;
+  onToggleCollapse?: () => void;
 }
 
 function renderNodeIcon(node: DatabaseObjectNode) {
@@ -212,10 +215,12 @@ function TreeBranch({
 
 export const ObjectExplorer = memo(function ObjectExplorer({
   explorer,
+  isCollapsed = false,
   onRefresh,
   onSearchChange,
   onToggleNode,
   onSelectObject,
+  onToggleCollapse,
 }: ObjectExplorerProps) {
   const [branchLimits, setBranchLimits] = useState<Record<string, number>>({});
 
@@ -233,20 +238,38 @@ export const ObjectExplorer = memo(function ObjectExplorer({
   );
 
   return (
-    <section className="south-explorer-panel" aria-label="Navegador de objetos do banco">
+    <section
+      className={`south-explorer-panel ${isCollapsed ? 'is-collapsed' : ''}`}
+      aria-label="Navegador de objetos do banco"
+      aria-hidden={isCollapsed || undefined}
+    >
       <div className="south-explorer-header">
         <span className="south-section-title">Objetos</span>
-        <Tooltip content="Atualizar objetos">
-          <button
-            type="button"
-            className="south-icon-btn south-icon-btn-sm"
-            onClick={onRefresh}
-            disabled={explorer.isLoadingRoot}
-            aria-label="Atualizar objetos"
-          >
-            <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
-          </button>
-        </Tooltip>
+        <div className="south-explorer-header-actions">
+          <Tooltip content="Atualizar objetos">
+            <button
+              type="button"
+              className="south-icon-btn south-icon-btn-sm"
+              onClick={onRefresh}
+              disabled={explorer.isLoadingRoot}
+              aria-label="Atualizar objetos"
+            >
+              <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
+            </button>
+          </Tooltip>
+          {onToggleCollapse && (
+            <Tooltip content="Ocultar explorador de objetos (Ctrl+Shift+O)">
+              <button
+                type="button"
+                className="south-icon-btn south-icon-btn-sm"
+                onClick={onToggleCollapse}
+                aria-label="Ocultar explorador de objetos"
+              >
+                <PanelRightClose size={13} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       <div className="south-search-box">

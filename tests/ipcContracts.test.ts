@@ -28,6 +28,7 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.CONNECTIONS_DELETE).toBe('south:connections:delete');
     expect(IPC_CHANNELS.CONNECTIONS_DUPLICATE).toBe('south:connections:duplicate');
     expect(IPC_CHANNELS.CONNECTIONS_TEST).toBe('south:connections:test');
+    expect(IPC_CHANNELS.CONNECTIONS_LIST_DATABASES).toBe('south:connections:list-databases');
     expect(IPC_CHANNELS.CONNECTIONS_CONNECT).toBe('south:connections:connect');
     expect(IPC_CHANNELS.CONNECTIONS_DISCONNECT).toBe('south:connections:disconnect');
     expect(IPC_CHANNELS.OBJECTS_LIST).toBe('south:objects:list');

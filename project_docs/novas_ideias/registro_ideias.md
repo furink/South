@@ -2,12 +2,12 @@
 
 | ID | Título | Status | Prioridade | Complexidade | Esforço | Branch Planejada | Observações |
 |---|---|---|---|---|---|---|---|
-| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v1` | Provedor GitHub público com fluxo híbrido no macOS |
+| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `novos_recursos/rec_010_auto_update_github_releases/` (REC-010) |
 | IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` (REC-004) |
 | IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` (REC-005) |
 | IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 🚀 Promovida | Alta | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_002_identidade_visual_icones.md` (REC-002) |
 | IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` (REC-006) |
-| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Mover painel Objetos para a direita com botão de ocultar/exibir (layout 3 colunas equilibrado) |
+| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md` (REC-007) |
 | IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 🚀 Promovida | Alta | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_001_tooltips_estilizadas.md` (REC-001) |
 | IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v2` | Dropdown estilizado ao lado de Sugestões para escolher base/esquema ativo por aba |
 | IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` (REC-003) |
@@ -20,16 +20,18 @@
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
-| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v1` | Campo híbrido (digitável + busca na lista) carregado sob demanda e via Testar Conexão |
+| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
 | IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Sugestões por contexto da cláusula, resolução de tabelas/aliases, carga sob demanda de colunas e blindagem de cursor |
 | IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Edição direta em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
 | IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v4` | Visualização lazy de registros na tabela com filtro SQL/clique rápido, paginação server-side, pin de colunas e edição inline |
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v4` | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v4` | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
 | IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v2` | Novo estilo South (minúsculas, vírgula à esquerda, indentação por cláusula, espaços em parênteses) alternável com o Clássico |
-| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v1` | Central de configurações com busca Ctrl+F, preview ao vivo do formatador Clássico/South e rodapé com versão/updates |
+| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🚀 Promovida | Alta | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `novos_recursos/rec_009_pagina_configuracoes_sistema/` (REC-009) |
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
+| IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
+| IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `novos_recursos/rec_012_animacao_abertura_sistema/` (REC-012) |
 
 ## Registro Detalhado de Ideias
 
@@ -170,7 +172,7 @@ Experiência mais ergonômica para uso prolongado do cliente de banco de dados e
 
 ### IDEIA-006: Explorador de Objetos no Painel Lateral Direito Ocultável
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-007`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -542,7 +544,7 @@ Diferencial de alto valor para validação rápida entre ambientes (Desenvolvime
 
 ### IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-008`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -876,3 +878,70 @@ Fluxo de trabalho mais rápido pelo teclado, menor curva de adaptação para nov
 **Próximos Passos:**
 - Centralizar o registro de atalhos do aplicativo em um mapa único configurável consumido pelo `App.tsx`, `SqlEditorPane.tsx` e Paleta de Comandos (`IDEIA-016`).
 - Implementar a interface de remapeamento e validação de conflitos com testes unitários no Vitest.
+
+### IDEIA-029: Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização
+
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-011`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Implementar o **Modal de Novidades da Versão** (`WhatsNewModal`) do South seguindo arquitetura offline em 4 camadas inspirada no GruppeDesktop: contratos e fonte estática tipada (`src/renderer/components/WhatsNewModal/releasesData.ts`), componente modal renderizado via Portal React (`createPortal`) com histórico de versões em abas e filtros por categoria, orquestração de abertura automática por versão no startup com persistência local (`last_seen_version`) e abertura manual pelo item **Novidades da Versão** do menu do sistema (`REC-005`), além da automação de sincronização e auditoria (`npm run sync:whats-new` e `npm run audit:whats-new`).
+
+**Motivação:**
+Dar visibilidade imediata ao usuário final sempre que o aplicativo for atualizado (em especial após atualizações via `REC-010`), eliminando dependência de chamadas externas (100% offline), substituindo o aviso provisório já existente no menu do sistema (`REC-005`) e impedindo que notas de versão fiquem desatualizadas ou vazem termos internos de desenvolvimento.
+
+**Impacto Esperado:**
+Fechamento completo do ciclo de entregas e atualizações do pacote v1 (`REC-005` + `REC-010`), comunicação clara em linguagem corporativa sobre novos recursos, melhorias e correções, e garantia automatizada de alinhamento entre `package.json`, notas de lançamento (`project_docs/releases/vX.Y.Z.md` / `CHANGELOG.md`) e interface do usuário.
+
+**Notas da Discussão:**
+- **Camada de Dados Offline (`releasesData.ts` e tipos compartilhados):** definir `TipoItemRelease` (`'recurso' | 'melhoria' | 'correcao'`), `ItemRelease` (`tipo`, `titulo`, `descricao`, `detalhe?`) e `VersaoRelease` (`versao`, `data` em `DD-MM-YYYY`, `titulo`, `destaque`, `itens`), exportando a versão atual e o histórico ordenado da versão mais recente para a mais antiga diretamente no bundle.
+- **Componente Visual (`WhatsNewModal.tsx`):** renderizado com `createPortal(..., document.body)`, `role="dialog"`, `aria-modal="true"`, fechamento por `Escape` ou clique no backdrop, barra de abas horizontal destacando a versão vigente com a tag **"Atual"**, prop opcional `initialVersion`, card de destaque executivo, filtros com contadores (`Todos`, `Recursos`, `Melhorias` e `Correções` condicional), cards com badges estilizados exclusivamente por tokens CSS (Clean, Dark e Dev) e rodapé exibindo a versão instalada e ações de fechamento.
+- **Orquestração e Persistência (`App.tsx` e `ConnectionsSidebar.tsx`):** no boot, comparar a versão atual com a última versão visualizada persistida (leitura via configurações do sistema quando disponível com fallback em `localStorage`, salvando em ambos ao dispensar); conectar o botão **Novidades da Versão** do menu dropdown do sistema (`REC-005`) para abertura manual sob demanda; condicionar eventuais modais automáticos de inicialização a `!isWhatsNewOpen` para evitar sobreposição.
+- **Automação e Quality Gate (`sync_whats_new.mjs`):** aproveitar e integrar o script em `.agents/bin/sync_whats_new.mjs` aos scripts `sync:whats-new` e `audit:whats-new` no `package.json` (e fluxos de release/integração contínua), realizando parse das seções públicas das notas de versão (`Novos Recursos`, `Modificações e Melhorias`, `Correções de Falhas`), gerando item neutro de manutenção para releases internas e bloqueando vazamentos técnicos na auditoria V8.
+
+**Próximos Passos:**
+- Promover `IDEIA-029` para recurso na branch `feature/pacote-atualizacoes-v1` após conclusão da homologação de `REC-007` e `REC-008`.
+- Cobrir ordenação de versões, filtragem por categoria, detecção de versão vista e regras de sincronização/auditoria com testes unitários no Vitest.
+
+### IDEIA-030: Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°")
+
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, recurso `REC-012`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Implementar uma animação de apresentação na abertura da janela principal do South (**Conceito A — "Rumo ao Sul • 180°"**), construída 100% com React, CSS e SVG inline + um único `requestAnimationFrame` (zero bibliotecas externas de animação), unindo as duas metáforas do emblema oficial (`SouthLogo`): **bússola apontada para o Sul** e **anéis curvos de banco de dados**, encerrando com saída em **íris losangular** que revela o workspace do aplicativo.
+
+**Motivação:**
+Elevar a percepção de acabamento e identidade visual do South na inicialização, mantendo leveza extrema (sem dependências de animação), sincronizando a apresentação com o carregamento real do app para evitar flashes ou spinners genéricos e oferecendo controle total ao usuário (pular a qualquer momento e ativar/desativar nas Configurações).
+
+**Impacto Esperado:**
+Primeira impressão marcante e totalmente autoral ao abrir o South, transição fluida para a área de trabalho conectada ou tela inicial, respeito pleno à acessibilidade (`prefers-reduced-motion`) e integração coesa com as Configurações (`REC-009`) e com o Modal de Novidades (`REC-011`).
+
+**Notas da Discussão:**
+- **Arquitetura e Máquina de Estados (`aguardando` → `animando` → `saindo` → desmontado):**
+  - Overlay `position: fixed; inset: 0;` montado exclusivamente na janela principal, sincronizado ao carregamento inicial (`loadConnections()` e `hydrateTheme()`), só iniciando saída quando o tempo mínimo da coreografia terminar **e** o aplicativo estiver pronto.
+  - **Guarda de visibilidade:** inicia a coreografia apenas quando `document.visibilityState === 'visible'`; se a janela iniciar minimizada/oculta e demorar mais que o limite (4.000 ms) para aparecer, descarta a introdução imediatamente.
+- **Coreografia Autoral do Conceito A (duração ágil de ~3,0 s a 3,4 s):**
+  1. **Plano Cartográfico:** grade sutil com linhas de coordenadas, máscara radial e os quatro pontos cardeais discretos (`N`, `E`, `O` e destaque em `S` na base).
+  2. **Convergência dos Motores:** 6 chips translúcidos (`PostgreSQL`, `MySQL`, `MSSQL`, `SELECT`, `PK`, `SSH`) surgem nas bordas, flutuam em `margin-top` (deixando `transform` livre) e são atraídos magneticamente para o núcleo.
+  3. **Calibração da Rosa dos Ventos:** anel circular com 36 marcações de grau se desenha ao redor do núcleo enquanto um contador azimutal via `requestAnimationFrame` (`tabular-nums`) oscila e trava exatamente em `180° S`, acendendo o marcador Sul.
+  4. **Gravação do Emblema South:** o corpo do emblema se cristaliza, os anéis curvos de banco de dados são traçados via `stroke-dashoffset` e as facetas ciano da Ponta Sul acendem com feixe vertical central e pulso suave de sonar.
+  5. **Assinatura:** letras `S · O · U · T · H` sobem escalonadas com legenda (`PostgreSQL • MySQL • SQL Server`) e indicador `180° S • Pronto`.
+  6. **Saída em Íris Losangular:** `clip-path: polygon(evenodd, ...)` com 10 vértices abrindo no formato exato do losango da marca (`pointer-events: none` durante a saída para permitir interação imediata).
+- **Acessibilidade, Temas e Boas Práticas:**
+  - Pular a qualquer momento por clique ou teclas `Escape`, `Enter` e `Espaço` (quando `ready === true`), com dica discreta após ~1,2 s.
+  - Suporte nativo a `prefers-reduced-motion: reduce` (exibição simplificada rápida com fade suave).
+  - Tematização 100% via tokens CSS (`Clean`, `Dark` e acento âmbar no `Modo Dev` com tag discreta `Dev`), utilizando prefixo exclusivo `south-splash-*` nos IDs de gradiente SVG para evitar colisão com `<SouthLogo />` montado na página e `animation-fill-mode: forwards` em animações de alto delay.
+- **Integrações (`REC-009` e `REC-011`):**
+  - Switch **"Animação de abertura"** (ativo por padrão) + botão **"Visualizar agora"** na seção **Geral** da página de Configurações (`REC-009`).
+  - Orquestração no boot com o `WhatsNewModal` (`REC-011`): o modal de novidades só abre após o término da splash (`!showSplash`), evitando sobreposição visual.
+
+**Próximos Passos:**
+- Promover `IDEIA-030` na branch `feature/pacote-atualizacoes-v1` após fechamento da etapa atual.
+- Implementar o componente, coreografia CSS/SVG, orquestração no `App.tsx`, opção na página de Configurações (`REC-009`) e testes unitários no Vitest.

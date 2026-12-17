@@ -105,6 +105,7 @@
   /* Layout do workspace SGBD */
   --sidebar-width: 280px;
   --sidebar-collapsed-width: 64px;
+  --explorer-width: 280px;
   --topbar-height: 48px;
   --statusbar-height: 28px;
 

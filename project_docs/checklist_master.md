@@ -4,7 +4,9 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
+| REC-009 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_009_pagina_configuracoes_sistema/` |
+| REC-010 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_010_auto_update_github_releases/` |
+| REC-012 | Animação de Abertura do Sistema (Rumo ao Sul • 180°) | 🔄 | ⚡ Low | 17-12-2026 | — | Ver `novos_recursos/rec_012_animacao_abertura_sistema/` |
 
 ## Recursos — Implementados
 
@@ -16,6 +18,9 @@
 | REC-004 | Menu Lateral de Conexões Colapsável (Modo Compacto) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` |
 | REC-005 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` |
 | REC-006 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` |
+| REC-007 | Explorador de Objetos no Painel Lateral Direito Ocultável | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md` |
+| REC-008 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` |
+| REC-011 | Modal de Novidades da Versão (WhatsNewModal) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -26,12 +31,12 @@
 
 | # | Ideia | Status | Prioridade | Registrada em | Observações |
 |---|---|---|---|---|---|
-| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 📋 Planejada | Média | 16-12-2026 | Provedor GitHub público + fluxo híbrido macOS |
+| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🚀 Promovida | Média | 17-12-2026 | Ver `novos_recursos/rec_010_auto_update_github_releases/` (REC-010) |
 | IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` (REC-004) |
 | IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` (REC-005) |
 | IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_002_identidade_visual_icones.md` (REC-002) |
 | IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` (REC-006) |
-| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 📋 Planejada | Média | 16-12-2026 | Mover painel Objetos para o lado direito com opção de ocultar/exibir |
+| IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md` (REC-007) |
 | IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_001_tooltips_estilizadas.md` (REC-001) |
 | IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 📋 Planejada | Alta | 17-12-2026 | Dropdown estilizado ao lado de Sugestões com contexto isolado por aba |
 | IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` (REC-003) |
@@ -44,16 +49,18 @@
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
-| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 📋 Planejada | Média | 17-12-2026 | Campo híbrido (digitável + busca) carregado sob demanda e via Testar Conexão |
+| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
 | IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 📋 Planejada | Alta | 17-12-2026 | Sugestões por contexto da cláusula, carga sob demanda de colunas, blindagem de cursor e sinergia com BUG-001/IDEIA-008 |
 | IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | 17-12-2026 | Edição em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
 | IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | 17-12-2026 | Aba lazy no Inspetor reutilizando Grade de Resultados com filtro SQL/clique rápido, paginação, pin de colunas e edição inline |
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | 17-12-2026 | Painel único por seções (PK, UNIQUE, FK, Referenciada por, CHECK) com navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | 17-12-2026 | Gestão visual de colunas e chaves com staging, preview DDL por dialeto, análise de impacto e seletor de tipos |
 | IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 📋 Planejada | Média | 17-12-2026 | Novo estilo South (minúsculas, vírgula à esquerda, espaço em parênteses) alternável com Clássico e preparado para Configurações |
-| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 📋 Planejada | Alta | 17-12-2026 | Central com busca Ctrl+F, Geral, Editor/Formatador (Clássico/South com preview), Segurança e Backup |
+| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🚀 Promovida | Alta | 17-12-2026 | Ver `novos_recursos/rec_009_pagina_configuracoes_sistema/` (REC-009) |
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | 17-12-2026 | Accent Color, Tipografia UI, posição de Toasts, modo compacto e wallpaper opcional integrados à IDEIA-026 |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |
+| IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
+| IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | 17-12-2026 | Ver `novos_recursos/rec_012_animacao_abertura_sistema/` (REC-012) |
 
 ## Correções e Melhorias (Bugs)
 

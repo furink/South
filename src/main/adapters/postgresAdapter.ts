@@ -27,6 +27,42 @@ import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
+export const POSTGRES_LIST_DATABASES_SQL = `SELECT datname
+FROM pg_database
+WHERE datistemplate = false AND datallowconn = true
+ORDER BY datname`;
+
+export function buildPostgresMaintenanceCandidates(
+  config: Pick<ConnectionTestPayload, 'database' | 'username'>,
+): string[] {
+  const rawCandidates = [
+    'postgres',
+    config.database.trim(),
+    config.username.trim(),
+    'template1',
+  ];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const candidate of rawCandidates) {
+    if (candidate && !seen.has(candidate)) {
+      seen.add(candidate);
+      result.push(candidate);
+    }
+  }
+  return result;
+}
+
+export function parsePostgresDatabases(rows: ReadonlyArray<{ datname?: unknown }>): string[] {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (typeof row.datname === 'string') {
+      const name = row.datname.trim();
+      if (name) seen.add(name);
+    }
+  }
+  return Array.from(seen).sort((a, b) => a.localeCompare(b));
+}
+
 function formatPgColumnType(row: {
   data_type: string;
   udt_name: string;
@@ -299,6 +335,49 @@ export class PostgresAdapter implements DatabaseAdapter {
     } finally {
       await client.end().catch(() => undefined);
     }
+  }
+
+  async listDatabases(
+    config: ConnectionTestPayload,
+    endpoint: ResolvedEndpoint,
+    secretPassword: string,
+  ): Promise<string[]> {
+    const candidates = buildPostgresMaintenanceCandidates(config);
+    let lastError: unknown = null;
+
+    for (const database of candidates) {
+      const client = new Client({
+        host: endpoint.host,
+        port: endpoint.port,
+        database,
+        user: config.username,
+        password: secretPassword,
+        connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+        ssl: config.ssl.enabled ? { rejectUnauthorized: config.ssl.rejectUnauthorized } : false,
+      });
+
+      try {
+        await client.connect();
+        const res = await client.query<{ datname: string }>(POSTGRES_LIST_DATABASES_SQL);
+        return parsePostgresDatabases(res.rows);
+      } catch (error) {
+        const code = String((error as { code?: unknown })?.code ?? '').toUpperCase();
+        const message = String((error as { message?: unknown })?.message ?? '').toLowerCase();
+        if (code === '3D000' || code === '42501' || message.includes('does not exist')) {
+          lastError = error;
+          continue;
+        }
+        throw new Error(sanitizeDatabaseError(error));
+      } finally {
+        await client.end().catch(() => undefined);
+      }
+    }
+
+    throw new Error(
+      sanitizeDatabaseError(
+        lastError ?? new Error('Não foi possível listar os bancos de dados no servidor PostgreSQL.'),
+      ),
+    );
   }
 
   async connect(

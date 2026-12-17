@@ -50,6 +50,7 @@
   },
   "docsDir": "project_docs",
   "uiSourceDir": "src/renderer",
+  "whatsNewFile": "src/renderer/components/WhatsNewModal/releasesData.ts",
   "codeDirs": [
     "src",
     "tests"

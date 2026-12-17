@@ -4,6 +4,8 @@ import {
   Code2,
   Database,
   FileCode2,
+  PanelRightClose,
+  PanelRightOpen,
   Pencil,
   Plug,
   PlugZap,
@@ -20,6 +22,9 @@ import { ObjectInspector } from './components/ObjectInspector';
 import { ResultsGrid } from './components/ResultsGrid';
 import { SqlEditorPane } from './components/SqlEditorPane';
 import { TitleBar } from './components/TitleBar';
+import { Tooltip } from './components/Tooltip';
+import { VERSAO_ATUAL } from './components/WhatsNewModal/releasesData';
+import { WhatsNewModal } from './components/WhatsNewModal/WhatsNewModal';
 import { useConnectionsStore } from './stores/useConnectionsStore';
 import {
   createInitialExplorerState,
@@ -27,7 +32,13 @@ import {
 } from './stores/useObjectExplorerStore';
 import { useQueryTabsStore } from './stores/useQueryTabsStore';
 import { AUTO_THEME_CHECK_INTERVAL_MS, useThemeStore } from './stores/useThemeStore';
+import {
+  isToggleExplorerShortcut,
+  readInitialExplorerCollapsed,
+  writeExplorerCollapsed,
+} from './utils/explorerLayout';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
+import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
 
 const MVP_ENGINES = [
   {
@@ -76,12 +87,19 @@ export function App() {
     deleteConnection,
     duplicateConnection,
     testConnection,
+    listDatabases,
     connect,
     disconnect,
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [rightViewMode, setRightViewMode] = useState<'inspector' | 'sql'>('sql');
+  const [isExplorerCollapsed, setIsExplorerCollapsed] = useState<boolean>(
+    readInitialExplorerCollapsed,
+  );
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() =>
+    shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
+  );
   const {
     explorers,
     loadRootObjects,
@@ -167,6 +185,28 @@ export function App() {
       ensureTabForConnection(selectedConnection.id);
     }
   }, [selectedConnection, selectedStatus, loadRootObjects, ensureTabForConnection]);
+
+  const toggleExplorerCollapsed = useCallback(() => {
+    setIsExplorerCollapsed((prev) => {
+      const next = !prev;
+      writeExplorerCollapsed(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!selectedConnection || selectedStatus !== 'connected') return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isToggleExplorerShortcut(event)) {
+        event.preventDefault();
+        toggleExplorerCollapsed();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedConnection, selectedStatus, toggleExplorerCollapsed]);
 
   const handleDisconnect = useCallback(
     async (id: string) => {
@@ -317,6 +357,7 @@ export function App() {
           onDelete={handleDelete}
           onConnect={handleConnect}
           onDisconnect={handleSidebarDisconnect}
+          onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
         />
 
         <main className={`south-main ${selectedConnection && selectedStatus === 'connected' ? 'south-main-explorer' : ''}`}>
@@ -384,6 +425,33 @@ export function App() {
                     <PlugZap size={13} />
                     <span>Desconectar</span>
                   </button>
+
+                  <Tooltip
+                    content={
+                      isExplorerCollapsed
+                        ? 'Exibir explorador de objetos (Ctrl+Shift+O)'
+                        : 'Ocultar explorador de objetos (Ctrl+Shift+O)'
+                    }
+                    placement="bottom"
+                  >
+                    <button
+                      type="button"
+                      className="south-icon-btn south-icon-btn-sm"
+                      onClick={toggleExplorerCollapsed}
+                      aria-label={
+                        isExplorerCollapsed
+                          ? 'Exibir explorador de objetos'
+                          : 'Ocultar explorador de objetos'
+                      }
+                      aria-pressed={!isExplorerCollapsed}
+                    >
+                      {isExplorerCollapsed ? (
+                        <PanelRightOpen size={14} />
+                      ) : (
+                        <PanelRightClose size={14} />
+                      )}
+                    </button>
+                  </Tooltip>
                 </div>
               </header>
 
@@ -398,14 +466,6 @@ export function App() {
               )}
 
               <div className="south-explorer-body">
-                <ObjectExplorer
-                  explorer={activeExplorer}
-                  onRefresh={handleRefreshExplorer}
-                  onSearchChange={handleExplorerSearch}
-                  onToggleNode={handleToggleNode}
-                  onSelectObject={handleSelectObject}
-                />
-
                 {rightViewMode === 'sql' ? (
                   <div className="south-sql-workspace">
                     <SqlEditorPane
@@ -442,6 +502,16 @@ export function App() {
                     onQueryObject={handleQueryObject}
                   />
                 )}
+
+                <ObjectExplorer
+                  explorer={activeExplorer}
+                  isCollapsed={isExplorerCollapsed}
+                  onRefresh={handleRefreshExplorer}
+                  onSearchChange={handleExplorerSearch}
+                  onToggleNode={handleToggleNode}
+                  onSelectObject={handleSelectObject}
+                  onToggleCollapse={toggleExplorerCollapsed}
+                />
               </div>
             </div>
           ) : selectedConnection ? (
@@ -592,6 +662,12 @@ export function App() {
         onClose={closeModal}
         onSave={saveConnection}
         onTest={testConnection}
+        onListDatabases={listDatabases}
+      />
+
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen}
+        onClose={() => setIsWhatsNewOpen(false)}
       />
     </div>
   );
