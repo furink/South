@@ -73,7 +73,7 @@ Inspecione `.agents/codebase_map.md` (seções `## Perfil Técnico (Scanner Nív
    ```bash
    node .agents/bin/nexus.mjs sync
    node .agents/bin/nexus.mjs map
-   node .agents/bin/nexus.mjs check
+   npm run audit:harness
    ```
 2. Confirme que os novos artefatos estão na camada `Project` (preservada por `upgrade`).
 3. Libere a equipe no escritório virtual:

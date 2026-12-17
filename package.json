@@ -3,6 +3,12 @@
   "productName": "South",
   "version": "1.0.0",
   "description": "Aplicativo desktop cliente de SGBD leve e moderno (PostgreSQL, MySQL/MariaDB e MSSQL)",
+  "author": "South Contributors",
+  "homepage": "https://github.com/furink/South",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/furink/South.git"
+  },
   "main": "dist-electron/main/index.js",
   "private": true,
   "scripts": {
@@ -10,12 +16,64 @@
     "build:renderer": "vite build",
     "build:electron": "tsc -p tsconfig.electron.json",
     "build": "npm run build:renderer && npm run build:electron",
+    "dist": "npm run build && electron-builder",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "lint": "eslint src tests",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepare": "node scripts/lib/setup_git_hooks.mjs",
+    "audit:harness": "node .agents/bin/sync_harness.mjs --check",
+    "audit:docs": "node .agents/bin/audit_docs.mjs",
+    "audit:frontmatter": "node .agents/bin/audit_frontmatter.mjs --check",
+    "audit:links": "node .agents/bin/audit_links.mjs --check",
+    "sync:status": "node .agents/bin/sync_status.mjs",
+    "pre-commit": "node scripts/pre_commit_check.mjs",
+    "pre-push": "node scripts/pre_push_check.mjs",
+    "release:check": "node scripts/release_check.mjs",
+    "pre:release": "node scripts/release_check.mjs"
   },
   "license": "MIT",
+  "build": {
+    "appId": "com.south.desktop",
+    "productName": "South",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "category": "Development",
+      "target": [
+        "AppImage",
+        "deb",
+        "rpm"
+      ]
+    },
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    }
+  },
   "dependencies": {
     "lucide-react": "^0.511.0",
     "mssql": "^11.0.1",
@@ -38,6 +96,7 @@
     "concurrently": "^10.0.5",
     "cross-env": "^10.1.0",
     "electron": "43.4.0",
+    "electron-builder": "^26.18.0",
     "eslint": "^9.25.0",
     "globals": "^16.0.0",
     "typescript": "^5.9.3",

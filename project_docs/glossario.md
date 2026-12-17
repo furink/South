@@ -13,6 +13,7 @@
 | JVM | *Java Virtual Machine* — máquina virtual utilizada por aplicações Java | Referência comparativa de desempenho e leveza frente a ferramentas tradicionais como o DBeaver |
 | MSSQL | *Microsoft SQL Server* — sistema gerenciador de banco de dados relacional da Microsoft | Um dos três motores de banco de dados suportados no MVP do South |
 | MVP | *Minimum Viable Product* — produto mínimo viável | Escopo inicial de entrega do South (conexões, navegador de objetos e editor SQL) |
+| NSIS | *Nullsoft Scriptable Install System* — sistema de criação de instaladores executáveis para Windows | Formato de instalador (`.exe`) gerado pelo `electron-builder` para distribuição e auto-update no Windows |
 | React | Biblioteca JavaScript/TypeScript para construção de interfaces declarativas | Camada de interface do usuário em `src/renderer/` |
 | SGBD | Sistema Gerenciador de Banco de Dados | Domínio central do aplicativo South (cliente desktop para bancos relacionais) |
 | SQL | *Structured Query Language* — linguagem padrão para consulta e manipulação de bancos relacionais | Linguagem principal editada, formatada e executada no Editor SQL do South |

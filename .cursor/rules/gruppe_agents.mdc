@@ -114,7 +114,7 @@ Cada procedimento tem uma única fonte com os passos detalhados (a skill dona). 
 
 # Compatibilidade entre Plataformas (Antigravity, Claude Code, Cursor)
 - **Fonte única:** `.agents/` (este arquivo, `rules/` e `skills/`). Diretrizes específicas da stack e do domínio do projeto ficam em `.agents/AGENTS.project.md`. Toda alteração de regra ou skill é feita **somente** em `.agents/`.
-- **Arquivos gerados (não editar à mão):** `CLAUDE.md` e `AGENTS.md` na raiz, `.claude/skills/` e `.cursor/rules/`. Após alterar `.agents/`, executar `node .agents/bin/nexus.mjs sync`; `node .agents/bin/nexus.mjs check` acusa divergências.
+- **Arquivos gerados (não editar à mão):** `CLAUDE.md` e `AGENTS.md` na raiz, `.claude/skills/` e `.cursor/rules/`. Após alterar `.agents/`, executar `node .agents/bin/nexus.mjs sync`; `npm run audit:harness` acusa divergências.
 - **Nomes de skills:** `kebab-case` (letras minúsculas, números e hífen), idêntico ao nome do diretório, conforme o padrão Agent Skills exigido pelo Cursor. O comando `/nome-da-skill` é o mesmo nas três plataformas.
 - Equivalências de recursos específicos de cada plataforma:
 
