@@ -104,6 +104,7 @@
 
   /* Layout do workspace SGBD */
   --sidebar-width: 280px;
+  --sidebar-collapsed-width: 64px;
   --topbar-height: 48px;
   --statusbar-height: 28px;
 
@@ -121,6 +122,11 @@
   --env-dev: #16A34A;
   --env-staging: #D97706;
   --env-prod: #DC2626;
+
+  /* Modo Dev (instância local de desenvolvimento) */
+  --color-dev-badge-bg: rgba(217, 119, 6, 0.14);
+  --color-dev-badge-text: #92400E;
+  --color-dev-badge-border: rgba(217, 119, 6, 0.35);
 }
 
 /* ── Tokens — Modo Dark ────────────────────────────────────────────────────── */
@@ -189,4 +195,37 @@
   --env-dev: #4ADE80;
   --env-staging: #FBBF24;
   --env-prod: #F87171;
+
+  --color-dev-badge-bg: rgba(245, 158, 11, 0.16);
+  --color-dev-badge-text: #FCD34D;
+  --color-dev-badge-border: rgba(245, 158, 11, 0.35);
+}
+
+/* ── Sobrescritas de Acento — Modo Dev (Clean e Dark) ──────────────────────── */
+:root[data-env='dev'] {
+  --color-brand: #B45309;
+  --color-brand-hover: #92400E;
+  --color-brand-light: #FEF3C7;
+  --color-brand-bg: rgba(180, 83, 9, 0.1);
+  --color-on-brand: #FFFFFF;
+  --color-active-bg: rgba(180, 83, 9, 0.1);
+  --color-active-text: #B45309;
+  --scrollbar-track: rgba(180, 83, 9, 0.06);
+  --scrollbar-thumb: #B45309;
+  --scrollbar-thumb-hover: #92400E;
+  --scrollbar-thumb-active: #78350F;
+}
+
+[data-theme='dark'][data-env='dev'] {
+  --color-brand: #F59E0B;
+  --color-brand-hover: #FBBF24;
+  --color-brand-light: rgba(245, 158, 11, 0.14);
+  --color-brand-bg: rgba(245, 158, 11, 0.16);
+  --color-on-brand: #0F172A;
+  --color-active-bg: rgba(245, 158, 11, 0.16);
+  --color-active-text: #FBBF24;
+  --scrollbar-track: rgba(245, 158, 11, 0.06);
+  --scrollbar-thumb: #F59E0B;
+  --scrollbar-thumb-hover: #FBBF24;
+  --scrollbar-thumb-active: #FCD34D;
 }

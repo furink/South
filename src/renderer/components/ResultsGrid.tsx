@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Info, Loader2, Table2 } from 'lucide-react';
 import type { QueryExecutionResult } from '../../shared/database';
+import { Tooltip } from './Tooltip';
 
 interface ResultsGridProps {
   result: QueryExecutionResult | null;
@@ -110,13 +111,14 @@ export const ResultsGrid = memo(function ResultsGrid({
                     {result.columns.map((col, colIdx) => {
                       const formatted = formatCellValue(row[col.name]);
                       return (
-                        <td
+                        <Tooltip
                           key={`${rowIdx}-${col.name}-${colIdx}`}
-                          className={formatted.isEmpty ? 'south-cell-empty' : undefined}
-                          title={formatted.isEmpty ? 'Valor vazio' : formatted.text}
+                          content={formatted.isEmpty ? 'Valor vazio' : formatted.text}
                         >
-                          {formatted.text}
-                        </td>
+                          <td className={formatted.isEmpty ? 'south-cell-empty' : undefined}>
+                            {formatted.text}
+                          </td>
+                        </Tooltip>
                       );
                     })}
                   </tr>

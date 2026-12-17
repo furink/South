@@ -30,7 +30,8 @@
     "pre-commit": "node scripts/pre_commit_check.mjs",
     "pre-push": "node scripts/pre_push_check.mjs",
     "release:check": "node scripts/release_check.mjs",
-    "pre:release": "node scripts/release_check.mjs"
+    "pre:release": "node scripts/release_check.mjs",
+    "icons:generate": "node scripts/generate_icons.mjs"
   },
   "license": "MIT",
   "build": {
@@ -44,7 +45,18 @@
       "dist-electron/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "icons",
+        "filter": [
+          "*.png",
+          "*.ico"
+        ]
+      }
+    ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -56,9 +68,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     },
     "linux": {
+      "icon": "build/icon.png",
       "category": "Development",
       "target": [
         "AppImage",
@@ -67,6 +83,7 @@
       ]
     },
     "mac": {
+      "icon": "build/icon.icns",
       "category": "public.app-category.developer-tools",
       "target": [
         "dmg",

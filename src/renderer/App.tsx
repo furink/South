@@ -26,7 +26,7 @@ import {
   useObjectExplorerStore,
 } from './stores/useObjectExplorerStore';
 import { useQueryTabsStore } from './stores/useQueryTabsStore';
-import { useThemeStore } from './stores/useThemeStore';
+import { AUTO_THEME_CHECK_INTERVAL_MS, useThemeStore } from './stores/useThemeStore';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
 
 const MVP_ENGINES = [
@@ -57,7 +57,7 @@ const ENVIRONMENT_NAMES: Record<ConnectionEnvironment, string> = {
 };
 
 export function App() {
-  const { hydrateTheme } = useThemeStore();
+  const { preference, hydrateTheme, syncAutoTheme } = useThemeStore();
   const {
     connections,
     statuses,
@@ -114,6 +114,45 @@ export function App() {
       void window.southApi.getAppInfo().then(setAppInfo);
     }
   }, [hydrateTheme, loadConnections]);
+
+  useEffect(() => {
+    if (preference !== 'auto') return;
+
+    syncAutoTheme();
+    const intervalId = window.setInterval(() => {
+      syncAutoTheme();
+    }, AUTO_THEME_CHECK_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncAutoTheme();
+      }
+    };
+
+    const handleFocus = () => {
+      syncAutoTheme();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [preference, syncAutoTheme]);
+
+  useEffect(() => {
+    const isDevMode = appInfo?.isDev ?? false;
+    if (isDevMode) {
+      document.documentElement.setAttribute('data-env', 'dev');
+      document.title = 'South [Dev]';
+    } else {
+      document.documentElement.removeAttribute('data-env');
+      document.title = 'South';
+    }
+  }, [appInfo]);
 
   const selectedConnection = connections.find((c) => c.id === selectedConnectionId) ?? null;
   const selectedStatus = selectedConnection
@@ -261,7 +300,7 @@ export function App() {
 
   return (
     <div className="south-shell">
-      <TitleBar />
+      <TitleBar isDev={appInfo?.isDev ?? false} />
 
       <div className="south-workspace">
         <ConnectionsSidebar
@@ -269,6 +308,7 @@ export function App() {
           statuses={statuses}
           selectedConnectionId={selectedConnectionId}
           searchQuery={searchQuery}
+          appVersion={appInfo?.version ?? '1.0.0'}
           onSearchChange={setSearchQuery}
           onSelect={selectConnection}
           onNewConnection={openNewModal}

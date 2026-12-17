@@ -108,6 +108,12 @@ project_docs/       # Documentação canônica do projeto
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação e execução parcial/total | Alta | ✅ Concluído | Editor SQL |
 | RF-004 | Visualização tabular dos resultados de consultas com tempo de execução, contagem de linhas e feedback de erros | Alta | ✅ Concluído | Editor SQL |
 | RF-005 | Alternância de tema Claro (Clean) e Escuro (Dark) baseada no Design System adaptado do GruppeDesktop | Média | ✅ Concluído | Interface & UX |
+| RF-006 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) substituindo integralmente o atributo nativo `title` (`REC-001`) | Alta | ✅ Concluído | Interface & UX |
+| RF-007 | Identidade visual oficial (Conceito A) e conjunto completo de ícones multiplataforma e de marca na interface (`REC-002`) | Alta | ✅ Concluído | Identidade Visual |
+| RF-008 | Indicadores visuais de ambiente de desenvolvimento (Modo Dev), tokens âmbar, sufixo `[Dev]` e isolamento de `userData` (`REC-003`) | Alta | ✅ Concluído | Interface & UX |
+| RF-009 | Menu lateral de conexões colapsável em modo compacto (rail de ícones, atalho `Ctrl+B` e persistência local) (`REC-004`) | Média | ✅ Concluído | Interface & UX |
+| RF-010 | Rodapé do menu lateral com seletor segmentado de tema (`Clean \| Dark \| Auto`) e menu dropdown do sistema (`REC-005`) | Média | ✅ Concluído | Interface & UX |
+| RF-011 | Modo de tema automático por horário do dia (`08:00–17:59` Clean e `18:00–07:59` Dark) com atualização em tempo real (`REC-006`) | Média | ✅ Concluído | Interface & UX |
 
 ---
 
@@ -125,6 +131,12 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
+| [REC-004](recursos_implementados/rec_004_menu_lateral_colapsavel.md) (`RF-009`) | Menu Lateral de Conexões Colapsável (Modo Compacto): rail de ícones com indicador de status, `<Tooltip>` informativa, botão recolher/expandir e atalho `Ctrl+B` | 17-12-2026 | [rec_004_menu_lateral_colapsavel.md](recursos_implementados/rec_004_menu_lateral_colapsavel.md) |
+| [REC-005](recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md) (`RF-010`) | Rodapé do Menu Lateral com Seletor de Tema (`Clean \| Dark \| Auto`) e Menu Dropdown do Sistema (`Configurações` e `Novidades da Versão`) | 17-12-2026 | [rec_005_rodape_tema_dropdown_sistema.md](recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md) |
+| [REC-006](recursos_implementados/rec_006_tema_automatico_horario.md) (`RF-011`) | Modo de Tema Automático por Horário do Dia (`08:00–17:59` Clean e `18:00–07:59` Dark) integrado ao `useThemeStore` com atualização em tempo real | 17-12-2026 | [rec_006_tema_automatico_horario.md](recursos_implementados/rec_006_tema_automatico_horario.md) |
+| [REC-001](recursos_implementados/rec_001_tooltips_estilizadas.md) (`RF-006`) | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) com `createPortal`, ajuste automático à viewport, acessibilidade e bloqueio de regressão de `title=` | 17-12-2026 | [rec_001_tooltips_estilizadas.md](recursos_implementados/rec_001_tooltips_estilizadas.md) |
+| [REC-002](recursos_implementados/rec_002_identidade_visual_icones.md) (`RF-007`) | Identidade Visual e Conjunto Completo de Ícones do South (Conceito A: SVG, `.ico`, `.icns`, `.png`, System Tray e `SouthLogo`) | 17-12-2026 | [rec_002_identidade_visual_icones.md](recursos_implementados/rec_002_identidade_visual_icones.md) |
+| [REC-003](recursos_implementados/rec_003_modo_dev_indicadores.md) (`RF-008`) | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev): `AppInfo.isDev`, isolamento `South-Dev`, tokens `[data-env="dev"]`, badge `Dev` e sufixo `[Dev]` | 17-12-2026 | [rec_003_modo_dev_indicadores.md](recursos_implementados/rec_003_modo_dev_indicadores.md) |
 | RF-001 | Gerenciador de conexões (PostgreSQL, MySQL/MariaDB e MSSQL) com criptografia nativa (safeStorage), SSL/TLS, túnel SSH e teste de conexão | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-002 | Navegador hierárquico de objetos (árvore lazy de schemas, tabelas, views, colunas, índices e triggers) e inspeção de estrutura/DDL para PostgreSQL, MySQL/MariaDB e MSSQL | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação, trava de Produção, execução por instrução no cursor e cancelamento assíncrono | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
@@ -135,12 +147,13 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
 | Branch | Ideias Planejadas | Foco Principal | Status |
 |---|---|---|---|
-| `feature/pacote-atualizacoes-v1` | IDEIA-001, IDEIA-002, IDEIA-003, IDEIA-004, IDEIA-005, IDEIA-006, IDEIA-007, IDEIA-009, IDEIA-019, IDEIA-026 | Fundação Visual, Layout 3 Colunas, Modo Dev, Combobox de Banco, Central de Configurações e Auto-Update Multiplataforma | 📋 Planejada |
+| `feature/pacote-atualizacoes-v1` | IDEIA-001, IDEIA-006, IDEIA-019, IDEIA-026 | Layout 3 Colunas, Combobox de Banco, Central de Configurações e Auto-Update Multiplataforma | 📋 Planejada |
 | `feature/pacote-atualizacoes-v2` | IDEIA-008, IDEIA-010, IDEIA-011, IDEIA-020, IDEIA-025 | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 📋 Planejada |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |

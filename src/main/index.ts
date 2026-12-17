@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, Tray } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import type {
   ConnectionSavePayload,
@@ -8,6 +9,12 @@ import type {
   QueryExecutionRequest,
 } from '../shared/database';
 import { IPC_CHANNELS, type AppInfo } from '../shared/ipc';
+import {
+  detectIsDev,
+  formatAppTitle,
+  resolveDevUserDataPath,
+  resolveIconAssetPath,
+} from './appEnvironment';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
 import { MysqlAdapter } from './adapters/mysqlAdapter';
@@ -17,10 +24,25 @@ import { ConnectionRepository } from './connections/connectionRepository';
 import { SecretStore } from './security/secretStore';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
 
-const isDev = process.env.NODE_ENV === 'development';
+const isDev = detectIsDev(app.isPackaged, process.env.NODE_ENV);
 const DEV_SERVER_URL = 'http://localhost:5174';
+const APP_BASE_TITLE = 'South';
+const devUserDataPath = resolveDevUserDataPath(app.getPath('appData'), isDev);
+if (devUserDataPath) {
+  app.setPath('userData', devUserDataPath);
+}
 
 let connectionManager: ConnectionManager | null = null;
+let appTray: Tray | null = null;
+
+function resolveAppIcon(filename: string): string {
+  return resolveIconAssetPath({
+    isPackaged: app.isPackaged,
+    projectRoot: path.resolve(__dirname, '..', '..'),
+    resourcesPath: process.resourcesPath,
+    filename,
+  });
+}
 
 function getSenderWindow(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
   return BrowserWindow.fromWebContents(event.sender);
@@ -51,6 +73,7 @@ function registerIpcHandlers(): void {
       version: app.getVersion(),
       platform: process.platform,
       secureStorageAvailable: safeStorage.isEncryptionAvailable(),
+      isDev,
     };
   });
 
@@ -123,12 +146,17 @@ function registerIpcHandlers(): void {
 }
 
 function createMainWindow(): BrowserWindow {
+  const windowIconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const windowIconPath = resolveAppIcon(windowIconFilename);
+  const windowTitle = formatAppTitle(APP_BASE_TITLE, isDev);
+
   const mainWindow = new BrowserWindow({
     width: 1360,
     height: 860,
     minWidth: 1024,
     minHeight: 680,
-    title: 'South',
+    title: windowTitle,
+    icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#0F1117',
@@ -157,9 +185,49 @@ function createMainWindow(): BrowserWindow {
   return mainWindow;
 }
 
+function focusMainWindow(): void {
+  const existing = BrowserWindow.getAllWindows()[0];
+  const win = existing ?? createMainWindow();
+  if (win.isMinimized()) {
+    win.restore();
+  }
+  win.show();
+  win.focus();
+}
+
+function createAppTray(): void {
+  if (appTray) return;
+
+  const trayFilename = process.platform === 'win32' ? 'tray-icon-16.png' : 'tray-icon.png';
+  const trayPath = resolveAppIcon(trayFilename);
+  if (!fs.existsSync(trayPath)) return;
+
+  const image = nativeImage.createFromPath(trayPath);
+  if (image.isEmpty()) return;
+
+  const tray = new Tray(image);
+  tray.setToolTip(formatAppTitle(APP_BASE_TITLE, isDev));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Abrir South',
+        click: () => focusMainWindow(),
+      },
+      { type: 'separator' },
+      {
+        label: 'Sair',
+        click: () => app.quit(),
+      },
+    ]),
+  );
+  tray.on('click', () => focusMainWindow());
+  appTray = tray;
+}
+
 app.whenReady().then(() => {
   registerIpcHandlers();
   createMainWindow();
+  createAppTray();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -169,6 +237,10 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  if (appTray) {
+    appTray.destroy();
+    appTray = null;
+  }
   if (connectionManager) {
     void connectionManager.disconnectAll();
   }

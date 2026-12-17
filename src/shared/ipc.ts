@@ -17,6 +17,7 @@ import type {
  */
 
 export type ThemeMode = 'clean' | 'dark';
+export type ThemePreference = ThemeMode | 'auto';
 
 export type DatabaseEngine = 'postgresql' | 'mysql' | 'mssql';
 
@@ -53,6 +54,7 @@ export interface AppInfo {
   version: string;
   platform: string;
   secureStorageAvailable: boolean;
+  isDev: boolean;
 }
 
 export interface SouthApi {

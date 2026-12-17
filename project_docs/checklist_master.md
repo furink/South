@@ -4,11 +4,18 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
 
 ## Recursos — Implementados
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
+| REC-001 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_001_tooltips_estilizadas.md` |
+| REC-002 | Identidade Visual e Conjunto Completo de Ícones do South | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_002_identidade_visual_icones.md` |
+| REC-003 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` |
+| REC-004 | Menu Lateral de Conexões Colapsável (Modo Compacto) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` |
+| REC-005 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` |
+| REC-006 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -20,14 +27,14 @@
 | # | Ideia | Status | Prioridade | Registrada em | Observações |
 |---|---|---|---|---|---|
 | IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 📋 Planejada | Média | 16-12-2026 | Provedor GitHub público + fluxo híbrido macOS |
-| IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 📋 Planejada | Média | 16-12-2026 | Modo compacto recolhível inspirado no GruppeDesktop |
-| IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 📋 Planejada | Média | 16-12-2026 | Canto inferior esquerdo + dropdown (Configurações e Novidades da Versão) |
-| IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 📋 Planejada | Alta | 16-12-2026 | Conceito A aprovado (Janela, Barra de Tarefas, System Tray, Menu Iniciar e Instaladores) |
-| IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 📋 Planejada | Média | 16-12-2026 | Clean das 08:00 às 18:00 e Dark no restante do dia (integra com IDEIA-003) |
+| IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` (REC-004) |
+| IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` (REC-005) |
+| IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_002_identidade_visual_icones.md` (REC-002) |
+| IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` (REC-006) |
 | IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 📋 Planejada | Média | 16-12-2026 | Mover painel Objetos para o lado direito com opção de ocultar/exibir |
-| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 📋 Planejada | Alta | 17-12-2026 | Componente global de Tooltip estilizado + regra estrita proibindo title nativo |
+| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_001_tooltips_estilizadas.md` (REC-001) |
 | IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 📋 Planejada | Alta | 17-12-2026 | Dropdown estilizado ao lado de Sugestões com contexto isolado por aba |
-| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 📋 Planejada | Média | 17-12-2026 | Badge Dev na TitleBar, acento âmbar via tokens CSS e sufixo [Dev] na janela/tray |
+| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` (REC-003) |
 | IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 📋 Planejada | Alta | 17-12-2026 | Commit/Rollback, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
 | IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 📋 Planejada | Alta | 17-12-2026 | Estender guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE tautológico e políticas |
 | IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |

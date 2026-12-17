@@ -21,6 +21,7 @@ import {
   isInspectableKind,
   type ConnectionExplorerState,
 } from '../stores/useObjectExplorerStore';
+import { Tooltip } from './Tooltip';
 
 interface ObjectExplorerProps {
   explorer: ConnectionExplorerState;
@@ -154,18 +155,18 @@ function TreeBranch({
 
               {renderNodeIcon(node)}
 
-              <span className="south-tree-label" title={node.name}>
-                {node.name}
-              </span>
+              <Tooltip content={node.name}>
+                <span className="south-tree-label">{node.name}</span>
+              </Tooltip>
 
               {node.isPrimaryKey && <span className="south-tree-badge">PK</span>}
               {!node.isPrimaryKey && node.isForeignKey && (
                 <span className="south-tree-badge south-tree-badge-fk">FK</span>
               )}
               {node.detail && (
-                <span className="south-tree-detail" title={node.detail}>
-                  {node.detail}
-                </span>
+                <Tooltip content={node.detail}>
+                  <span className="south-tree-detail">{node.detail}</span>
+                </Tooltip>
               )}
             </div>
 
@@ -235,16 +236,17 @@ export const ObjectExplorer = memo(function ObjectExplorer({
     <section className="south-explorer-panel" aria-label="Navegador de objetos do banco">
       <div className="south-explorer-header">
         <span className="south-section-title">Objetos</span>
-        <button
-          type="button"
-          className="south-icon-btn south-icon-btn-sm"
-          onClick={onRefresh}
-          disabled={explorer.isLoadingRoot}
-          title="Atualizar objetos"
-          aria-label="Atualizar objetos"
-        >
-          <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
-        </button>
+        <Tooltip content="Atualizar objetos">
+          <button
+            type="button"
+            className="south-icon-btn south-icon-btn-sm"
+            onClick={onRefresh}
+            disabled={explorer.isLoadingRoot}
+            aria-label="Atualizar objetos"
+          >
+            <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="south-search-box">
