@@ -25,8 +25,21 @@
 | IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 💡 Nova | Alta | 16-12-2026 | Conceito A aprovado (Janela, Barra de Tarefas, System Tray, Menu Iniciar e Instaladores) |
 | IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 💡 Nova | Média | 16-12-2026 | Clean das 08:00 às 18:00 e Dark no restante do dia (integra com IDEIA-003) |
 | IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 💡 Nova | Média | 16-12-2026 | Mover painel Objetos para o lado direito com opção de ocultar/exibir |
+| IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 💡 Nova | Alta | 17-12-2026 | Componente global de Tooltip estilizado + regra estrita proibindo title nativo |
+| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 💡 Nova | Alta | 17-12-2026 | Dropdown estilizado ao lado de Sugestões com contexto isolado por aba |
+| IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 💡 Nova | Média | 17-12-2026 | Badge Dev na TitleBar, acento âmbar via tokens CSS e sufixo [Dev] na janela/tray |
+| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 💡 Nova | Alta | 17-12-2026 | Commit/Rollback, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
+| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 💡 Nova | Alta | 17-12-2026 | Estender guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE tautológico e políticas |
+| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 💡 Nova | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |
+| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 💡 Nova | Média | 17-12-2026 | Controle segmentado de 3 modos na barra da grade + Pan temporário e sinergia com IDEIA-012 |
+| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 💡 Nova | Baixa | 17-12-2026 | Destacar células com valor igual ao selecionado em toda a grade, independente da coluna |
+| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 💡 Nova | Média | 17-12-2026 | Visualizador JSON/Texto (com busca interna), Data (formatos brasileiros/Ymd), XML, HTML e Binário |
+| IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 💡 Nova | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
+| IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 💡 Nova | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
+| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 💡 Nova | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
 
 ## Correções e Melhorias (Bugs)
 
 | # | Bug | Status | Descrição |
 |---|---|---|---|
+| BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | 🐛 Aberto | Posicionamento fixo na base do painel em vez de acompanhar o cursor |

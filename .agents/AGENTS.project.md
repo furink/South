@@ -34,4 +34,5 @@ Este documento concentra as regras técnicas, arquiteturais e de domínio exclus
   - Testes unitários de adaptadores, parsers/formatadores SQL, gerenciador de conexões e stores Zustand em `tests/`.
   - Comandos oficiais: `npm run lint`, `npm test` (Vitest) e `npm run build`.
 - **UI & Design System:** utilizar exclusivamente os tokens CSS definidos em `src/renderer/styles/` (sem cores hardcoded nos componentes) para garantir paridade entre os modos Clean (claro) e Dark (escuro).
+- **Tooltips Estilizadas (Regra Estrita):** é proibido utilizar o atributo HTML nativo `title="..."` para tooltips na interface (`src/renderer/`). Todas as tooltips do sistema, sem exceção, devem utilizar o componente oficial de Tooltip do Design System, estilizado exclusivamente com tokens CSS e adaptado aos modos Clean e Dark.
 - **Cancelamento e responsividade:** execuções SQL devem suportar cancelamento e limites configuráveis de linhas/paginação para nunca congelar o *renderer*.

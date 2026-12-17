@@ -2,3 +2,27 @@
 
 | ID | Título | Status | Severidade | Data |
 |---|---|---|---|---|
+| BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🐛 Aberto | Média | 17-12-2026 |
+
+## Registro Detalhado de Correções
+
+### BUG-001: Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor
+
+- **Status:** 🐛 Aberto
+- **Severidade:** Média
+- **Recurso Afetado:** `RF-003` (Editor SQL Multi-abas)
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Ao digitar no Editor SQL (ou acionar `Ctrl+Espaço`), o menu suspenso de sugestões contextuais (`south-autocomplete-menu`) é exibido fixo na parte inferior esquerda da área de código, ficando distante da linha e coluna onde o cursor está posicionado.
+
+**Passos para Reproduzir:**
+1. Conectar em qualquer banco de dados e abrir uma aba do Editor SQL.
+2. Digitar um prefixo de palavra-chave (ex.: `se`) na primeira linha do editor.
+3. Observar que o dropdown de sugestões (`SELECT`, `SET`) surge ancorado na base do painel do editor, longe do cursor.
+
+**Causa Raiz Técnica:**
+Em `src/renderer/styles/global.css` (`.south-autocomplete-menu`), o menu está posicionado estaticamente com `position: absolute; left: var(--space-3); bottom: var(--space-3);`, sem cálculo dinâmico das coordenadas do cursor (`selectionStart`) nem compensação de rolagem (`scrollTop` / `scrollLeft`) em `src/renderer/components/SqlEditorPane.tsx`.
+
+**Direcionamento da Correção:**
+Calcular dinamicamente as coordenadas `(top, left)` do cursor no `<textarea>` (via elemento espelho ou métricas da fonte monoespaçada + posição de linha/coluna e rolagem), ancorando o dropdown logo abaixo da linha do cursor e aplicando inversão automática (*flip*) para cima ou deslocamento horizontal quando estiver próximo às bordas do painel.
