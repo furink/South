@@ -20,6 +20,7 @@ import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
 import { ResultsGrid } from './components/ResultsGrid';
+import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen } from './components/SplashScreen/SplashScreen';
 import { SqlEditorPane } from './components/SqlEditorPane';
 import { TitleBar } from './components/TitleBar';
@@ -32,6 +33,7 @@ import {
   useObjectExplorerStore,
 } from './stores/useObjectExplorerStore';
 import { useQueryTabsStore } from './stores/useQueryTabsStore';
+import { useSettingsStore } from './stores/useSettingsStore';
 import { AUTO_THEME_CHECK_INTERVAL_MS, useThemeStore } from './stores/useThemeStore';
 import {
   isToggleExplorerShortcut,
@@ -71,6 +73,7 @@ const ENVIRONMENT_NAMES: Record<ConnectionEnvironment, string> = {
 
 export function App() {
   const { preference, hydrateTheme, syncAutoTheme } = useThemeStore();
+  const { settings, hydrateSettings } = useSettingsStore();
   const {
     connections,
     statuses,
@@ -99,7 +102,10 @@ export function App() {
   const [isExplorerCollapsed, setIsExplorerCollapsed] = useState<boolean>(
     readInitialExplorerCollapsed,
   );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() =>
+    useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
     shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
   );
   const [isAppReady, setIsAppReady] = useState(false);
@@ -112,6 +118,7 @@ export function App() {
     selectObject,
     setSearchQuery: setExplorerSearchQuery,
     clearConnection,
+    clearAllCache,
   } = useObjectExplorerStore();
   const {
     tabs,
@@ -132,6 +139,11 @@ export function App() {
   useEffect(() => {
     let active = true;
     hydrateTheme();
+    hydrateSettings();
+    const shouldOpenWhatsNew =
+      useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
+      shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL);
+    setIsWhatsNewOpen(shouldOpenWhatsNew);
 
     const bootTasks: Array<Promise<unknown>> = [loadConnections()];
     if (window.southApi) {
@@ -151,7 +163,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [hydrateTheme, loadConnections]);
+  }, [hydrateTheme, hydrateSettings, loadConnections]);
 
   useEffect(() => {
     if (preference !== 'auto') return;
@@ -215,6 +227,27 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    setConfirmDisconnectId(null);
+  }, [selectedConnectionId]);
+
+  useEffect(() => {
+    const handleSettingsShortcut = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key === ','
+      ) {
+        event.preventDefault();
+        setIsSettingsOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleSettingsShortcut);
+    return () => window.removeEventListener('keydown', handleSettingsShortcut);
+  }, []);
+
+  useEffect(() => {
     if (!selectedConnection || selectedStatus !== 'connected') return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -230,11 +263,23 @@ export function App() {
 
   const handleDisconnect = useCallback(
     async (id: string) => {
+      setConfirmDisconnectId(null);
       await disconnect(id);
       clearConnection(id);
       closeTabsForConnection(id);
     },
     [disconnect, clearConnection, closeTabsForConnection],
+  );
+
+  const requestDisconnect = useCallback(
+    (id: string) => {
+      if (settings.security.confirmBeforeDisconnect && confirmDisconnectId !== id) {
+        setConfirmDisconnectId(id);
+        return;
+      }
+      void handleDisconnect(id);
+    },
+    [settings.security.confirmBeforeDisconnect, confirmDisconnectId, handleDisconnect],
   );
 
   const handleDuplicate = useCallback(
@@ -377,6 +422,7 @@ export function App() {
           onDelete={handleDelete}
           onConnect={handleConnect}
           onDisconnect={handleSidebarDisconnect}
+          onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
         />
 
@@ -439,11 +485,15 @@ export function App() {
                   </button>
                   <button
                     type="button"
-                    className="south-btn south-btn-compact"
-                    onClick={() => void handleDisconnect(selectedConnection.id)}
+                    className={`south-btn south-btn-compact ${confirmDisconnectId === selectedConnection.id ? 'south-btn-danger' : ''}`}
+                    onClick={() => requestDisconnect(selectedConnection.id)}
                   >
                     <PlugZap size={13} />
-                    <span>Desconectar</span>
+                    <span>
+                      {confirmDisconnectId === selectedConnection.id
+                        ? 'Confirmar Desconexão'
+                        : 'Desconectar'}
+                    </span>
                   </button>
 
                   <Tooltip
@@ -475,7 +525,8 @@ export function App() {
                 </div>
               </header>
 
-              {selectedConnection.environment === 'production' && (
+              {selectedConnection.environment === 'production' &&
+                settings.security.showProductionBanner && (
                 <div className="south-prod-banner">
                   <AlertTriangle size={15} />
                   <span>
@@ -574,7 +625,8 @@ export function App() {
                 </div>
               </div>
 
-              {selectedConnection.environment === 'production' && (
+              {selectedConnection.environment === 'production' &&
+                settings.security.showProductionBanner && (
                 <div className="south-prod-banner">
                   <AlertTriangle size={16} />
                   <span>
@@ -688,6 +740,13 @@ export function App() {
       <WhatsNewModal
         isOpen={isWhatsNewOpen && !showSplash}
         onClose={() => setIsWhatsNewOpen(false)}
+      />
+
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        appVersion={appInfo?.version ?? VERSAO_ATUAL}
+        onClose={() => setIsSettingsOpen(false)}
+        onClearMetadataCache={clearAllCache}
       />
 
       {showSplash && (

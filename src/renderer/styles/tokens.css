@@ -42,6 +42,7 @@
   --color-success-bg: rgba(22, 163, 74, 0.1);
   --color-warning: #D97706;
   --color-warning-bg: rgba(217, 119, 6, 0.12);
+  --color-highlight-bg: rgba(217, 119, 6, 0.22);
   --color-overlay: rgba(15, 23, 42, 0.45);
 
   /* Tooltip e Dropdown */
@@ -87,6 +88,9 @@
   --font-family-base: 'Inter', system-ui, -apple-system, sans-serif;
   --font-family: var(--font-family-base);
   --font-family-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  --editor-font-family: var(--font-family-mono);
+  --editor-font-size: var(--font-size-sm);
+  --grid-font-size: var(--font-size-xs);
   --font-size-xs: 11px;
   --font-size-sm: 13px;
   --font-size-md: 14px;
@@ -164,6 +168,7 @@
   --color-success-bg: rgba(74, 222, 128, 0.14);
   --color-warning: #FBBF24;
   --color-warning-bg: rgba(251, 191, 36, 0.14);
+  --color-highlight-bg: rgba(251, 191, 36, 0.24);
   --color-overlay: rgba(0, 0, 0, 0.65);
 
   --color-tooltip-bg: #1E2130;

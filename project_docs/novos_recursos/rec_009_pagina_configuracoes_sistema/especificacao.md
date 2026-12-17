@@ -6,7 +6,7 @@ ideia:
   - IDEIA-026
 rf:
   - RF-014
-status: em_andamento
+status: concluido
 criado: 2026-12-17
 atualizado: 2026-12-17
 ---
@@ -49,12 +49,12 @@ Criar a central dedicada de **Configurações** do South inspirada no layout do 
 - Proibido uso de `title=` nativo e proibido vazamento de identificadores técnicos na UI.
 
 ## Critérios de Aceite
-- [ ] Menu dropdown **Configurações** (`REC-005`) e atalho `Ctrl+,` abrem a tela de Configurações.
-- [ ] Navegação por categorias (**Geral**, **Editor SQL & Formatador**, **Segurança & Banco de Dados**, **Dados & Backup**) funcional.
-- [ ] Busca `Ctrl+F` filtra seções/cards em tempo real; ações *Restaurar Padrão* e feedback *"Salvo automaticamente"* operacionais.
-- [ ] Preferências de tema e editor aplicadas imediatamente e persistidas entre sessões.
-- [ ] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
-- [ ] Homologação aprovada pelo usuário.
+- [x] Menu dropdown **Configurações** (`REC-005`) e atalho `Ctrl+,` abrem a tela de Configurações.
+- [x] Navegação por categorias (**Geral**, **Editor SQL & Formatador**, **Segurança & Banco de Dados**, **Dados & Backup**) funcional.
+- [x] Busca `Ctrl+F` filtra seções/cards em tempo real; ações *Restaurar Padrão* e feedback *"Salvo automaticamente"* operacionais.
+- [x] Preferências de tema e editor aplicadas imediatamente e persistidas entre sessões.
+- [x] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
+- [x] Homologação aprovada pelo usuário.
 
 ## Dependências
 - `REC-001` (`Tooltip`), `REC-002` (`SouthLogo`), `REC-005` (menu dropdown do rodapé) e `REC-006` (`useThemeStore`).
@@ -63,5 +63,7 @@ Criar a central dedicada de **Configurações** do South inspirada no layout do 
 
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_009_pagina_configuracoes_sistema.md](../../recursos_implementados/rec_009_pagina_configuracoes_sistema.md)
 - **Ideia de Origem:** [IDEIA-026: Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup)](../../novas_ideias/registro_ideias.md#ideia-026)
 - **Requisito Funcional:** [RF-014](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

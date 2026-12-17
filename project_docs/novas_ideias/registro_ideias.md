@@ -27,7 +27,7 @@
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v4` | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v4` | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
 | IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v2` | Novo estilo South (minúsculas, vírgula à esquerda, indentação por cláusula, espaços em parênteses) alternável com o Clássico |
-| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🚀 Promovida | Alta | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `novos_recursos/rec_009_pagina_configuracoes_sistema/` (REC-009) |
+| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🚀 Promovida | Alta | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_009_pagina_configuracoes_sistema.md` (REC-009) |
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
 | IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
@@ -792,7 +792,7 @@ Maior legibilidade de consultas extensas no Editor SQL, padronização visual al
 
 ### IDEIA-026: Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup)
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-009`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High

@@ -116,7 +116,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-011 | Modo de tema automático por horário do dia (`08:00–17:59` Clean e `18:00–07:59` Dark) com atualização em tempo real (`REC-006`) | Média | ✅ Concluído | Interface & UX |
 | RF-012 | Explorador de Objetos posicionado no painel lateral direito com opção de ocultar/exibir e persistência local (`REC-007`) | Média | ✅ Concluído | Navegador de Objetos |
 | RF-013 | Seletor pesquisável (Combobox) híbrido de banco de dados no cadastro/edição de conexão (`REC-008`) | Média | ✅ Concluído | Gerenciador de Conexões |
-| RF-014 | Página dedicada de Configurações do sistema (Geral, Editor/Formatador, Segurança e Backup) com busca `Ctrl+F` (`REC-009`) | Alta | 🔄 Em Andamento | Interface & UX |
+| RF-014 | Página dedicada de Configurações do sistema (Geral, Editor/Formatador, Segurança e Backup) com busca `Ctrl+F` (`REC-009`) | Alta | ✅ Concluído | Interface & UX |
 | RF-015 | Atualização automática multiplataforma via GitHub Releases com fluxo híbrido macOS (`REC-010`) | Média | 🔄 Em Andamento | Infraestrutura |
 | RF-016 | Modal de Novidades da Versão (`WhatsNewModal`) offline com histórico, filtros, abertura automática por versão e automação de sincronização (`REC-011`) | Média | ✅ Concluído | Interface & UX |
 | RF-017 | Animação de abertura autoral do sistema ("Rumo ao Sul • 180°") com saída em íris losangular, acessibilidade e sincronização de inicialização (`REC-012`) | Média | ✅ Concluído | Identidade Visual |
@@ -137,6 +137,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
+| [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
 | [REC-011](recursos_implementados/rec_011_modal_novidades_versao.md) (`RF-016`) | Modal de Novidades da Versão (`WhatsNewModal`): portal offline, histórico por abas, filtros por categoria, detecção automática no startup e automação `sync:whats-new` | 17-12-2026 | [rec_011_modal_novidades_versao.md](recursos_implementados/rec_011_modal_novidades_versao.md) |
 | [REC-008](recursos_implementados/rec_008_combobox_banco_dados_conexao.md) (`RF-013`) | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão: campo híbrido com listagem sob demanda para PostgreSQL, MySQL/MariaDB e MSSQL | 17-12-2026 | [rec_008_combobox_banco_dados_conexao.md](recursos_implementados/rec_008_combobox_banco_dados_conexao.md) |
@@ -157,7 +158,6 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| [REC-009](novos_recursos/rec_009_pagina_configuracoes_sistema/especificacao.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 🔄 Em Andamento |
 | [REC-010](novos_recursos/rec_010_auto_update_github_releases/especificacao.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 🔄 Em Andamento |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização

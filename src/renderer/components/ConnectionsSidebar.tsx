@@ -30,7 +30,6 @@ import { SouthLogo } from './SouthLogo';
 import { Tooltip } from './Tooltip';
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'south.sidebar.collapsed';
-const NOTICE_DURATION_MS = 3500;
 
 interface ConnectionsSidebarProps {
   connections: ConnectionConfig[];
@@ -46,6 +45,7 @@ interface ConnectionsSidebarProps {
   onDelete: (id: string) => void;
   onConnect: (id: string) => void;
   onDisconnect: (id: string) => void;
+  onOpenSettings?: () => void;
   onOpenWhatsNew?: () => void;
 }
 
@@ -126,16 +126,15 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
   onDelete,
   onConnect,
   onDisconnect,
+  onOpenSettings,
   onOpenWhatsNew,
 }: ConnectionsSidebarProps) {
   const { preference, theme, setThemePreference } = useThemeStore();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isCollapsed, setIsCollapsed] = useState<boolean>(readInitialSidebarCollapsed);
   const [isSystemMenuOpen, setIsSystemMenuOpen] = useState(false);
-  const [pendingNotice, setPendingNotice] = useState<string | null>(null);
 
   const systemMenuRef = useRef<HTMLDivElement | null>(null);
-  const noticeTimerRef = useRef<number | null>(null);
 
   const toggleCollapsed = useCallback(() => {
     setIsCollapsed((prev) => {
@@ -145,25 +144,6 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
       }
       return next;
     });
-  }, []);
-
-  const showTemporaryNotice = useCallback((message: string) => {
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    setPendingNotice(message);
-    noticeTimerRef.current = window.setTimeout(() => {
-      setPendingNotice(null);
-      noticeTimerRef.current = null;
-    }, NOTICE_DURATION_MS);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
   }, []);
 
   useEffect(() => {
@@ -500,7 +480,7 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
                 className="south-sidebar-dropdown-item"
                 onClick={() => {
                   setIsSystemMenuOpen(false);
-                  showTemporaryNotice('Em breve: Configurações do sistema');
+                  onOpenSettings?.();
                 }}
               >
                 <Settings size={14} />
@@ -512,11 +492,7 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
                 className="south-sidebar-dropdown-item"
                 onClick={() => {
                   setIsSystemMenuOpen(false);
-                  if (onOpenWhatsNew) {
-                    onOpenWhatsNew();
-                  } else {
-                    showTemporaryNotice('Em breve: Novidades da versão');
-                  }
+                  onOpenWhatsNew?.();
                 }}
               >
                 <Megaphone size={14} />
@@ -580,12 +556,6 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
           </button>
         </Tooltip>
       </div>
-
-      {pendingNotice && (
-        <div className="south-notice-toast" role="status" aria-live="polite">
-          {pendingNotice}
-        </div>
-      )}
     </aside>
   );
 });
