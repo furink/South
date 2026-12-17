@@ -20,6 +20,16 @@
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 💡 Nova | Média | Baixa | ⚡ Low | — | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 💡 Nova | Alta | Média | 🧠 High | — | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 💡 Nova | Média | Alta | 🧠 High | — | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
+| IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 💡 Nova | Média | Baixa | ⚡ Low | — | Campo híbrido (digitável + busca na lista) carregado sob demanda e via Testar Conexão |
+| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 💡 Nova | Alta | Alta | 🧠 High | — | Sugestões por contexto da cláusula, resolução de tabelas/aliases, carga sob demanda de colunas e blindagem de cursor |
+| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 💡 Nova | Alta | Alta | 🧠 High | — | Edição direta em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
+| IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 💡 Nova | Alta | Média | 🧠 High | — | Visualização lazy de registros na tabela com filtro SQL/clique rápido, paginação server-side, pin de colunas e edição inline |
+| IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 💡 Nova | Média | Média | ⚡ Low | — | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
+| IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 💡 Nova | Alta | Alta | 🧠 High | — | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
+| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 💡 Nova | Média | Baixa | ⚡ Low | — | Novo estilo South (minúsculas, vírgula à esquerda, indentação por cláusula, espaços em parênteses) alternável com o Clássico |
+| IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 💡 Nova | Alta | Média | 🧠 High | — | Central de configurações com busca Ctrl+F, preview ao vivo do formatador Clássico/South e rodapé com versão/updates |
+| IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 💡 Nova | Média | Média | 🧠 High | — | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
+| IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
 
 ## Registro Detalhado de Ideias
 
@@ -45,6 +55,7 @@ Redução de atrito na adoção de novas versões em Windows, Linux e macOS, exp
 - No macOS, usar `fetch` nativo do Node 22 + streams para baixar o `.dmg` diretamente da release pública (evitando dependência extra como `axios`), com guarda para impedir atualização quando executado de `/Volumes/`.
 - Configurar `build/entitlements.mac.plist` e `build/entitlements.mac.inherit.plist` e manter assinatura condicional via `CSC_LINK` e `CSC_KEY_PASSWORD` no `.github/workflows/release.yml`.
 - Proteções recomendadas: ativação apenas com `app.isPackaged`, comparação SemVer explícita, checagem inicial após o boot e periódica a cada 4 horas, timeout de download e desativação de `allowDowngrade`/`allowPrerelease`.
+- Integração visual direta com a página de Configurações (`IDEIA-026`, seção **Geral**) por meio do card dedicado **Atualizações do Aplicativo**, exibindo badges de *Versão Atual* e *Última verificação*, banner de status/progresso e botão **Verificar Atualizações** (além do atalho no rodapé do menu de configurações).
 
 **Próximos Passos:**
 - Promover para recurso (`REC-001`) quando priorizado no roadmap.
@@ -528,3 +539,340 @@ Diferencial de alto valor para validação rápida entre ambientes (Desenvolvime
 **Próximos Passos:**
 - Projetar algoritmo puro de comparação em `src/renderer/utils/` com testes unitários para tipos variados e colunas ausentes.
 - Alinhar gatilho de abertura da comparação após a entrega da seleção de base por aba (`IDEIA-008`).
+
+### IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Substituir o campo de texto simples de **Banco de dados** no modal de cadastro/edição de conexão (`ConnectionModal.tsx`) por um componente híbrido de **Combobox pesquisável** (inspirado no padrão visual do GruppeDesktop), permitindo tanto a digitação livre quanto a busca e seleção a partir das bases disponíveis no servidor configurado, com suporte a PostgreSQL, MySQL/MariaDB e SQL Server (MSSQL).
+
+**Motivação:**
+Evitar erros de digitação e tentativas de conexão em bases inexistentes sem engessar o cadastro em cenários onde a listagem prévia não é possível (servidores offline, credenciais ainda não preenchidas ou contas com permissão restrita).
+
+**Impacto Esperado:**
+Redução de falhas na configuração inicial de conexões, ganho de produtividade ao configurar servidores com muitas bases e criação de um componente de Combobox pesquisável reutilizável no Design System (modos Clean e Dark).
+
+**Notas da Discussão:**
+- **Comportamento por SGBD:**
+  - MySQL / MariaDB: conectar sem especificar `database` e listar bases via `SHOW DATABASES` (ou `information_schema.SCHEMATA`).
+  - SQL Server (MSSQL): conectar sem especificar `database` (base padrão do login/`master`) e listar bases via `sys.databases` (`state = 0`).
+  - PostgreSQL: como o protocolo exige um banco na conexão, conectar na base de manutenção padrão (`postgres`, com fallback para o próprio `username` ou `template1`) e consultar `pg_database` (`datistemplate = false AND datallowconn = true`).
+- **Híbrido obrigatório (sempre digitável):** manter digitação livre para cobrir usuários PostgreSQL restritos (sem acesso à base `postgres` ou a `pg_database`), pré-cadastro offline e preenchimento antes de informar host/credenciais.
+- **Carregamento sob demanda (evitar auto-fetch a cada tecla):** não abrir conexões ou túneis SSH durante a digitação; popular a lista via botão discreto de carregar/atualizar no campo (ou ao abrir o dropdown com host e usuário preenchidos e lista vazia) e, complementarmente, aproveitar o botão **Testar Conexão** para popular a lista de bases disponíveis.
+- **Invalidação e fallback:** limpar a lista em cache ao alterar motor, host, porta, usuário ou configuração de SSH; em caso de falha na listagem (rede ou permissão), exibir aviso discreto no dropdown mantendo a digitação livre.
+- **Referência visual e Design System:** dropdown pesquisável estilizado exclusivamente com tokens CSS (Clean e Dark), respeitando a regra de tooltips estilizadas (sem `title` nativo) e blindagem de detalhes técnicos na UI.
+
+**Próximos Passos:**
+- Adicionar método `listDatabases` ao contrato `DatabaseAdapter` em `src/shared/database.ts`, implementá-lo em `PostgresAdapter`, `MysqlAdapter` e `MssqlAdapter` (reutilizando resolução de endpoint e túnel SSH temporário) e expor o canal IPC `connections:listDatabases`.
+- Criar componente reutilizável de Combobox pesquisável em `src/renderer/components/` e integrá-lo ao `ConnectionModal.tsx` com cobertura de testes unitários no Vitest.
+
+### IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Evoluir o sistema atual de sugestões do Editor SQL (`SqlEditorPane.tsx` e `sqlTools.ts`) de uma filtragem plana por prefixo para um motor de **autocomplete contextual sensível à posição do cursor**, capaz de sugerir apenas os elementos pertinentes à cláusula atual (palavras-chave de abertura no início da instrução, funções/modificadores no `SELECT` sem `FROM`, tabelas/views em `FROM`/`JOIN`/`UPDATE`/`INTO`, colunas das tabelas em escopo em `SELECT` com `FROM`, `WHERE`, `ON`, `GROUP BY`, `HAVING`, `ORDER BY` e `SET`, além de resolução qualificada após `<alias>.` ou `<tabela>.` exibindo o tipo de dado da coluna).
+
+**Motivação:**
+Acelerar a escrita de consultas complexas em bancos com muitas tabelas e colunas (incluindo bases corporativas com centenas ou milhares de tabelas), eliminando ruído nas sugestões e corrigindo falhas recorrentes encontradas em clientes tradicionais (como o DBeaver) dependendo da posição do cursor.
+
+**Impacto Esperado:**
+Experiência de edição SQL em nível profissional com alto ganho de produtividade, respostas rápidas mesmo em bancos extensos (via carregamento sob demanda) e alta previsibilidade do cursor com proteção contínua contra regressões.
+
+**Notas da Discussão:**
+- **Arquitetura leve tolerante a SQL incompleto:** usar analisador contextual baseado em tokenização e máquina de estados de cláusula em vez de parser SQL rígido (que falha enquanto a instrução ainda está sendo digitada).
+- **Cache sob demanda de metadados:** manter índice leve com nomes de tabelas/views da base ativa e carregar colunas e tipos sob demanda via IPC apenas para as tabelas referenciadas na consulta atual, evitando travar a conexão em bancos com milhares de tabelas.
+- **Blindagem estrutural contra falhas de cursor:**
+  1. *Múltiplas consultas sem `;`:* isolamento por `;` e também por fronteira de instrução raiz (`SELECT`, `UPDATE`, `DELETE`, `INSERT`, `WITH` fora de parênteses e sem `UNION`/`AS`/`(` imediatamente antes).
+  2. *Table hints e palavras reservadas:* bloquear palavras-chave e *hints* (ex.: `NOLOCK`, `READUNCOMMITTED`, `WITH`, `WHERE`, `ON`, `INNER`, `LEFT`, `ORDER`, `GROUP`, `SET`) para que nunca sejam confundidos com alias de tabela (ex.: `FROM ZCB010 WITH (NOLOCK)` ou `FROM ZCB010 (NOLOCK)`), suportando identificadores delimitados (`[dbo].[tabela]`, `"tabela"`, `` `tabela` ``).
+  3. *Comentários e strings:* toda análise passa pelo tokenizador descartando comentários (`--`, `/* */`) e literais antes de detectar cláusula e tabelas.
+  4. *Escopo por pilha de parênteses:* resolver `FROM`/`JOIN`/aliases do bloco interno primeiro (subqueries) e recorrer ao escopo pai apenas em subqueries correlacionadas.
+  5. *Reatividade e chave de cache segura:* chave de cache `(connectionId, database, schema, table)` integrada à `IDEIA-008`, com indicador discreto de carregamento no popup e atualização automática ao receber metadados (descartando respostas obsoletas se o cursor mudou).
+  6. *Fallback previsível:* em SQL severamente truncado ou ambíguo, aplicar fallback limpo e consistente em vez de sugestões aleatórias.
+- **Fatiamento sugerido em 2 fases:**
+  - *Fase 1 (Núcleo):* contexto por cláusula, resolução de tabelas e aliases (`alias.`), carga sob demanda + cache de colunas com tipo (`coluna : tipo`), priorização por relevância e acoplamento ao posicionamento no cursor (`BUG-001`).
+  - *Fase 2 (Refino avançado):* painel lateral de detalhes da coluna no popup (tipo, comprimento, nulabilidade, valor padrão), suporte a CTEs (`WITH`) / subqueries complexas e sugestão automática de condição `ON` com base em chaves estrangeiras (`FK`).
+- **Sinergias:** depende/acopla-se diretamente ao `BUG-001` (posicionamento do dropdown no cursor) e integra-se à `IDEIA-008` (seletor de base ativa por aba).
+
+**Próximos Passos:**
+- Especificar o motor contextual e o contrato de cache sob demanda de colunas (IPC + adaptadores PostgreSQL, MySQL/MariaDB e MSSQL).
+- Construir suíte dedicada de testes de regressão orientados a marcador de cursor (`|`) no Vitest cobrindo cenários reais (`SELECT | FROM`, `alias.`, `NOLOCK`, múltiplas queries sem `;`, joins e subqueries).
+
+### IDEIA-021: Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Permitir a edição direta de valores nas células da Grade de Resultados (`ResultsGrid.tsx`), acompanhada de indicador visual claro de estado da tabela (**Editável** ou **Somente Leitura**), marcação visual de alterações pendentes em lote (*staging* local) e barra de ações com botões para **Salvar**, **Cancelar** e **Visualizar SQL** antes da persistência no banco de dados.
+
+**Motivação:**
+Eliminar a necessidade de escrever comandos `UPDATE` manuais para ajustes pontuais durante análises, homologações e correções de dados, oferecendo a mesma agilidade de clientes tradicionais (como o DBeaver) com camada extra de segurança, rastreabilidade e integração nativa às transações da aba.
+
+**Impacto Esperado:**
+Ganho expressivo de produtividade na manutenção diária de registros, redução de erros humanos em atualizações manuais (especialmente em ambientes sensíveis) e integração coesa entre Grade de Resultados, Painel de Valor (`IDEIA-015`), Controle de Transações (`IDEIA-010`) e Proteção Destrutiva (`IDEIA-011`).
+
+**Notas da Discussão:**
+- **Critério técnico e indicador visual (Editável vs. Somente Leitura):**
+  - *Editável (badge verde / ícone de lápis):* consulta originada de uma única tabela base (sem `JOIN`, `UNION`, `GROUP BY`, `DISTINCT` ou agregações no nível raiz) **e** o conjunto retornado inclui a Chave Primária (`PK`) ou um índice único (`UNIQUE`) da tabela (cobrindo inclusive chaves únicas de sistemas corporativos como `R_E_C_N_O_`).
+  - *Somente Leitura (badge cadeado):* consultas com múltiplas tabelas, `VIEW` não atualizável ou sem `PK`/`UNIQUE` selecionada; tooltip estilizado (sem `title` nativo) informa o motivo em linguagem funcional clara (ex.: *"Somente leitura: inclua a chave primária no resultado para editar"*).
+- **Fluxo seguro de persistência:**
+  - Edições ficam em *staging* local com destaque visual via tokens CSS na célula e na linha modificada, exibindo contador de pendências no botão **Salvar**.
+  - Execução 100% parametrizada (`$1`, `?`, `@p1`) com validação de integridade (`affectedRows === 1` por registro atualizado).
+  - Em modo transacional Manual/Inteligente (`IDEIA-010`), **Salvar** executa dentro da transação aberta da aba (permitindo **Commit** ou **Rollback**); em modo Auto-commit, envolve o lote inteiro em uma transação atômica própria (desfazendo tudo se qualquer registro falhar).
+- **Recursos adicionais aprovados:**
+  1. *Preview do SQL antes de Salvar:* botão discreto **Ver SQL** para inspecionar ou copiar os comandos gerados antes da execução (com confirmação reforçada em conexões de Produção via `IDEIA-011`).
+  2. *Distinção explícita entre `NULL` e texto vazio (`""`):* ação/atalho rápido *"Definir como NULL"* na célula com apresentação visual diferenciada.
+  3. *Reversão granular por célula:* opção no menu da célula para restaurar apenas o valor original daquela célula, exibindo o valor anterior em tooltip estilizado.
+  4. *Edição bidirecional com o Painel de Valor (`IDEIA-015`):* editar textos longos, JSON, XML ou datas no Painel de Valor lateral refletindo diretamente no *staging* da grade.
+  5. *Guarda contra perda acidental:* alertar o usuário antes de fechar a aba, re-executar a consulta ou trocar de base enquanto houver edições pendentes não salvas.
+- **Fatiamento sugerido em 2 fases:**
+  - *Fase 1:* indicador Editável/Somente leitura, edição inline de células, `NULL` explícito, **Ver SQL**, **Salvar/Cancelar** (com reversão granular) e integração com `IDEIA-010` e `IDEIA-015`.
+  - *Fase 2:* inserção de nova linha (`+`), duplicação de linha e exclusão de linha diretamente na barra de ações da Grade de Resultados.
+- **Sinergias:** `IDEIA-010` (Controle de Transações), `IDEIA-011` (Proteção Destrutiva), `IDEIA-013` (Modos de Cursor na Grade) e `IDEIA-015` (Painel de Valor).
+
+**Próximos Passos:**
+- Definir metadados de editabilidade no retorno de execução de consulta (`src/shared/database.ts`) e canal IPC para aplicação atômica de alterações parametrizadas nos adaptadores PostgreSQL, MySQL/MariaDB e MSSQL.
+- Projetar estados de *staging*, reversão granular, preview SQL e proteção de fechamento de aba com cobertura de testes unitários no Vitest.
+
+### IDEIA-022: Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Adicionar a aba **Dados** ao Inspetor de Tabela (`ObjectInspector.tsx`, ao lado de *Estrutura*, *Índices*, *Triggers* e *DDL*), permitindo explorar, filtrar, ordenar, paginar e editar registros diretamente da tabela inspecionada, reutilizando a Grade de Resultados unificada (`ResultsGrid.tsx`) e seus recursos de edição inline (`IDEIA-021`), transações (`IDEIA-010`) e Painel de Valor (`IDEIA-015`).
+
+**Motivação:**
+Permitir consulta e manutenção rápida dos dados de uma tabela diretamente no Inspetor sem precisar abrir manualmente uma nova aba do Editor SQL para escrever consultas `SELECT` repetitivas, superando limitações de usabilidade e desempenho do fluxo equivalente no DBeaver.
+
+**Impacto Esperado:**
+Redução de cliques e tempo na inspeção diária de tabelas (especialmente tabelas extensas com dezenas ou centenas de colunas), máxima leveza via carregamento sob demanda e experiência unificada com toda a suíte de análise e edição da Grade de Resultados.
+
+**Notas da Discussão:**
+- **Reaproveitamento arquitetural e carregamento lazy:** reutilizar o componente unificado `ResultsGrid` (herdando automaticamente `IDEIA-010`, `IDEIA-012`, `IDEIA-013`, `IDEIA-014`, `IDEIA-015` e `IDEIA-021`); executar a consulta apenas ao ativar a aba **Dados** (nunca ao abrir *Estrutura*).
+- **Melhorias aprovadas em relação ao DBeaver:**
+  1. *Filtro híbrido (SQL + clique rápido + histórico):* barra de filtro `WHERE` com autocomplete das colunas da tabela (`IDEIA-020`), ações de clique direito na célula (*"Filtrar por este valor"*, *"Excluir este valor"*, *"Filtrar nulos"*) que compõem e acumulam a expressão com `AND`, além de histórico recente de filtros por tabela.
+  2. *Paginação server-side + contagem sob demanda:* tamanho de página configurável (`100` / `200` / `500` / `1000` linhas) usando paginação nativa por motor (`LIMIT/OFFSET` em PostgreSQL e MySQL/MariaDB; `OFFSET/FETCH` em MSSQL) e botão *"Contar total"* acionado sob demanda (evitando `COUNT(*)` automático que trava tabelas com milhões de registros).
+  3. *Ordenação server-side multi-coluna:* clique no cabeçalho alterna `ASC`/`DESC` no servidor; `Shift + Clique` empilha ordenação secundária (`1 ↑`, `2 ↓`) preservando a paginação.
+  4. *Fixar (pin) e filtrar colunas visíveis:* popover **Colunas** com busca para exibir/ocultar colunas e opção de fixar colunas-chave à esquerda, facilitando a leitura de tabelas largas de sistemas corporativos.
+  5. *Abrir no Editor SQL e Ver SQL:* botão para abrir uma nova aba no Editor SQL já preenchida com o `SELECT ... WHERE ... ORDER BY ...` atual, além de visualização rápida da consulta executada com opção de cópia.
+- **Sinergias:** `IDEIA-021` (Edição Inline), `IDEIA-020` (Autocomplete Contextual), `IDEIA-010` (Controle de Transações), `IDEIA-012` (Painel de Cálculo), `IDEIA-013` (Modos de Cursor), `IDEIA-014` (Highlight de Valores Iguais) e `IDEIA-015` (Painel de Valor).
+
+**Próximos Passos:**
+- Definir construtor de consulta paginada e ordenada por dialeto (PostgreSQL, MySQL/MariaDB e MSSQL) com sanitização de identificadores e validação da expressão de filtro.
+- Integrar a nova aba no `ObjectInspector.tsx` reutilizando o componente `ResultsGrid`, com testes unitários no Vitest para composição de filtros rápidos, ordenação multi-coluna e paginação por motor.
+
+### IDEIA-023: Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Adicionar a aba **Chaves** ao Inspetor de Tabela (`ObjectInspector.tsx`), consolidando em um único painel organizado por seções todas as chaves e restrições da tabela selecionada: **Chave Primária (`PK`)**, **Chaves Únicas (`UNIQUE`)**, **Chaves Estrangeiras (`FK` — Saída)**, **Referenciada por (Entrada)** e **Restrições de Verificação (`CHECK`)**, eliminando a fragmentação em múltiplas abas adotada pelo DBeaver.
+
+**Motivação:**
+Permitir compreender rapidamente todos os relacionamentos, regras de integridade e dependências de entrada/saída de uma tabela em uma única tela, acelerando análises de impacto e escrita de consultas com junções.
+
+**Impacto Esperado:**
+Leitura estrutural mais rápida e clara do modelo relacional, prevenção de exclusões em cascata acidentais e geração de metadados estruturados reutilizáveis por outros recursos do South (`IDEIA-020` e `IDEIA-021`).
+
+**Notas da Discussão:**
+- **Organização por seções no mesmo painel:**
+  1. *Chave Primária (`PK`):* nome da restrição e colunas na ordem exata (suportando chaves compostas).
+  2. *Chaves Únicas (`UNIQUE`):* restrições e índices únicos (chaves secundárias/candidatas).
+  3. *Chaves Estrangeiras (`FK` — Saída):* colunas locais, tabela/colunas de destino e regras `ON DELETE` / `ON UPDATE`.
+  4. *Referenciada por (Entrada):* tabelas dependentes que possuem `FK` apontando para a tabela atual.
+  5. *Restrições de Verificação (`CHECK`):* exibida quando houver regras `CHECK` definidas na tabela.
+- **Melhorias aprovadas em relação ao DBeaver:**
+  1. *Navegação direta por clique:* clicar na tabela de destino (em `FK`) ou dependente (em *Referenciada por*) abre imediatamente essa tabela no Inspetor, com botão de histórico *Voltar* (`←`).
+  2. *Ação rápida "Copiar `JOIN`":* botão discreto em cada relacionamento para copiar o trecho `INNER JOIN ... ON ...` já montado (ou abrir/inserir no Editor SQL).
+  3. *Destaque visual para `ON DELETE CASCADE`:* badge semântico (via tokens CSS) alertando sobre exclusão em cascata.
+  4. *Busca unificada e contadores por seção:* campo de filtro rápido no topo da aba (nome da chave, coluna ou tabela relacionada) com contadores nos títulos das seções e recolhimento opcional.
+- **Fontes de metadados por SGBD:** consultas parametrizadas nos catálogos nativos (`pg_constraint` no PostgreSQL, `information_schema` no MySQL/MariaDB e `sys.key_constraints` / `sys.foreign_keys` / `sys.check_constraints` no MSSQL), estendendo `ObjectDetailsResult` em `src/shared/database.ts`.
+- **Sinergias:** alimenta diretamente os metadados de editabilidade da Grade (`IDEIA-021`) e a sugestão automática de condições `ON` em junções no Autocomplete Contextual (`IDEIA-020`).
+
+**Próximos Passos:**
+- Estender `ObjectDetailsResult` em `src/shared/database.ts` com contratos tipados para `PK`, `UNIQUE`, `FK`, `referencedBy` e `CHECK`, implementando a coleta nos 3 adaptadores.
+- Implementar a aba **Chaves** no `ObjectInspector.tsx` com busca unificada, navegação com histórico, cópia de `JOIN` e testes unitários no Vitest.
+
+### IDEIA-024: Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Permitir criar, editar e excluir **colunas** (na aba *Estrutura*) e **chaves** (`PK`, `UNIQUE`, `FK`, `CHECK` na aba *Chaves* da `IDEIA-023`) diretamente a partir do Inspetor de Objetos (`ObjectInspector.tsx`), operando sempre com *staging* visual em lote e **preview completo do script DDL** gerado por dialeto antes de aplicar as alterações no banco de dados.
+
+**Motivação:**
+Agilizar a modelagem e manutenção evolutiva de tabelas sem exigir escrita manual de comandos `ALTER TABLE` específicos de cada SGBD, mantendo total controle, transparência do script gerado e segurança em ambientes sensíveis.
+
+**Impacto Esperado:**
+Redução significativa de erros de sintaxe em alterações estruturais multi-SGBD, ganho de agilidade na evolução de schemas e facilidade para copiar ou versionar scripts de migração gerados visualmente.
+
+**Notas da Discussão:**
+- **Particularidades multi-SGBD (gerador puro `ddlAlterBuilder`):**
+  - *PostgreSQL:* `ALTER COLUMN ... TYPE`, `RENAME COLUMN` e execução DDL transacional (`BEGIN ... COMMIT`).
+  - *MySQL / MariaDB:* `MODIFY COLUMN` (repetindo a definição completa da coluna) e aviso explícito no preview de que comandos DDL possuem efetivação imediata (sem *rollback*).
+  - *SQL Server (MSSQL):* renomeação via `sp_rename`, tratamento de *default constraints* nomeadas ao alterar valores padrão e execução DDL transacional.
+- **Melhorias aprovadas em relação ao DBeaver:**
+  1. *Preview de DDL com "Abrir no Editor SQL" e "Copiar":* exibir o script exato antes da execução com opções **Executar**, **Copiar** (para versionamento de migração) ou **Abrir no Editor SQL**.
+  2. *Staging visual em lote com reversão individual:* destacar colunas e chaves **adicionadas** (verde), **alteradas** (âmbar) e **marcadas para exclusão** (vermelho riscado) via tokens CSS, permitindo desfazer cada item antes de salvar.
+  3. *Análise de impacto antes de excluir:* cruzar metadados de `IDEIA-023` para alertar quando uma coluna ou chave está vinculada a índices ou chaves estrangeiras (`FK` de entrada/saída), com confirmação reforçada em conexões de Produção (`IDEIA-011`).
+  4. *Seletor assistido de tipos por SGBD:* combobox com os tipos nativos do motor ativo (ex.: `jsonb`/`uuid` no PostgreSQL, `nvarchar`/`datetime2` no MSSQL, `int unsigned`/`longtext` no MySQL) e validação de tamanho/precisão.
+  5. *Transparência transacional:* rodar alterações em transação atômica no PostgreSQL e MSSQL, sinalizando claramente a limitação de commit implícito no MySQL/MariaDB.
+- **Fatiamento sugerido em 2 fases:**
+  - *Fase 1:* criar, editar e excluir colunas (aba *Estrutura*) e chaves (`PK`, `UNIQUE`, `FK`, `CHECK` na aba *Chaves*) com *staging*, preview DDL e análise de impacto.
+  - *Fase 2:* criar/excluir índices (aba *Índices*) e assistente de criação de **Nova Tabela** a partir do Explorador de Objetos.
+- **Sinergias:** depende/acopla-se à `IDEIA-023` (Aba Chaves e metadados completos de restrições) e integra-se à `IDEIA-011` (Proteção Destrutiva em Produção).
+
+**Próximos Passos:**
+- Projetar módulo puro `ddlAlterBuilder` por dialeto (`postgresql`, `mysql`, `mssql`) com ampla cobertura de testes unitários no Vitest (incluindo `sp_rename`, `MODIFY COLUMN` e *default constraints*).
+- Implementar formulários inline/modais de edição de coluna e chave, *staging* visual e modal de preview DDL no `ObjectInspector.tsx` com paridade Clean/Dark e blindagem de detalhes técnicos na UI.
+
+### IDEIA-025: Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Evoluir o formatador de consultas SQL em `src/renderer/utils/sqlTools.ts` (`formatSql`) para suportar múltiplos estilos configuráveis, introduzindo o padrão **South** (palavras-chave em minúsculas, cláusulas isoladas com corpo indentado, vírgula à esquerda, operadores lógicos quebrados/indentados, espaço interno em parênteses e `;` em linha própria) ao lado do padrão **Clássico** atual, com alternância preparada para a futura página de **Configurações e Customização do Sistema**.
+
+**Motivação:**
+Oferecer uma formatação SQL mais legível, limpa e prática para manutenção diária (especialmente com vírgulas à esquerda, que permitem comentar/descomentar colunas sem gerar erro de sintaxe), respeitando a preferência pessoal de cada usuário ao manter o padrão Clássico disponível.
+
+**Impacto Esperado:**
+Maior legibilidade de consultas extensas no Editor SQL, padronização visual alinhada à identidade do South e base arquitetural pronta para preferências do usuário na página de Configurações do Sistema.
+
+**Notas da Discussão:**
+- **Regras do padrão `South`:**
+  - Palavras-chave em minúsculas (`select`, `as`, `from`, `where`, `and`, `or`, `order by`, `desc`, etc.).
+  - Cláusula principal isolada em sua própria linha (`select`, `from`, `where`, `group by`, `order by`, `having`, `join`, `set`), com os itens/expressões indentados na linha seguinte.
+  - Vírgula à esquerda (*leading comma*) nos itens subsequentes de listas de cláusulas (`select`, `group by`, `order by`, `set`), no formato `\t, campo`.
+  - Operadores lógicos (`and`, `or`) quebrados e indentados em `where`, `having` e `on`.
+  - Espaço interno entre parênteses e seu conteúdo: `( teste )`, `in ( 1, 2, 3 )`, `coalesce( a, b )` (preservando parênteses vazios `()`).
+  - Ponto e vírgula `;` isolado em linha própria ao final da instrução.
+- **Blindagens técnicas obrigatórias:**
+  - Não aplicar vírgula à esquerda dentro de parênteses de funções ou listas (`coalesce( a, b )`, `in ( 1, 2, 3 )`).
+  - Não quebrar o `and` pertencente a expressões `between ... and ...`.
+  - Preservar integralmente literais de string (`'...'`) e comentários (`--`, `/* */`).
+- **Configurações e acesso rápido:**
+  - Deixar documentado e estruturado que a alternância entre os padrões **Clássico** e **South** integrará a futura página de **Configurações e Customização do Sistema** (vinculada ao menu do rodapé da `IDEIA-003`), podendo futuramente incluir ajustes granulares (caixa das palavras-chave, posição da vírgula, espaçamento em parênteses e indentação Tab/Espaços).
+  - Enquanto a página de Configurações não estiver implementada, permitir alternância rápida diretamente junto ao botão **Formatar** do Editor SQL (com persistência local da preferência).
+
+**Próximos Passos:**
+- Parametrizar `formatSql(sql, options)` em `src/renderer/utils/sqlTools.ts` com os presets `classic` e `south` e persistir a preferência do usuário.
+- Criar suíte abrangente de testes unitários no Vitest cobrindo ambos os presets, espaçamento interno em parênteses, `between ... and ...`, funções aninhadas, strings e comentários.
+
+### IDEIA-026: Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Criar a página dedicada de **Configurações** do South, inspirada no layout do GruppeDesktop (menu lateral categorizado, campo de busca `Ctrl+F`, cards com salvamento automático, botões *Restaurar Padrão* e rodapé exibindo versão atual e botão *Verificar atualizações* integrado à `IDEIA-001`). A página será acessível pelo menu dropdown do rodapé (`IDEIA-003`) e pelo atalho `Ctrl+,`, iniciando já com a seleção dos modos do formatador SQL (`IDEIA-025`).
+
+**Motivação:**
+Centralizar todas as preferências do usuário em uma interface limpa, escalável e de fácil descoberta, evitando opções espalhadas ou configurações fixas em código.
+
+**Impacto Esperado:**
+Base arquitetural extensível para todas as preferências do South, melhor ergonomia no uso diário e experiência visual consistente nos modos Clean e Dark.
+
+**Notas da Discussão:**
+- **Estrutura de categorias inicial:**
+  1. *Geral:* seleção de Tema (*Clean / Dark / Automático* — `IDEIA-003`/`IDEIA-005`), comportamento da janela (*Iniciar maximizada*, lembrar tamanho e posição), inicialização com o sistema e card dedicado **Atualizações do Aplicativo** (`IDEIA-001`: badges de *Versão Atual* e *Última verificação*, banner de status/progresso e botão **Verificar Atualizações**).
+  2. *Editor SQL & Formatador:* cards visuais para alternar entre **Clássico** e **South** (`IDEIA-025`) com **preview ao vivo** de uma consulta formatada no próprio card, limite padrão de linhas por consulta, família e tamanho de fonte monoespaçada do editor (separada da fonte da interface) e opções futuras de autocomplete (`IDEIA-020`).
+  3. *Segurança & Banco de Dados:* políticas de comandos destrutivos por ambiente (`IDEIA-011`) e modo padrão de controle de transações (`IDEIA-010`).
+  4. *Dados & Backup:* exportar e importar preferências e conexões (mantendo proteção rigorosa de credenciais) e limpeza de cache local de metadados.
+- **Melhorias aprovadas:**
+  - Busca real por conteúdo (`Ctrl+F`) filtrando seções, títulos e descrições internas dos cards com destaque visual do item encontrado.
+  - Separação clara entre a tipografia da interface e a fonte monoespaçada do Editor SQL e da Grade de Resultados.
+  - Botões *Restaurar Padrão* por seção e global, além de indicador discreto de *"Salvo automaticamente"*.
+- **Sinergias:** `IDEIA-001` (Auto-Update), `IDEIA-003` (Menu do Rodapé), `IDEIA-005` (Tema Automático), `IDEIA-010` (Transações), `IDEIA-011` (Proteção Destrutiva), `IDEIA-025` (Formatador Clássico/South), `IDEIA-027` (Customização Visual) e `IDEIA-028` (Atalhos de Teclado).
+
+**Próximos Passos:**
+- Criar store Zustand dedicada (`useSettingsStore`) com persistência local validada e migração segura de preferências.
+- Implementar o layout base da página de Configurações usando exclusivamente tokens CSS (Clean e Dark) e entregar a primeira versão com as seções **Geral** e **Editor SQL & Formatador**.
+
+### IDEIA-027: Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Adicionar a seção **Customização** dentro da página de Configurações (`IDEIA-026`), trazendo os recursos de personalização visual do GruppeDesktop adaptados ao domínio do South: escolha de **Cor de Destaque (*Accent Color*)**, **Tipografia da Interface** (independente da fonte do Editor SQL), **Posição das Notificações (*Toasts*)**, **Modo de Densidade Compacta** e suporte opcional a **Papel de Parede** por tema (Clean/Dark) com controle de opacidade e desfoque.
+
+**Motivação:**
+Permitir que cada usuário adapte a identidade visual, legibilidade e conforto ergonômico do South ao seu monitor e preferência pessoal sem comprometer a paridade entre os modos Clean e Dark.
+
+**Impacto Esperado:**
+Maior conforto visual em jornadas longas, melhor aproveitamento de tela em notebooks (via modo compacto) e alto grau de acabamento visual do aplicativo.
+
+**Notas da Discussão:**
+- **Cor de Destaque (*Accent Color*):** presets oficiais + seletor de cor personalizado (*Color Picker*) com amostra em tempo real (botão primário, badge ativo e texto em destaque), sobrescrevendo dinamicamente os tokens CSS de acento.
+- **Tipografia da Interface:** cards de seleção com amostra (ex.: *Inter*, *Segoe UI*, *Roboto*, *Outfit*, *Open Sans*, padrão do sistema ou fonte instalada no sistema operacional), mantendo a fonte monoespaçada do Editor SQL independente.
+- **Posição das Notificações (*Toasts*):** seletor visual por quadrante da tela com reflexo imediato.
+- **Modo de Densidade Compacta:** reduz espaçamentos e altura de linhas em painéis e grades para monitores menores.
+- **Papel de Parede e Legibilidade (opcional):** presets ou envio local separado para Clean e Dark com controles deslizantes de opacidade do *overlay* e intensidade de desfoque, preservando contraste e desempenho na edição SQL.
+- **Botão *Restaurar Padrão*** em cada bloco de customização.
+
+**Próximos Passos:**
+- Mapear as variáveis CSS dinâmicas em `src/renderer/styles/tokens.css` para suportar *Accent Color*, tipografia e densidade sem cores hardcoded.
+- Cobrir persistência, validação de contraste e restauração de padrões com testes unitários no Vitest.
+
+### IDEIA-028: Atalhos de Teclado Customizáveis com Detecção de Conflitos
+
+- **Status:** 💡 Nova
+- **Prioridade:** Baixa
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Adicionar a seção **Atalhos de Teclado** na página de Configurações (`IDEIA-026`), permitindo consultar, filtrar e remapear os atalhos do South (executar consulta, formatar SQL, nova aba, paleta de comandos `Ctrl+K`, alternar painéis laterais, Commit/Rollback, entre outros), com detecção automática de conflitos e restauração dos padrões.
+
+**Motivação:**
+Usuários habituados a outros clientes de banco de dados (como DBeaver e ferramentas equivalentes) possuem memória muscular própria para atalhos frequentes; permitir remapeamento reduz atrito na adoção do South.
+
+**Impacto Esperado:**
+Fluxo de trabalho mais rápido pelo teclado, menor curva de adaptação para novos usuários e eliminação de conflitos com atalhos do sistema operacional.
+
+**Notas da Discussão:**
+- Lista categorizada e pesquisável de ações do aplicativo com captura direta da combinação de teclas pressionada.
+- Detecção imediata de conflito indicando qual ação já utiliza aquela combinação, com opção de substituir ou cancelar.
+- Botão *Restaurar Padrões* (individual por ação e global).
+- Integração com a Paleta de Comandos (`IDEIA-016`) para exibir sempre os atalhos atualizados ao lado de cada comando.
+
+**Próximos Passos:**
+- Centralizar o registro de atalhos do aplicativo em um mapa único configurável consumido pelo `App.tsx`, `SqlEditorPane.tsx` e Paleta de Comandos (`IDEIA-016`).
+- Implementar a interface de remapeamento e validação de conflitos com testes unitários no Vitest.
