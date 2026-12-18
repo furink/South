@@ -1,8 +1,89 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.0.0';
+export const VERSAO_ATUAL = '1.1.0';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.1.0',
+    data: '17-12-2026',
+    titulo: 'Painel de Configurações, Auto-Update e Nova Identidade Visual',
+    destaque:
+      'A versão 1.1.0 traz uma evolução significativa na experiência de uso do South, com nova identidade visual, animação de abertura, painel completo de Configurações com busca integrada e suporte a atualizações automáticas. Além disso, a área de trabalho ficou mais flexível com o menu lateral recolhível, explorador de objetos ocultável à direita, seletor pesquisável de bancos de dados e novas opções de tema por horário.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Tooltips Estilizadas (REC-001)',
+        descricao:
+          'Substituição das tooltips nativas por componente estilizado com tokens CSS nos modos Clean e Dark e posicionamento inteligente.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Identidade Visual e Ícones (REC-002)',
+        descricao:
+          'Novo logotipo, ícones da janela e da bandeja do sistema para todas as plataformas.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Indicadores de Ambiente de Desenvolvimento (REC-003)',
+        descricao:
+          'Sinalização visual dedicada para diferenciar instâncias em desenvolvimento da versão final.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Menu Lateral Colapsável (REC-004)',
+        descricao:
+          'Barra lateral de conexões recolhível para ampliar a área útil do editor e dos resultados.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Seletor de Tema no Rodapé (REC-005)',
+        descricao:
+          'Novo dropdown no rodapé com suporte explícito à opção de seguir o tema do sistema operacional.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Tema Automático por Horário (REC-006)',
+        descricao:
+          'Alternância automática entre os modos Clean e Dark conforme o horário configurado.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Explorador de Objetos Ocultável à Direita (REC-007)',
+        descricao:
+          'Reposicionamento do explorador de objetos para a lateral direita com botão para ocultar e exibir sob demanda.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Combobox Pesquisável de Bancos de Dados (REC-008)',
+        descricao:
+          'Seletor com busca integrada no modal de conexão para listar e escolher bancos disponíveis diretamente do servidor.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Página de Configurações do Sistema (REC-009)',
+        descricao:
+          'Tela dedicada de preferências com categorias organizadas, pesquisa rápida e aplicação imediata no editor, tema e explorador.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Atualização Automática (REC-010)',
+        descricao:
+          'Verificação, download e instalação automática de novas versões publicadas no GitHub Releases, com acompanhamento na tela de Configurações.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Modal de Novidades da Versão (REC-011)',
+        descricao:
+          'Janela interativa exibida após atualizações para apresentar os principais recursos e melhorias de cada versão.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Animação de Abertura (REC-012)',
+        descricao:
+          'Tela de boas-vindas animada na inicialização do aplicativo com transição suave para a área de trabalho.',
+      },
+    ],
+  },
   {
     versao: '1.0.0',
     data: '16-12-2026',

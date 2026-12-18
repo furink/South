@@ -5,6 +5,25 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-12-17
+
+### Adicionado
+- **Tooltips Estilizadas (`REC-001`):** Componente oficial de tooltip estilizado com tokens CSS para os modos Clean e Dark.
+- **Identidade Visual e Ícones (`REC-002`):** Novo logotipo e ícones para janela, instalador e bandeja do sistema.
+- **Indicadores de Ambiente de Desenvolvimento (`REC-003`):** Sinalização visual dedicada para instâncias em desenvolvimento.
+- **Menu Lateral Colapsável (`REC-004`):** Barra lateral de conexões recolhível para ampliar a área de trabalho.
+- **Seletor de Tema no Rodapé (`REC-005`):** Dropdown de tema no rodapé com suporte a seguir o sistema operacional.
+- **Tema Automático por Horário (`REC-006`):** Alternância automática entre Clean e Dark conforme o horário.
+- **Explorador de Objetos Ocultável à Direita (`REC-007`):** Explorador reposicionado à direita com opção de ocultar e exibir.
+- **Combobox Pesquisável de Bancos de Dados (`REC-008`):** Seletor pesquisável de bancos no cadastro de conexões.
+- **Página de Configurações do Sistema (`REC-009`):** Tela de preferências com busca integrada e aplicação imediata.
+- **Atualização Automática (`REC-010`):** Verificação, download e instalação automática via GitHub Releases.
+- **Modal de Novidades da Versão (`REC-011`):** Apresentação automática das novidades após atualizações.
+- **Animação de Abertura (`REC-012`):** Tela de boas-vindas animada na inicialização do aplicativo.
+
+### Infraestrutura e Documentação
+- Workflows de CI/CD no GitHub Actions, hooks de validação (`pre-commit` / `pre-push`) e `README.md` completo.
+
 ## [1.0.0] - 2026-12-16
 
 ### Adicionado
@@ -19,4 +38,5 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.1.0]: https://github.com/furink/South/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/furink/South/releases/tag/v1.0.0
