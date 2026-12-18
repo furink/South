@@ -165,17 +165,17 @@ project_docs/       # Documentação canônica do projeto
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação, trava de Produção, execução por instrução no cursor e cancelamento assíncrono | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-004 | Grade tabular de resultados de consultas com limite de linhas no servidor, tempo de execução, contagem de registros e feedback amigável de erros | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-005 | Alternância entre modo Claro (Clean) e Escuro (Dark) com tokens CSS semânticos, detecção automática do sistema e persistência local | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
+| REC-013 (`RF-018`) | Seletor de Base de Dados Ativa por Aba do Editor SQL: dropdown por aba com execução isolada em PostgreSQL, MySQL/MariaDB e MSSQL | 18-12-2026 | [rec_013_seletor_base_dados_ativa_aba.md](recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md) |
+| REC-014 (`RF-019`) | Controle de Transações por Aba do Editor SQL: Commit/Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador e Log de Transações | 18-12-2026 | [rec_014_controle_transacoes_por_aba.md](recursos_implementados/rec_014_controle_transacoes_por_aba.md) |
+| REC-015 (`RF-020`) | Proteção Avançada contra Comandos Destrutivos: cobertura por ambiente, `WHERE` tautológico, `WITH`, política configurável e prévia `SELECT COUNT(*)` | 18-12-2026 | [rec_015_protecao_comandos_destrutivos.md](recursos_implementados/rec_015_protecao_comandos_destrutivos.md) |
+| REC-016 (`RF-021`) | Autocomplete Contextual Inteligente no Editor SQL: sugestões por cláusula, resolução de aliases, cache sob demanda e blindagem de cursor | 18-12-2026 | [rec_016_autocomplete_contextual_inteligente.md](recursos_implementados/rec_016_autocomplete_contextual_inteligente.md) |
+| REC-017 (`RF-022`) | Padrões de Formatação SQL (Clássico e South): estilo South (minúsculas, vírgula à esquerda e espaço em parênteses) integrado a `REC-009` | 18-12-2026 | [rec_017_padroes_formatacao_sql_south.md](recursos_implementados/rec_017_padroes_formatacao_sql_south.md) |
 
 ### 8.2 Recursos em Desenvolvimento
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
-| [REC-013](novos_recursos/rec_013_seletor_base_dados_ativa_aba/especificacao.md) (`RF-018`) | Seletor de Base de Dados Ativa por Aba do Editor SQL: dropdown por aba com execução isolada em PostgreSQL, MySQL/MariaDB e MSSQL | 🔄 Em Andamento |
-| [REC-014](novos_recursos/rec_014_controle_transacoes_por_aba/especificacao.md) (`RF-019`) | Controle de Transações por Aba do Editor SQL: Commit/Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador e Log de Transações | 🔄 Em Andamento |
-| [REC-015](novos_recursos/rec_015_protecao_comandos_destrutivos/especificacao.md) (`RF-020`) | Proteção Avançada contra Comandos Destrutivos: cobertura por ambiente, `WHERE` tautológico, `WITH`, política configurável e prévia `SELECT COUNT(*)` | 🔄 Em Andamento |
-| [REC-016](novos_recursos/rec_016_autocomplete_contextual_inteligente/especificacao.md) (`RF-021`) | Autocomplete Contextual Inteligente no Editor SQL: sugestões por cláusula, resolução de aliases, cache sob demanda e blindagem de cursor | 🔄 Em Andamento |
-| [REC-017](novos_recursos/rec_017_padroes_formatacao_sql_south/especificacao.md) (`RF-022`) | Padrões de Formatação SQL (Clássico e South): estilo South (minúsculas, vírgula à esquerda e espaço em parênteses) integrado a `REC-009` | 🔄 Em Andamento |
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
