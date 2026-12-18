@@ -68,4 +68,4 @@ Central de Configurações totalmente operacional, responsiva (ajustada em homol
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_009_pagina_configuracoes_sistema/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_009_pagina_configuracoes_sistema/testes.md)
 - **Ideia de Origem:** [IDEIA-026: Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup)](../novas_ideias/registro_ideias.md#ideia-026)
-- **Requisito Funcional:** [RF-014](../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-014](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

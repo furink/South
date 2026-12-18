@@ -52,4 +52,4 @@ Todas as 21 ocorrências anteriores de `title=` em `src/renderer/` foram migrada
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_001_tooltips_estilizadas/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_001_tooltips_estilizadas/testes.md)
 - **Ideia de Origem:** [IDEIA-007: Sistema Unificado de Tooltips Estilizadas (Clean/Dark)](../novas_ideias/registro_ideias.md#ideia-007)
-- **Requisito Funcional:** [RF-006](../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-006](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

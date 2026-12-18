@@ -182,7 +182,7 @@ project_docs/       # Documentação canônica do projeto
 | Branch | Ideias Planejadas | Foco Principal | Status |
 |---|---|---|---|
 | `feature/pacote-atualizacoes-v1` | `REC-001` a `REC-012` (pacote integral concluído) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | ✅ Concluído |
-| `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | ✅ Concluído |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Customização Visual e Atalhos Customizáveis | 📋 Planejada |

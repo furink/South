@@ -46,4 +46,4 @@ Barra lateral totalmente responsiva nos modos expandido (`280px`) e compacto (`6
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_004_menu_lateral_colapsavel/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_004_menu_lateral_colapsavel/testes.md)
 - **Ideia de Origem:** [IDEIA-002: Menu Lateral de Conexões Colapsável (Modo Compacto)](../novas_ideias/registro_ideias.md#ideia-002)
-- **Requisito Funcional:** [RF-009](../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-009](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

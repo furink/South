@@ -46,4 +46,4 @@ Workspace conectado organizado em 3 colunas com expansão automática da área d
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_007_explorador_objetos_direita_ocultavel/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_007_explorador_objetos_direita_ocultavel/testes.md)
 - **Ideia de Origem:** [IDEIA-006: Explorador de Objetos no Painel Lateral Direito Ocultável](../novas_ideias/registro_ideias.md#ideia-006)
-- **Requisito Funcional:** [RF-012](../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-012](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

@@ -61,4 +61,4 @@ Implementação de indicadores visuais completos e isolamento de dados para dist
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_003_modo_dev_indicadores.md](../../recursos_implementados/rec_003_modo_dev_indicadores.md)
 - **Ideia de Origem:** [IDEIA-009: Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev)](../../novas_ideias/registro_ideias.md#ideia-009)
-- **Requisito Funcional:** [RF-008](../../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-008](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
