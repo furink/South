@@ -2,6 +2,11 @@ import type { DatabaseEngine } from '../../shared/ipc';
 
 export type SqlTokenType = 'keyword' | 'string' | 'number' | 'comment' | 'plain';
 
+export type SqlFormatterStyle = 'classic' | 'south';
+
+export const SAMPLE_PREVIEW_SQL =
+  "select u.id, u.nome, u.email, p.nome as perfil from usuarios u inner join perfis p on p.id = u.perfil_id where u.ativo = 1 and u.ambiente <> 'teste' order by u.nome asc limit 100";
+
 export interface SqlToken {
   type: SqlTokenType;
   value: string;
@@ -201,7 +206,7 @@ export function tokenizeSql(sql: string): SqlToken[] {
 /**
  * Formata uma consulta SQL padronizando palavras-chave e quebras por cláusula.
  */
-export function formatSql(sql: string): string {
+export function formatSql(sql: string, style: SqlFormatterStyle = 'classic'): string {
   const trimmed = sql.trim();
   if (!trimmed) return '';
 
@@ -299,11 +304,120 @@ export function formatSql(sql: string): string {
     idx += 1;
   }
 
-  return formatted
+  const classicLines = formatted
     .split('\n')
     .map((line) => line.trim())
-    .filter((line, lineIndex, arr) => line.length > 0 || (lineIndex > 0 && lineIndex < arr.length - 1))
-    .join('\n');
+    .filter((line, lineIndex, arr) => line.length > 0 || (lineIndex > 0 && lineIndex < arr.length - 1));
+
+  if (style === 'classic') {
+    return classicLines.join('\n');
+  }
+
+  return applySouthFormatterStyle(classicLines);
+}
+
+function splitCommaColumnsOutsideParens(line: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let depth = 0;
+  let inString = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === "'") {
+      current += ch;
+      if (inString && line[i + 1] === "'") {
+        current += "'";
+        i += 1;
+      } else {
+        inString = !inString;
+      }
+      continue;
+    }
+
+    if (!inString) {
+      if (ch === '(') depth += 1;
+      else if (ch === ')' && depth > 0) depth -= 1;
+      else if (ch === ',' && depth === 0) {
+        parts.push(current.trim());
+        current = '';
+        continue;
+      }
+    }
+
+    current += ch;
+  }
+
+  if (current.trim()) {
+    parts.push(current.trim());
+  }
+  return parts;
+}
+
+function indentLogicalOperators(line: string): string[] {
+  const tokens = tokenizeSql(line);
+  const output: string[] = [];
+  let current = '';
+  let parenDepth = 0;
+
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.type === 'plain') {
+      for (const ch of tok.value) {
+        if (ch === '(') parenDepth += 1;
+        else if (ch === ')' && parenDepth > 0) parenDepth -= 1;
+      }
+    }
+
+    if (
+      tok.type === 'keyword' &&
+      parenDepth === 0 &&
+      (tok.value === 'AND' || tok.value === 'OR') &&
+      current.trim().length > 0
+    ) {
+      output.push(current.trimEnd());
+      current = `  ${tok.value}`;
+      continue;
+    }
+
+    current += tok.value;
+  }
+
+  if (current.trim().length > 0) {
+    output.push(current.trimEnd());
+  }
+  return output;
+}
+
+function applySouthFormatterStyle(classicLines: string[]): string {
+  const styled: string[] = [];
+
+  for (const line of classicLines) {
+    if (/^SELECT(?:\s+DISTINCT)?\s+/i.test(line)) {
+      const prefixMatch = line.match(/^(SELECT(?:\s+DISTINCT)?)\s+([\s\S]+)$/i);
+      if (prefixMatch) {
+        const prefix = prefixMatch[1].toUpperCase();
+        const columns = splitCommaColumnsOutsideParens(prefixMatch[2]);
+        if (columns.length > 1) {
+          styled.push(prefix);
+          columns.forEach((col, colIdx) => {
+            const suffix = colIdx < columns.length - 1 ? ',' : '';
+            styled.push(`  ${col}${suffix}`);
+          });
+          continue;
+        }
+      }
+    }
+
+    if (/^(WHERE|HAVING|INNER JOIN|LEFT JOIN|RIGHT JOIN|LEFT OUTER JOIN|RIGHT OUTER JOIN|FULL OUTER JOIN|CROSS JOIN|JOIN)\b/i.test(line)) {
+      styled.push(...indentLogicalOperators(line));
+      continue;
+    }
+
+    styled.push(line);
+  }
+
+  return styled.join('\n');
 }
 
 /**

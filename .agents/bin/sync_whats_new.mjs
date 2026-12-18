@@ -5,7 +5,9 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
+const ROOT_DIR = fs.existsSync(path.resolve(__dirname, '..', 'package.json'))
+  ? path.resolve(__dirname, '..')
+  : path.resolve(__dirname, '..', '..');
 
 const PATHS = {
   packageJson: path.join(ROOT_DIR, 'package.json'),
@@ -65,9 +67,9 @@ function loadReleasesDataTs() {
 /**
  * Versão de corte a partir da qual a blindagem de escopo do usuário final
  * (exclusão de itens de Harness / Escritório Virtual GruppeNexus) é auditada.
- * Releases até 1.26.0 são preservadas como histórico publicado.
+ * No South, todas as releases a partir da v1.0.0 passam pela blindagem.
  */
-const USER_SCOPE_CUTOFF_VERSION = '1.26.0';
+const USER_SCOPE_CUTOFF_VERSION = '0.0.0';
 
 /**
  * Padrões de termos internos (Harness, Escritório Virtual GruppeNexus e governança)

@@ -203,6 +203,11 @@ export interface DatabaseAdapter {
     endpoint: ResolvedEndpoint,
     secretPassword: string,
   ): Promise<ConnectionTestResult>;
+  listDatabases(
+    config: ConnectionTestPayload,
+    endpoint: ResolvedEndpoint,
+    secretPassword: string,
+  ): Promise<string[]>;
   connect(
     config: ConnectionConfig,
     endpoint: ResolvedEndpoint,

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { QueryExecutionResult } from '../../shared/database';
 import { detectDestructiveSql, formatSql } from '../utils/sqlTools';
 import { cleanErrorMessage } from '../utils/errorMessage';
+import { useSettingsStore } from './useSettingsStore';
 
 function getBridge() {
   if (typeof window === 'undefined' || !window.southApi) {
@@ -63,12 +64,13 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
     const existingForConn = get().tabs.filter((t) => t.connectionId === connectionId);
     const nextNumber = existingForConn.length + 1;
     const id = createId('tab');
+    const defaultMaxRows = useSettingsStore.getState().settings.editor.defaultMaxRows;
     const newTab: QueryTab = {
       id,
       connectionId,
       title: title?.trim() || `Consulta ${nextNumber}`,
       sql: initialSql,
-      maxRows: 500,
+      maxRows: defaultMaxRows,
       isRunning: false,
       activeQueryId: null,
       result: null,
@@ -142,12 +144,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       tabs: state.tabs.map((tab) => (tab.id === tabId ? { ...tab, maxRows } : tab)),
     })),
 
-  formatTabSql: (tabId) =>
+  formatTabSql: (tabId) => {
+    const formatterStyle = useSettingsStore.getState().settings.editor.formatterStyle;
     set((state) => ({
       tabs: state.tabs.map((tab) =>
-        tab.id === tabId ? { ...tab, sql: formatSql(tab.sql) } : tab,
+        tab.id === tabId ? { ...tab, sql: formatSql(tab.sql, formatterStyle) } : tab,
       ),
-    })),
+    }));
+  },
 
   executeTabQuery: async (tabId, options) => {
     const tab = get().tabs.find((t) => t.id === tabId);
@@ -165,7 +169,12 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       return;
     }
 
-    if (options?.isProduction && !options.confirmed) {
+    const guardPolicy = useSettingsStore.getState().settings.security.destructiveGuardPolicy;
+    const shouldCheckDestructive =
+      guardPolicy === 'all_environments' ||
+      (guardPolicy === 'production_only' && Boolean(options?.isProduction));
+
+    if (shouldCheckDestructive && !options?.confirmed) {
       const check = detectDestructiveSql(sqlToRun);
       if (check.isDestructive && check.reason) {
         set((state) => ({

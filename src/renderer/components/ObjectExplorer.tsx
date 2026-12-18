@@ -10,6 +10,7 @@ import {
   Layers,
   ListTree,
   Loader2,
+  PanelRightClose,
   RefreshCw,
   Search,
   Table2,
@@ -21,13 +22,16 @@ import {
   isInspectableKind,
   type ConnectionExplorerState,
 } from '../stores/useObjectExplorerStore';
+import { Tooltip } from './Tooltip';
 
 interface ObjectExplorerProps {
   explorer: ConnectionExplorerState;
+  isCollapsed?: boolean;
   onRefresh: () => void;
   onSearchChange: (query: string) => void;
   onToggleNode: (node: DatabaseObjectNode) => void;
   onSelectObject: (node: DatabaseObjectNode) => void;
+  onToggleCollapse?: () => void;
 }
 
 function renderNodeIcon(node: DatabaseObjectNode) {
@@ -154,18 +158,18 @@ function TreeBranch({
 
               {renderNodeIcon(node)}
 
-              <span className="south-tree-label" title={node.name}>
-                {node.name}
-              </span>
+              <Tooltip content={node.name}>
+                <span className="south-tree-label">{node.name}</span>
+              </Tooltip>
 
               {node.isPrimaryKey && <span className="south-tree-badge">PK</span>}
               {!node.isPrimaryKey && node.isForeignKey && (
                 <span className="south-tree-badge south-tree-badge-fk">FK</span>
               )}
               {node.detail && (
-                <span className="south-tree-detail" title={node.detail}>
-                  {node.detail}
-                </span>
+                <Tooltip content={node.detail}>
+                  <span className="south-tree-detail">{node.detail}</span>
+                </Tooltip>
               )}
             </div>
 
@@ -211,10 +215,12 @@ function TreeBranch({
 
 export const ObjectExplorer = memo(function ObjectExplorer({
   explorer,
+  isCollapsed = false,
   onRefresh,
   onSearchChange,
   onToggleNode,
   onSelectObject,
+  onToggleCollapse,
 }: ObjectExplorerProps) {
   const [branchLimits, setBranchLimits] = useState<Record<string, number>>({});
 
@@ -232,19 +238,38 @@ export const ObjectExplorer = memo(function ObjectExplorer({
   );
 
   return (
-    <section className="south-explorer-panel" aria-label="Navegador de objetos do banco">
+    <section
+      className={`south-explorer-panel ${isCollapsed ? 'is-collapsed' : ''}`}
+      aria-label="Navegador de objetos do banco"
+      aria-hidden={isCollapsed || undefined}
+    >
       <div className="south-explorer-header">
         <span className="south-section-title">Objetos</span>
-        <button
-          type="button"
-          className="south-icon-btn south-icon-btn-sm"
-          onClick={onRefresh}
-          disabled={explorer.isLoadingRoot}
-          title="Atualizar objetos"
-          aria-label="Atualizar objetos"
-        >
-          <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
-        </button>
+        <div className="south-explorer-header-actions">
+          <Tooltip content="Atualizar objetos">
+            <button
+              type="button"
+              className="south-icon-btn south-icon-btn-sm"
+              onClick={onRefresh}
+              disabled={explorer.isLoadingRoot}
+              aria-label="Atualizar objetos"
+            >
+              <RefreshCw size={13} className={explorer.isLoadingRoot ? 'south-spin' : ''} />
+            </button>
+          </Tooltip>
+          {onToggleCollapse && (
+            <Tooltip content="Ocultar explorador de objetos (Ctrl+Shift+O)">
+              <button
+                type="button"
+                className="south-icon-btn south-icon-btn-sm"
+                onClick={onToggleCollapse}
+                aria-label="Ocultar explorador de objetos"
+              >
+                <PanelRightClose size={13} />
+              </button>
+            </Tooltip>
+          )}
+        </div>
       </div>
 
       <div className="south-search-box">

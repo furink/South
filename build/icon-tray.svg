@@ -1,0 +1,21 @@
+<svg width="16" height="16" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="south-tray-body" x1="16" y1="6" x2="48" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0047BB" />
+      <stop offset="100%" stop-color="#4D8EFF" />
+    </linearGradient>
+    <linearGradient id="south-tray-south" x1="20" y1="36" x2="44" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#7DF9FF" />
+    </linearGradient>
+    <clipPath id="south-tray-diamond">
+      <path d="M32 3L55 32L32 61L9 32L32 3Z" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#south-tray-diamond)">
+    <path d="M8 2H56V46L32 50L8 46V2Z" fill="url(#south-tray-body)" />
+    <path d="M8 34L32 45.5L56 34L32 62L8 34Z" fill="url(#south-tray-south)" />
+    <path d="M9 26C16.5 31.2 24 33.8 32 33.8C40 33.8 47.5 31.2 55 26" stroke="#0B1220" stroke-width="4.2" stroke-linecap="round" />
+    <path d="M9 34.5C16.5 39.7 24 42.3 32 42.3C40 42.3 47.5 39.7 55 34.5" stroke="#0B1220" stroke-width="4.2" stroke-linecap="round" />
+  </g>
+</svg>

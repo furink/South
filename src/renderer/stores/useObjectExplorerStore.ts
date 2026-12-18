@@ -69,6 +69,7 @@ interface ObjectExplorerStore {
   selectObject: (connectionId: string, node: DatabaseObjectNode) => Promise<void>;
   setSearchQuery: (connectionId: string, query: string) => void;
   clearConnection: (connectionId: string) => void;
+  clearAllCache: () => void;
 }
 
 export const useObjectExplorerStore = create<ObjectExplorerStore>((set, get) => ({
@@ -324,6 +325,8 @@ export const useObjectExplorerStore = create<ObjectExplorerStore>((set, get) => 
       delete nextExplorers[connectionId];
       return { explorers: nextExplorers };
     }),
+
+  clearAllCache: () => set({ explorers: {} }),
 }));
 
 /**

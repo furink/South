@@ -17,6 +17,7 @@ import type {
  */
 
 export type ThemeMode = 'clean' | 'dark';
+export type ThemePreference = ThemeMode | 'auto';
 
 export type DatabaseEngine = 'postgresql' | 'mysql' | 'mssql';
 
@@ -40,12 +41,18 @@ export const IPC_CHANNELS = {
   CONNECTIONS_DELETE: 'south:connections:delete',
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
-    CONNECTIONS_CONNECT: 'south:connections:connect',
+  CONNECTIONS_LIST_DATABASES: 'south:connections:list-databases',
+  CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  UPDATE_GET_STATUS: 'south:update:get-status',
+  UPDATE_CHECK: 'south:update:check',
+  UPDATE_DOWNLOAD: 'south:update:download',
+  UPDATE_INSTALL: 'south:update:install',
+  UPDATE_STATUS_CHANGED: 'south:update:status-changed',
 } as const;
 
 export interface AppInfo {
@@ -53,6 +60,32 @@ export interface AppInfo {
   version: string;
   platform: string;
   secureStorageAvailable: boolean;
+  isDev: boolean;
+}
+
+export type UpdateState =
+  | 'idle'
+  | 'dev-mode'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'installing'
+  | 'error';
+
+export type UpdateInstallMode = 'auto' | 'manual-dmg';
+
+export interface UpdateStatusSnapshot {
+  state: UpdateState;
+  currentVersion: string;
+  availableVersion: string | null;
+  progressPercent: number | null;
+  lastCheckedAt: string | null;
+  message: string;
+  installMode: UpdateInstallMode;
+  downloadedFilePath: string | null;
+  runningFromReadOnlyVolume: boolean;
 }
 
 export interface SouthApi {
@@ -67,10 +100,16 @@ export interface SouthApi {
   deleteConnection: (id: string) => Promise<void>;
   duplicateConnection: (id: string) => Promise<ConnectionConfig>;
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
+  listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
   connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
   executeQuery: (request: QueryExecutionRequest) => Promise<QueryExecutionResult>;
   cancelQuery: (queryId: string) => Promise<boolean>;
+  getUpdateStatus: () => Promise<UpdateStatusSnapshot>;
+  checkForUpdates: () => Promise<UpdateStatusSnapshot>;
+  downloadUpdate: () => Promise<UpdateStatusSnapshot>;
+  installUpdate: () => Promise<UpdateStatusSnapshot>;
+  onUpdateStatus: (listener: (snapshot: UpdateStatusSnapshot) => void) => () => void;
 }

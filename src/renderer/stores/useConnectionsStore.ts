@@ -36,6 +36,7 @@ interface ConnectionsState {
   deleteConnection: (id: string) => Promise<void>;
   duplicateConnection: (id: string) => Promise<ConnectionConfig>;
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
+  listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
   connect: (id: string) => Promise<void>;
   disconnect: (id: string) => Promise<void>;
   clearError: () => void;
@@ -189,6 +190,14 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
       };
     }
     return api.testConnection(payload);
+  },
+
+  listDatabases: async (payload) => {
+    const api = getBridge();
+    if (!api) {
+      throw new Error('Serviço de listagem de bancos indisponível fora do aplicativo desktop.');
+    }
+    return api.listDatabases(payload);
   },
 
   connect: async (id) => {

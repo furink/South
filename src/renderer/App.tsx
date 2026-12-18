@@ -1,33 +1,56 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpCircle,
   Code2,
   Database,
+  Download,
   FileCode2,
+  PanelRightClose,
+  PanelRightOpen,
   Pencil,
   Plug,
   PlugZap,
   Plus,
+  RefreshCw,
   Shield,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import type { AppInfo, ConnectionEnvironment, DatabaseEngine } from '../shared/ipc';
+import type {
+  AppInfo,
+  ConnectionEnvironment,
+  DatabaseEngine,
+  UpdateStatusSnapshot,
+} from '../shared/ipc';
 import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
 import { ResultsGrid } from './components/ResultsGrid';
+import { SettingsModal } from './components/SettingsModal';
+import { SplashScreen } from './components/SplashScreen/SplashScreen';
 import { SqlEditorPane } from './components/SqlEditorPane';
 import { TitleBar } from './components/TitleBar';
+import { Tooltip } from './components/Tooltip';
+import { VERSAO_ATUAL } from './components/WhatsNewModal/releasesData';
+import { WhatsNewModal } from './components/WhatsNewModal/WhatsNewModal';
 import { useConnectionsStore } from './stores/useConnectionsStore';
 import {
   createInitialExplorerState,
   useObjectExplorerStore,
 } from './stores/useObjectExplorerStore';
 import { useQueryTabsStore } from './stores/useQueryTabsStore';
-import { useThemeStore } from './stores/useThemeStore';
+import { useSettingsStore } from './stores/useSettingsStore';
+import { AUTO_THEME_CHECK_INTERVAL_MS, useThemeStore } from './stores/useThemeStore';
+import {
+  isToggleExplorerShortcut,
+  readInitialExplorerCollapsed,
+  writeExplorerCollapsed,
+} from './utils/explorerLayout';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
+import { readSplashEnabled } from './utils/splashUtils';
+import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
 
 const MVP_ENGINES = [
   {
@@ -57,7 +80,8 @@ const ENVIRONMENT_NAMES: Record<ConnectionEnvironment, string> = {
 };
 
 export function App() {
-  const { hydrateTheme } = useThemeStore();
+  const { preference, hydrateTheme, syncAutoTheme } = useThemeStore();
+  const { settings, hydrateSettings } = useSettingsStore();
   const {
     connections,
     statuses,
@@ -76,12 +100,25 @@ export function App() {
     deleteConnection,
     duplicateConnection,
     testConnection,
+    listDatabases,
     connect,
     disconnect,
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusSnapshot | null>(null);
   const [rightViewMode, setRightViewMode] = useState<'inspector' | 'sql'>('sql');
+  const [isExplorerCollapsed, setIsExplorerCollapsed] = useState<boolean>(
+    readInitialExplorerCollapsed,
+  );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() =>
+    useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
+    shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
+  );
+  const [isAppReady, setIsAppReady] = useState(false);
+  const [showSplash, setShowSplash] = useState<boolean>(readSplashEnabled);
   const {
     explorers,
     loadRootObjects,
@@ -90,6 +127,7 @@ export function App() {
     selectObject,
     setSearchQuery: setExplorerSearchQuery,
     clearConnection,
+    clearAllCache,
   } = useObjectExplorerStore();
   const {
     tabs,
@@ -108,12 +146,82 @@ export function App() {
   } = useQueryTabsStore();
 
   useEffect(() => {
+    let active = true;
     hydrateTheme();
-    void loadConnections();
+    hydrateSettings();
+    const shouldOpenWhatsNew =
+      useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
+      shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL);
+    setIsWhatsNewOpen(shouldOpenWhatsNew);
+
+    const bootTasks: Array<Promise<unknown>> = [loadConnections()];
+    let unsubscribeUpdates: (() => void) | undefined;
     if (window.southApi) {
-      void window.southApi.getAppInfo().then(setAppInfo);
+      bootTasks.push(
+        window.southApi.getAppInfo().then((info) => {
+          if (active) setAppInfo(info);
+        }),
+      );
+      bootTasks.push(
+        window.southApi.getUpdateStatus().then((status) => {
+          if (active) setUpdateStatus(status);
+        }),
+      );
+      unsubscribeUpdates = window.southApi.onUpdateStatus((status) => {
+        if (active) setUpdateStatus(status);
+      });
     }
-  }, [hydrateTheme, loadConnections]);
+
+    void Promise.allSettled(bootTasks).finally(() => {
+      if (active) {
+        setIsAppReady(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribeUpdates?.();
+    };
+  }, [hydrateTheme, hydrateSettings, loadConnections]);
+
+  useEffect(() => {
+    if (preference !== 'auto') return;
+
+    syncAutoTheme();
+    const intervalId = window.setInterval(() => {
+      syncAutoTheme();
+    }, AUTO_THEME_CHECK_INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncAutoTheme();
+      }
+    };
+
+    const handleFocus = () => {
+      syncAutoTheme();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [preference, syncAutoTheme]);
+
+  useEffect(() => {
+    const isDevMode = appInfo?.isDev ?? false;
+    if (isDevMode) {
+      document.documentElement.setAttribute('data-env', 'dev');
+      document.title = 'South [Dev]';
+    } else {
+      document.documentElement.removeAttribute('data-env');
+      document.title = 'South';
+    }
+  }, [appInfo]);
 
   const selectedConnection = connections.find((c) => c.id === selectedConnectionId) ?? null;
   const selectedStatus = selectedConnection
@@ -129,13 +237,68 @@ export function App() {
     }
   }, [selectedConnection, selectedStatus, loadRootObjects, ensureTabForConnection]);
 
+  const toggleExplorerCollapsed = useCallback(() => {
+    setIsExplorerCollapsed((prev) => {
+      const next = !prev;
+      writeExplorerCollapsed(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    setConfirmDisconnectId(null);
+  }, [selectedConnectionId]);
+
+  useEffect(() => {
+    const handleSettingsShortcut = (event: KeyboardEvent) => {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key === ','
+      ) {
+        event.preventDefault();
+        setIsSettingsOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleSettingsShortcut);
+    return () => window.removeEventListener('keydown', handleSettingsShortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedConnection || selectedStatus !== 'connected') return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (isToggleExplorerShortcut(event)) {
+        event.preventDefault();
+        toggleExplorerCollapsed();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedConnection, selectedStatus, toggleExplorerCollapsed]);
+
   const handleDisconnect = useCallback(
     async (id: string) => {
+      setConfirmDisconnectId(null);
       await disconnect(id);
       clearConnection(id);
       closeTabsForConnection(id);
     },
     [disconnect, clearConnection, closeTabsForConnection],
+  );
+
+  const requestDisconnect = useCallback(
+    (id: string) => {
+      if (settings.security.confirmBeforeDisconnect && confirmDisconnectId !== id) {
+        setConfirmDisconnectId(id);
+        return;
+      }
+      void handleDisconnect(id);
+    },
+    [settings.security.confirmBeforeDisconnect, confirmDisconnectId, handleDisconnect],
   );
 
   const handleDuplicate = useCallback(
@@ -158,6 +321,21 @@ export function App() {
     },
     [connect],
   );
+
+  const handleCheckForUpdates = useCallback(() => {
+    if (!window.southApi) return;
+    void window.southApi.checkForUpdates().then(setUpdateStatus).catch(() => undefined);
+  }, []);
+
+  const handleDownloadUpdate = useCallback(() => {
+    if (!window.southApi) return;
+    void window.southApi.downloadUpdate().then(setUpdateStatus).catch(() => undefined);
+  }, []);
+
+  const handleInstallUpdate = useCallback(() => {
+    if (!window.southApi) return;
+    void window.southApi.installUpdate().then(setUpdateStatus).catch(() => undefined);
+  }, []);
 
   const handleSidebarDisconnect = useCallback(
     (id: string) => {
@@ -261,7 +439,7 @@ export function App() {
 
   return (
     <div className="south-shell">
-      <TitleBar />
+      <TitleBar isDev={appInfo?.isDev ?? false} />
 
       <div className="south-workspace">
         <ConnectionsSidebar
@@ -269,6 +447,7 @@ export function App() {
           statuses={statuses}
           selectedConnectionId={selectedConnectionId}
           searchQuery={searchQuery}
+          appVersion={appInfo?.version ?? '1.0.0'}
           onSearchChange={setSearchQuery}
           onSelect={selectConnection}
           onNewConnection={openNewModal}
@@ -277,6 +456,8 @@ export function App() {
           onDelete={handleDelete}
           onConnect={handleConnect}
           onDisconnect={handleSidebarDisconnect}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
         />
 
         <main className={`south-main ${selectedConnection && selectedStatus === 'connected' ? 'south-main-explorer' : ''}`}>
@@ -338,16 +519,48 @@ export function App() {
                   </button>
                   <button
                     type="button"
-                    className="south-btn south-btn-compact"
-                    onClick={() => void handleDisconnect(selectedConnection.id)}
+                    className={`south-btn south-btn-compact ${confirmDisconnectId === selectedConnection.id ? 'south-btn-danger' : ''}`}
+                    onClick={() => requestDisconnect(selectedConnection.id)}
                   >
                     <PlugZap size={13} />
-                    <span>Desconectar</span>
+                    <span>
+                      {confirmDisconnectId === selectedConnection.id
+                        ? 'Confirmar Desconexão'
+                        : 'Desconectar'}
+                    </span>
                   </button>
+
+                  <Tooltip
+                    content={
+                      isExplorerCollapsed
+                        ? 'Exibir explorador de objetos (Ctrl+Shift+O)'
+                        : 'Ocultar explorador de objetos (Ctrl+Shift+O)'
+                    }
+                    placement="bottom"
+                  >
+                    <button
+                      type="button"
+                      className="south-icon-btn south-icon-btn-sm"
+                      onClick={toggleExplorerCollapsed}
+                      aria-label={
+                        isExplorerCollapsed
+                          ? 'Exibir explorador de objetos'
+                          : 'Ocultar explorador de objetos'
+                      }
+                      aria-pressed={!isExplorerCollapsed}
+                    >
+                      {isExplorerCollapsed ? (
+                        <PanelRightOpen size={14} />
+                      ) : (
+                        <PanelRightClose size={14} />
+                      )}
+                    </button>
+                  </Tooltip>
                 </div>
               </header>
 
-              {selectedConnection.environment === 'production' && (
+              {selectedConnection.environment === 'production' &&
+                settings.security.showProductionBanner && (
                 <div className="south-prod-banner">
                   <AlertTriangle size={15} />
                   <span>
@@ -358,14 +571,6 @@ export function App() {
               )}
 
               <div className="south-explorer-body">
-                <ObjectExplorer
-                  explorer={activeExplorer}
-                  onRefresh={handleRefreshExplorer}
-                  onSearchChange={handleExplorerSearch}
-                  onToggleNode={handleToggleNode}
-                  onSelectObject={handleSelectObject}
-                />
-
                 {rightViewMode === 'sql' ? (
                   <div className="south-sql-workspace">
                     <SqlEditorPane
@@ -402,6 +607,16 @@ export function App() {
                     onQueryObject={handleQueryObject}
                   />
                 )}
+
+                <ObjectExplorer
+                  explorer={activeExplorer}
+                  isCollapsed={isExplorerCollapsed}
+                  onRefresh={handleRefreshExplorer}
+                  onSearchChange={handleExplorerSearch}
+                  onToggleNode={handleToggleNode}
+                  onSelectObject={handleSelectObject}
+                  onToggleCollapse={toggleExplorerCollapsed}
+                />
               </div>
             </div>
           ) : selectedConnection ? (
@@ -444,7 +659,8 @@ export function App() {
                 </div>
               </div>
 
-              {selectedConnection.environment === 'production' && (
+              {selectedConnection.environment === 'production' &&
+                settings.security.showProductionBanner && (
                 <div className="south-prod-banner">
                   <AlertTriangle size={16} />
                   <span>
@@ -538,12 +754,65 @@ export function App() {
           South {appInfo ? `v${appInfo.version}` : 'v1.0.0'} — {connectedCount}{' '}
           {connectedCount === 1 ? 'conexão ativa' : 'conexões ativas'}
         </span>
-        {appInfo?.secureStorageAvailable && (
-          <span className="south-badge south-badge-success">
-            <ShieldCheck size={13} />
-            Cofre de credenciais ativo
-          </span>
-        )}
+        <div className="south-statusbar-right">
+          {updateStatus?.state === 'available' && updateStatus.availableVersion && (
+            <Tooltip
+              content={`Nova versão ${updateStatus.availableVersion} disponível. Clique para ver detalhes.`}
+              placement="top"
+            >
+              <button
+                type="button"
+                className="south-update-pill south-update-pill-info"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <ArrowUpCircle size={13} />
+                <span>Nova versão v{updateStatus.availableVersion}</span>
+              </button>
+            </Tooltip>
+          )}
+          {updateStatus?.state === 'downloading' && (
+            <Tooltip content="Baixando atualização do aplicativo em segundo plano" placement="top">
+              <button
+                type="button"
+                className="south-update-pill south-update-pill-info"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <RefreshCw size={12} className="south-spin" />
+                <span>
+                  Baixando atualização
+                  {updateStatus.progressPercent !== null
+                    ? ` (${updateStatus.progressPercent}%)`
+                    : '...'}
+                </span>
+              </button>
+            </Tooltip>
+          )}
+          {updateStatus?.state === 'downloaded' && updateStatus.availableVersion && (
+            <Tooltip
+              content={
+                updateStatus.installMode === 'manual-dmg'
+                  ? 'Instalador salvo em Downloads. Clique para abrir e atualizar.'
+                  : 'Atualização pronta. Clique para abrir e reiniciar o aplicativo.'
+              }
+              placement="top"
+            >
+              <button
+                type="button"
+                className="south-update-pill south-update-pill-ready"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <Download size={13} />
+                <span>Atualização v{updateStatus.availableVersion} pronta</span>
+              </button>
+            </Tooltip>
+          )}
+          {appInfo?.secureStorageAvailable && (
+            <span className="south-badge south-badge-success">
+              <ShieldCheck size={13} />
+              Cofre de credenciais ativo
+            </span>
+          )}
+        </div>
       </footer>
 
       <ConnectionModal
@@ -552,7 +821,32 @@ export function App() {
         onClose={closeModal}
         onSave={saveConnection}
         onTest={testConnection}
+        onListDatabases={listDatabases}
       />
+
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen && !showSplash}
+        onClose={() => setIsWhatsNewOpen(false)}
+      />
+
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        appVersion={appInfo?.version ?? VERSAO_ATUAL}
+        onClose={() => setIsSettingsOpen(false)}
+        onClearMetadataCache={clearAllCache}
+        updateStatus={updateStatus}
+        onCheckForUpdates={handleCheckForUpdates}
+        onDownloadUpdate={handleDownloadUpdate}
+        onInstallUpdate={handleInstallUpdate}
+      />
+
+      {showSplash && (
+        <SplashScreen
+          ready={isAppReady}
+          isDev={appInfo?.isDev ?? false}
+          onComplete={() => setShowSplash(false)}
+        />
+      )}
     </div>
   );
 }

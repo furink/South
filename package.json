@@ -27,10 +27,13 @@
     "audit:frontmatter": "node .agents/bin/audit_frontmatter.mjs --check",
     "audit:links": "node .agents/bin/audit_links.mjs --check",
     "sync:status": "node .agents/bin/sync_status.mjs",
+    "sync:whats-new": "node .agents/bin/sync_whats_new.mjs --sync",
+    "audit:whats-new": "node .agents/bin/sync_whats_new.mjs --check",
     "pre-commit": "node scripts/pre_commit_check.mjs",
     "pre-push": "node scripts/pre_push_check.mjs",
     "release:check": "node scripts/release_check.mjs",
-    "pre:release": "node scripts/release_check.mjs"
+    "pre:release": "node scripts/release_check.mjs",
+    "icons:generate": "node scripts/generate_icons.mjs"
   },
   "license": "MIT",
   "build": {
@@ -44,7 +47,18 @@
       "dist-electron/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "build",
+        "to": "icons",
+        "filter": [
+          "*.png",
+          "*.ico"
+        ]
+      }
+    ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -56,9 +70,13 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico"
     },
     "linux": {
+      "icon": "build/icon.png",
       "category": "Development",
       "target": [
         "AppImage",
@@ -67,14 +85,25 @@
       ]
     },
     "mac": {
+      "icon": "build/icon.icns",
       "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "target": [
         "dmg",
         "zip"
       ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "furink",
+      "repo": "South"
     }
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.511.0",
     "mssql": "^11.0.1",
     "mysql2": "^3.14.0",
