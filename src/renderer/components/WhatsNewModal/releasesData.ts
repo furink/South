@@ -1,0 +1,133 @@
+import type { VersaoRelease } from '../../../shared/releases';
+
+export const VERSAO_ATUAL = '1.1.0';
+
+export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.1.0',
+    data: '17-12-2026',
+    titulo: 'Painel de Configurações, Auto-Update e Nova Identidade Visual',
+    destaque:
+      'A versão 1.1.0 traz uma evolução significativa na experiência de uso do South, com nova identidade visual, animação de abertura, painel completo de Configurações com busca integrada e suporte a atualizações automáticas. Além disso, a área de trabalho ficou mais flexível com o menu lateral recolhível, explorador de objetos ocultável à direita, seletor pesquisável de bancos de dados e novas opções de tema por horário.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Tooltips Estilizadas (REC-001)',
+        descricao:
+          'Substituição das tooltips nativas por componente estilizado com tokens CSS nos modos Clean e Dark e posicionamento inteligente.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Identidade Visual e Ícones (REC-002)',
+        descricao:
+          'Novo logotipo, ícones da janela e da bandeja do sistema para todas as plataformas.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Indicadores de Ambiente de Desenvolvimento (REC-003)',
+        descricao:
+          'Sinalização visual dedicada para diferenciar instâncias em desenvolvimento da versão final.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Menu Lateral Colapsável (REC-004)',
+        descricao:
+          'Barra lateral de conexões recolhível para ampliar a área útil do editor e dos resultados.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Seletor de Tema no Rodapé (REC-005)',
+        descricao:
+          'Novo dropdown no rodapé com suporte explícito à opção de seguir o tema do sistema operacional.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Tema Automático por Horário (REC-006)',
+        descricao:
+          'Alternância automática entre os modos Clean e Dark conforme o horário configurado.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Explorador de Objetos Ocultável à Direita (REC-007)',
+        descricao:
+          'Reposicionamento do explorador de objetos para a lateral direita com botão para ocultar e exibir sob demanda.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Combobox Pesquisável de Bancos de Dados (REC-008)',
+        descricao:
+          'Seletor com busca integrada no modal de conexão para listar e escolher bancos disponíveis diretamente do servidor.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Página de Configurações do Sistema (REC-009)',
+        descricao:
+          'Tela dedicada de preferências com categorias organizadas, pesquisa rápida e aplicação imediata no editor, tema e explorador.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Atualização Automática (REC-010)',
+        descricao:
+          'Verificação, download e instalação automática de novas versões publicadas no GitHub Releases, com acompanhamento na tela de Configurações.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Modal de Novidades da Versão (REC-011)',
+        descricao:
+          'Janela interativa exibida após atualizações para apresentar os principais recursos e melhorias de cada versão.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Animação de Abertura (REC-012)',
+        descricao:
+          'Tela de boas-vindas animada na inicialização do aplicativo com transição suave para a área de trabalho.',
+      },
+    ],
+  },
+  {
+    versao: '1.0.0',
+    data: '16-12-2026',
+    titulo: 'Lançamento Inicial (MVP South)',
+    destaque:
+      'O South v1.0.0 marca a entrega inicial do cliente desktop para PostgreSQL, MySQL / MariaDB e SQL Server, com interface leve, modos Clean e Dark, proteção nativa de credenciais e carregamento rápido mesmo em bases extensas.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Gerenciador de Conexões Multi-banco',
+        descricao:
+          'Cadastre, edite, duplique e organize conexões por ambiente (Desenvolvimento, Homologação e Produção), com suporte a conexão criptografada, túnel SSH e teste com latência.',
+        detalhe: 'Compatível com PostgreSQL, MySQL / MariaDB e SQL Server.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Navegador Hierárquico de Objetos e Inspeção',
+        descricao:
+          'Explore esquemas, tabelas, views, colunas, índices e gatilhos sob demanda, com painel dedicado para visualização da estrutura e cópia rápida da definição.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Editor SQL com Múltiplas Abas',
+        descricao:
+          'Trabalhe com abas independentes por conexão, destaque de sintaxe, formatação automática, sugestões contextuais, execução parcial ou total e cancelamento em andamento.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Grade de Resultados Ágil',
+        descricao:
+          'Visualize retornos em tabela com cabeçalho fixo, tempo de execução, contagem de registros e limite configurável de linhas.',
+      },
+      {
+        tipo: 'melhoria',
+        titulo: 'Modos Claro (Clean) e Escuro (Dark)',
+        descricao:
+          'Alternância instantânea entre tema claro e escuro com detecção automática da preferência do sistema operacional e persistência local.',
+      },
+      {
+        tipo: 'melhoria',
+        titulo: 'Proteção de Credenciais e Travas de Produção',
+        descricao:
+          'Senhas e chaves ficam protegidas no cofre seguro do sistema operacional, com confirmação adicional antes de comandos críticos em conexões de Produção.',
+      },
+    ],
+  },
+];

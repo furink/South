@@ -28,12 +28,21 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.CONNECTIONS_DELETE).toBe('south:connections:delete');
     expect(IPC_CHANNELS.CONNECTIONS_DUPLICATE).toBe('south:connections:duplicate');
     expect(IPC_CHANNELS.CONNECTIONS_TEST).toBe('south:connections:test');
+    expect(IPC_CHANNELS.CONNECTIONS_LIST_DATABASES).toBe('south:connections:list-databases');
     expect(IPC_CHANNELS.CONNECTIONS_CONNECT).toBe('south:connections:connect');
     expect(IPC_CHANNELS.CONNECTIONS_DISCONNECT).toBe('south:connections:disconnect');
     expect(IPC_CHANNELS.OBJECTS_LIST).toBe('south:objects:list');
     expect(IPC_CHANNELS.OBJECTS_GET_DETAILS).toBe('south:objects:get-details');
     expect(IPC_CHANNELS.QUERY_EXECUTE).toBe('south:query:execute');
     expect(IPC_CHANNELS.QUERY_CANCEL).toBe('south:query:cancel');
+  });
+
+  it('expõe os canais IPC de atualização automática', () => {
+    expect(IPC_CHANNELS.UPDATE_GET_STATUS).toBe('south:update:get-status');
+    expect(IPC_CHANNELS.UPDATE_CHECK).toBe('south:update:check');
+    expect(IPC_CHANNELS.UPDATE_DOWNLOAD).toBe('south:update:download');
+    expect(IPC_CHANNELS.UPDATE_INSTALL).toBe('south:update:install');
+    expect(IPC_CHANNELS.UPDATE_STATUS_CHANGED).toBe('south:update:status-changed');
   });
 
   it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {

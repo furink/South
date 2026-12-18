@@ -16,6 +16,7 @@ import {
   tokenizeSql,
   type AutocompleteItem,
 } from '../utils/sqlTools';
+import { Tooltip } from './Tooltip';
 
 interface SqlEditorPaneProps {
   tabs: QueryTab[];
@@ -222,32 +223,34 @@ export function SqlEditorPane({
               >
                 {tab.isRunning && <Loader2 size={12} className="south-spin" />}
                 <span className="south-query-tab-title">{tab.title}</span>
-                <button
-                  type="button"
-                  className="south-query-tab-close"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCloseTab(tab.id);
-                  }}
-                  aria-label={`Fechar ${tab.title}`}
-                  title="Fechar aba"
-                >
-                  <X size={12} />
-                </button>
+                <Tooltip content="Fechar aba">
+                  <button
+                    type="button"
+                    className="south-query-tab-close"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCloseTab(tab.id);
+                    }}
+                    aria-label={`Fechar ${tab.title}`}
+                  >
+                    <X size={12} />
+                  </button>
+                </Tooltip>
               </div>
             );
           })}
         </div>
 
-        <button
-          type="button"
-          className="south-icon-btn south-icon-btn-sm"
-          onClick={onNewTab}
-          title="Nova aba de consulta"
-          aria-label="Nova aba de consulta"
-        >
-          <Plus size={14} />
-        </button>
+        <Tooltip content="Nova aba de consulta">
+          <button
+            type="button"
+            className="south-icon-btn south-icon-btn-sm"
+            onClick={onNewTab}
+            aria-label="Nova aba de consulta"
+          >
+            <Plus size={14} />
+          </button>
+        </Tooltip>
       </div>
 
       {activeTab && (
@@ -264,42 +267,45 @@ export function SqlEditorPane({
                   <span>Cancelar</span>
                 </button>
               ) : (
-                <button
-                  type="button"
-                  className="south-btn south-btn-primary south-btn-compact"
-                  onClick={() =>
-                    onExecute(activeTab.id, { selectedSql: getSqlToExecute(), isProduction })
-                  }
-                  title="Executar consulta no cursor ou seleção (Ctrl+Enter)"
-                >
-                  <Play size={12} />
-                  <span>{hasSelection ? 'Executar Seleção' : 'Executar'}</span>
-                </button>
+                <Tooltip content="Executar consulta no cursor ou seleção (Ctrl+Enter)">
+                  <button
+                    type="button"
+                    className="south-btn south-btn-primary south-btn-compact"
+                    onClick={() =>
+                      onExecute(activeTab.id, { selectedSql: getSqlToExecute(), isProduction })
+                    }
+                  >
+                    <Play size={12} />
+                    <span>{hasSelection ? 'Executar Seleção' : 'Executar'}</span>
+                  </button>
+                </Tooltip>
               )}
 
-              <button
-                type="button"
-                className="south-btn south-btn-compact"
-                onClick={() => onFormat(activeTab.id)}
-                title="Formatar SQL (Ctrl+Shift+F)"
-              >
-                <Wand2 size={12} />
-                <span>Formatar</span>
-              </button>
+              <Tooltip content="Formatar SQL (Ctrl+Shift+F)">
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact"
+                  onClick={() => onFormat(activeTab.id)}
+                >
+                  <Wand2 size={12} />
+                  <span>Formatar</span>
+                </button>
+              </Tooltip>
 
-              <button
-                type="button"
-                className="south-btn south-btn-compact"
-                onClick={() => {
-                  setSelectedSuggestionIdx(0);
-                  setShowAutocomplete((prev) => !prev);
-                  textareaRef.current?.focus();
-                }}
-                title="Sugestões contextuais (Ctrl+Espaço)"
-              >
-                <Sparkles size={12} />
-                <span>Sugestões</span>
-              </button>
+              <Tooltip content="Sugestões contextuais (Ctrl+Espaço)">
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact"
+                  onClick={() => {
+                    setSelectedSuggestionIdx(0);
+                    setShowAutocomplete((prev) => !prev);
+                    textareaRef.current?.focus();
+                  }}
+                >
+                  <Sparkles size={12} />
+                  <span>Sugestões</span>
+                </button>
+              </Tooltip>
             </div>
 
             <label className="south-limit-select">

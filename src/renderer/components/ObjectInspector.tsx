@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { InspectableObjectKind, ObjectDetailsResult } from '../../shared/database';
+import { Tooltip } from './Tooltip';
 
 type InspectorTab = 'columns' | 'indexes' | 'triggers' | 'ddl';
 
@@ -232,16 +233,15 @@ export const ObjectInspector = memo(function ObjectInspector({
                             </span>
                           )}
                           {col.isForeignKey && (
-                            <span
-                              className="south-tree-badge south-tree-badge-fk"
-                              title={
+                            <Tooltip
+                              content={
                                 col.foreignKeyTarget
                                   ? `Referencia ${col.foreignKeyTarget}`
                                   : 'Chave estrangeira'
                               }
                             >
-                              FK
-                            </span>
+                              <span className="south-tree-badge south-tree-badge-fk">FK</span>
+                            </Tooltip>
                           )}
                           {!col.isPrimaryKey && !col.isForeignKey && '—'}
                         </div>

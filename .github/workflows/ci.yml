@@ -1,0 +1,48 @@
+name: CI — Quality Gates
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  quality-gates:
+    name: Lint, Typecheck, Testes, Build & Auditorias
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Testes Unitários (Vitest)
+        run: npm test
+
+      - name: Build de Produção (Vite + Electron)
+        run: npm run build
+
+      - name: Auditoria do Harness
+        run: npm run audit:harness
+
+      - name: Auditoria de Documentação
+        run: npm run audit:docs
+
+      - name: Auditoria de Frontmatter
+        run: npm run audit:frontmatter
+
+      - name: Auditoria de Links
+        run: npm run audit:links

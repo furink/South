@@ -24,6 +24,7 @@ function createMockAdapter(): DatabaseAdapter {
       serverVersion: 'PostgreSQL 16.2',
       message: 'Conexão estabelecida com sucesso.',
     }),
+    listDatabases: vi.fn().mockResolvedValue(['postgres', 'app_db']),
     connect: vi.fn().mockResolvedValue(undefined),
     disconnect: vi.fn().mockResolvedValue(undefined),
     listObjects: vi.fn().mockResolvedValue([]),
@@ -289,5 +290,90 @@ describe('ConnectionManager', () => {
     expect(manager.cancelQuery('q-cancel')).toBe(true);
     expect(manager.cancelQuery('q-inexistente')).toBe(false);
     await expect(pendingPromise).rejects.toThrow('Consulta cancelada pelo usuário.');
+  });
+
+  it('lista bancos usando segredos salvos e fecha o túnel SSH temporário após listDatabases', async () => {
+    const saved = manager.saveConnection({
+      name: 'PG SSH DB List',
+      engine: 'postgresql',
+      environment: 'staging',
+      host: 'db.internal',
+      port: 5432,
+      database: 'app',
+      username: 'app_user',
+      password: 'SavedDbPassword',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: true,
+        host: 'bastion.example.com',
+        port: 22,
+        username: 'ops',
+        authMethod: 'password',
+      },
+      sshPassword: 'SavedSshPassword',
+    });
+
+    const dbs = await manager.listDatabases({
+      id: saved.id,
+      engine: 'postgresql',
+      host: 'db.internal',
+      port: 5432,
+      database: '',
+      username: 'app_user',
+      ssl: { enabled: false, rejectUnauthorized: true },
+      ssh: {
+        enabled: true,
+        host: 'bastion.example.com',
+        port: 22,
+        username: 'ops',
+        authMethod: 'password',
+      },
+    });
+
+    expect(dbs).toEqual(['postgres', 'app_db']);
+    expect(pgAdapter.listDatabases).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'db.internal', username: 'app_user' }),
+      { host: '127.0.0.1', port: 45123 },
+      'SavedDbPassword',
+    );
+    expect(tunnelCloseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('fecha túnel SSH em falha de listDatabases e exige servidor e usuário', async () => {
+    await expect(
+      manager.listDatabases({
+        engine: 'postgresql',
+        host: '',
+        port: 5432,
+        database: '',
+        username: 'postgres',
+        ssl: { enabled: false, rejectUnauthorized: true },
+        ssh: { enabled: false, host: '', port: 22, username: '', authMethod: 'password' },
+      }),
+    ).rejects.toThrow('Informe o servidor e o usuário para buscar os bancos de dados.');
+
+    vi.mocked(pgAdapter.listDatabases).mockRejectedValueOnce(new Error('Falha de catálogo'));
+
+    await expect(
+      manager.listDatabases({
+        engine: 'postgresql',
+        host: 'db.internal',
+        port: 5432,
+        database: '',
+        username: 'postgres',
+        password: 'pw',
+        ssl: { enabled: false, rejectUnauthorized: true },
+        ssh: {
+          enabled: true,
+          host: 'bastion.example.com',
+          port: 22,
+          username: 'ops',
+          authMethod: 'password',
+        },
+        sshPassword: 'ssh',
+      }),
+    ).rejects.toThrow('Falha de catálogo');
+
+    expect(tunnelCloseMock).toHaveBeenCalledTimes(1);
   });
 });

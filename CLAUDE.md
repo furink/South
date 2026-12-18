@@ -72,11 +72,13 @@ As regras, convenções e skills deste projeto vivem em `.agents/`, fonte única
 Cada procedimento tem uma única fonte com os passos detalhados (a skill dona). A legenda unificada de status e os diagramas estão na seção 3 de `project_docs/convencoes.md`.
 
 ### Invariantes (nunca podem ser violadas)
+- **Nunca promover uma ideia fora da branch planejada:** se a ideia constar sob uma branch no mapa `branches` do `.alerta.yaml` e essa branch for diferente da branch atual do Git, a promoção é bloqueada e o agente exibe um alerta informando a branch correta.
 - **Nunca concluir um recurso sem a aprovação explícita dos testes pelo usuário:** ao terminar a codificação e a validação técnica (`npm run lint`, `npm test`, `npm run build`), o recurso passa obrigatoriamente por `🧪 Em Testes`; ele não é marcado como `✅ Concluído` e não é registrado em `recursos_implementados/` antes dessa aprovação.
 - **Bug nunca vira ideia:** defeitos, regressões ou falhas em recursos já existentes são registrados como `BUG-XXX` em `project_docs/correcoes/registro_correcoes.md`, nunca em `registro_ideias.md`.
 
 ### Procedimentos e skills donas
 - **Registrar nova ideia** → skill `ciclo-vida-recursos` (Fase 1).
+- **Planejar ideias em pacote** (`.alerta.yaml`, `📋 Planejada`, seção 8.3 da especificação geral) → skill `sincronizar-alerta-ideias`; sugestão de pacote pela skill `planejar-pacote`.
 - **Promover ideia a recurso** → skill `ciclo-vida-recursos` (Fase 2).
 - **Fase de testes e homologação (`🧪 Em Testes`)** → skill `ciclo-vida-recursos` (Fase 2.5).
 - **Concluir recurso (`✅ Concluído`)** → skill `ciclo-vida-recursos` (Fase 3).
@@ -126,7 +128,7 @@ Cada procedimento tem uma única fonte com os passos detalhados (a skill dona). 
 
 # Compatibilidade entre Plataformas (Antigravity, Claude Code, Cursor)
 - **Fonte única:** `.agents/` (este arquivo, `rules/` e `skills/`). Diretrizes específicas da stack e do domínio do projeto ficam em `.agents/AGENTS.project.md`. Toda alteração de regra ou skill é feita **somente** em `.agents/`.
-- **Arquivos gerados (não editar à mão):** `CLAUDE.md` e `AGENTS.md` na raiz, `.claude/skills/` e `.cursor/rules/`. Após alterar `.agents/`, executar `node .agents/bin/nexus.mjs sync`; `node .agents/bin/nexus.mjs check` acusa divergências.
+- **Arquivos gerados (não editar à mão):** `CLAUDE.md` e `AGENTS.md` na raiz, `.claude/skills/` e `.cursor/rules/`. Após alterar `.agents/`, executar `node .agents/bin/nexus.mjs sync`; `npm run audit:harness` acusa divergências.
 - **Nomes de skills:** `kebab-case` (letras minúsculas, números e hífen), idêntico ao nome do diretório, conforme o padrão Agent Skills exigido pelo Cursor. O comando `/nome-da-skill` é o mesmo nas três plataformas.
 - Equivalências de recursos específicos de cada plataforma:
 
@@ -180,4 +182,5 @@ Este documento concentra as regras técnicas, arquiteturais e de domínio exclus
   - Testes unitários de adaptadores, parsers/formatadores SQL, gerenciador de conexões e stores Zustand em `tests/`.
   - Comandos oficiais: `npm run lint`, `npm test` (Vitest) e `npm run build`.
 - **UI & Design System:** utilizar exclusivamente os tokens CSS definidos em `src/renderer/styles/` (sem cores hardcoded nos componentes) para garantir paridade entre os modos Clean (claro) e Dark (escuro).
+- **Tooltips Estilizadas (Regra Estrita):** é proibido utilizar o atributo HTML nativo `title="..."` para tooltips na interface (`src/renderer/`). Todas as tooltips do sistema, sem exceção, devem utilizar o componente oficial de Tooltip do Design System, estilizado exclusivamente com tokens CSS e adaptado aos modos Clean e Dark.
 - **Cancelamento e responsividade:** execuções SQL devem suportar cancelamento e limites configuráveis de linhas/paginação para nunca congelar o *renderer*.

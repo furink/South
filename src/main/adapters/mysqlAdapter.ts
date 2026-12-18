@@ -28,6 +28,29 @@ import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
+export const MYSQL_LIST_DATABASES_SQL = 'SHOW DATABASES';
+
+export const MYSQL_SYSTEM_DATABASES = new Set([
+  'information_schema',
+  'mysql',
+  'performance_schema',
+  'sys',
+]);
+
+export function parseMysqlDatabases(rows: ReadonlyArray<Record<string, unknown>>): string[] {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const rawValue = row.Database ?? row.database ?? Object.values(row)[0];
+    if (typeof rawValue === 'string') {
+      const name = rawValue.trim();
+      if (name && !MYSQL_SYSTEM_DATABASES.has(name.toLowerCase())) {
+        seen.add(name);
+      }
+    }
+  }
+  return Array.from(seen).sort((a, b) => a.localeCompare(b));
+}
+
 interface VersionRow extends RowDataPacket {
   version: string;
 }
@@ -238,6 +261,33 @@ export class MysqlAdapter implements DatabaseAdapter {
         latencyMs: Date.now() - startedAt,
         message: sanitizeDatabaseError(error),
       };
+    } finally {
+      if (conn) {
+        await conn.end().catch(() => undefined);
+      }
+    }
+  }
+
+  async listDatabases(
+    config: ConnectionTestPayload,
+    endpoint: ResolvedEndpoint,
+    secretPassword: string,
+  ): Promise<string[]> {
+    let conn: mysql.Connection | null = null;
+    try {
+      conn = await mysql.createConnection({
+        host: endpoint.host,
+        port: endpoint.port,
+        user: config.username,
+        password: secretPassword,
+        connectTimeout: CONNECT_TIMEOUT_MS,
+        ssl: config.ssl.enabled ? { rejectUnauthorized: config.ssl.rejectUnauthorized } : undefined,
+      });
+
+      const [rows] = await conn.query<RowDataPacket[]>(MYSQL_LIST_DATABASES_SQL);
+      return parseMysqlDatabases(rows);
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
     } finally {
       if (conn) {
         await conn.end().catch(() => undefined);

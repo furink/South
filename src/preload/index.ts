@@ -12,7 +12,12 @@ import type {
   QueryExecutionRequest,
   QueryExecutionResult,
 } from '../shared/database';
-import type { AppInfo, IPC_CHANNELS as SharedIpcChannels, SouthApi } from '../shared/ipc';
+import type {
+  AppInfo,
+  IPC_CHANNELS as SharedIpcChannels,
+  SouthApi,
+  UpdateStatusSnapshot,
+} from '../shared/ipc';
 
 // Mantido inline porque o preload roda com sandbox: true e não permite require() de módulos relativos.
 const IPC_CHANNELS: typeof SharedIpcChannels = {
@@ -27,12 +32,18 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_DELETE: 'south:connections:delete',
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
-    CONNECTIONS_CONNECT: 'south:connections:connect',
+  CONNECTIONS_LIST_DATABASES: 'south:connections:list-databases',
+  CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  UPDATE_GET_STATUS: 'south:update:get-status',
+  UPDATE_CHECK: 'south:update:check',
+  UPDATE_DOWNLOAD: 'south:update:download',
+  UPDATE_INSTALL: 'south:update:install',
+  UPDATE_STATUS_CHANGED: 'south:update:status-changed',
 };
 
 const southApi: SouthApi = {
@@ -61,6 +72,8 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DUPLICATE, id),
   testConnection: (payload: ConnectionTestPayload): Promise<ConnectionTestResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_TEST, payload),
+  listDatabases: (payload: ConnectionTestPayload): Promise<string[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_LIST_DATABASES, payload),
   connectDatabase: (id: string): Promise<ConnectionSessionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id),
   disconnectDatabase: (id: string): Promise<ConnectionSessionResult> =>
@@ -73,6 +86,23 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.QUERY_EXECUTE, request),
   cancelQuery: (queryId: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC_CHANNELS.QUERY_CANCEL, queryId),
+  getUpdateStatus: (): Promise<UpdateStatusSnapshot> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_GET_STATUS),
+  checkForUpdates: (): Promise<UpdateStatusSnapshot> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_CHECK),
+  downloadUpdate: (): Promise<UpdateStatusSnapshot> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_DOWNLOAD),
+  installUpdate: (): Promise<UpdateStatusSnapshot> =>
+    ipcRenderer.invoke(IPC_CHANNELS.UPDATE_INSTALL),
+  onUpdateStatus: (listener: (snapshot: UpdateStatusSnapshot) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, snapshot: UpdateStatusSnapshot): void => {
+      listener(snapshot);
+    };
+    ipcRenderer.on(IPC_CHANNELS.UPDATE_STATUS_CHANGED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_STATUS_CHANGED, handler);
+    };
+  },
 };
 
 contextBridge.exposeInMainWorld('southApi', southApi);

@@ -29,6 +29,22 @@ import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 const CONNECT_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
+export const MSSQL_LIST_DATABASES_SQL = `SELECT name
+FROM sys.databases
+WHERE state = 0
+ORDER BY name`;
+
+export function parseMssqlDatabases(rows: ReadonlyArray<{ name?: unknown }>): string[] {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (typeof row.name === 'string') {
+      const name = row.name.trim();
+      if (name) seen.add(name);
+    }
+  }
+  return Array.from(seen).sort((a, b) => a.localeCompare(b));
+}
+
 function formatMssqlColumnType(row: {
   data_type: string;
   max_length: number;
@@ -306,6 +322,26 @@ export class MssqlAdapter implements DatabaseAdapter {
         latencyMs: Date.now() - startedAt,
         message: sanitizeDatabaseError(error),
       };
+    } finally {
+      await pool.close().catch(() => undefined);
+    }
+  }
+
+  async listDatabases(
+    config: ConnectionTestPayload,
+    endpoint: ResolvedEndpoint,
+    secretPassword: string,
+  ): Promise<string[]> {
+    const pool = new sql.ConnectionPool(
+      buildMssqlConfig({ ...config, database: '' }, endpoint, secretPassword),
+    );
+
+    try {
+      await pool.connect();
+      const result = await pool.request().query<{ name: string }>(MSSQL_LIST_DATABASES_SQL);
+      return parseMssqlDatabases(result.recordset);
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
     } finally {
       await pool.close().catch(() => undefined);
     }

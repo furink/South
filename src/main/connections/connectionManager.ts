@@ -68,8 +68,10 @@ export class ConnectionManager {
     return this.activeSessions.has(id);
   }
 
-  async testConnection(payload: ConnectionTestPayload): Promise<ConnectionTestResult> {
-    const adapter = this.registry.get(payload.engine);
+  private resolvePayloadSecrets(payload: ConnectionTestPayload): {
+    password: string;
+    sshSecret: string;
+  } {
     const password =
       payload.password !== undefined && payload.password !== ''
         ? payload.password
@@ -85,6 +87,13 @@ export class ConnectionManager {
         : payload.id
           ? this.repository.getSshSecret(payload.id)
           : '';
+
+    return { password, sshSecret };
+  }
+
+  async testConnection(payload: ConnectionTestPayload): Promise<ConnectionTestResult> {
+    const adapter = this.registry.get(payload.engine);
+    const { password, sshSecret } = this.resolvePayloadSecrets(payload);
 
     let tunnel: ActiveSshTunnel | null = null;
     try {
@@ -109,6 +118,39 @@ export class ConnectionManager {
             ? error.message
             : 'Não foi possível testar a conexão com o servidor.',
       };
+    } finally {
+      if (tunnel) {
+        await tunnel.close().catch(() => undefined);
+      }
+    }
+  }
+
+  async listDatabases(payload: ConnectionTestPayload): Promise<string[]> {
+    if (!payload.host.trim() || !payload.username.trim()) {
+      throw new Error('Informe o servidor e o usuário para buscar os bancos de dados.');
+    }
+
+    const adapter = this.registry.get(payload.engine);
+    const { password, sshSecret } = this.resolvePayloadSecrets(payload);
+
+    let tunnel: ActiveSshTunnel | null = null;
+    try {
+      const endpoint: ResolvedEndpoint = payload.ssh.enabled
+        ? (
+            tunnel = await this.tunnelOpener.openTunnel(
+              payload.ssh,
+              sshSecret,
+              payload.host,
+              payload.port,
+            )
+          ).localEndpoint
+        : { host: payload.host, port: payload.port };
+
+      return await adapter.listDatabases(payload, endpoint, password);
+    } catch (error) {
+      throw error instanceof Error
+        ? error
+        : new Error('Não foi possível listar os bancos de dados do servidor.');
     } finally {
       if (tunnel) {
         await tunnel.close().catch(() => undefined);

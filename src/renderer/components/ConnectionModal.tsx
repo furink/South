@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Eye, EyeOff, Loader2, Shield, Terminal, X, XCircle } from 'lucide-react';
 import {
   DEFAULT_PORTS,
@@ -9,6 +9,9 @@ import {
   type SshAuthMethod,
 } from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
+import { buildDatabaseCacheKey } from '../utils/comboboxUtils';
+import { cleanErrorMessage } from '../utils/errorMessage';
+import { SearchableCombobox } from './SearchableCombobox';
 
 interface ConnectionModalProps {
   isOpen: boolean;
@@ -16,6 +19,7 @@ interface ConnectionModalProps {
   onClose: () => void;
   onSave: (payload: ConnectionSavePayload) => Promise<ConnectionConfig>;
   onTest: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
+  onListDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
 }
 
 const ENGINE_OPTIONS: Array<{ value: DatabaseEngine; label: string }> = [
@@ -106,6 +110,7 @@ export function ConnectionModal({
   onClose,
   onSave,
   onTest,
+  onListDatabases,
 }: ConnectionModalProps) {
   const [form, setForm] = useState<FormState>(() => buildInitialState(editingConnection));
   const [showPassword, setShowPassword] = useState(false);
@@ -114,6 +119,53 @@ export function ConnectionModal({
   const [isSaving, setIsSaving] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [databases, setDatabases] = useState<string[]>([]);
+  const [isLoadingDatabases, setIsLoadingDatabases] = useState(false);
+  const [databasesError, setDatabasesError] = useState<string | null>(null);
+  const [loadedCacheKey, setLoadedCacheKey] = useState<string | null>(null);
+
+  const cacheKey = useMemo(
+    () =>
+      buildDatabaseCacheKey({
+        connectionId: editingConnection?.id,
+        engine: form.engine,
+        host: form.host,
+        port: form.port,
+        username: form.username,
+        password: form.password,
+        sslEnabled: form.sslEnabled,
+        sslRejectUnauthorized: form.sslRejectUnauthorized,
+        sshEnabled: form.sshEnabled,
+        sshHost: form.sshHost,
+        sshPort: form.sshPort,
+        sshUsername: form.sshUsername,
+        sshAuthMethod: form.sshAuthMethod,
+        sshPrivateKeyPath: form.sshPrivateKeyPath,
+        sshPassword: form.sshPassword,
+        sshPassphrase: form.sshPassphrase,
+      }),
+    [
+      editingConnection?.id,
+      form.engine,
+      form.host,
+      form.port,
+      form.username,
+      form.password,
+      form.sslEnabled,
+      form.sslRejectUnauthorized,
+      form.sshEnabled,
+      form.sshHost,
+      form.sshPort,
+      form.sshUsername,
+      form.sshAuthMethod,
+      form.sshPrivateKeyPath,
+      form.sshPassword,
+      form.sshPassphrase,
+    ],
+  );
+
+  const latestCacheKeyRef = useRef(cacheKey);
+  latestCacheKeyRef.current = cacheKey;
 
   useEffect(() => {
     if (isOpen) {
@@ -124,6 +176,113 @@ export function ConnectionModal({
       setFormError(null);
     }
   }, [isOpen, editingConnection]);
+
+  useEffect(() => {
+    setDatabases([]);
+    setDatabasesError(null);
+    setLoadedCacheKey(null);
+    setIsLoadingDatabases(false);
+  }, [cacheKey, isOpen]);
+
+  const parsePort = (raw: string, fallback: number): number => {
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+
+  const buildSshConfig = useCallback(
+    () => ({
+      enabled: form.sshEnabled,
+      host: form.sshHost.trim(),
+      port: parsePort(form.sshPort, 22),
+      username: form.sshUsername.trim(),
+      authMethod: form.sshAuthMethod,
+      privateKeyPath:
+        form.sshAuthMethod === 'privateKey' && form.sshPrivateKeyPath.trim()
+          ? form.sshPrivateKeyPath.trim()
+          : undefined,
+    }),
+    [
+      form.sshEnabled,
+      form.sshHost,
+      form.sshPort,
+      form.sshUsername,
+      form.sshAuthMethod,
+      form.sshPrivateKeyPath,
+    ],
+  );
+
+  const buildTestPayload = useCallback(
+    (): ConnectionTestPayload => ({
+      id: editingConnection?.id,
+      engine: form.engine,
+      host: form.host.trim(),
+      port: parsePort(form.port, DEFAULT_PORTS[form.engine]),
+      database: form.database.trim(),
+      username: form.username.trim(),
+      password: form.password || undefined,
+      ssl: {
+        enabled: form.sslEnabled,
+        rejectUnauthorized: form.sslRejectUnauthorized,
+      },
+      ssh: buildSshConfig(),
+      sshPassword: form.sshPassword || undefined,
+      sshPassphrase: form.sshPassphrase || undefined,
+    }),
+    [
+      editingConnection?.id,
+      form.engine,
+      form.host,
+      form.port,
+      form.database,
+      form.username,
+      form.password,
+      form.sslEnabled,
+      form.sslRejectUnauthorized,
+      form.sshPassword,
+      form.sshPassphrase,
+      buildSshConfig,
+    ],
+  );
+
+  const canFetchDatabases = Boolean(form.host.trim() && form.username.trim());
+
+  const fetchDatabases = useCallback(
+    async (force = false): Promise<void> => {
+      if (!canFetchDatabases || isLoadingDatabases) return;
+      if (!force && loadedCacheKey === cacheKey) return;
+
+      const requestKey = cacheKey;
+      setIsLoadingDatabases(true);
+      setDatabasesError(null);
+
+      try {
+        const list = await onListDatabases(buildTestPayload());
+        if (latestCacheKeyRef.current !== requestKey) return;
+        setDatabases(list);
+        setLoadedCacheKey(requestKey);
+      } catch (error) {
+        if (latestCacheKeyRef.current !== requestKey) return;
+        setDatabasesError(
+          cleanErrorMessage(
+            error,
+            'Não foi possível listar os bancos de dados. Você pode digitar o nome manualmente.',
+          ),
+        );
+      } finally {
+        if (latestCacheKeyRef.current === requestKey) {
+          setIsLoadingDatabases(false);
+        }
+      }
+    },
+    [
+      canFetchDatabases,
+      isLoadingDatabases,
+      loadedCacheKey,
+      cacheKey,
+      onListDatabases,
+      buildTestPayload,
+    ],
+  );
 
   if (!isOpen) {
     return null;
@@ -148,48 +307,19 @@ export function ConnectionModal({
     setFormError(null);
   };
 
-  const parsePort = (raw: string, fallback: number): number => {
-    const parsed = Number.parseInt(raw, 10);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  };
-
-  const buildSshConfig = () => ({
-    enabled: form.sshEnabled,
-    host: form.sshHost.trim(),
-    port: parsePort(form.sshPort, 22),
-    username: form.sshUsername.trim(),
-    authMethod: form.sshAuthMethod,
-    privateKeyPath:
-      form.sshAuthMethod === 'privateKey' && form.sshPrivateKeyPath.trim()
-        ? form.sshPrivateKeyPath.trim()
-        : undefined,
-  });
-
   const handleTest = async (): Promise<void> => {
     setIsTesting(true);
     setTestResult(null);
     setFormError(null);
 
     try {
-      const payload: ConnectionTestPayload = {
-        id: editingConnection?.id,
-        engine: form.engine,
-        host: form.host.trim(),
-        port: parsePort(form.port, DEFAULT_PORTS[form.engine]),
-        database: form.database.trim(),
-        username: form.username.trim(),
-        password: form.password || undefined,
-        ssl: {
-          enabled: form.sslEnabled,
-          rejectUnauthorized: form.sslRejectUnauthorized,
-        },
-        ssh: buildSshConfig(),
-        sshPassword: form.sshPassword || undefined,
-        sshPassphrase: form.sshPassphrase || undefined,
-      };
-
+      const payload = buildTestPayload();
       const result = await onTest(payload);
       setTestResult(result);
+
+      if (result.success && canFetchDatabases && loadedCacheKey !== cacheKey) {
+        void fetchDatabases(true);
+      }
     } catch (error) {
       setTestResult({
         success: false,
@@ -313,15 +443,34 @@ export function ConnectionModal({
               />
             </label>
 
-            <label className="south-field">
+            <div className="south-field">
               <span>Banco de dados</span>
-              <input
-                type="text"
+              <SearchableCombobox
                 value={form.database}
-                onChange={(e) => updateField('database', e.target.value)}
+                options={databases}
                 placeholder="Ex.: postgres"
+                ariaLabel="Banco de dados"
+                isLoading={isLoadingDatabases}
+                error={databasesError}
+                canRefresh={canFetchDatabases}
+                refreshTooltip="Atualizar lista de bancos do servidor"
+                toggleTooltip="Selecionar banco de dados"
+                emptyMessage={
+                  canFetchDatabases
+                    ? 'Nenhum banco listado. Clique em atualizar ou digite manualmente.'
+                    : 'Informe servidor e usuário para listar bancos ou digite manualmente.'
+                }
+                onChange={(val) => updateField('database', val)}
+                onRefresh={() => {
+                  void fetchDatabases(true);
+                }}
+                onOpen={() => {
+                  if (canFetchDatabases && loadedCacheKey !== cacheKey && !databasesError) {
+                    void fetchDatabases(false);
+                  }
+                }}
               />
-            </label>
+            </div>
 
             <label className="south-field">
               <span>Servidor (Host)</span>
@@ -467,7 +616,7 @@ export function ConnectionModal({
                       type="text"
                       value={form.sshPrivateKeyPath}
                       onChange={(e) => updateField('sshPrivateKeyPath', e.target.value)}
-                      placeholder="C:\Users\usuario\.ssh\id_ed25519"
+                      placeholder="~/.ssh/id_ed25519"
                     />
                   </label>
                 )}

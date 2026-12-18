@@ -1,4 +1,5 @@
-import { app, BrowserWindow, ipcMain, safeStorage } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, shell, Tray } from 'electron';
+import fs from 'fs';
 import path from 'path';
 import type {
   ConnectionSavePayload,
@@ -7,7 +8,14 @@ import type {
   ObjectDetailsRequest,
   QueryExecutionRequest,
 } from '../shared/database';
-import { IPC_CHANNELS, type AppInfo } from '../shared/ipc';
+import { IPC_CHANNELS, type AppInfo, type UpdateStatusSnapshot } from '../shared/ipc';
+import {
+  detectIsDev,
+  formatAppTitle,
+  resolveDevUserDataPath,
+  resolveIconAssetPath,
+} from './appEnvironment';
+import { AutoUpdaterService } from './autoUpdater';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
 import { MysqlAdapter } from './adapters/mysqlAdapter';
@@ -17,10 +25,27 @@ import { ConnectionRepository } from './connections/connectionRepository';
 import { SecretStore } from './security/secretStore';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
 
-const isDev = process.env.NODE_ENV === 'development';
+const isDev = detectIsDev(app.isPackaged, process.env.NODE_ENV);
 const DEV_SERVER_URL = 'http://localhost:5174';
+const APP_BASE_TITLE = 'South';
+const devUserDataPath = resolveDevUserDataPath(app.getPath('appData'), isDev);
+if (devUserDataPath) {
+  app.setPath('userData', devUserDataPath);
+}
 
 let connectionManager: ConnectionManager | null = null;
+let autoUpdaterService: AutoUpdaterService | null = null;
+let unsubscribeAutoUpdater: (() => void) | null = null;
+let appTray: Tray | null = null;
+
+function resolveAppIcon(filename: string): string {
+  return resolveIconAssetPath({
+    isPackaged: app.isPackaged,
+    projectRoot: path.resolve(__dirname, '..', '..'),
+    resourcesPath: process.resourcesPath,
+    filename,
+  });
+}
 
 function getSenderWindow(event: Electron.IpcMainInvokeEvent): BrowserWindow | null {
   return BrowserWindow.fromWebContents(event.sender);
@@ -42,8 +67,33 @@ function getConnectionManager(): ConnectionManager {
   return connectionManager;
 }
 
+function getAutoUpdaterService(): AutoUpdaterService {
+  if (!autoUpdaterService) {
+    autoUpdaterService = new AutoUpdaterService({
+      currentVersion: app.getVersion(),
+      isPackaged: app.isPackaged,
+      platform: process.platform,
+      arch: process.arch,
+      execPath: process.execPath,
+      downloadsDir: app.getPath('downloads'),
+      openPath: (targetPath) => shell.openPath(targetPath),
+      showItemInFolder: (targetPath) => shell.showItemInFolder(targetPath),
+    });
+
+    unsubscribeAutoUpdater = autoUpdaterService.onStatusChange((snapshot: UpdateStatusSnapshot) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send(IPC_CHANNELS.UPDATE_STATUS_CHANGED, snapshot);
+        }
+      }
+    });
+  }
+  return autoUpdaterService;
+}
+
 function registerIpcHandlers(): void {
   const manager = getConnectionManager();
+  const updater = getAutoUpdaterService();
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, (): AppInfo => {
     return {
@@ -51,6 +101,7 @@ function registerIpcHandlers(): void {
       version: app.getVersion(),
       platform: process.platform,
       secureStorageAvailable: safeStorage.isEncryptionAvailable(),
+      isDev,
     };
   });
 
@@ -97,6 +148,13 @@ function registerIpcHandlers(): void {
     return manager.testConnection(payload);
   });
 
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_LIST_DATABASES,
+    (_event, payload: ConnectionTestPayload) => {
+      return manager.listDatabases(payload);
+    },
+  );
+
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, (_event, id: string) => {
     return manager.connect(id);
   });
@@ -120,15 +178,36 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
     return manager.cancelQuery(queryId);
   });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_GET_STATUS, () => {
+    return updater.getStatus();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_CHECK, () => {
+    return updater.checkForUpdates();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_DOWNLOAD, () => {
+    return updater.downloadUpdate();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_INSTALL, () => {
+    return updater.installUpdate();
+  });
 }
 
 function createMainWindow(): BrowserWindow {
+  const windowIconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const windowIconPath = resolveAppIcon(windowIconFilename);
+  const windowTitle = formatAppTitle(APP_BASE_TITLE, isDev);
+
   const mainWindow = new BrowserWindow({
     width: 1360,
     height: 860,
     minWidth: 1024,
     minHeight: 680,
-    title: 'South',
+    title: windowTitle,
+    icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#0F1117',
@@ -157,9 +236,50 @@ function createMainWindow(): BrowserWindow {
   return mainWindow;
 }
 
+function focusMainWindow(): void {
+  const existing = BrowserWindow.getAllWindows()[0];
+  const win = existing ?? createMainWindow();
+  if (win.isMinimized()) {
+    win.restore();
+  }
+  win.show();
+  win.focus();
+}
+
+function createAppTray(): void {
+  if (appTray) return;
+
+  const trayFilename = process.platform === 'win32' ? 'tray-icon-16.png' : 'tray-icon.png';
+  const trayPath = resolveAppIcon(trayFilename);
+  if (!fs.existsSync(trayPath)) return;
+
+  const image = nativeImage.createFromPath(trayPath);
+  if (image.isEmpty()) return;
+
+  const tray = new Tray(image);
+  tray.setToolTip(formatAppTitle(APP_BASE_TITLE, isDev));
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: 'Abrir South',
+        click: () => focusMainWindow(),
+      },
+      { type: 'separator' },
+      {
+        label: 'Sair',
+        click: () => app.quit(),
+      },
+    ]),
+  );
+  tray.on('click', () => focusMainWindow());
+  appTray = tray;
+}
+
 app.whenReady().then(() => {
   registerIpcHandlers();
   createMainWindow();
+  createAppTray();
+  getAutoUpdaterService().start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -169,6 +289,17 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  if (unsubscribeAutoUpdater) {
+    unsubscribeAutoUpdater();
+    unsubscribeAutoUpdater = null;
+  }
+  if (autoUpdaterService) {
+    autoUpdaterService.dispose();
+  }
+  if (appTray) {
+    appTray.destroy();
+    appTray = null;
+  }
   if (connectionManager) {
     void connectionManager.disconnectAll();
   }

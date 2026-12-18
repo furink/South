@@ -1,0 +1,1244 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertTriangle,
+  ArrowUpCircle,
+  Check,
+  Clock,
+  Code2,
+  Download,
+  HardDrive,
+  Info,
+  Moon,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import type { ThemePreference, UpdateState, UpdateStatusSnapshot } from '../../shared/ipc';
+import {
+  EDITOR_FONT_SIZE_MAX,
+  EDITOR_FONT_SIZE_MIN,
+  EDITOR_FONT_STACKS,
+  VALID_ROW_LIMITS,
+  exportSettingsPayload,
+  useSettingsStore,
+  type DestructiveGuardPolicy,
+  type EditorFontFamilyId,
+  type RowLimitOption,
+} from '../stores/useSettingsStore';
+import { useThemeStore } from '../stores/useThemeStore';
+import {
+  SETTINGS_SECTIONS,
+  filterSettingsCatalog,
+  splitHighlightSegments,
+  type SettingsSectionId,
+} from '../utils/settingsSearch';
+import {
+  SAMPLE_PREVIEW_SQL,
+  formatSql,
+  tokenizeSql,
+  type SqlFormatterStyle,
+} from '../utils/sqlTools';
+import { Tooltip } from './Tooltip';
+
+interface SettingsModalProps {
+  isOpen: boolean;
+  appVersion: string;
+  onClose: () => void;
+  onClearMetadataCache?: () => void;
+  updateStatus?: UpdateStatusSnapshot | null;
+  updateStatusText?: string;
+  onCheckForUpdates?: () => void;
+  onDownloadUpdate?: () => void;
+  onInstallUpdate?: () => void;
+}
+
+const UPDATE_STATE_BADGE: Record<
+  UpdateState,
+  { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }
+> = {
+  idle: { label: 'Pronto', tone: 'neutral' },
+  'dev-mode': { label: 'Modo desenvolvimento', tone: 'warning' },
+  checking: { label: 'Verificando', tone: 'info' },
+  available: { label: 'Nova versão disponível', tone: 'info' },
+  'not-available': { label: 'Atualizado', tone: 'success' },
+  downloading: { label: 'Baixando', tone: 'info' },
+  downloaded: { label: 'Pronto para instalar', tone: 'success' },
+  installing: { label: 'Reiniciando', tone: 'info' },
+  error: { label: 'Atenção', tone: 'danger' },
+};
+
+const SECTION_ICONS: Record<SettingsSectionId, typeof Settings> = {
+  general: SlidersHorizontal,
+  editor: Code2,
+  security: ShieldCheck,
+  backup: HardDrive,
+};
+
+const THEME_OPTIONS: ReadonlyArray<{
+  value: ThemePreference;
+  label: string;
+  Icon: typeof Sun;
+}> = [
+  { value: 'clean', label: 'Clean', Icon: Sun },
+  { value: 'dark', label: 'Dark', Icon: Moon },
+  { value: 'auto', label: 'Auto', Icon: Clock },
+];
+
+const FORMATTER_OPTIONS: ReadonlyArray<{
+  value: SqlFormatterStyle;
+  label: string;
+}> = [
+  { value: 'classic', label: 'Clássico' },
+  { value: 'south', label: 'South' },
+];
+
+const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
+  value: DestructiveGuardPolicy;
+  label: string;
+}> = [
+  { value: 'production_only', label: 'Apenas em Produção' },
+  { value: 'all_environments', label: 'Todos os ambientes' },
+  { value: 'disabled', label: 'Desativada' },
+];
+
+function HighlightedText({ text, query }: { text: string; query: string }) {
+  const segments = useMemo(() => splitHighlightSegments(text, query), [text, query]);
+  return (
+    <>
+      {segments.map((segment, index) =>
+        segment.match ? (
+          <mark key={index} className="south-settings-highlight">
+            {segment.text}
+          </mark>
+        ) : (
+          <span key={index}>{segment.text}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function ToggleSwitch({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      className={`south-settings-toggle ${checked ? 'is-checked' : ''}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="south-settings-toggle-thumb" />
+    </button>
+  );
+}
+
+export function SettingsModal({
+  isOpen,
+  appVersion,
+  onClose,
+  onClearMetadataCache,
+  updateStatus,
+  updateStatusText,
+  onCheckForUpdates,
+  onDownloadUpdate,
+  onInstallUpdate,
+}: SettingsModalProps) {
+  const { preference, setThemePreference } = useThemeStore();
+  const {
+    settings,
+    lastSavedAt,
+    updateGeneral,
+    updateEditor,
+    updateSecurity,
+    updateBackup,
+    resetSection,
+    resetAll,
+    importSettings,
+  } = useSettingsStore();
+
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>('general');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSavePulsing, setIsSavePulsing] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<{
+    tone: 'success' | 'error' | 'info';
+    message: string;
+  } | null>(null);
+  const [localUpdateStatus, setLocalUpdateStatus] = useState<string | null>(null);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSearchQuery('');
+    setConfirmResetAll(false);
+    setBackupFeedback(null);
+    setLocalUpdateStatus(null);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || lastSavedAt === null) return;
+    setIsSavePulsing(true);
+    const timer = window.setTimeout(() => setIsSavePulsing(false), 750);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, lastSavedAt]);
+
+  const searchResult = useMemo(() => filterSettingsCatalog(searchQuery), [searchQuery]);
+  const hasSearch = searchQuery.trim().length > 0;
+
+  useEffect(() => {
+    if (!hasSearch || searchResult.totalMatches === 0) return;
+    if (!searchResult.matchedSectionIds.has(activeSection)) {
+      const firstMatch = SETTINGS_SECTIONS.find((sec) =>
+        searchResult.matchedSectionIds.has(sec.id),
+      );
+      if (firstMatch) {
+        setActiveSection(firstMatch.id);
+      }
+    }
+  }, [hasSearch, searchResult, activeSection]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (document.activeElement === searchInputRef.current && searchQuery.trim()) {
+          setSearchQuery('');
+          return;
+        }
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose, searchQuery]);
+
+  const formattedPreview = useMemo(
+    () => formatSql(SAMPLE_PREVIEW_SQL, settings.editor.formatterStyle),
+    [settings.editor.formatterStyle],
+  );
+  const previewTokens = useMemo(() => tokenizeSql(formattedPreview), [formattedPreview]);
+
+  const showCard = useCallback(
+    (cardId: string) => !hasSearch || searchResult.matchedCardIds.has(cardId),
+    [hasSearch, searchResult.matchedCardIds],
+  );
+
+  const handleExportSettings = () => {
+    if (typeof document === 'undefined') return;
+    const nowIso = new Date().toISOString();
+    const content = exportSettingsPayload(
+      { ...settings, backup: { ...settings.backup, lastExportAt: nowIso } },
+      preference,
+    );
+    const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `south-preferencias-${nowIso.slice(0, 10)}.json`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+
+    updateBackup({ lastExportAt: nowIso });
+    setBackupFeedback({
+      tone: 'success',
+      message: 'Cópia das suas preferências exportada com sucesso.',
+    });
+  };
+
+  const handleImportFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      const result = importSettings(content);
+      setBackupFeedback({
+        tone: result.ok ? 'success' : 'error',
+        message: result.message,
+      });
+    };
+    reader.onerror = () => {
+      setBackupFeedback({
+        tone: 'error',
+        message: 'Não foi possível abrir o arquivo selecionado.',
+      });
+    };
+    reader.readAsText(file, 'utf-8');
+  };
+
+  const handleClearCache = () => {
+    onClearMetadataCache?.();
+    setBackupFeedback({
+      tone: 'info',
+      message: 'Memória temporária de objetos limpa. Ela será recarregada ao expandir conexões.',
+    });
+  };
+
+  const handleCheckUpdatesClick = () => {
+    if (onCheckForUpdates) {
+      onCheckForUpdates();
+      return;
+    }
+    setLocalUpdateStatus(
+      `Você está usando a versão ${appVersion}. A verificação automática completa chegará na próxima atualização do sistema.`,
+    );
+  };
+
+  if (!isOpen || typeof document === 'undefined') {
+    return null;
+  }
+
+  const activeSectionMeta =
+    SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0];
+  const isUpdateBusy =
+    updateStatus?.state === 'checking' ||
+    updateStatus?.state === 'downloading' ||
+    updateStatus?.state === 'installing';
+  const updateBadge = updateStatus ? UPDATE_STATE_BADGE[updateStatus.state] : UPDATE_STATE_BADGE.idle;
+  const formattedLastUpdateCheck = updateStatus?.lastCheckedAt
+    ? new Date(updateStatus.lastCheckedAt).toLocaleString('pt-BR')
+    : null;
+  const resolvedUpdateStatus = updateStatus?.message ?? updateStatusText ?? localUpdateStatus;
+  const formattedLastExport = settings.backup.lastExportAt
+    ? new Date(settings.backup.lastExportAt).toLocaleString('pt-BR')
+    : null;
+
+  return createPortal(
+    <div
+      className="south-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div className="south-modal south-settings-modal">
+        <div className="south-modal-header">
+          <div className="south-settings-header-left">
+            <span className="south-settings-header-icon" aria-hidden="true">
+              <Settings size={18} />
+            </span>
+            <div>
+              <h2 id="settings-modal-title">Configurações</h2>
+              <p className="south-modal-subtitle">
+                Personalize aparência, editor de consultas, segurança e cópia de segurança do South.
+              </p>
+            </div>
+          </div>
+
+          <div className="south-settings-header-right">
+            <span
+              className={`south-settings-saved-pill ${isSavePulsing ? 'is-pulse' : ''}`}
+              role="status"
+              aria-live="polite"
+            >
+              <Check size={12} />
+              <span>Salvo automaticamente</span>
+            </span>
+
+            <Tooltip content="Fechar configurações (Esc)" placement="left">
+              <button
+                type="button"
+                className="south-icon-btn"
+                onClick={onClose}
+                aria-label="Fechar configurações"
+              >
+                <X size={16} />
+              </button>
+            </Tooltip>
+          </div>
+        </div>
+
+        <div className="south-settings-shell">
+          <nav className="south-settings-nav" aria-label="Categorias de configurações">
+            <div className="south-settings-search-wrap">
+              <Search size={14} />
+              <input
+                ref={searchInputRef}
+                type="text"
+                className="south-settings-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar configuração..."
+                aria-label="Buscar configuração"
+              />
+              {searchQuery ? (
+                <Tooltip content="Limpar busca" placement="top">
+                  <button
+                    type="button"
+                    className="south-settings-search-clear"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Limpar busca"
+                  >
+                    <X size={12} />
+                  </button>
+                </Tooltip>
+              ) : (
+                <span className="south-settings-search-kbd">Ctrl+F</span>
+              )}
+            </div>
+
+            {hasSearch && (
+              <div className="south-settings-search-summary" role="status" aria-live="polite">
+                {searchResult.totalMatches === 0
+                  ? 'Nenhuma opção encontrada'
+                  : `${searchResult.totalMatches} ${searchResult.totalMatches === 1 ? 'opção encontrada' : 'opções encontradas'}`}
+              </div>
+            )}
+
+            <div className="south-settings-nav-list">
+              {SETTINGS_SECTIONS.map((section) => {
+                const Icon = SECTION_ICONS[section.id];
+                const isActive = activeSection === section.id;
+                const matchCount = searchResult.countBySection[section.id];
+                const isDimmed = hasSearch && matchCount === 0;
+
+                return (
+                  <button
+                    key={section.id}
+                    type="button"
+                    className={`south-settings-nav-item ${isActive ? 'is-active' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
+                    onClick={() => setActiveSection(section.id)}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <span className="south-settings-nav-label">
+                      <Icon size={15} />
+                      <span>
+                        <HighlightedText text={section.label} query={searchQuery} />
+                      </span>
+                    </span>
+                    {hasSearch && matchCount > 0 && (
+                      <span className="south-settings-nav-count">{matchCount}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+
+          <div className="south-settings-content">
+            {hasSearch && searchResult.totalMatches === 0 ? (
+              <div className="south-settings-empty">
+                <Search size={24} />
+                <strong>Nenhuma configuração encontrada</strong>
+                <p>
+                  Não encontramos opções para &ldquo;{searchQuery.trim()}&rdquo;. Tente outro termo
+                  como tema, fonte, limite, segurança ou backup.
+                </p>
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact"
+                  onClick={() => setSearchQuery('')}
+                >
+                  Limpar busca
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="south-settings-section-head">
+                  <div>
+                    <h3>
+                      <HighlightedText text={activeSectionMeta.label} query={searchQuery} />
+                    </h3>
+                    <p>
+                      <HighlightedText text={activeSectionMeta.description} query={searchQuery} />
+                    </p>
+                  </div>
+
+                  <Tooltip content="Restaurar opções padrão desta categoria" placement="left">
+                    <button
+                      type="button"
+                      className="south-btn south-btn-compact"
+                      onClick={() => {
+                        resetSection(activeSection);
+                        setBackupFeedback(null);
+                      }}
+                    >
+                      <RotateCcw size={13} />
+                      <span>Restaurar Padrão</span>
+                    </button>
+                  </Tooltip>
+                </div>
+
+                {activeSection === 'general' && (
+                  <>
+                    {showCard('general-theme') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Aparência e Tema" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Escolha entre o modo claro, escuro ou alternância automática por horário."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Modo de exibição</strong>
+                            <span>
+                              No modo Auto, o tema claro fica ativo das 08h às 18h e o escuro no
+                              restante do dia.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <div
+                              className="south-settings-segmented"
+                              role="group"
+                              aria-label="Modo de tema"
+                            >
+                              {THEME_OPTIONS.map(({ value, label, Icon }) => {
+                                const isActive = preference === value;
+                                return (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    className={`south-settings-seg-btn ${isActive ? 'is-active' : ''}`}
+                                    onClick={() => setThemePreference(value)}
+                                    aria-pressed={isActive}
+                                  >
+                                    <Icon size={13} />
+                                    <span>{label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('general-startup') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Comportamento ao Iniciar" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Defina a exibição da tela de abertura e do resumo de novidades ao abrir o aplicativo."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Exibir tela de abertura ao iniciar</strong>
+                            <span>Mostra a animação da bússola ao abrir o South.</span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.general.showSplashOnStartup}
+                              label="Exibir tela de abertura ao iniciar"
+                              onChange={(checked) => updateGeneral({ showSplashOnStartup: checked })}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Abrir novidades automaticamente após atualizar</strong>
+                            <span>
+                              Exibe o resumo de novidades quando uma nova versão do sistema é
+                              instalada.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.general.autoOpenWhatsNew}
+                              label="Abrir novidades automaticamente após atualizar"
+                              onChange={(checked) => updateGeneral({ autoOpenWhatsNew: checked })}
+                            />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('general-updates') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Atualizações do Aplicativo" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Controle a verificação automática de novas versões disponíveis para o South."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Verificar novas versões ao iniciar</strong>
+                            <span>
+                              Consulta periodicamente se há atualizações disponíveis para o
+                              aplicativo.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.general.checkUpdatesOnStartup}
+                              label="Verificar novas versões ao iniciar"
+                              onChange={(checked) =>
+                                updateGeneral({ checkUpdatesOnStartup: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-update-box">
+                          <div className="south-settings-update-top">
+                            <div className="south-settings-update-badges">
+                              <span className="south-update-chip">
+                                Versão atual: <strong>v{appVersion}</strong>
+                              </span>
+                              {updateStatus?.availableVersion && (
+                                <span className="south-update-chip is-info">
+                                  Disponível: <strong>v{updateStatus.availableVersion}</strong>
+                                </span>
+                              )}
+                              <span className={`south-update-chip is-${updateBadge.tone}`}>
+                                {updateBadge.label}
+                              </span>
+                            </div>
+
+                            <div className="south-settings-actions-row">
+                              <button
+                                type="button"
+                                className="south-btn south-btn-compact"
+                                disabled={isUpdateBusy}
+                                onClick={handleCheckUpdatesClick}
+                              >
+                                <RefreshCw
+                                  size={13}
+                                  className={updateStatus?.state === 'checking' ? 'south-spin' : ''}
+                                />
+                                <span>
+                                  {updateStatus?.state === 'checking'
+                                    ? 'Verificando...'
+                                    : 'Verificar agora'}
+                                </span>
+                              </button>
+
+                              {updateStatus?.state === 'available' && onDownloadUpdate && (
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-primary south-btn-compact"
+                                  onClick={onDownloadUpdate}
+                                >
+                                  <Download size={13} />
+                                  <span>Baixar atualização</span>
+                                </button>
+                              )}
+
+                              {updateStatus?.state === 'downloaded' && onInstallUpdate && (
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-primary south-btn-compact"
+                                  onClick={onInstallUpdate}
+                                >
+                                  <ArrowUpCircle size={13} />
+                                  <span>
+                                    {updateStatus.installMode === 'manual-dmg'
+                                      ? 'Abrir instalador'
+                                      : 'Reiniciar e instalar'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {updateStatus?.state === 'downloading' && (
+                            <div
+                              className="south-update-progress"
+                              role="progressbar"
+                              aria-valuenow={updateStatus.progressPercent ?? 0}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <div
+                                className="south-update-progress-bar"
+                                style={{ width: `${updateStatus.progressPercent ?? 0}%` }}
+                              />
+                            </div>
+                          )}
+
+                          {updateStatus?.runningFromReadOnlyVolume && (
+                            <div className="south-settings-feedback is-info" role="status">
+                              <AlertTriangle size={14} />
+                              <span>
+                                O aplicativo está sendo executado direto da imagem de instalação.
+                                Arraste o South para a pasta Aplicativos para receber atualizações
+                                diretamente.
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="south-settings-inline-note">
+                            <Info size={14} />
+                            <span>
+                              {resolvedUpdateStatus ??
+                                `Você está usando o South v${appVersion}.`}
+                              {formattedLastUpdateCheck
+                                ? ` Última verificação: ${formattedLastUpdateCheck}.`
+                                : ''}
+                            </span>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {activeSection === 'editor' && (
+                  <>
+                    {showCard('editor-typography') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Tipografia do Editor" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Configure a fonte monoespaçada e o tamanho do texto no editor e na grade de resultados."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Família de fonte monoespaçada</strong>
+                            <span>
+                              Aplicada exclusivamente ao código e aos resultados, preservando a
+                              tipografia da interface.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <select
+                              className="south-settings-select"
+                              aria-label="Família de fonte do editor"
+                              value={settings.editor.fontFamily}
+                              onChange={(e) =>
+                                updateEditor({ fontFamily: e.target.value as EditorFontFamilyId })
+                              }
+                            >
+                              {(
+                                Object.entries(EDITOR_FONT_STACKS) as Array<
+                                  [EditorFontFamilyId, { label: string; stack: string }]
+                                >
+                              ).map(([fontId, meta]) => (
+                                <option key={fontId} value={fontId}>
+                                  {meta.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Tamanho da fonte</strong>
+                            <span>
+                              Ajusta o tamanho de leitura entre {EDITOR_FONT_SIZE_MIN} e{' '}
+                              {EDITOR_FONT_SIZE_MAX} pontos.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <div className="south-settings-range-wrap">
+                              <input
+                                type="range"
+                                className="south-settings-range"
+                                min={EDITOR_FONT_SIZE_MIN}
+                                max={EDITOR_FONT_SIZE_MAX}
+                                step={1}
+                                value={settings.editor.fontSize}
+                                aria-label="Tamanho da fonte do editor"
+                                onChange={(e) =>
+                                  updateEditor({ fontSize: Number(e.target.value) })
+                                }
+                              />
+                              <span className="south-settings-range-value">
+                                {settings.editor.fontSize} px
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-limits') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Limite Padrão de Linhas" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define a quantidade máxima inicial de registros carregados em cada nova aba de consulta."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Limite inicial por nova aba</strong>
+                            <span>
+                              Mantém o desempenho fluido mesmo em tabelas volumosas. Pode ser
+                              ajustado individualmente em cada aba.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <select
+                              className="south-settings-select"
+                              aria-label="Limite padrão de linhas"
+                              value={settings.editor.defaultMaxRows}
+                              onChange={(e) =>
+                                updateEditor({
+                                  defaultMaxRows: Number(e.target.value) as RowLimitOption,
+                                })
+                              }
+                            >
+                              {VALID_ROW_LIMITS.map((limit) => (
+                                <option key={limit} value={limit}>
+                                  {limit.toLocaleString('pt-BR')} linhas
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-formatter') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Formatador SQL e Pré-visualização"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Escolha o estilo de organização das consultas SQL com pré-visualização em tempo real."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Estilo de formatação</strong>
+                            <span>
+                              Clássico mantém colunas em linha única; South quebra e recua colunas
+                              e condições para leitura rápida.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <div
+                              className="south-settings-segmented"
+                              role="group"
+                              aria-label="Estilo do formatador SQL"
+                            >
+                              {FORMATTER_OPTIONS.map((option) => {
+                                const isActive = settings.editor.formatterStyle === option.value;
+                                return (
+                                  <button
+                                    key={option.value}
+                                    type="button"
+                                    className={`south-settings-seg-btn ${isActive ? 'is-active' : ''}`}
+                                    onClick={() => updateEditor({ formatterStyle: option.value })}
+                                    aria-pressed={isActive}
+                                  >
+                                    <span>{option.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-preview-box">
+                          <span className="south-settings-preview-label">
+                            Pré-visualização ao vivo
+                          </span>
+                          <pre
+                            className="south-settings-preview-code"
+                            style={{
+                              fontFamily: EDITOR_FONT_STACKS[settings.editor.fontFamily].stack,
+                              fontSize: `${settings.editor.fontSize}px`,
+                            }}
+                          >
+                            {previewTokens.map((token, idx) => (
+                              <span key={idx} className={`south-tok-${token.type}`}>
+                                {token.value}
+                              </span>
+                            ))}
+                          </pre>
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {activeSection === 'security' && (
+                  <>
+                    {showCard('security-destructive') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Proteção contra Comandos Destrutivos"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Exige confirmação antes de executar exclusões em lote ou alterações estruturais permanentes."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Política de confirmação antes de executar</strong>
+                            <span>
+                              Bloqueia temporariamente exclusões ou alterações sem filtro até você
+                              confirmar a execução.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <select
+                              className="south-settings-select"
+                              aria-label="Política de proteção contra comandos destrutivos"
+                              value={settings.security.destructiveGuardPolicy}
+                              onChange={(e) =>
+                                updateSecurity({
+                                  destructiveGuardPolicy: e.target.value as DestructiveGuardPolicy,
+                                })
+                              }
+                            >
+                              {DESTRUCTIVE_POLICY_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('security-environment') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Alertas por Ambiente" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Exibe sinalização visual para conexões de Produção e protege contra desconexões acidentais."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Exibir faixa de alerta em conexões de Produção</strong>
+                            <span>
+                              Mantém uma barra de atenção visível no topo enquanto uma conexão de
+                              Produção estiver selecionada.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.security.showProductionBanner}
+                              label="Exibir faixa de alerta em conexões de Produção"
+                              onChange={(checked) =>
+                                updateSecurity({ showProductionBanner: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Confirmar antes de encerrar sessão ativa</strong>
+                            <span>
+                              Solicita confirmação ao clicar em Desconectar quando houver consultas
+                              em aberto.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.security.confirmBeforeDisconnect}
+                              label="Confirmar antes de encerrar sessão ativa"
+                              onChange={(checked) =>
+                                updateSecurity({ confirmBeforeDisconnect: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {activeSection === 'backup' && (
+                  <>
+                    {showCard('backup-transfer') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Exportar e Importar Preferências"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Salve ou restaure suas preferências pessoais em arquivo sem incluir senhas ou conexões."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Incluir preferência de tema na exportação</strong>
+                            <span>
+                              Salva também o modo de tema escolhido junto com as demais
+                              configurações do aplicativo.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.backup.includeThemeInExport}
+                              label="Incluir preferência de tema na exportação"
+                              onChange={(checked) =>
+                                updateBackup({ includeThemeInExport: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Arquivo de preferências</strong>
+                            <span>
+                              {formattedLastExport
+                                ? `Última exportação realizada em ${formattedLastExport}.`
+                                : 'Nenhuma exportação registrada ainda neste computador.'}
+                            </span>
+                          </div>
+                          <div className="south-settings-actions-row">
+                            <button
+                              type="button"
+                              className="south-btn south-btn-compact"
+                              onClick={handleExportSettings}
+                            >
+                              <Download size={13} />
+                              <span>Exportar preferências</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="south-btn south-btn-compact"
+                              onClick={() => fileInputRef.current?.click()}
+                            >
+                              <Upload size={13} />
+                              <span>Importar preferências</span>
+                            </button>
+                            <input
+                              ref={fileInputRef}
+                              type="file"
+                              accept=".json,application/json"
+                              className="south-settings-hidden-input"
+                              onChange={handleImportFileChange}
+                              aria-label="Selecionar arquivo de preferências"
+                            />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('backup-maintenance') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Cache Local e Restauração" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Limpe a memória temporária da árvore de objetos ou restaure todas as opções de fábrica."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Limpar memória temporária de objetos</strong>
+                            <span>
+                              Remove apenas o carregamento temporário da árvore de objetos; suas
+                              conexões e consultas permanecem intactas.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <button
+                              type="button"
+                              className="south-btn south-btn-compact"
+                              onClick={handleClearCache}
+                            >
+                              <Trash2 size={13} />
+                              <span>Limpar cache</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Restaurar todas as configurações padrão</strong>
+                            <span>
+                              Volta todas as seções de preferências ao estado original de fábrica.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            {confirmResetAll ? (
+                              <div className="south-settings-actions-row">
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-compact"
+                                  onClick={() => setConfirmResetAll(false)}
+                                >
+                                  Cancelar
+                                </button>
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-danger south-btn-compact"
+                                  onClick={() => {
+                                    resetAll();
+                                    setConfirmResetAll(false);
+                                    setBackupFeedback({
+                                      tone: 'info',
+                                      message:
+                                        'Todas as preferências foram restauradas para o padrão original.',
+                                    });
+                                  }}
+                                >
+                                  Confirmar restauração
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="south-btn south-btn-danger south-btn-compact"
+                                onClick={() => setConfirmResetAll(true)}
+                              >
+                                <RotateCcw size={13} />
+                                <span>Restaurar tudo</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {backupFeedback && (
+                      <div
+                        className={`south-settings-feedback is-${backupFeedback.tone}`}
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <Info size={14} />
+                        <span>{backupFeedback.message}</span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="south-modal-footer south-settings-footer">
+          <div className="south-settings-footer-meta">
+            <span className="south-settings-version">South v{appVersion}</span>
+            {resolvedUpdateStatus && (
+              <span className="south-settings-update-status" role="status" aria-live="polite">
+                {resolvedUpdateStatus}
+              </span>
+            )}
+          </div>
+
+          <div className="south-modal-footer-right">
+            <button
+              type="button"
+              className="south-btn"
+              disabled={isUpdateBusy}
+              onClick={handleCheckUpdatesClick}
+            >
+              <RefreshCw
+                size={14}
+                className={updateStatus?.state === 'checking' ? 'south-spin' : ''}
+              />
+              <span>
+                {updateStatus?.state === 'checking' ? 'Verificando...' : 'Verificar atualizações'}
+              </span>
+            </button>
+            <button type="button" className="south-btn south-btn-primary" onClick={onClose}>
+              <Check size={14} />
+              <span>Fechar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

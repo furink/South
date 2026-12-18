@@ -1,0 +1,471 @@
+import { create } from 'zustand';
+import type { ThemePreference } from '../../shared/ipc';
+import type { SettingsSectionId } from '../utils/settingsSearch';
+import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
+import type { SqlFormatterStyle } from '../utils/sqlTools';
+import { useThemeStore } from './useThemeStore';
+
+export const SETTINGS_STORAGE_KEY = 'south.settings.v1';
+export const SETTINGS_SCHEMA_VERSION = 1;
+export const EDITOR_FONT_SIZE_MIN = 11;
+export const EDITOR_FONT_SIZE_MAX = 20;
+export const VALID_ROW_LIMITS = [100, 500, 1000, 5000] as const;
+
+export type RowLimitOption = (typeof VALID_ROW_LIMITS)[number];
+
+export type EditorFontFamilyId = 'jetbrains' | 'fira' | 'cascadia' | 'consolas' | 'system';
+
+export type DestructiveGuardPolicy = 'production_only' | 'all_environments' | 'disabled';
+
+export interface GeneralSettings {
+  showSplashOnStartup: boolean;
+  autoOpenWhatsNew: boolean;
+  checkUpdatesOnStartup: boolean;
+}
+
+export interface EditorSettings {
+  formatterStyle: SqlFormatterStyle;
+  defaultMaxRows: RowLimitOption;
+  fontFamily: EditorFontFamilyId;
+  fontSize: number;
+}
+
+export interface SecuritySettings {
+  destructiveGuardPolicy: DestructiveGuardPolicy;
+  showProductionBanner: boolean;
+  confirmBeforeDisconnect: boolean;
+}
+
+export interface BackupSettings {
+  includeThemeInExport: boolean;
+  lastExportAt: string | null;
+}
+
+export interface SystemSettings {
+  general: GeneralSettings;
+  editor: EditorSettings;
+  security: SecuritySettings;
+  backup: BackupSettings;
+}
+
+interface StoredSettingsEnvelope {
+  version: number;
+  settings: SystemSettings;
+}
+
+interface ExportedSettingsFile {
+  app: 'South';
+  version: number;
+  exportedAt: string;
+  themePreference?: ThemePreference;
+  settings: SystemSettings;
+}
+
+export const EDITOR_FONT_STACKS: Record<EditorFontFamilyId, { label: string; stack: string }> = {
+  jetbrains: {
+    label: 'JetBrains Mono',
+    stack: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace",
+  },
+  fira: {
+    label: 'Fira Code',
+    stack: "'Fira Code', 'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace",
+  },
+  cascadia: {
+    label: 'Cascadia Code',
+    stack: "'Cascadia Code', 'JetBrains Mono', 'Fira Code', 'Consolas', monospace",
+  },
+  consolas: {
+    label: 'Consolas',
+    stack: "'Consolas', 'Cascadia Code', 'JetBrains Mono', monospace",
+  },
+  system: {
+    label: 'Monoespaçada do sistema',
+    stack: "ui-monospace, 'SFMono-Regular', 'Consolas', monospace",
+  },
+};
+
+export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
+  general: {
+    showSplashOnStartup: true,
+    autoOpenWhatsNew: true,
+    checkUpdatesOnStartup: true,
+  },
+  editor: {
+    formatterStyle: 'classic',
+    defaultMaxRows: 500,
+    fontFamily: 'jetbrains',
+    fontSize: 13,
+  },
+  security: {
+    destructiveGuardPolicy: 'production_only',
+    showProductionBanner: true,
+    confirmBeforeDisconnect: false,
+  },
+  backup: {
+    includeThemeInExport: true,
+    lastExportAt: null,
+  },
+};
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function readBoolean(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function readFormatterStyle(value: unknown): SqlFormatterStyle {
+  return value === 'south' || value === 'classic'
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.formatterStyle;
+}
+
+function readRowLimit(value: unknown): RowLimitOption {
+  if (typeof value === 'number' && VALID_ROW_LIMITS.includes(value as RowLimitOption)) {
+    return value as RowLimitOption;
+  }
+  return DEFAULT_SYSTEM_SETTINGS.editor.defaultMaxRows;
+}
+
+function readFontFamily(value: unknown): EditorFontFamilyId {
+  if (typeof value === 'string' && value in EDITOR_FONT_STACKS) {
+    return value as EditorFontFamilyId;
+  }
+  return DEFAULT_SYSTEM_SETTINGS.editor.fontFamily;
+}
+
+function readFontSize(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return DEFAULT_SYSTEM_SETTINGS.editor.fontSize;
+  }
+  const rounded = Math.round(value);
+  return Math.max(EDITOR_FONT_SIZE_MIN, Math.min(EDITOR_FONT_SIZE_MAX, rounded));
+}
+
+function readDestructivePolicy(value: unknown): DestructiveGuardPolicy {
+  if (
+    value === 'production_only' ||
+    value === 'all_environments' ||
+    value === 'disabled'
+  ) {
+    return value;
+  }
+  return DEFAULT_SYSTEM_SETTINGS.security.destructiveGuardPolicy;
+}
+
+function readOptionalIsoDate(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : value;
+}
+
+function readThemePreference(value: unknown): ThemePreference | undefined {
+  if (value === 'clean' || value === 'dark' || value === 'auto') {
+    return value;
+  }
+  return undefined;
+}
+
+/**
+ * Valida e migra preferências brutas garantindo fallback seguro para valores padrão.
+ */
+export function sanitizeSettings(raw: unknown): SystemSettings {
+  let candidate: unknown = raw;
+  if (isPlainRecord(raw) && 'settings' in raw && isPlainRecord(raw.settings)) {
+    candidate = raw.settings;
+  }
+
+  const root = isPlainRecord(candidate) ? candidate : {};
+  const general = isPlainRecord(root.general) ? root.general : {};
+  const editor = isPlainRecord(root.editor) ? root.editor : {};
+  const security = isPlainRecord(root.security) ? root.security : {};
+  const backup = isPlainRecord(root.backup) ? root.backup : {};
+
+  return {
+    general: {
+      showSplashOnStartup: readBoolean(
+        general.showSplashOnStartup,
+        DEFAULT_SYSTEM_SETTINGS.general.showSplashOnStartup,
+      ),
+      autoOpenWhatsNew: readBoolean(
+        general.autoOpenWhatsNew,
+        DEFAULT_SYSTEM_SETTINGS.general.autoOpenWhatsNew,
+      ),
+      checkUpdatesOnStartup: readBoolean(
+        general.checkUpdatesOnStartup,
+        DEFAULT_SYSTEM_SETTINGS.general.checkUpdatesOnStartup,
+      ),
+    },
+    editor: {
+      formatterStyle: readFormatterStyle(editor.formatterStyle),
+      defaultMaxRows: readRowLimit(editor.defaultMaxRows),
+      fontFamily: readFontFamily(editor.fontFamily),
+      fontSize: readFontSize(editor.fontSize),
+    },
+    security: {
+      destructiveGuardPolicy: readDestructivePolicy(security.destructiveGuardPolicy),
+      showProductionBanner: readBoolean(
+        security.showProductionBanner,
+        DEFAULT_SYSTEM_SETTINGS.security.showProductionBanner,
+      ),
+      confirmBeforeDisconnect: readBoolean(
+        security.confirmBeforeDisconnect,
+        DEFAULT_SYSTEM_SETTINGS.security.confirmBeforeDisconnect,
+      ),
+    },
+    backup: {
+      includeThemeInExport: readBoolean(
+        backup.includeThemeInExport,
+        DEFAULT_SYSTEM_SETTINGS.backup.includeThemeInExport,
+      ),
+      lastExportAt: readOptionalIsoDate(backup.lastExportAt),
+    },
+  };
+}
+
+function cloneDefaultSettings(): SystemSettings {
+  return {
+    general: { ...DEFAULT_SYSTEM_SETTINGS.general },
+    editor: { ...DEFAULT_SYSTEM_SETTINGS.editor },
+    security: { ...DEFAULT_SYSTEM_SETTINGS.security },
+    backup: { ...DEFAULT_SYSTEM_SETTINGS.backup },
+  };
+}
+
+function readStoredSettings(): SystemSettings {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return cloneDefaultSettings();
+  }
+
+  const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+  const splashFromStorage = readSplashEnabled();
+
+  if (!raw) {
+    const defaults = cloneDefaultSettings();
+    defaults.general.showSplashOnStartup = splashFromStorage;
+    return defaults;
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const sanitized = sanitizeSettings(parsed);
+    if (window.localStorage.getItem('south.splash.enabled') !== null) {
+      sanitized.general.showSplashOnStartup = splashFromStorage;
+    }
+    return sanitized;
+  } catch {
+    const fallback = cloneDefaultSettings();
+    fallback.general.showSplashOnStartup = splashFromStorage;
+    return fallback;
+  }
+}
+
+function persistSettings(settings: SystemSettings): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  const envelope: StoredSettingsEnvelope = {
+    version: SETTINGS_SCHEMA_VERSION,
+    settings,
+  };
+  window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(envelope));
+  writeSplashEnabled(settings.general.showSplashOnStartup);
+}
+
+/**
+ * Aplica fonte monoespaçada e tamanho configurado às variáveis CSS globais do editor e da grade.
+ */
+export function applyEditorTypographyToDocument(editor: EditorSettings): void {
+  if (typeof document === 'undefined') return;
+  const rootStyle = document.documentElement?.style;
+  if (!rootStyle || typeof rootStyle.setProperty !== 'function') return;
+
+  const fontStack = EDITOR_FONT_STACKS[editor.fontFamily].stack;
+  const gridSize = Math.max(10, editor.fontSize - 1);
+
+  rootStyle.setProperty('--editor-font-family', fontStack);
+  rootStyle.setProperty('--editor-font-size', `${editor.fontSize}px`);
+  rootStyle.setProperty('--grid-font-size', `${gridSize}px`);
+}
+
+/**
+ * Serializa preferências do sistema para exportação segura sem credenciais ou conexões.
+ */
+export function exportSettingsPayload(
+  settings: SystemSettings,
+  themePreference?: ThemePreference,
+): string {
+  const payload: ExportedSettingsFile = {
+    app: 'South',
+    version: SETTINGS_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    settings: sanitizeSettings(settings),
+  };
+  if (settings.backup.includeThemeInExport && themePreference) {
+    payload.themePreference = themePreference;
+  }
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * Lê e valida um arquivo de backup de preferências antes de aplicá-lo.
+ */
+export function parseImportedSettingsPayload(
+  raw: string,
+): { ok: true; settings: SystemSettings; themePreference?: ThemePreference } | { ok: false; message: string } {
+  if (!raw.trim()) {
+    return { ok: false, message: 'O arquivo selecionado está vazio.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {
+      ok: false,
+      message: 'Não foi possível ler o arquivo selecionado. Verifique se é um arquivo de preferências válido.',
+    };
+  }
+
+  if (!isPlainRecord(parsed)) {
+    return {
+      ok: false,
+      message: 'O conteúdo do arquivo não corresponde a um pacote válido de preferências.',
+    };
+  }
+
+  const candidateSettings = 'settings' in parsed ? parsed.settings : parsed;
+  if (!isPlainRecord(candidateSettings)) {
+    return {
+      ok: false,
+      message: 'As configurações esperadas não foram encontradas neste arquivo.',
+    };
+  }
+
+  const hasRecognizedSection =
+    'general' in candidateSettings ||
+    'editor' in candidateSettings ||
+    'security' in candidateSettings ||
+    'backup' in candidateSettings;
+
+  if (!hasRecognizedSection) {
+    return {
+      ok: false,
+      message: 'O arquivo selecionado não contém preferências reconhecidas pelo South.',
+    };
+  }
+
+  return {
+    ok: true,
+    settings: sanitizeSettings(candidateSettings),
+    themePreference: readThemePreference(parsed.themePreference),
+  };
+}
+
+interface SettingsState {
+  settings: SystemSettings;
+  lastSavedAt: number | null;
+  hydrateSettings: () => void;
+  updateGeneral: (patch: Partial<GeneralSettings>) => void;
+  updateEditor: (patch: Partial<EditorSettings>) => void;
+  updateSecurity: (patch: Partial<SecuritySettings>) => void;
+  updateBackup: (patch: Partial<BackupSettings>) => void;
+  resetSection: (section: SettingsSectionId) => void;
+  resetAll: () => void;
+  importSettings: (raw: string) => { ok: boolean; message: string };
+}
+
+export const useSettingsStore = create<SettingsState>((set, get) => ({
+  settings: cloneDefaultSettings(),
+  lastSavedAt: null,
+
+  hydrateSettings: () => {
+    const loaded = readStoredSettings();
+    applyEditorTypographyToDocument(loaded.editor);
+    persistSettings(loaded);
+    set({ settings: loaded });
+  },
+
+  updateGeneral: (patch) => {
+    const current = get().settings;
+    const next = sanitizeSettings({
+      ...current,
+      general: { ...current.general, ...patch },
+    });
+    persistSettings(next);
+    set({ settings: next, lastSavedAt: Date.now() });
+  },
+
+  updateEditor: (patch) => {
+    const current = get().settings;
+    const next = sanitizeSettings({
+      ...current,
+      editor: { ...current.editor, ...patch },
+    });
+    applyEditorTypographyToDocument(next.editor);
+    persistSettings(next);
+    set({ settings: next, lastSavedAt: Date.now() });
+  },
+
+  updateSecurity: (patch) => {
+    const current = get().settings;
+    const next = sanitizeSettings({
+      ...current,
+      security: { ...current.security, ...patch },
+    });
+    persistSettings(next);
+    set({ settings: next, lastSavedAt: Date.now() });
+  },
+
+  updateBackup: (patch) => {
+    const current = get().settings;
+    const next = sanitizeSettings({
+      ...current,
+      backup: { ...current.backup, ...patch },
+    });
+    persistSettings(next);
+    set({ settings: next, lastSavedAt: Date.now() });
+  },
+
+  resetSection: (section) => {
+    const current = get().settings;
+    const defaults = cloneDefaultSettings();
+    const next: SystemSettings = {
+      ...current,
+      [section]: defaults[section],
+    };
+
+    if (section === 'general') {
+      useThemeStore.getState().setThemePreference('clean');
+    }
+    if (section === 'editor') {
+      applyEditorTypographyToDocument(next.editor);
+    }
+
+    persistSettings(next);
+    set({ settings: next, lastSavedAt: Date.now() });
+  },
+
+  resetAll: () => {
+    const defaults = cloneDefaultSettings();
+    useThemeStore.getState().setThemePreference('clean');
+    applyEditorTypographyToDocument(defaults.editor);
+    persistSettings(defaults);
+    set({ settings: defaults, lastSavedAt: Date.now() });
+  },
+
+  importSettings: (raw) => {
+    const result = parseImportedSettingsPayload(raw);
+    if (!result.ok) {
+      return result;
+    }
+
+    if (result.themePreference) {
+      useThemeStore.getState().setThemePreference(result.themePreference);
+    }
+    applyEditorTypographyToDocument(result.settings.editor);
+    persistSettings(result.settings);
+    set({ settings: result.settings, lastSavedAt: Date.now() });
+
+    return { ok: true, message: 'Preferências importadas com sucesso.' };
+  },
+}));
