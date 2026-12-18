@@ -1,3 +1,4 @@
+import type { TransactionLogEntryType } from '../../shared/database';
 import type { DatabaseEngine } from '../../shared/ipc';
 
 export type SqlTokenType = 'keyword' | 'string' | 'number' | 'comment' | 'plain';
@@ -93,18 +94,23 @@ export interface SqlToken {
   value: string;
 }
 
-export interface AutocompleteItem {
-  label: string;
-  kind: 'keyword' | 'schema' | 'table' | 'view' | 'column';
-  detail?: string;
-  database?: string;
-  schema?: string;
-}
-
-export interface AutocompleteContextFilter {
-  activeDatabase?: string;
-  activeSchema?: string;
-}
+export {
+  analyzeSqlAtCursor,
+  buildTableColumnsCacheKey,
+  extractReferencedTablesForAutocomplete,
+  getAutocompleteResult,
+  getAutocompleteSuggestions,
+  NON_ALIAS_KEYWORDS,
+  type AutocompleteClause,
+  type AutocompleteColumnDetail,
+  type AutocompleteContextFilter,
+  type AutocompleteItem,
+  type AutocompleteItemKind,
+  type AutocompleteResult,
+  type CteDefinition,
+  type SqlCursorAnalysis,
+  type TableReference,
+} from './sqlAutocomplete';
 
 export const SQL_KEYWORDS: readonly string[] = [
   'SELECT',
@@ -1969,87 +1975,6 @@ export function detectDestructiveSql(sql: string): DestructiveSqlAnalysis {
 }
 
 /**
- * Extrai a palavra parcial antes do cursor e devolve sugestões contextuais ordenadas,
- * priorizando e isolando objetos da base/esquema ativo da aba quando informado.
- */
-export function getAutocompleteSuggestions(
-  sql: string,
-  cursorPos: number,
-  contextItems: AutocompleteItem[],
-  activeContext?: AutocompleteContextFilter,
-): AutocompleteItem[] {
-  const beforeCursor = sql.slice(0, cursorPos);
-  const match = beforeCursor.match(/([A-Za-z_][A-Za-z0-9_$]*)$/);
-  const prefix = (match?.[1] ?? '').toLowerCase();
-
-  const activeDb = activeContext?.activeDatabase?.trim().toLowerCase() ?? '';
-  const activeSchema = activeContext?.activeSchema?.trim().toLowerCase() ?? '';
-
-  const getContextPriority = (item: AutocompleteItem): number => {
-    if (item.kind === 'keyword') return 2;
-    const itemSchema = item.schema?.trim().toLowerCase() ?? '';
-    const itemDb = item.database?.trim().toLowerCase() ?? '';
-    if (activeSchema && itemSchema === activeSchema) {
-      return 0;
-    }
-    if (!activeSchema && activeDb && (itemDb === activeDb || itemSchema === activeDb)) {
-      return 0;
-    }
-    return 1;
-  };
-
-  const deduped = new Map<string, AutocompleteItem>();
-  for (const item of contextItems) {
-    const itemDb = item.database?.trim().toLowerCase() ?? '';
-    if (activeDb && itemDb && itemDb !== activeDb && item.kind !== 'schema') {
-      continue;
-    }
-
-    const key = `${item.kind}:${item.label.toLowerCase()}`;
-    const existing = deduped.get(key);
-    if (!existing || getContextPriority(item) < getContextPriority(existing)) {
-      deduped.set(key, item);
-    }
-  }
-  for (const kw of SQL_KEYWORDS) {
-    const key = `keyword:${kw.toLowerCase()}`;
-    if (!deduped.has(key)) {
-      deduped.set(key, { label: kw, kind: 'keyword', detail: 'Palavra-chave' });
-    }
-  }
-
-  const allItems = Array.from(deduped.values());
-  const filtered = prefix
-    ? allItems.filter((item) => item.label.toLowerCase().startsWith(prefix))
-    : allItems;
-
-  const kindWeight: Record<AutocompleteItem['kind'], number> = {
-    table: 0,
-    view: 1,
-    column: 2,
-    schema: 3,
-    keyword: 4,
-  };
-
-  const isScopedObject = (kind: AutocompleteItem['kind']): boolean =>
-    kind === 'table' || kind === 'view' || kind === 'column';
-
-  return filtered
-    .sort((a, b) => {
-      if (isScopedObject(a.kind) && isScopedObject(b.kind)) {
-        const ctxDiff = getContextPriority(a) - getContextPriority(b);
-        if (ctxDiff !== 0) return ctxDiff;
-      }
-      const weightDiff = kindWeight[a.kind] - kindWeight[b.kind];
-      if (weightDiff !== 0) return weightDiff;
-      const ctxDiff = getContextPriority(a) - getContextPriority(b);
-      if (ctxDiff !== 0) return ctxDiff;
-      return a.label.localeCompare(b.label, 'pt-BR');
-    })
-    .slice(0, 12);
-}
-
-/**
  * Monta consulta de pré-visualização rápida para tabela ou view conforme o dialeto do motor.
  */
 export function buildSelectPreviewSql(
@@ -2159,4 +2084,196 @@ export function extractStatementAtCursor(sql: string, cursorPos: number): string
     }
   }
   return previous?.text ?? statements[0].text;
+}
+
+export type SqlOperationCategory = 'read' | 'dml' | 'ddl' | 'transaction' | 'other';
+export type TransactionControlCommand = 'begin' | 'commit' | 'rollback' | null;
+
+export interface SqlTransactionClassification {
+  category: SqlOperationCategory;
+  entryType: TransactionLogEntryType;
+  commandVerb: string;
+  requiresTransactionInSmartMode: boolean;
+  isWriteOperation: boolean;
+  controlCommand: TransactionControlCommand;
+  statementCount: number;
+}
+
+const DML_VERBS = new Set<string>(['INSERT', 'UPDATE', 'DELETE', 'MERGE', 'REPLACE', 'UPSERT']);
+const DDL_VERBS = new Set<string>(['CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME', 'COMMENT']);
+const READ_VERBS = new Set<string>([
+  'SELECT',
+  'SHOW',
+  'DESCRIBE',
+  'DESC',
+  'EXPLAIN',
+  'VALUES',
+  'TABLE',
+  'PRAGMA',
+]);
+
+function detectSingleStatementControlCommand(stmtTokens: FormatToken[]): TransactionControlCommand {
+  if (stmtTokens.length === 0) return null;
+  const first = stmtTokens[0];
+  const second = stmtTokens[1];
+
+  if (isWordToken(first, 'BEGIN')) {
+    // Evita confundir blocos procedurais BEGIN ... END com BEGIN TRANSACTION
+    if (stmtTokens.length === 1) return 'begin';
+    if (
+      isWordToken(second, 'TRANSACTION') ||
+      isWordToken(second, 'TRAN') ||
+      isWordToken(second, 'WORK') ||
+      isWordToken(second, 'ISOLATION') ||
+      isWordToken(second, 'READ')
+    ) {
+      return 'begin';
+    }
+    return null;
+  }
+
+  if (isWordToken(first, 'START') && isWordToken(second, 'TRANSACTION')) {
+    return 'begin';
+  }
+
+  if (isWordToken(first, 'COMMIT')) {
+    return 'commit';
+  }
+
+  if (isWordToken(first, 'ROLLBACK')) {
+    // ROLLBACK TO [SAVEPOINT] não encerra a transação inteira
+    if (isWordToken(second, 'TO')) {
+      return null;
+    }
+    return 'rollback';
+  }
+
+  return null;
+}
+
+function mapVerbToLogEntryType(verb: string, category: SqlOperationCategory): TransactionLogEntryType {
+  if (verb === 'SELECT' || category === 'read') return 'SELECT';
+  if (verb === 'INSERT' || verb === 'REPLACE' || verb === 'UPSERT') return 'INSERT';
+  if (verb === 'UPDATE' || verb === 'MERGE') return 'UPDATE';
+  if (verb === 'DELETE') return 'DELETE';
+  if (category === 'ddl') return 'DDL';
+  if (verb === 'BEGIN' || verb === 'START') return 'BEGIN';
+  if (verb === 'COMMIT') return 'COMMIT';
+  if (verb === 'ROLLBACK') return 'ROLLBACK';
+  return 'OTHER';
+}
+
+/**
+ * Classifica instruções SQL (ignorando comentários e strings literais) para o modo Commit inteligente e o Log de Transações.
+ */
+export function classifySqlForTransaction(sql: string): SqlTransactionClassification {
+  const trimmed = sql.trim();
+  if (!trimmed) {
+    return {
+      category: 'other',
+      entryType: 'OTHER',
+      commandVerb: 'OTHER',
+      requiresTransactionInSmartMode: false,
+      isWriteOperation: false,
+      controlCommand: null,
+      statementCount: 0,
+    };
+  }
+
+  const allTokens = lexSqlForFormat(trimmed);
+  const statements = splitSignificantStatements(allTokens);
+  if (statements.length === 0) {
+    return {
+      category: 'other',
+      entryType: 'OTHER',
+      commandVerb: 'OTHER',
+      requiresTransactionInSmartMode: false,
+      isWriteOperation: false,
+      controlCommand: null,
+      statementCount: 0,
+    };
+  }
+
+  if (statements.length === 1) {
+    const controlCommand = detectSingleStatementControlCommand(statements[0]);
+    if (controlCommand) {
+      const verb = controlCommand.toUpperCase();
+      return {
+        category: 'transaction',
+        entryType: mapVerbToLogEntryType(verb, 'transaction'),
+        commandVerb: verb,
+        requiresTransactionInSmartMode: false,
+        isWriteOperation: false,
+        controlCommand,
+        statementCount: 1,
+      };
+    }
+  }
+
+  let firstVerb = '';
+  let detectedWriteVerb = '';
+  let hasDml = false;
+  let hasDdl = false;
+  let allReads = true;
+
+  for (const stmtTokens of statements) {
+    const { mainTokens, cteBodies } = unwrapWithClause(stmtTokens);
+    const candidateGroups = [...cteBodies, mainTokens];
+
+    for (const group of candidateGroups) {
+      const head = group[0];
+      if (!head || (head.type !== 'keyword' && head.type !== 'identifier')) continue;
+      const verb = head.upper;
+      if (!firstVerb) firstVerb = verb;
+
+      if (DML_VERBS.has(verb)) {
+        hasDml = true;
+        allReads = false;
+        if (!detectedWriteVerb) detectedWriteVerb = verb;
+      } else if (DDL_VERBS.has(verb)) {
+        hasDdl = true;
+        allReads = false;
+        if (!detectedWriteVerb) detectedWriteVerb = verb;
+      } else if (!READ_VERBS.has(verb)) {
+        allReads = false;
+      }
+    }
+  }
+
+  if (hasDml || hasDdl) {
+    const category: SqlOperationCategory = hasDml ? 'dml' : 'ddl';
+    const commandVerb = detectedWriteVerb || firstVerb || 'OTHER';
+    return {
+      category,
+      entryType: mapVerbToLogEntryType(commandVerb, category),
+      commandVerb,
+      requiresTransactionInSmartMode: true,
+      isWriteOperation: true,
+      controlCommand: null,
+      statementCount: statements.length,
+    };
+  }
+
+  if (allReads && firstVerb) {
+    return {
+      category: 'read',
+      entryType: 'SELECT',
+      commandVerb: firstVerb,
+      requiresTransactionInSmartMode: false,
+      isWriteOperation: false,
+      controlCommand: null,
+      statementCount: statements.length,
+    };
+  }
+
+  const commandVerb = firstVerb || 'OTHER';
+  return {
+    category: 'other',
+    entryType: 'OTHER',
+    commandVerb,
+    requiresTransactionInSmartMode: false,
+    isWriteOperation: false,
+    controlCommand: null,
+    statementCount: statements.length,
+  };
 }

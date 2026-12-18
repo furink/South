@@ -38,6 +38,102 @@ export function isDestructiveActionPolicy(value: unknown): value is DestructiveA
   );
 }
 
+export type TransactionMode = 'auto' | 'manual' | 'smart';
+
+export const VALID_TRANSACTION_MODES: readonly TransactionMode[] = [
+  'auto',
+  'manual',
+  'smart',
+] as const;
+
+export function isTransactionMode(value: unknown): value is TransactionMode {
+  return (
+    typeof value === 'string' &&
+    VALID_TRANSACTION_MODES.includes(value as TransactionMode)
+  );
+}
+
+export type TransactionIsolationLevel =
+  | 'read_uncommitted'
+  | 'read_committed'
+  | 'repeatable_read'
+  | 'serializable';
+
+export const VALID_TRANSACTION_ISOLATION_LEVELS: readonly TransactionIsolationLevel[] = [
+  'read_uncommitted',
+  'read_committed',
+  'repeatable_read',
+  'serializable',
+] as const;
+
+export function isTransactionIsolationLevel(value: unknown): value is TransactionIsolationLevel {
+  return (
+    typeof value === 'string' &&
+    VALID_TRANSACTION_ISOLATION_LEVELS.includes(value as TransactionIsolationLevel)
+  );
+}
+
+export type TransactionLogEntryType =
+  | 'SELECT'
+  | 'INSERT'
+  | 'UPDATE'
+  | 'DELETE'
+  | 'DDL'
+  | 'BEGIN'
+  | 'COMMIT'
+  | 'ROLLBACK'
+  | 'ISOLATION'
+  | 'OTHER';
+
+export type TransactionLogStatus = 'success' | 'error' | 'cancelled';
+
+export interface TransactionLogEntry {
+  id: string;
+  transactionNumber: number;
+  timestamp: string;
+  type: TransactionLogEntryType;
+  sql: string;
+  durationMs: number;
+  affectedRows?: number;
+  rowCount?: number;
+  status: TransactionLogStatus;
+  resultMessage: string;
+  isModifying: boolean;
+}
+
+export interface QueryTabTransactionState {
+  mode: TransactionMode;
+  isolationLevel: TransactionIsolationLevel;
+  inTransaction: boolean;
+  pendingCount: number;
+  transactionNumber: number;
+  isCommitting: boolean;
+  isRollingBack: boolean;
+  startedAt: string | null;
+  log: TransactionLogEntry[];
+}
+
+export interface TransactionTabRequest extends QueryTabDatabaseContext {
+  connectionId: string;
+  tabId: string;
+  isolationLevel?: TransactionIsolationLevel;
+}
+
+export interface TransactionIsolationRequest {
+  connectionId: string;
+  tabId: string;
+  isolationLevel: TransactionIsolationLevel;
+}
+
+export interface TransactionActionResult {
+  connectionId: string;
+  tabId: string;
+  inTransaction: boolean;
+  isolationLevel: TransactionIsolationLevel;
+  message: string;
+  executionTimeMs: number;
+}
+
 export interface ConnectionConfig {
   id: string;
   name: string;
@@ -132,18 +228,25 @@ export interface QueryTab<TPendingConfirmation = unknown> extends QueryTabDataba
   result: QueryExecutionResult | null;
   error: string | null;
   pendingConfirmation: TPendingConfirmation | null;
+  transaction: QueryTabTransactionState;
 }
 
 export interface QueryExecutionRequest extends QueryTabDatabaseContext {
   queryId: string;
   connectionId: string;
+  tabId?: string;
   sql: string;
   maxRows?: number;
+  useTransaction?: boolean;
+  isolationLevel?: TransactionIsolationLevel;
 }
 
 export interface QueryExecutionOptions extends QueryTabDatabaseContext {
+  tabId?: string;
   maxRows?: number;
   signal?: AbortSignal;
+  useTransaction?: boolean;
+  isolationLevel?: TransactionIsolationLevel;
 }
 
 export interface QueryExecutionResult {
@@ -200,6 +303,14 @@ export interface ObjectDetailsRequest {
   name: string;
   schema?: string;
   parentObject?: string;
+  database?: string;
+}
+
+export interface TableColumnsRequest {
+  connectionId: string;
+  table: string;
+  schema?: string;
+  database?: string;
 }
 
 export interface ColumnMetadata {
@@ -266,9 +377,26 @@ export interface DatabaseAdapter {
     connectionId: string,
     request: Omit<ObjectDetailsRequest, 'connectionId'>,
   ): Promise<ObjectDetailsResult>;
+  getTableColumns?(
+    connectionId: string,
+    request: Omit<TableColumnsRequest, 'connectionId'>,
+  ): Promise<ColumnMetadata[]>;
   executeQuery(
     connectionId: string,
     sql: string,
     options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult>;
+  beginTransaction?(
+    connectionId: string,
+    tabId: string,
+    options?: QueryTabDatabaseContext & { isolationLevel?: TransactionIsolationLevel },
+  ): Promise<TransactionActionResult>;
+  commitTransaction?(connectionId: string, tabId: string): Promise<TransactionActionResult>;
+  rollbackTransaction?(connectionId: string, tabId: string): Promise<TransactionActionResult>;
+  setTransactionIsolation?(
+    connectionId: string,
+    tabId: string,
+    isolationLevel: TransactionIsolationLevel,
+  ): Promise<TransactionActionResult>;
+  releaseTabSession?(connectionId: string, tabId: string): Promise<void>;
 }

@@ -114,6 +114,28 @@ export const SETTINGS_CARDS: readonly SettingsCardMeta[] = [
     ],
   },
   {
+    id: 'security-transactions',
+    sectionId: 'security',
+    title: 'Controle de Transações Padrão',
+    description:
+      'Define o modo transacional padrão por ambiente (Auto-commit, Commit manual ou Commit inteligente) e o nível de isolamento inicial.',
+    keywords: [
+      'transacao',
+      'transacoes',
+      'commit',
+      'rollback',
+      'auto-commit',
+      'manual',
+      'inteligente',
+      'isolamento',
+      'desenvolvimento',
+      'homologacao',
+      'producao',
+      'read committed',
+      'serializable',
+    ],
+  },
+  {
     id: 'security-environment',
     sectionId: 'security',
     title: 'Alertas por Ambiente',

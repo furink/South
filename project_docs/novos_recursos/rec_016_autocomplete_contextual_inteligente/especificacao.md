@@ -6,9 +6,9 @@ ideia:
   - IDEIA-020
 rf:
   - RF-021
-status: em_andamento
+status: em_testes
 criado: 2026-12-17
-atualizado: 2026-12-17
+atualizado: 2026-12-18
 ---
 # Especificação: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)
 
@@ -50,13 +50,13 @@ Evoluir o sistema de sugestões do Editor SQL (`SqlEditorPane.tsx` e `sqlTools.t
 - Blindagem estrita de UI: nunca vazar nomes internos de classes, cache ou canais na interface.
 
 ## Critérios de Aceite
-- [ ] Sugestões filtradas pelo contexto da cláusula na posição exata do cursor.
-- [ ] Resolução de tabelas e aliases (`<alias>.` e `<tabela>.`) com exibição de colunas e tipos de dados.
-- [ ] Carregamento sob demanda e cache seguro por `(connectionId, database, schema, table)` sem travar bancos extensos.
-- [ ] Blindagem validada para múltiplas queries sem `;`, table hints (`NOLOCK`), identificadores delimitados, comentários/strings e subqueries.
-- [ ] Popup posicionado junto ao cursor e integrado ao seletor de base ativa por aba (`REC-013`).
-- [ ] Paridade visual nos modos Clean, Dark e Modo Dev usando apenas tokens CSS e `<Tooltip>` oficial.
-- [ ] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
+- [x] Sugestões filtradas pelo contexto da cláusula na posição exata do cursor.
+- [x] Resolução de tabelas e aliases (`<alias>.` e `<tabela>.`) com exibição de colunas e tipos de dados.
+- [x] Carregamento sob demanda e cache seguro por `(connectionId, database, schema, table)` sem travar bancos extensos.
+- [x] Blindagem validada para múltiplas queries sem `;`, table hints (`NOLOCK`), identificadores delimitados, comentários/strings e subqueries.
+- [x] Popup posicionado junto ao cursor e integrado ao seletor de base ativa por aba (`REC-013`).
+- [x] Paridade visual nos modos Clean, Dark e Modo Dev usando apenas tokens CSS e `<Tooltip>` oficial.
+- [x] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
 - [ ] Homologação aprovada pelo usuário.
 
 ## Dependências
@@ -66,5 +66,6 @@ Evoluir o sistema de sugestões do Editor SQL (`SqlEditorPane.tsx` e `sqlTools.t
 
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
 - **Ideia de Origem:** [IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)](../../novas_ideias/registro_ideias.md#ideia-020)
 - **Requisito Funcional:** [RF-021](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

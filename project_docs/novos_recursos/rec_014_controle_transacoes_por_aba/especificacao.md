@@ -6,9 +6,9 @@ ideia:
   - IDEIA-010
 rf:
   - RF-019
-status: em_andamento
+status: em_testes
 criado: 2026-12-17
-atualizado: 2026-12-17
+atualizado: 2026-12-18
 ---
 # Especificação: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)
 
@@ -48,13 +48,13 @@ Implementar controle transacional completo e isolado por aba do Editor SQL, insp
 - Blindagem estrita de UI: textos funcionais claros em pt-BR sem vazamento de nomes internos de código ou propriedades.
 
 ## Critérios de Aceite
-- [ ] Botões **Commit** e **Rollback** habilitados apenas quando houver transação aberta com alterações pendentes na aba ativa.
-- [ ] Modos **Auto-commit**, **Commit manual** e **Commit inteligente** funcionais e isolados por aba em PostgreSQL, MySQL/MariaDB e MSSQL.
-- [ ] Níveis de isolamento configuráveis e aplicados corretamente por motor de banco.
-- [ ] Contador numérico de operações pendentes e painel **Log de Transações** com filtros funcionais.
-- [ ] Proteção contra fechamento de aba/desconexão/encerramento do app com transação pendente e rollback automático em encerramento forçado.
-- [ ] Paridade visual nos modos Clean, Dark e Modo Dev usando apenas tokens CSS e `<Tooltip>` oficial.
-- [ ] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
+- [x] Botões **Commit** e **Rollback** habilitados apenas quando houver transação aberta com alterações pendentes na aba ativa.
+- [x] Modos **Auto-commit**, **Commit manual** e **Commit inteligente** funcionais e isolados por aba em PostgreSQL, MySQL/MariaDB e MSSQL.
+- [x] Níveis de isolamento configuráveis e aplicados corretamente por motor de banco.
+- [x] Contador numérico de operações pendentes e painel **Log de Transações** com filtros funcionais.
+- [x] Proteção contra fechamento de aba/desconexão/encerramento do app com transação pendente e rollback automático em encerramento forçado.
+- [x] Paridade visual nos modos Clean, Dark e Modo Dev usando apenas tokens CSS e `<Tooltip>` oficial.
+- [x] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
 - [ ] Homologação aprovada pelo usuário.
 
 ## Dependências
@@ -64,5 +64,6 @@ Implementar controle transacional completo e isolado por aba do Editor SQL, insp
 
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
 - **Ideia de Origem:** [IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)](../../novas_ideias/registro_ideias.md#ideia-010)
 - **Requisito Funcional:** [RF-019](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -2,13 +2,13 @@
 
 | ID | Título | Status | Severidade | Data |
 |---|---|---|---|---|
-| BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🐛 Aberto | Média | 17-12-2026 |
+| BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🧪 Em Testes | Média | 17-12-2026 |
 
 ## Registro Detalhado de Correções
 
 ### BUG-001: Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor
 
-- **Status:** 🐛 Aberto
+- **Status:** 🧪 Em Testes
 - **Severidade:** Média
 - **Recurso Afetado:** `RF-003` (Editor SQL Multi-abas)
 - **Data de Registro:** 17-12-2026
@@ -26,3 +26,6 @@ Em `src/renderer/styles/global.css` (`.south-autocomplete-menu`), o menu está p
 
 **Direcionamento da Correção:**
 Calcular dinamicamente as coordenadas `(top, left)` do cursor no `<textarea>` (via elemento espelho ou métricas da fonte monoespaçada + posição de linha/coluna e rolagem), ancorando o dropdown logo abaixo da linha do cursor e aplicando inversão automática (*flip*) para cima ou deslocamento horizontal quando estiver próximo às bordas do painel.
+
+**Correção Aplicada (18-12-2026 — aguardando homologação junto ao `REC-016`):**
+Implementado o módulo `src/renderer/utils/caretPosition.ts` (`measureTextareaCaretViewport` via elemento espelho com réplica dos estilos computados + compensação de `scrollTop`/`scrollLeft` e `computeAutocompletePopupPosition` com inversão automática para cima e deslocamento horizontal junto às bordas). Removido o posicionamento estático em `src/renderer/styles/global.css` (`.south-autocomplete-menu`) e integrado ao `src/renderer/components/SqlEditorPane.tsx` com recálculo em digitação, rolagem e redimensionamento da janela. Validado por testes unitários em `tests/sqlAutocomplete.test.ts`.

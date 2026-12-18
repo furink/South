@@ -1,5 +1,12 @@
 import { create } from 'zustand';
-import { isDestructiveActionPolicy, type DestructiveActionPolicy } from '../../shared/database';
+import {
+  isDestructiveActionPolicy,
+  isTransactionIsolationLevel,
+  isTransactionMode,
+  type DestructiveActionPolicy,
+  type TransactionIsolationLevel,
+  type TransactionMode,
+} from '../../shared/database';
 import type { ConnectionEnvironment, ThemePreference } from '../../shared/ipc';
 import type { SettingsSectionId } from '../utils/settingsSearch';
 import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
@@ -17,9 +24,13 @@ export type RowLimitOption = (typeof VALID_ROW_LIMITS)[number];
 export type EditorFontFamilyId = 'jetbrains' | 'fira' | 'cascadia' | 'consolas' | 'system';
 
 export type EnvironmentDestructivePolicies = Record<ConnectionEnvironment, DestructiveActionPolicy>;
+export type EnvironmentTransactionModes = Record<ConnectionEnvironment, TransactionMode>;
 
-export type SecuritySettingsPatch = Partial<Omit<SecuritySettings, 'destructivePolicies'>> & {
+export type SecuritySettingsPatch = Partial<
+  Omit<SecuritySettings, 'destructivePolicies' | 'transactionModes'>
+> & {
   destructivePolicies?: Partial<EnvironmentDestructivePolicies>;
+  transactionModes?: Partial<EnvironmentTransactionModes>;
 };
 
 export interface GeneralSettings {
@@ -37,6 +48,8 @@ export interface EditorSettings {
 
 export interface SecuritySettings {
   destructivePolicies: EnvironmentDestructivePolicies;
+  transactionModes: EnvironmentTransactionModes;
+  defaultIsolationLevel: TransactionIsolationLevel;
   showProductionBanner: boolean;
   confirmBeforeDisconnect: boolean;
 }
@@ -107,6 +120,12 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
       staging: 'confirm',
       production: 'strict_confirm',
     },
+    transactionModes: {
+      development: 'auto',
+      staging: 'smart',
+      production: 'manual',
+    },
+    defaultIsolationLevel: 'read_committed',
     showProductionBanner: true,
     confirmBeforeDisconnect: false,
   },
@@ -180,6 +199,37 @@ function readEnvironmentPolicies(security: Record<string, unknown>): Environment
   return { ...defaults };
 }
 
+function readEnvironmentTransactionModes(
+  security: Record<string, unknown>,
+): EnvironmentTransactionModes {
+  const defaults = DEFAULT_SYSTEM_SETTINGS.security.transactionModes;
+  if (isPlainRecord(security.transactionModes)) {
+    const raw = security.transactionModes;
+    return {
+      development: isTransactionMode(raw.development) ? raw.development : defaults.development,
+      staging: isTransactionMode(raw.staging) ? raw.staging : defaults.staging,
+      production: isTransactionMode(raw.production) ? raw.production : defaults.production,
+    };
+  }
+  return { ...defaults };
+}
+
+function readIsolationLevel(value: unknown): TransactionIsolationLevel {
+  return isTransactionIsolationLevel(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.security.defaultIsolationLevel;
+}
+
+/**
+ * Resolve o modo transacional padrão para o ambiente da conexão.
+ */
+export function resolveDefaultTransactionMode(
+  environment: ConnectionEnvironment,
+  modes: EnvironmentTransactionModes,
+): TransactionMode {
+  return modes[environment] ?? 'auto';
+}
+
 /**
  * Resolve a política efetiva considerando sobrescrita da conexão ou padrão global do ambiente.
  */
@@ -242,6 +292,8 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),
+      transactionModes: readEnvironmentTransactionModes(security),
+      defaultIsolationLevel: readIsolationLevel(security.defaultIsolationLevel),
       showProductionBanner: readBoolean(
         security.showProductionBanner,
         DEFAULT_SYSTEM_SETTINGS.security.showProductionBanner,
@@ -268,6 +320,7 @@ function cloneDefaultSettings(): SystemSettings {
     security: {
       ...DEFAULT_SYSTEM_SETTINGS.security,
       destructivePolicies: { ...DEFAULT_SYSTEM_SETTINGS.security.destructivePolicies },
+      transactionModes: { ...DEFAULT_SYSTEM_SETTINGS.security.transactionModes },
     },
     backup: { ...DEFAULT_SYSTEM_SETTINGS.backup },
   };
@@ -456,6 +509,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         destructivePolicies: {
           ...current.security.destructivePolicies,
           ...(patch.destructivePolicies ?? {}),
+        },
+        transactionModes: {
+          ...current.security.transactionModes,
+          ...(patch.transactionModes ?? {}),
         },
       },
     });

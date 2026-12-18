@@ -13,7 +13,11 @@ import type {
   QueryColumn,
   QueryExecutionOptions,
   QueryExecutionResult,
+  QueryTabDatabaseContext,
   ResolvedEndpoint,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationLevel,
   TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
@@ -26,6 +30,11 @@ import {
   formatQualifiedName,
 } from './ddlBuilder';
 import { clampMaxRows, normalizeQueryRows } from './querySerializer';
+import {
+  buildTabTransactionKey,
+  DEFAULT_ISOLATION_LEVEL,
+  formatSqlIsolationLevel,
+} from './transactionUtils';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
@@ -112,11 +121,26 @@ interface MysqlShowCreateRow extends RowDataPacket {
   'Create Table'?: string;
 }
 
+interface MysqlTabTransaction {
+  connectionId: string;
+  tabId: string;
+  pool: Pool;
+  conn: PoolConnection;
+  threadId?: number;
+  isolationLevel: TransactionIsolationLevel;
+  database?: string;
+  defaultDatabase: string;
+  needsDefaultRestore: boolean;
+  destroyOnRelease: boolean;
+}
+
 export class MysqlAdapter implements DatabaseAdapter {
   readonly engine = 'mysql' as const;
   private readonly poolFactory: MysqlPoolFactory;
   private readonly pools = new Map<string, Pool>();
   private readonly sessions = new Map<string, { defaultDatabase: string }>();
+  private readonly tabTransactions = new Map<string, MysqlTabTransaction>();
+  private readonly tabIsolationPreferences = new Map<string, TransactionIsolationLevel>();
 
   constructor(poolFactory: MysqlPoolFactory = (cfg) => mysql.createPool(cfg)) {
     this.poolFactory = poolFactory;
@@ -326,7 +350,7 @@ export class MysqlAdapter implements DatabaseAdapter {
       database: defaultDatabase || undefined,
       user: config.username,
       password: secretPassword,
-      connectionLimit: 5,
+      connectionLimit: 10,
       connectTimeout: CONNECT_TIMEOUT_MS,
       ssl: config.ssl.enabled ? { rejectUnauthorized: config.ssl.rejectUnauthorized } : undefined,
     });
@@ -342,7 +366,212 @@ export class MysqlAdapter implements DatabaseAdapter {
     }
   }
 
+  private async finishTabTransaction(
+    key: string,
+    tx: MysqlTabTransaction,
+    action: 'COMMIT' | 'ROLLBACK',
+    silent = false,
+  ): Promise<void> {
+    this.tabTransactions.delete(key);
+    let destroyConn = tx.destroyOnRelease;
+    try {
+      await tx.conn.query(action);
+    } catch (error) {
+      destroyConn = true;
+      if (!silent) {
+        throw new Error(sanitizeDatabaseError(error));
+      }
+    } finally {
+      if (!destroyConn && tx.needsDefaultRestore && tx.defaultDatabase) {
+        try {
+          await tx.conn.query(`USE ${quoteMysqlDatabaseIdentifier(tx.defaultDatabase)}`);
+        } catch {
+          destroyConn = true;
+        }
+      }
+      if (destroyConn && typeof tx.conn.destroy === 'function') {
+        tx.conn.destroy();
+      } else {
+        tx.conn.release();
+      }
+    }
+  }
+
+  async beginTransaction(
+    connectionId: string,
+    tabId: string,
+    options?: QueryTabDatabaseContext & { isolationLevel?: TransactionIsolationLevel },
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const existing = this.tabTransactions.get(key);
+    if (existing) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel: existing.isolationLevel,
+        message: 'Transação já está ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    const pool = this.getPool(connectionId);
+    const isolationLevel =
+      options?.isolationLevel ?? this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    const defaultDatabase = this.sessions.get(connectionId)?.defaultDatabase ?? '';
+    const requestedDatabase = options?.database?.trim() || options?.schema?.trim() || '';
+    const effectiveDatabase = requestedDatabase || defaultDatabase;
+    let needsDefaultRestore = false;
+    let destroyOnRelease = false;
+
+    const conn = await pool.getConnection();
+    try {
+      if (effectiveDatabase) {
+        await conn.query(`USE ${quoteMysqlDatabaseIdentifier(effectiveDatabase)}`);
+        if (!defaultDatabase && requestedDatabase) {
+          destroyOnRelease = true;
+        } else if (defaultDatabase && requestedDatabase && requestedDatabase !== defaultDatabase) {
+          needsDefaultRestore = true;
+        }
+      }
+
+      await conn.query(
+        `SET TRANSACTION ISOLATION LEVEL ${formatSqlIsolationLevel(isolationLevel)}`,
+      );
+      await conn.query('START TRANSACTION');
+
+      this.tabIsolationPreferences.set(key, isolationLevel);
+      this.tabTransactions.set(key, {
+        connectionId,
+        tabId,
+        pool,
+        conn,
+        threadId: conn.threadId,
+        isolationLevel,
+        database: effectiveDatabase || undefined,
+        defaultDatabase,
+        needsDefaultRestore,
+        destroyOnRelease,
+      });
+
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel,
+        message: 'Transação iniciada com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      if (typeof conn.destroy === 'function') {
+        conn.destroy();
+      } else {
+        conn.release();
+      }
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async commitTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    await this.finishTabTransaction(key, tx, 'COMMIT');
+    return {
+      connectionId,
+      tabId,
+      inTransaction: false,
+      isolationLevel: tx.isolationLevel,
+      message: 'Transação confirmada com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async rollbackTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    await this.finishTabTransaction(key, tx, 'ROLLBACK');
+    return {
+      connectionId,
+      tabId,
+      inTransaction: false,
+      isolationLevel: tx.isolationLevel,
+      message: 'Transação revertida com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async setTransactionIsolation(
+    connectionId: string,
+    tabId: string,
+    isolationLevel: TransactionIsolationLevel,
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    this.tabIsolationPreferences.set(key, isolationLevel);
+
+    return {
+      connectionId,
+      tabId,
+      inTransaction: Boolean(tx),
+      isolationLevel,
+      message: tx
+        ? 'Nível de isolamento salvo para a próxima transação.'
+        : 'Nível de isolamento atualizado com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async releaseTabSession(connectionId: string, tabId: string): Promise<void> {
+    const key = buildTabTransactionKey(connectionId, tabId);
+    this.tabIsolationPreferences.delete(key);
+    const tx = this.tabTransactions.get(key);
+    if (tx) {
+      await this.finishTabTransaction(key, tx, 'ROLLBACK', true);
+    }
+  }
+
   async disconnect(connectionId: string): Promise<void> {
+    const prefix = `${connectionId}::`;
+    const activeForConn = Array.from(this.tabTransactions.entries()).filter(([key]) =>
+      key.startsWith(prefix),
+    );
+    await Promise.allSettled(
+      activeForConn.map(([key, tx]) => this.finishTabTransaction(key, tx, 'ROLLBACK', true)),
+    );
+    for (const key of Array.from(this.tabIsolationPreferences.keys())) {
+      if (key.startsWith(prefix)) {
+        this.tabIsolationPreferences.delete(key);
+      }
+    }
+
     this.sessions.delete(connectionId);
     const pool = this.pools.get(connectionId);
     if (!pool) return;
@@ -485,7 +714,7 @@ export class MysqlAdapter implements DatabaseAdapter {
     request: Omit<ObjectDetailsRequest, 'connectionId'>,
   ): Promise<ObjectDetailsResult> {
     const pool = this.getPool(connectionId);
-    const schema = request.schema;
+    const schema = request.schema || request.database || this.sessions.get(connectionId)?.defaultDatabase;
     if (!schema) {
       throw new Error('Selecione um banco/schema para inspecionar o objeto.');
     }
@@ -614,6 +843,24 @@ export class MysqlAdapter implements DatabaseAdapter {
     }
   }
 
+  async getTableColumns(
+    connectionId: string,
+    request: Omit<TableColumnsRequest, 'connectionId'>,
+  ): Promise<ColumnMetadata[]> {
+    const pool = this.getPool(connectionId);
+    const schema =
+      request.schema?.trim() ||
+      request.database?.trim() ||
+      this.sessions.get(connectionId)?.defaultDatabase ||
+      '';
+    if (!schema) return [];
+    try {
+      return await this.fetchColumns(pool, schema, request.table.trim());
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
   async executeQuery(
     connectionId: string,
     sqlText: string,
@@ -625,18 +872,39 @@ export class MysqlAdapter implements DatabaseAdapter {
     const defaultDatabase = this.sessions.get(connectionId)?.defaultDatabase ?? '';
     const requestedDatabase = options?.database?.trim() || options?.schema?.trim() || '';
     const effectiveDatabase = requestedDatabase || defaultDatabase;
-    let conn: PoolConnection | null = null;
-    let aborted = false;
-    let needsDefaultRestore = false;
-    let destroyOnRelease = false;
 
     if (options?.signal?.aborted) {
       throw new Error('Consulta cancelada pelo usuário.');
     }
 
+    const tabId = options?.tabId?.trim();
+    const txKey = tabId ? buildTabTransactionKey(connectionId, tabId) : null;
+    let activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+
+    if (!activeTx && tabId && options?.useTransaction) {
+      await this.beginTransaction(connectionId, tabId, {
+        database: options.database,
+        schema: options.schema,
+        isolationLevel: options.isolationLevel,
+      });
+      activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+    }
+
+    let conn: PoolConnection | null = activeTx ? activeTx.conn : null;
+    const ownsConn = !activeTx;
+    let aborted = false;
+    let needsDefaultRestore = false;
+    let destroyOnRelease = false;
+
     try {
-      conn = await pool.getConnection();
-      const threadId = conn.threadId;
+      if (ownsConn) {
+        conn = await pool.getConnection();
+      }
+      if (!conn) {
+        throw new Error('Sessão do MySQL / MariaDB não está ativa.');
+      }
+
+      const threadId = activeTx?.threadId ?? conn.threadId;
 
       const cancelHandler = () => {
         aborted = true;
@@ -652,7 +920,7 @@ export class MysqlAdapter implements DatabaseAdapter {
           throw new Error('Consulta cancelada pelo usuário.');
         }
 
-        if (effectiveDatabase) {
+        if (ownsConn && effectiveDatabase) {
           await conn.query(`USE ${quoteMysqlDatabaseIdentifier(effectiveDatabase)}`);
           if (!defaultDatabase && requestedDatabase) {
             destroyOnRelease = true;
@@ -717,7 +985,7 @@ export class MysqlAdapter implements DatabaseAdapter {
       }
       throw new Error(sanitizeDatabaseError(error));
     } finally {
-      if (conn) {
+      if (ownsConn && conn) {
         if (needsDefaultRestore) {
           try {
             await conn.query(`USE ${quoteMysqlDatabaseIdentifier(defaultDatabase)}`);

@@ -1,14 +1,21 @@
 import { create } from 'zustand';
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   DatabaseObjectNode,
   DestructiveActionPolicy,
   QueryExecutionResult,
   QueryTab as SharedQueryTab,
   QueryTabDatabaseContext,
+  QueryTabTransactionState,
+  TransactionIsolationLevel,
+  TransactionLogEntry,
+  TransactionMode,
 } from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
 import {
+  buildTableColumnsCacheKey,
+  classifySqlForTransaction,
   detectDestructiveSql,
   formatSql,
   type AutocompleteItem,
@@ -20,7 +27,11 @@ import {
 import { cleanErrorMessage } from '../utils/errorMessage';
 import type { ConnectionExplorerState } from './useObjectExplorerStore';
 import { useConnectionsStore } from './useConnectionsStore';
-import { resolveEffectiveDestructivePolicy, useSettingsStore } from './useSettingsStore';
+import {
+  resolveDefaultTransactionMode,
+  resolveEffectiveDestructivePolicy,
+  useSettingsStore,
+} from './useSettingsStore';
 
 function getBridge() {
   if (typeof window === 'undefined' || !window.southApi) {
@@ -66,6 +77,100 @@ export interface PendingQueryConfirmation {
 }
 
 export type QueryTab = SharedQueryTab<PendingQueryConfirmation>;
+
+export const MAX_TRANSACTION_LOG_ENTRIES = 500;
+
+export function createInitialTransactionState(
+  mode: TransactionMode = 'auto',
+  isolationLevel: TransactionIsolationLevel = 'read_committed',
+): QueryTabTransactionState {
+  return {
+    mode,
+    isolationLevel,
+    inTransaction: false,
+    pendingCount: 0,
+    transactionNumber: 0,
+    isCommitting: false,
+    isRollingBack: false,
+    startedAt: null,
+    log: [],
+  };
+}
+
+export function canCommitTabTransaction(tab: Pick<QueryTab, 'isRunning' | 'transaction'> | null): boolean {
+  if (!tab) return false;
+  return (
+    tab.transaction.inTransaction &&
+    tab.transaction.pendingCount > 0 &&
+    !tab.isRunning &&
+    !tab.transaction.isCommitting &&
+    !tab.transaction.isRollingBack
+  );
+}
+
+export function canRollbackTabTransaction(
+  tab: Pick<QueryTab, 'isRunning' | 'error' | 'transaction'> | null,
+): boolean {
+  if (!tab) return false;
+  return (
+    tab.transaction.inTransaction &&
+    (tab.transaction.pendingCount > 0 || tab.error !== null) &&
+    !tab.isRunning &&
+    !tab.transaction.isCommitting &&
+    !tab.transaction.isRollingBack
+  );
+}
+
+export function hasTabPendingTransaction(tab: Pick<QueryTab, 'transaction'> | null): boolean {
+  if (!tab) return false;
+  return tab.transaction.inTransaction && tab.transaction.pendingCount > 0;
+}
+
+export interface TransactionLogFilterOptions {
+  showAllQueries: boolean;
+  showPreviousTransactions: boolean;
+}
+
+/**
+ * Filtra entradas do Log de Transações conforme as opções selecionadas pelo usuário.
+ */
+export function filterTransactionLogEntries(
+  tx: Pick<QueryTabTransactionState, 'inTransaction' | 'transactionNumber' | 'log'>,
+  filters: TransactionLogFilterOptions,
+): TransactionLogEntry[] {
+  return tx.log.filter((entry) => {
+    const isTxControl =
+      entry.type === 'BEGIN' ||
+      entry.type === 'COMMIT' ||
+      entry.type === 'ROLLBACK' ||
+      entry.type === 'ISOLATION';
+
+    if (!filters.showAllQueries && !entry.isModifying && !isTxControl) {
+      return false;
+    }
+
+    if (!filters.showPreviousTransactions) {
+      if (tx.inTransaction) {
+        return entry.transactionNumber === tx.transactionNumber;
+      }
+      // Sem transação ativa: exibe apenas consultas avulsas (auto-commit/leitura) se "Mostrar todas as consultas" estiver ativo.
+      return filters.showAllQueries && entry.transactionNumber === 0;
+    }
+
+    return true;
+  });
+}
+
+function appendLogEntries(
+  existing: readonly TransactionLogEntry[],
+  added: readonly TransactionLogEntry[],
+): TransactionLogEntry[] {
+  const combined = [...existing, ...added];
+  if (combined.length <= MAX_TRANSACTION_LOG_ENTRIES) {
+    return combined;
+  }
+  return combined.slice(combined.length - MAX_TRANSACTION_LOG_ENTRIES);
+}
 
 export function resolveDefaultTabContext(
   connection?: Pick<ConnectionConfig, 'engine' | 'database'> | null,
@@ -204,9 +309,26 @@ export function buildTabAutocompleteItems(params: {
             items.push({
               label: child.name,
               kind: child.kind,
-              detail: child.schema ?? child.parentObject,
+              detail:
+                child.kind === 'column'
+                  ? child.detail || child.parentObject
+                  : (child.schema ?? child.parentObject),
               database: itemDb,
               schema: child.schema,
+              ...(child.kind === 'column' && child.parentObject
+                ? {
+                    table: child.parentObject,
+                    columnMeta: {
+                      dataType: (child.detail ?? '').split(' • ')[0] || 'coluna',
+                      nullable: !(child.detail ?? '').includes('NOT NULL'),
+                      isPrimaryKey: child.isPrimaryKey,
+                      isForeignKey: child.isForeignKey,
+                      tableName: child.parentObject,
+                      schema: child.schema,
+                      database: itemDb,
+                    },
+                  }
+                : {}),
             });
           }
         }
@@ -223,6 +345,18 @@ export function buildTabAutocompleteItems(params: {
             detail: col.dataType,
             database: detailsDb,
             schema: detailsSchema,
+            table: explorer.selectedDetails.name,
+            columnMeta: {
+              dataType: col.dataType,
+              nullable: col.nullable,
+              defaultValue: col.defaultValue,
+              isPrimaryKey: col.isPrimaryKey,
+              isForeignKey: col.isForeignKey,
+              foreignKeyTarget: col.foreignKeyTarget,
+              tableName: explorer.selectedDetails.name,
+              schema: detailsSchema,
+              database: detailsDb,
+            },
           });
         }
       }
@@ -242,6 +376,8 @@ interface QueryTabsState {
   loadingSchemasByScope: Record<string, boolean>;
   objectsByScope: Record<string, AutocompleteItem[]>;
   loadingObjectsByScope: Record<string, boolean>;
+  columnsByTableKey: Record<string, ColumnMetadata[]>;
+  loadingColumnsByTableKey: Record<string, boolean>;
 
   openNewTab: (
     connectionId: string,
@@ -270,12 +406,27 @@ interface QueryTabsState {
     database?: string,
     schema?: string,
   ) => Promise<AutocompleteItem[]>;
+  loadTableColumnsForAutocomplete: (params: {
+    connectionId: string;
+    engine: DatabaseEngine;
+    database?: string;
+    schema?: string;
+    table: string;
+    force?: boolean;
+  }) => Promise<ColumnMetadata[]>;
+  clearAutocompleteColumnsCache: (connectionId?: string) => void;
   formatTabSql: (tabId: string, styleOrOptions?: SqlFormatterStyle | SqlFormatterOptions) => void;
   executeTabQuery: (tabId: string, options?: ExecuteTabQueryOptions) => Promise<void>;
   estimateAffectedRows: (tabId: string) => Promise<void>;
   cancelTabQuery: (tabId: string) => Promise<void>;
   dismissConfirmation: (tabId: string) => void;
   closeTabsForConnection: (connectionId: string) => void;
+  setTabTransactionMode: (tabId: string, mode: TransactionMode) => Promise<void>;
+  setTabIsolationLevel: (tabId: string, level: TransactionIsolationLevel) => Promise<void>;
+  beginTabTransaction: (tabId: string) => Promise<boolean>;
+  commitTabTransaction: (tabId: string) => Promise<boolean>;
+  rollbackTabTransaction: (tabId: string) => Promise<boolean>;
+  clearTabTransactionLog: (tabId: string) => void;
 }
 
 function extractRowCountFromResult(result: QueryExecutionResult): number | null {
@@ -302,6 +453,8 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+const inFlightColumnRequests = new Map<string, Promise<ColumnMetadata[]>>();
+
 export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   tabs: [],
   activeTabId: null,
@@ -312,16 +465,23 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   loadingSchemasByScope: {},
   objectsByScope: {},
   loadingObjectsByScope: {},
+  columnsByTableKey: {},
+  loadingColumnsByTableKey: {},
 
   openNewTab: (connectionId, initialSql = '', title, initialContext) => {
     const existingForConn = get().tabs.filter((t) => t.connectionId === connectionId);
     const nextNumber = existingForConn.length + 1;
     const id = createId('tab');
     const defaultMaxRows = useSettingsStore.getState().settings.editor.defaultMaxRows;
+    const securitySettings = useSettingsStore.getState().settings.security;
     const connection = useConnectionsStore
       .getState()
       .connections.find((c) => c.id === connectionId);
     const resolvedContext = resolveDefaultTabContext(connection, initialContext);
+    const defaultTxMode = resolveDefaultTransactionMode(
+      connection?.environment ?? 'development',
+      securitySettings.transactionModes,
+    );
     const newTab: QueryTab = {
       id,
       connectionId,
@@ -335,6 +495,10 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       result: null,
       error: null,
       pendingConfirmation: null,
+      transaction: createInitialTransactionState(
+        defaultTxMode,
+        securitySettings.defaultIsolationLevel,
+      ),
     };
 
     set((state) => ({
@@ -361,11 +525,12 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
 
   closeTab: (tabId) => {
     const target = get().tabs.find((t) => t.id === tabId);
-    if (target?.isRunning && target.activeQueryId) {
-      const api = getBridge();
-      if (api) {
-        void api.cancelQuery(target.activeQueryId);
-      }
+    const api = getBridge();
+    if (target?.isRunning && target.activeQueryId && api) {
+      void api.cancelQuery(target.activeQueryId);
+    }
+    if (target?.transaction.inTransaction && api && typeof api.releaseTabSession === 'function') {
+      void api.releaseTabSession(target.connectionId, target.id).catch(() => undefined);
     }
 
     set((state) => {
@@ -406,7 +571,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   setTabDatabaseContext: (tabId, context) =>
     set((state) => {
       const target = state.tabs.find((t) => t.id === tabId);
-      if (!target || target.isRunning) return state;
+      if (!target || target.isRunning || target.transaction.inTransaction) return state;
 
       const connection = useConnectionsStore
         .getState()
@@ -674,6 +839,125 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
     }
   },
 
+  loadTableColumnsForAutocomplete: async ({
+    connectionId,
+    engine,
+    database,
+    schema,
+    table,
+    force = false,
+  }) => {
+    const api = getBridge();
+    const cleanTable = table.trim();
+    if (!api || !cleanTable) return [];
+
+    const targetSchema = resolveIntrospectionSchema(engine, database, schema);
+    const effectiveDb = engine === 'mysql' ? targetSchema : database?.trim() || '';
+    const cacheKey = buildTableColumnsCacheKey({
+      connectionId,
+      database: effectiveDb,
+      schema: targetSchema,
+      table: cleanTable,
+    });
+
+    const existing = get().columnsByTableKey[cacheKey];
+    if (!force && existing !== undefined) {
+      return existing;
+    }
+
+    const inFlight = inFlightColumnRequests.get(cacheKey);
+    if (!force && inFlight) {
+      return inFlight;
+    }
+
+    set((state) => ({
+      loadingColumnsByTableKey: {
+        ...state.loadingColumnsByTableKey,
+        [cacheKey]: true,
+      },
+    }));
+
+    const requestPromise = (async (): Promise<ColumnMetadata[]> => {
+      try {
+        const dbParam = engine === 'mysql' ? undefined : effectiveDb || undefined;
+        let columns: ColumnMetadata[] = [];
+
+        if (typeof api.getTableColumns === 'function') {
+          columns = await api.getTableColumns({
+            connectionId,
+            table: cleanTable,
+            ...(targetSchema ? { schema: targetSchema } : {}),
+            ...(dbParam ? { database: dbParam } : {}),
+          });
+        } else if (typeof api.getObjectDetails === 'function') {
+          const details = await api.getObjectDetails({
+            connectionId,
+            kind: 'table',
+            name: cleanTable,
+            ...(targetSchema ? { schema: targetSchema } : {}),
+            ...(dbParam ? { database: dbParam } : {}),
+          });
+          columns = details.columns;
+        }
+
+        set((state) => {
+          const nextLoading = { ...state.loadingColumnsByTableKey };
+          delete nextLoading[cacheKey];
+          return {
+            columnsByTableKey: {
+              ...state.columnsByTableKey,
+              [cacheKey]: columns,
+            },
+            loadingColumnsByTableKey: nextLoading,
+          };
+        });
+        return columns;
+      } catch {
+        set((state) => {
+          const nextLoading = { ...state.loadingColumnsByTableKey };
+          delete nextLoading[cacheKey];
+          return {
+            loadingColumnsByTableKey: nextLoading,
+          };
+        });
+        return [];
+      } finally {
+        inFlightColumnRequests.delete(cacheKey);
+      }
+    })();
+
+    inFlightColumnRequests.set(cacheKey, requestPromise);
+    return requestPromise;
+  },
+
+  clearAutocompleteColumnsCache: (connectionId) => {
+    if (!connectionId) {
+      inFlightColumnRequests.clear();
+      set({ columnsByTableKey: {}, loadingColumnsByTableKey: {} });
+      return;
+    }
+    const prefix = `${connectionId}::`;
+    for (const key of Array.from(inFlightColumnRequests.keys())) {
+      if (key.startsWith(prefix)) {
+        inFlightColumnRequests.delete(key);
+      }
+    }
+    set((state) => {
+      const nextCols: Record<string, ColumnMetadata[]> = {};
+      for (const [k, v] of Object.entries(state.columnsByTableKey)) {
+        if (!k.startsWith(prefix)) nextCols[k] = v;
+      }
+      const nextLoading: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(state.loadingColumnsByTableKey)) {
+        if (!k.startsWith(prefix)) nextLoading[k] = v;
+      }
+      return {
+        columnsByTableKey: nextCols,
+        loadingColumnsByTableKey: nextLoading,
+      };
+    });
+  },
+
   formatTabSql: (tabId, styleOrOptions) => {
     const resolvedStyleOrOptions =
       styleOrOptions ?? useSettingsStore.getState().settings.editor.formatterStyle;
@@ -686,7 +970,9 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
 
   executeTabQuery: async (tabId, options) => {
     const tab = get().tabs.find((t) => t.id === tabId);
-    if (!tab || tab.isRunning) return;
+    if (!tab || tab.isRunning || tab.transaction.isCommitting || tab.transaction.isRollingBack) {
+      return;
+    }
 
     const sqlToRun = (options?.selectedSql ?? tab.sql).trim();
     if (!sqlToRun) {
@@ -697,6 +983,81 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
             : t,
         ),
       }));
+      return;
+    }
+
+    const classification = classifySqlForTransaction(sqlToRun);
+
+    // Sincroniza comandos SQL explícitos de controle de transação com a sessão dedicada da aba
+    if (classification.controlCommand === 'commit' && tab.transaction.inTransaction) {
+      const ok = await get().commitTabTransaction(tabId);
+      if (ok) {
+        set((state) => ({
+          tabs: state.tabs.map((t) =>
+            t.id === tabId
+              ? {
+                  ...t,
+                  result: {
+                    columns: [],
+                    rows: [],
+                    rowCount: 0,
+                    executionTimeMs: 0,
+                    truncated: false,
+                    message: 'Transação confirmada com sucesso.',
+                  },
+                }
+              : t,
+          ),
+        }));
+      }
+      return;
+    }
+
+    if (classification.controlCommand === 'rollback' && tab.transaction.inTransaction) {
+      const ok = await get().rollbackTabTransaction(tabId);
+      if (ok) {
+        set((state) => ({
+          tabs: state.tabs.map((t) =>
+            t.id === tabId
+              ? {
+                  ...t,
+                  result: {
+                    columns: [],
+                    rows: [],
+                    rowCount: 0,
+                    executionTimeMs: 0,
+                    truncated: false,
+                    message: 'Transação revertida com sucesso.',
+                  },
+                }
+              : t,
+          ),
+        }));
+      }
+      return;
+    }
+
+    if (classification.controlCommand === 'begin' && !tab.transaction.inTransaction) {
+      const ok = await get().beginTabTransaction(tabId);
+      if (ok) {
+        set((state) => ({
+          tabs: state.tabs.map((t) =>
+            t.id === tabId
+              ? {
+                  ...t,
+                  result: {
+                    columns: [],
+                    rows: [],
+                    rowCount: 0,
+                    executionTimeMs: 0,
+                    truncated: false,
+                    message: 'Transação iniciada com sucesso.',
+                  },
+                }
+              : t,
+          ),
+        }));
+      }
       return;
     }
 
@@ -761,7 +1122,17 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       return;
     }
 
+    const currentTx = tab.transaction;
+    const shouldUseTransaction =
+      currentTx.inTransaction ||
+      currentTx.mode === 'manual' ||
+      (currentTx.mode === 'smart' && classification.requiresTransactionInSmartMode);
+    const willStartNewTransaction = shouldUseTransaction && !currentTx.inTransaction;
+
     const queryId = createId('qry');
+    const startedAtIso = new Date().toISOString();
+    const startedAtMs = Date.now();
+
     set((state) => ({
       tabs: state.tabs.map((t) =>
         t.id === tabId
@@ -780,38 +1151,141 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       const result = await api.executeQuery({
         queryId,
         connectionId: tab.connectionId,
+        tabId: tab.id,
         sql: sqlToRun,
         maxRows: tab.maxRows,
+        ...(shouldUseTransaction
+          ? {
+              useTransaction: true,
+              isolationLevel: currentTx.isolationLevel,
+            }
+          : {}),
         ...(tab.database ? { database: tab.database } : {}),
         ...(tab.schema ? { schema: tab.schema } : {}),
       });
 
       set((state) => ({
-        tabs: state.tabs.map((t) =>
-          t.id === tabId && t.activeQueryId === queryId
-            ? {
-                ...t,
-                isRunning: false,
-                activeQueryId: null,
-                result,
-                error: null,
-              }
-            : t,
-        ),
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId || t.activeQueryId !== queryId) return t;
+
+          const tx = t.transaction;
+          const nextTxNumber = willStartNewTransaction
+            ? tx.transactionNumber + 1
+            : shouldUseTransaction
+              ? Math.max(1, tx.transactionNumber)
+              : 0;
+          const incrementsPending =
+            shouldUseTransaction && (tx.mode === 'manual' || classification.isWriteOperation);
+
+          const addedEntries: TransactionLogEntry[] = [];
+          if (willStartNewTransaction) {
+            addedEntries.push({
+              id: createId('txlog'),
+              transactionNumber: nextTxNumber,
+              timestamp: startedAtIso,
+              type: 'BEGIN',
+              sql: 'Início de transação',
+              durationMs: 0,
+              status: 'success',
+              resultMessage: 'Transação aberta',
+              isModifying: false,
+            });
+          }
+
+          const resultSummary =
+            result.message ??
+            (result.affectedRows !== undefined
+              ? `${result.affectedRows} ${result.affectedRows === 1 ? 'linha afetada' : 'linhas afetadas'}`
+              : `${result.rowCount} ${result.rowCount === 1 ? 'registro retornado' : 'registros retornados'}`);
+
+          addedEntries.push({
+            id: createId('txlog'),
+            transactionNumber: nextTxNumber,
+            timestamp: new Date().toISOString(),
+            type: classification.entryType,
+            sql: sqlToRun,
+            durationMs: result.executionTimeMs,
+            ...(result.affectedRows !== undefined ? { affectedRows: result.affectedRows } : {}),
+            ...(result.columns.length > 0 ? { rowCount: result.rowCount } : {}),
+            status: 'success',
+            resultMessage: resultSummary,
+            isModifying: classification.isWriteOperation,
+          });
+
+          return {
+            ...t,
+            isRunning: false,
+            activeQueryId: null,
+            result,
+            error: null,
+            transaction: {
+              ...tx,
+              inTransaction: shouldUseTransaction ? true : tx.inTransaction,
+              transactionNumber: shouldUseTransaction ? nextTxNumber : tx.transactionNumber,
+              pendingCount: incrementsPending ? tx.pendingCount + 1 : tx.pendingCount,
+              startedAt: willStartNewTransaction ? startedAtIso : tx.startedAt,
+              log: appendLogEntries(tx.log, addedEntries),
+            },
+          };
+        }),
       }));
     } catch (error) {
       const msg = cleanErrorMessage(error, 'Não foi possível executar a consulta SQL.');
+      const durationMs = Date.now() - startedAtMs;
+      const isCancelled = msg.toLowerCase().includes('cancelada');
+
       set((state) => ({
-        tabs: state.tabs.map((t) =>
-          t.id === tabId && t.activeQueryId === queryId
-            ? {
-                ...t,
-                isRunning: false,
-                activeQueryId: null,
-                error: msg,
-              }
-            : t,
-        ),
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId || t.activeQueryId !== queryId) return t;
+
+          const tx = t.transaction;
+          const nextTxNumber = willStartNewTransaction
+            ? tx.transactionNumber + 1
+            : shouldUseTransaction
+              ? Math.max(1, tx.transactionNumber)
+              : 0;
+
+          const addedEntries: TransactionLogEntry[] = [];
+          if (willStartNewTransaction) {
+            addedEntries.push({
+              id: createId('txlog'),
+              transactionNumber: nextTxNumber,
+              timestamp: startedAtIso,
+              type: 'BEGIN',
+              sql: 'Início de transação',
+              durationMs: 0,
+              status: 'success',
+              resultMessage: 'Transação aberta',
+              isModifying: false,
+            });
+          }
+
+          addedEntries.push({
+            id: createId('txlog'),
+            transactionNumber: nextTxNumber,
+            timestamp: new Date().toISOString(),
+            type: classification.entryType,
+            sql: sqlToRun,
+            durationMs,
+            status: isCancelled ? 'cancelled' : 'error',
+            resultMessage: msg,
+            isModifying: classification.isWriteOperation,
+          });
+
+          return {
+            ...t,
+            isRunning: false,
+            activeQueryId: null,
+            error: msg,
+            transaction: {
+              ...tx,
+              inTransaction: shouldUseTransaction ? true : tx.inTransaction,
+              transactionNumber: shouldUseTransaction ? nextTxNumber : tx.transactionNumber,
+              startedAt: willStartNewTransaction ? startedAtIso : tx.startedAt,
+              log: appendLogEntries(tx.log, addedEntries),
+            },
+          };
+        }),
       }));
     }
   },
@@ -988,10 +1462,13 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
 
   closeTabsForConnection: (connectionId) => {
     const api = getBridge();
-    const running = get().tabs.filter((t) => t.connectionId === connectionId && t.isRunning);
-    for (const tab of running) {
-      if (api && tab.activeQueryId) {
+    const connTabs = get().tabs.filter((t) => t.connectionId === connectionId);
+    for (const tab of connTabs) {
+      if (api && tab.isRunning && tab.activeQueryId) {
         void api.cancelQuery(tab.activeQueryId);
+      }
+      if (api && tab.transaction.inTransaction && typeof api.releaseTabSession === 'function') {
+        void api.releaseTabSession(connectionId, tab.id).catch(() => undefined);
       }
     }
 
@@ -1023,6 +1500,20 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       for (const [k, v] of Object.entries(state.loadingObjectsByScope)) {
         if (!k.startsWith(prefix)) nextLoadingObjects[k] = v;
       }
+      const nextColumns: Record<string, ColumnMetadata[]> = {};
+      for (const [k, v] of Object.entries(state.columnsByTableKey)) {
+        if (!k.startsWith(prefix)) nextColumns[k] = v;
+      }
+      const nextLoadingColumns: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(state.loadingColumnsByTableKey)) {
+        if (!k.startsWith(prefix)) nextLoadingColumns[k] = v;
+      }
+
+      for (const key of Array.from(inFlightColumnRequests.keys())) {
+        if (key.startsWith(prefix)) {
+          inFlightColumnRequests.delete(key);
+        }
+      }
 
       return {
         tabs: nextTabs,
@@ -1034,7 +1525,388 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         loadingSchemasByScope: nextLoadingSchemas,
         objectsByScope: nextObjects,
         loadingObjectsByScope: nextLoadingObjects,
+        columnsByTableKey: nextColumns,
+        loadingColumnsByTableKey: nextLoadingColumns,
       };
     });
   },
+
+  setTabTransactionMode: async (tabId, mode) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (!tab || tab.isRunning) return;
+
+    if (mode === 'auto' && tab.transaction.inTransaction && tab.transaction.pendingCount === 0) {
+      const api = getBridge();
+      if (api && typeof api.releaseTabSession === 'function') {
+        await api.releaseTabSession(tab.connectionId, tab.id).catch(() => undefined);
+      }
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                transaction: {
+                  ...t.transaction,
+                  mode,
+                  inTransaction: false,
+                  pendingCount: 0,
+                  startedAt: null,
+                },
+              }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId
+          ? {
+              ...t,
+              transaction: {
+                ...t.transaction,
+                mode,
+              },
+            }
+          : t,
+      ),
+    }));
+  },
+
+  setTabIsolationLevel: async (tabId, isolationLevel) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (!tab || tab.isRunning || tab.transaction.inTransaction) return;
+
+    const api = getBridge();
+    if (api && typeof api.setTransactionIsolation === 'function') {
+      try {
+        await api.setTransactionIsolation({
+          connectionId: tab.connectionId,
+          tabId: tab.id,
+          isolationLevel,
+        });
+      } catch (error) {
+        const msg = cleanErrorMessage(
+          error,
+          'Não foi possível alterar o nível de isolamento da aba.',
+        );
+        set((state) => ({
+          tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, error: msg } : t)),
+        }));
+        return;
+      }
+    }
+
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId
+          ? {
+              ...t,
+              transaction: {
+                ...t.transaction,
+                isolationLevel,
+              },
+            }
+          : t,
+      ),
+    }));
+  },
+
+  beginTabTransaction: async (tabId) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (!tab || tab.isRunning || tab.transaction.inTransaction) return false;
+
+    const api = getBridge();
+    if (!api || typeof api.beginTransaction !== 'function') {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Controle de transações indisponível fora do aplicativo desktop.' }
+            : t,
+        ),
+      }));
+      return false;
+    }
+
+    const startedAtIso = new Date().toISOString();
+    try {
+      const res = await api.beginTransaction({
+        connectionId: tab.connectionId,
+        tabId: tab.id,
+        isolationLevel: tab.transaction.isolationLevel,
+        ...(tab.database ? { database: tab.database } : {}),
+        ...(tab.schema ? { schema: tab.schema } : {}),
+      });
+
+      set((state) => ({
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const nextTxNumber = t.transaction.transactionNumber + 1;
+          const entry: TransactionLogEntry = {
+            id: createId('txlog'),
+            transactionNumber: nextTxNumber,
+            timestamp: startedAtIso,
+            type: 'BEGIN',
+            sql: 'Início de transação',
+            durationMs: res.executionTimeMs,
+            status: 'success',
+            resultMessage: res.message,
+            isModifying: false,
+          };
+          return {
+            ...t,
+            error: null,
+            transaction: {
+              ...t.transaction,
+              inTransaction: res.inTransaction,
+              transactionNumber: nextTxNumber,
+              startedAt: startedAtIso,
+              log: appendLogEntries(t.transaction.log, [entry]),
+            },
+          };
+        }),
+      }));
+      return true;
+    } catch (error) {
+      const msg = cleanErrorMessage(error, 'Não foi possível iniciar a transação.');
+      set((state) => ({
+        tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, error: msg } : t)),
+      }));
+      return false;
+    }
+  },
+
+  commitTabTransaction: async (tabId) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (
+      !tab ||
+      tab.isRunning ||
+      !tab.transaction.inTransaction ||
+      tab.transaction.isCommitting ||
+      tab.transaction.isRollingBack
+    ) {
+      return false;
+    }
+
+    const api = getBridge();
+    if (!api || typeof api.commitTransaction !== 'function') {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Serviço de confirmação de transação indisponível.' }
+            : t,
+        ),
+      }));
+      return false;
+    }
+
+    const startedAtMs = Date.now();
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId
+          ? {
+              ...t,
+              error: null,
+              transaction: { ...t.transaction, isCommitting: true },
+            }
+          : t,
+      ),
+    }));
+
+    try {
+      const res = await api.commitTransaction({
+        connectionId: tab.connectionId,
+        tabId: tab.id,
+      });
+
+      set((state) => ({
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const entry: TransactionLogEntry = {
+            id: createId('txlog'),
+            transactionNumber: t.transaction.transactionNumber,
+            timestamp: new Date().toISOString(),
+            type: 'COMMIT',
+            sql: 'Confirmar transação (Commit)',
+            durationMs: res.executionTimeMs,
+            status: 'success',
+            resultMessage: res.message,
+            isModifying: false,
+          };
+          return {
+            ...t,
+            error: null,
+            transaction: {
+              ...t.transaction,
+              inTransaction: false,
+              pendingCount: 0,
+              isCommitting: false,
+              startedAt: null,
+              log: appendLogEntries(t.transaction.log, [entry]),
+            },
+          };
+        }),
+      }));
+      return true;
+    } catch (error) {
+      const msg = cleanErrorMessage(error, 'Não foi possível confirmar a transação.');
+      const durationMs = Date.now() - startedAtMs;
+      set((state) => ({
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const entry: TransactionLogEntry = {
+            id: createId('txlog'),
+            transactionNumber: t.transaction.transactionNumber,
+            timestamp: new Date().toISOString(),
+            type: 'COMMIT',
+            sql: 'Confirmar transação (Commit)',
+            durationMs,
+            status: 'error',
+            resultMessage: msg,
+            isModifying: false,
+          };
+          return {
+            ...t,
+            error: msg,
+            transaction: {
+              ...t.transaction,
+              inTransaction: false,
+              pendingCount: 0,
+              isCommitting: false,
+              startedAt: null,
+              log: appendLogEntries(t.transaction.log, [entry]),
+            },
+          };
+        }),
+      }));
+      return false;
+    }
+  },
+
+  rollbackTabTransaction: async (tabId) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (
+      !tab ||
+      tab.isRunning ||
+      !tab.transaction.inTransaction ||
+      tab.transaction.isCommitting ||
+      tab.transaction.isRollingBack
+    ) {
+      return false;
+    }
+
+    const api = getBridge();
+    if (!api || typeof api.rollbackTransaction !== 'function') {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Serviço de reversão de transação indisponível.' }
+            : t,
+        ),
+      }));
+      return false;
+    }
+
+    const startedAtMs = Date.now();
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId
+          ? {
+              ...t,
+              error: null,
+              transaction: { ...t.transaction, isRollingBack: true },
+            }
+          : t,
+      ),
+    }));
+
+    try {
+      const res = await api.rollbackTransaction({
+        connectionId: tab.connectionId,
+        tabId: tab.id,
+      });
+
+      set((state) => ({
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const entry: TransactionLogEntry = {
+            id: createId('txlog'),
+            transactionNumber: t.transaction.transactionNumber,
+            timestamp: new Date().toISOString(),
+            type: 'ROLLBACK',
+            sql: 'Reverter transação (Rollback)',
+            durationMs: res.executionTimeMs,
+            status: 'success',
+            resultMessage: res.message,
+            isModifying: false,
+          };
+          return {
+            ...t,
+            error: null,
+            transaction: {
+              ...t.transaction,
+              inTransaction: false,
+              pendingCount: 0,
+              isRollingBack: false,
+              startedAt: null,
+              log: appendLogEntries(t.transaction.log, [entry]),
+            },
+          };
+        }),
+      }));
+      return true;
+    } catch (error) {
+      const msg = cleanErrorMessage(error, 'Não foi possível reverter a transação.');
+      const durationMs = Date.now() - startedAtMs;
+      set((state) => ({
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const entry: TransactionLogEntry = {
+            id: createId('txlog'),
+            transactionNumber: t.transaction.transactionNumber,
+            timestamp: new Date().toISOString(),
+            type: 'ROLLBACK',
+            sql: 'Reverter transação (Rollback)',
+            durationMs,
+            status: 'error',
+            resultMessage: msg,
+            isModifying: false,
+          };
+          return {
+            ...t,
+            error: msg,
+            transaction: {
+              ...t.transaction,
+              inTransaction: false,
+              pendingCount: 0,
+              isRollingBack: false,
+              startedAt: null,
+              log: appendLogEntries(t.transaction.log, [entry]),
+            },
+          };
+        }),
+      }));
+      return false;
+    }
+  },
+
+  clearTabTransactionLog: (tabId) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => {
+        if (t.id !== tabId) return t;
+        const preserved = t.transaction.inTransaction
+          ? t.transaction.log.filter(
+              (entry) => entry.transactionNumber === t.transaction.transactionNumber,
+            )
+          : [];
+        return {
+          ...t,
+          transaction: {
+            ...t.transaction,
+            log: preserved,
+          },
+        };
+      }),
+    })),
 }));

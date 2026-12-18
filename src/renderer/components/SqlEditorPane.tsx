@@ -1,32 +1,72 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Braces,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Code2,
+  Columns3,
   Database,
+  Eye,
+  FolderTree,
+  GitMerge,
+  History,
+  KeyRound,
+  Layers,
+  Link2,
   Loader2,
   Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Sparkles,
   Square,
+  Table2,
   Wand2,
   X,
 } from 'lucide-react';
-import type { DestructiveActionPolicy, QueryTabDatabaseContext } from '../../shared/database';
+import type {
+  ColumnMetadata,
+  DestructiveActionPolicy,
+  QueryTabDatabaseContext,
+  TransactionIsolationLevel,
+  TransactionMode,
+} from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
-import type { ExecuteTabQueryOptions, QueryTab } from '../stores/useQueryTabsStore';
+import {
+  canCommitTabTransaction,
+  canRollbackTabTransaction,
+  resolveIntrospectionSchema,
+  type ExecuteTabQueryOptions,
+  type QueryTab,
+} from '../stores/useQueryTabsStore';
+import {
+  computeAutocompletePopupPosition,
+  measureTextareaCaretViewport,
+  type AutocompletePopupPosition,
+} from '../utils/caretPosition';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
+  buildTableColumnsCacheKey,
+  extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
-  getAutocompleteSuggestions,
+  getAutocompleteResult,
   tokenizeSql,
   type AutocompleteItem,
   type SqlFormatterStyle,
 } from '../utils/sqlTools';
+import {
+  getIsolationLevelLabel,
+  getTransactionModeLabel,
+  getTransactionModeShortLabel,
+  TRANSACTION_ISOLATION_OPTIONS,
+  TRANSACTION_MODE_OPTIONS,
+} from '../utils/transactionLabels';
 import { DestructiveGuardModal } from './DestructiveGuardModal';
 import { Tooltip } from './Tooltip';
+import { TransactionLogModal } from './TransactionLogModal';
 
 export interface ActiveDatabaseTriggerLabel {
   primary: string;
@@ -68,6 +108,7 @@ export function formatActiveDatabaseTriggerLabel(params: {
 interface SqlEditorPaneProps {
   tabs: QueryTab[];
   activeTab: QueryTab | null;
+  connectionId?: string;
   connectionEngine?: DatabaseEngine;
   defaultDatabase?: string;
   availableDatabases?: readonly string[];
@@ -79,6 +120,11 @@ interface SqlEditorPaneProps {
   connectionPolicyOverride?: DestructiveActionPolicy;
   connectionName?: string;
   autocompleteItems: AutocompleteItem[];
+  columnsByTableKey?: Readonly<Record<string, readonly ColumnMetadata[]>>;
+  loadingColumnsByTableKey?: Readonly<Record<string, boolean>>;
+  onRequestTableColumns?: (
+    tables: ReadonlyArray<{ database?: string; schema?: string; table: string }>,
+  ) => void;
   formatterStyle: SqlFormatterStyle;
   onSelectTab: (tabId: string) => void;
   onNewTab: () => void;
@@ -95,6 +141,11 @@ interface SqlEditorPaneProps {
   onEstimateAffectedRows: (tabId: string) => void;
   onCancel: (tabId: string) => void;
   onDismissConfirmation: (tabId: string) => void;
+  onTransactionModeChange?: (tabId: string, mode: TransactionMode) => void;
+  onIsolationLevelChange?: (tabId: string, level: TransactionIsolationLevel) => void;
+  onCommitTransaction?: (tabId: string) => void;
+  onRollbackTransaction?: (tabId: string) => void;
+  onClearTransactionLog?: (tabId: string) => void;
 }
 
 const ROW_LIMIT_OPTIONS = [100, 500, 1000, 5000] as const;
@@ -120,13 +171,53 @@ const KIND_LABELS: Record<AutocompleteItem['kind'], string> = {
   table: 'Tabela',
   view: 'View',
   column: 'Coluna',
-  schema: 'Schema',
+  schema: 'Esquema',
   keyword: 'SQL',
+  function: 'Função',
+  cte: 'CTE',
+  join_condition: 'Relacionamento',
 };
+
+function renderAutocompleteIcon(item: AutocompleteItem) {
+  if (item.kind === 'column') {
+    if (item.columnMeta?.isPrimaryKey) return <KeyRound size={12} className="south-ac-icon is-pk" />;
+    if (item.columnMeta?.isForeignKey) return <Link2 size={12} className="south-ac-icon is-fk" />;
+    return <Columns3 size={12} className="south-ac-icon is-column" />;
+  }
+  switch (item.kind) {
+    case 'table':
+      return <Table2 size={12} className="south-ac-icon is-table" />;
+    case 'view':
+      return <Eye size={12} className="south-ac-icon is-view" />;
+    case 'schema':
+      return <FolderTree size={12} className="south-ac-icon is-schema" />;
+    case 'cte':
+      return <Braces size={12} className="south-ac-icon is-cte" />;
+    case 'function':
+      return <Sparkles size={12} className="south-ac-icon is-function" />;
+    case 'join_condition':
+      return <GitMerge size={12} className="south-ac-icon is-join" />;
+    case 'keyword':
+    default:
+      return <Code2 size={12} className="south-ac-icon is-keyword" />;
+  }
+}
+
+function shouldAutoOpenAutocomplete(beforeCursor: string): boolean {
+  if (!beforeCursor) return false;
+  // Prefixo de identificador
+  if (/[A-Za-z_@#][A-Za-z0-9_$@#]*$/.test(beforeCursor)) return true;
+  // Ponto após alias, tabela, esquema ou identificador delimitado
+  if (/(?:[A-Za-z_@#][A-Za-z0-9_$@#]*|\]|"|`)\.$/.test(beforeCursor)) return true;
+  // Abertura de identificador delimitado após ponto
+  if (/\.(?:\[|"|`)[A-Za-z0-9_$@#]*$/.test(beforeCursor)) return true;
+  return false;
+}
 
 export function SqlEditorPane({
   tabs,
   activeTab,
+  connectionId,
   connectionEngine = 'postgresql',
   defaultDatabase = '',
   availableDatabases = [],
@@ -138,6 +229,9 @@ export function SqlEditorPane({
   connectionPolicyOverride,
   connectionName,
   autocompleteItems,
+  columnsByTableKey,
+  loadingColumnsByTableKey,
+  onRequestTableColumns,
   formatterStyle,
   onSelectTab,
   onNewTab,
@@ -154,22 +248,34 @@ export function SqlEditorPane({
   onEstimateAffectedRows,
   onCancel,
   onDismissConfirmation,
+  onTransactionModeChange,
+  onIsolationLevelChange,
+  onCommitTransaction,
+  onRollbackTransaction,
+  onClearTransactionLog,
 }: SqlEditorPaneProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
+  const autocompleteMenuRef = useRef<HTMLDivElement | null>(null);
+  const activeOptionRef = useRef<HTMLButtonElement | null>(null);
+  const autocompleteRequestSeqRef = useRef(0);
   const dbSelectorRef = useRef<HTMLDivElement | null>(null);
   const dbSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const txMenuRef = useRef<HTMLDivElement | null>(null);
   const dbListboxId = useId();
 
   const [hasSelection, setHasSelection] = useState(false);
   const [cursorPos, setCursorPos] = useState(0);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(0);
+  const [autocompletePos, setAutocompletePos] = useState<AutocompletePopupPosition | null>(null);
   const [isDbSelectorOpen, setIsDbSelectorOpen] = useState(false);
   const [dbSelectorSection, setDbSelectorSection] = useState<'database' | 'schema'>('database');
   const [dbFilterQuery, setDbFilterQuery] = useState('');
   const [highlightedContextIdx, setHighlightedContextIdx] = useState(0);
+  const [isTxMenuOpen, setIsTxMenuOpen] = useState(false);
+  const [isTxLogOpen, setIsTxLogOpen] = useState(false);
 
   const tokens = useMemo(() => tokenizeSql(activeTab?.sql ?? ''), [activeTab?.sql]);
   const lineCount = useMemo(() => {
@@ -238,7 +344,66 @@ export function SqlEditorPane({
     setIsDbSelectorOpen(false);
     setDbFilterQuery('');
     setDbSelectorSection('database');
+    setIsTxMenuOpen(false);
+    setShowAutocomplete(false);
+    setSelectedSuggestionIdx(0);
   }, [activeTab?.id]);
+
+  useEffect(() => {
+    if (!isTxMenuOpen) return;
+
+    const handleOutsideMouseDown = (event: MouseEvent) => {
+      if (
+        txMenuRef.current &&
+        event.target instanceof Node &&
+        !txMenuRef.current.contains(event.target)
+      ) {
+        setIsTxMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsTxMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isTxMenuOpen]);
+
+  useEffect(() => {
+    if (!activeTab) return;
+
+    const handleTransactionShortcuts = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+
+      if (key === 'c' && onCommitTransaction && canCommitTabTransaction(activeTab)) {
+        event.preventDefault();
+        onCommitTransaction(activeTab.id);
+        return;
+      }
+
+      if (key === 'r' && onRollbackTransaction && canRollbackTabTransaction(activeTab)) {
+        event.preventDefault();
+        onRollbackTransaction(activeTab.id);
+        return;
+      }
+
+      if (key === 'l') {
+        event.preventDefault();
+        setIsTxLogOpen((prev) => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleTransactionShortcuts);
+    return () => window.removeEventListener('keydown', handleTransactionShortcuts);
+  }, [activeTab, onCommitTransaction, onRollbackTransaction]);
 
   useEffect(() => {
     if (!isDbSelectorOpen) return;
@@ -274,11 +439,13 @@ export function SqlEditorPane({
     effectiveActiveSchema,
   ]);
 
-  const suggestions = useMemo(() => {
-    if (!showAutocomplete || !activeTab) return [];
-    return getAutocompleteSuggestions(activeTab.sql, cursorPos, autocompleteItems, {
+  const autocompleteResult = useMemo(() => {
+    if (!showAutocomplete || !activeTab) return null;
+    return getAutocompleteResult(activeTab.sql, cursorPos, autocompleteItems, {
       activeDatabase: effectiveActiveDatabase || undefined,
       activeSchema: effectiveActiveSchema || undefined,
+      connectionId,
+      columnsByTableKey,
     });
   }, [
     showAutocomplete,
@@ -287,7 +454,170 @@ export function SqlEditorPane({
     autocompleteItems,
     effectiveActiveDatabase,
     effectiveActiveSchema,
+    connectionId,
+    columnsByTableKey,
   ]);
+
+  const suggestions = useMemo(
+    () => autocompleteResult?.items ?? [],
+    [autocompleteResult],
+  );
+
+  const clampedSuggestionIdx =
+    suggestions.length === 0 ? 0 : Math.min(selectedSuggestionIdx, suggestions.length - 1);
+  const activeSuggestion = suggestions[clampedSuggestionIdx] ?? null;
+  const hasColumnDetailPanel = Boolean(activeSuggestion?.columnMeta);
+
+  const referencedTables = useMemo(() => {
+    if (!showAutocomplete || !activeTab) return [];
+    return extractReferencedTablesForAutocomplete(activeTab.sql, cursorPos, {
+      activeDatabase: effectiveActiveDatabase || undefined,
+      activeSchema: effectiveActiveSchema || undefined,
+    });
+  }, [showAutocomplete, activeTab, cursorPos, effectiveActiveDatabase, effectiveActiveSchema]);
+
+  const isLoadingAutocompleteColumns = useMemo(() => {
+    if (!showAutocomplete || !connectionId || !loadingColumnsByTableKey || referencedTables.length === 0) {
+      return false;
+    }
+    return referencedTables.some((ref) => {
+      const targetSchema = resolveIntrospectionSchema(
+        connectionEngine,
+        ref.database || effectiveActiveDatabase,
+        ref.schema || effectiveActiveSchema,
+      );
+      const effectiveDb =
+        connectionEngine === 'mysql'
+          ? targetSchema
+          : (ref.database || effectiveActiveDatabase || '').trim();
+      const key = buildTableColumnsCacheKey({
+        connectionId,
+        database: effectiveDb,
+        schema: targetSchema,
+        table: ref.table,
+      });
+      return Boolean(loadingColumnsByTableKey[key]);
+    });
+  }, [
+    showAutocomplete,
+    connectionId,
+    connectionEngine,
+    effectiveActiveDatabase,
+    effectiveActiveSchema,
+    loadingColumnsByTableKey,
+    referencedTables,
+  ]);
+
+  // Carrega colunas sob demanda apenas para as tabelas referenciadas na consulta atual,
+  // descartando efeitos obsoletos quando o cursor ou a consulta mudam.
+  useEffect(() => {
+    if (!showAutocomplete || !onRequestTableColumns || !connectionId || referencedTables.length === 0) {
+      return;
+    }
+
+    const seq = ++autocompleteRequestSeqRef.current;
+    const missing = referencedTables.filter((ref) => {
+      const targetSchema = resolveIntrospectionSchema(
+        connectionEngine,
+        ref.database || effectiveActiveDatabase,
+        ref.schema || effectiveActiveSchema,
+      );
+      const effectiveDb =
+        connectionEngine === 'mysql'
+          ? targetSchema
+          : (ref.database || effectiveActiveDatabase || '').trim();
+      const key = buildTableColumnsCacheKey({
+        connectionId,
+        database: effectiveDb,
+        schema: targetSchema,
+        table: ref.table,
+      });
+      return (
+        columnsByTableKey?.[key] === undefined &&
+        !loadingColumnsByTableKey?.[key]
+      );
+    });
+
+    if (missing.length === 0) return;
+
+    const timerId = window.setTimeout(() => {
+      if (autocompleteRequestSeqRef.current !== seq) return;
+      onRequestTableColumns(missing);
+    }, 60);
+
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [
+    showAutocomplete,
+    onRequestTableColumns,
+    connectionId,
+    connectionEngine,
+    effectiveActiveDatabase,
+    effectiveActiveSchema,
+    referencedTables,
+    columnsByTableKey,
+    loadingColumnsByTableKey,
+  ]);
+
+  const isAutocompleteVisible =
+    showAutocomplete &&
+    !autocompleteResult?.analysis.inCommentOrString &&
+    (suggestions.length > 0 || isLoadingAutocompleteColumns);
+
+  const updateAutocompleteCoordinates = useCallback(
+    (overridePos?: number) => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      const pos = overridePos ?? textarea.selectionStart;
+      const caret = measureTextareaCaretViewport(textarea, pos);
+      const popupWidth = hasColumnDetailPanel ? 532 : 312;
+      const popupHeight = 256;
+      const layout = computeAutocompletePopupPosition({
+        caret,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        popup: { width: popupWidth, height: popupHeight },
+      });
+      setAutocompletePos(layout);
+    },
+    [hasColumnDetailPanel],
+  );
+
+  useEffect(() => {
+    if (!isAutocompleteVisible) return;
+    updateAutocompleteCoordinates(cursorPos);
+
+    const handleViewportChange = () => {
+      updateAutocompleteCoordinates();
+    };
+    window.addEventListener('resize', handleViewportChange);
+    return () => {
+      window.removeEventListener('resize', handleViewportChange);
+    };
+  }, [isAutocompleteVisible, cursorPos, activeTab?.sql, updateAutocompleteCoordinates]);
+
+  useEffect(() => {
+    if (!isAutocompleteVisible) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (
+        autocompleteMenuRef.current?.contains(target) ||
+        textareaRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setShowAutocomplete(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isAutocompleteVisible]);
+
+  useEffect(() => {
+    if (isAutocompleteVisible && activeOptionRef.current) {
+      activeOptionRef.current.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isAutocompleteVisible, clampedSuggestionIdx]);
 
   const closeDbSelector = () => {
     setIsDbSelectorOpen(false);
@@ -295,7 +625,7 @@ export function SqlEditorPane({
   };
 
   const toggleDbSelector = () => {
-    if (!activeTab || activeTab.isRunning) return;
+    if (!activeTab || activeTab.isRunning || activeTab.transaction.inTransaction) return;
     if (isDbSelectorOpen) {
       closeDbSelector();
       return;
@@ -379,6 +709,9 @@ export function SqlEditorPane({
     if (gutterRef.current) {
       gutterRef.current.scrollTop = textarea.scrollTop;
     }
+    if (showAutocomplete) {
+      updateAutocompleteCoordinates(textarea.selectionStart);
+    }
   };
 
   const updateSelectionState = () => {
@@ -404,13 +737,24 @@ export function SqlEditorPane({
     if (!textarea || !activeTab) return;
 
     const pos = textarea.selectionStart;
-    const before = activeTab.sql.slice(0, pos);
     const after = activeTab.sql.slice(pos);
-    const match = before.match(/([A-Za-z_][A-Za-z0-9_$]*)$/);
-    const replaceStart = match ? pos - match[1].length : pos;
+    const analysis = autocompleteResult?.analysis;
+    const replaceStart = analysis ? analysis.replaceStart : pos;
+    const openDelimiter = analysis?.openDelimiter ?? null;
 
-    const nextSql = `${activeTab.sql.slice(0, replaceStart)}${item.label}${after}`;
-    const nextCursorPos = replaceStart + item.label.length;
+    let insertion = item.insertText ?? item.label;
+    if (
+      openDelimiter &&
+      item.kind !== 'keyword' &&
+      item.kind !== 'join_condition' &&
+      item.kind !== 'function'
+    ) {
+      const closeDelimiter = openDelimiter === '[' ? ']' : openDelimiter;
+      insertion = `${openDelimiter}${insertion}${closeDelimiter}`;
+    }
+
+    const nextSql = `${activeTab.sql.slice(0, replaceStart)}${insertion}${after}`;
+    const nextCursorPos = replaceStart + insertion.length;
 
     onSqlChange(activeTab.id, nextSql);
     setShowAutocomplete(false);
@@ -453,27 +797,29 @@ export function SqlEditorPane({
       return;
     }
 
-    if (showAutocomplete && suggestions.length > 0) {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setSelectedSuggestionIdx((prev) => (prev + 1) % suggestions.length);
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setSelectedSuggestionIdx((prev) => (prev - 1 + suggestions.length) % suggestions.length);
-        return;
-      }
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        const chosen = suggestions[selectedSuggestionIdx] ?? suggestions[0];
-        if (chosen) applySuggestion(chosen);
-        return;
-      }
+    if (isAutocompleteVisible) {
       if (e.key === 'Escape') {
         e.preventDefault();
         setShowAutocomplete(false);
         return;
+      }
+      if (suggestions.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSelectedSuggestionIdx((prev) => (prev + 1) % suggestions.length);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSelectedSuggestionIdx((prev) => (prev - 1 + suggestions.length) % suggestions.length);
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          const chosen = suggestions[clampedSuggestionIdx] ?? suggestions[0];
+          if (chosen) applySuggestion(chosen);
+          return;
+        }
       }
     }
 
@@ -515,6 +861,17 @@ export function SqlEditorPane({
               >
                 {tab.isRunning && <Loader2 size={12} className="south-spin" />}
                 <span className="south-query-tab-title">{tab.title}</span>
+                {tab.transaction.inTransaction && tab.transaction.pendingCount > 0 && (
+                  <Tooltip
+                    content={`Transação pendente (${tab.transaction.pendingCount} ${
+                      tab.transaction.pendingCount === 1 ? 'operação' : 'operações'
+                    })`}
+                  >
+                    <span className="south-query-tab-tx-badge" aria-label="Operações pendentes">
+                      {tab.transaction.pendingCount}
+                    </span>
+                  </Tooltip>
+                )}
                 <Tooltip content="Fechar aba">
                   <button
                     type="button"
@@ -637,9 +994,11 @@ export function SqlEditorPane({
                     content={
                       activeTab.isRunning
                         ? 'Aguarde o término da consulta para alterar a base ativa'
-                        : isPostgresEngine
-                          ? 'Selecionar base de dados e esquema ativos desta aba'
-                          : 'Selecionar base de dados ativa desta aba'
+                        : activeTab.transaction.inTransaction
+                          ? 'Confirme ou reverta a transação pendente antes de alterar a base ativa'
+                          : isPostgresEngine
+                            ? 'Selecionar base de dados e esquema ativos desta aba'
+                            : 'Selecionar base de dados ativa desta aba'
                     }
                   >
                     <button
@@ -648,7 +1007,7 @@ export function SqlEditorPane({
                         triggerLabel.isCustom ? 'is-custom' : ''
                       } ${isDbSelectorOpen ? 'is-open' : ''}`}
                       onClick={toggleDbSelector}
-                      disabled={activeTab.isRunning}
+                      disabled={activeTab.isRunning || activeTab.transaction.inTransaction}
                       aria-haspopup="listbox"
                       aria-expanded={isDbSelectorOpen}
                       aria-controls={isDbSelectorOpen ? dbListboxId : undefined}
@@ -888,6 +1247,217 @@ export function SqlEditorPane({
                   )}
                 </div>
               )}
+
+              <span className="south-toolbar-divider" aria-hidden="true" />
+
+              <div className="south-tx-controls" role="group" aria-label="Controle de transações">
+                <div className="south-tx-selector" ref={txMenuRef}>
+                  <Tooltip
+                    disabled={isTxMenuOpen}
+                    content={`Modo: ${getTransactionModeLabel(activeTab.transaction.mode)} • Isolamento: ${getIsolationLevelLabel(activeTab.transaction.isolationLevel)}`}
+                  >
+                    <button
+                      type="button"
+                      className={`south-btn south-btn-compact south-tx-mode-trigger ${
+                        activeTab.transaction.inTransaction ? 'is-tx-active' : ''
+                      } ${isTxMenuOpen ? 'is-open' : ''}`}
+                      disabled={
+                        activeTab.isRunning ||
+                        activeTab.transaction.isCommitting ||
+                        activeTab.transaction.isRollingBack
+                      }
+                      aria-haspopup="dialog"
+                      aria-expanded={isTxMenuOpen}
+                      aria-label={`Modo transacional: ${getTransactionModeLabel(activeTab.transaction.mode)}`}
+                      onClick={() => setIsTxMenuOpen((prev) => !prev)}
+                    >
+                      <span
+                        className={`south-tx-mode-dot ${
+                          activeTab.transaction.inTransaction
+                            ? 'is-pending'
+                            : activeTab.transaction.mode === 'auto'
+                              ? 'is-auto'
+                              : 'is-ready'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="south-tx-mode-label">
+                        {getTransactionModeShortLabel(activeTab.transaction.mode)}
+                      </span>
+                      <ChevronDown size={12} className="south-db-selector-chevron" />
+                    </button>
+                  </Tooltip>
+
+                  {isTxMenuOpen && (
+                    <div
+                      className="south-tx-dropdown"
+                      role="dialog"
+                      aria-label="Configurações de transação da aba"
+                    >
+                      <div className="south-tx-dropdown-section">
+                        <span className="south-tx-dropdown-title">Modo de Transação</span>
+                        <div className="south-tx-dropdown-list">
+                          {TRANSACTION_MODE_OPTIONS.map((opt) => {
+                            const isSelected = activeTab.transaction.mode === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                className={`south-tx-dropdown-option ${
+                                  isSelected ? 'is-selected' : ''
+                                }`}
+                                onClick={() => {
+                                  setIsTxMenuOpen(false);
+                                  onTransactionModeChange?.(activeTab.id, opt.value);
+                                }}
+                              >
+                                <div className="south-tx-dropdown-option-text">
+                                  <strong>{opt.label}</strong>
+                                  <span>{opt.description}</span>
+                                </div>
+                                {isSelected && <Check size={13} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="south-tx-dropdown-divider" />
+
+                      <div className="south-tx-dropdown-section">
+                        <span className="south-tx-dropdown-title">Nível de Isolamento</span>
+                        {activeTab.transaction.inTransaction && (
+                          <p className="south-tx-dropdown-hint">
+                            Finalize a transação ativa para alterar o nível de isolamento.
+                          </p>
+                        )}
+                        <div className="south-tx-dropdown-list">
+                          {TRANSACTION_ISOLATION_OPTIONS.map((opt) => {
+                            const isSelected =
+                              activeTab.transaction.isolationLevel === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                className={`south-tx-dropdown-option ${
+                                  isSelected ? 'is-selected' : ''
+                                }`}
+                                disabled={activeTab.transaction.inTransaction}
+                                onClick={() => {
+                                  setIsTxMenuOpen(false);
+                                  onIsolationLevelChange?.(activeTab.id, opt.value);
+                                }}
+                              >
+                                <div className="south-tx-dropdown-option-text">
+                                  <strong>{opt.label}</strong>
+                                  <span>{opt.description}</span>
+                                </div>
+                                {isSelected && <Check size={13} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <Tooltip
+                  content={
+                    activeTab.transaction.inTransaction
+                      ? 'Nível de isolamento bloqueado enquanto houver transação aberta'
+                      : 'Alterar nível de isolamento desta aba'
+                  }
+                >
+                  <label className="south-tx-isolation-wrap">
+                    <Layers size={12} aria-hidden="true" />
+                    <select
+                      className="south-tx-isolation-select"
+                      value={activeTab.transaction.isolationLevel}
+                      disabled={activeTab.isRunning || activeTab.transaction.inTransaction}
+                      aria-label="Nível de isolamento da transação"
+                      onChange={(e) =>
+                        onIsolationLevelChange?.(
+                          activeTab.id,
+                          e.target.value as TransactionIsolationLevel,
+                        )
+                      }
+                    >
+                      {TRANSACTION_ISOLATION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </Tooltip>
+
+                <Tooltip
+                  content={
+                    canCommitTabTransaction(activeTab)
+                      ? 'Confirmar alterações pendentes (Ctrl+Alt+C)'
+                      : 'Nenhuma alteração pendente para confirmar'
+                  }
+                >
+                  <button
+                    type="button"
+                    className="south-btn south-btn-compact south-tx-btn-commit"
+                    disabled={!canCommitTabTransaction(activeTab)}
+                    onClick={() => onCommitTransaction?.(activeTab.id)}
+                  >
+                    {activeTab.transaction.isCommitting ? (
+                      <Loader2 size={12} className="south-spin" />
+                    ) : (
+                      <CheckCircle2 size={12} />
+                    )}
+                    <span>Commit</span>
+                  </button>
+                </Tooltip>
+
+                <Tooltip
+                  content={
+                    canRollbackTabTransaction(activeTab)
+                      ? 'Reverter alterações pendentes (Ctrl+Alt+R)'
+                      : 'Nenhuma transação pendente para reverter'
+                  }
+                >
+                  <button
+                    type="button"
+                    className="south-btn south-btn-compact south-tx-btn-rollback"
+                    disabled={!canRollbackTabTransaction(activeTab)}
+                    onClick={() => onRollbackTransaction?.(activeTab.id)}
+                  >
+                    {activeTab.transaction.isRollingBack ? (
+                      <Loader2 size={12} className="south-spin" />
+                    ) : (
+                      <RotateCcw size={12} />
+                    )}
+                    <span>Rollback</span>
+                  </button>
+                </Tooltip>
+
+                <Tooltip
+                  content={`Abrir Log de Transações — ${activeTab.transaction.pendingCount} ${
+                    activeTab.transaction.pendingCount === 1
+                      ? 'operação pendente'
+                      : 'operações pendentes'
+                  } (Ctrl+Alt+L)`}
+                >
+                  <button
+                    type="button"
+                    className={`south-btn south-btn-compact south-tx-log-trigger ${
+                      activeTab.transaction.pendingCount > 0 ? 'has-pending' : ''
+                    }`}
+                    onClick={() => setIsTxLogOpen(true)}
+                    aria-label={`Log de Transações, ${activeTab.transaction.pendingCount} operações pendentes`}
+                  >
+                    <History size={12} />
+                    <span className="south-tx-pending-badge">
+                      {activeTab.transaction.pendingCount}
+                    </span>
+                  </button>
+                </Tooltip>
+              </div>
             </div>
 
             <label className="south-limit-select">
@@ -921,6 +1491,16 @@ export function SqlEditorPane({
             }
           />
 
+          <TransactionLogModal
+            isOpen={isTxLogOpen}
+            tab={activeTab}
+            connectionName={connectionName}
+            onClose={() => setIsTxLogOpen(false)}
+            onCommit={(id) => onCommitTransaction?.(id)}
+            onRollback={(id) => onRollbackTransaction?.(id)}
+            onClearHistory={(id) => onClearTransactionLog?.(id)}
+          />
+
           <div className="south-sql-editor-shell">
             <div className="south-sql-gutter" ref={gutterRef} aria-hidden="true">
               {Array.from({ length: lineCount }, (_, i) => (
@@ -946,10 +1526,12 @@ export function SqlEditorPane({
                 placeholder="Digite sua consulta SQL aqui... (Ctrl+Enter para executar, Ctrl+Espaço para sugestões)"
                 aria-label="Editor de código SQL"
                 onChange={(e) => {
-                  onSqlChange(activeTab.id, e.target.value);
-                  setCursorPos(e.target.selectionStart);
-                  const before = e.target.value.slice(0, e.target.selectionStart);
-                  if (/[A-Za-z_][A-Za-z0-9_$]*$/.test(before)) {
+                  const nextVal = e.target.value;
+                  const nextPos = e.target.selectionStart;
+                  onSqlChange(activeTab.id, nextVal);
+                  setCursorPos(nextPos);
+                  const before = nextVal.slice(0, nextPos);
+                  if (shouldAutoOpenAutocomplete(before)) {
                     setSelectedSuggestionIdx(0);
                     setShowAutocomplete(true);
                   } else {
@@ -957,32 +1539,156 @@ export function SqlEditorPane({
                   }
                 }}
                 onScroll={syncScroll}
-                onClick={updateSelectionState}
+                onClick={() => {
+                  updateSelectionState();
+                  if (showAutocomplete) {
+                    setShowAutocomplete(false);
+                  }
+                }}
                 onKeyUp={updateSelectionState}
                 onSelect={updateSelectionState}
                 onKeyDown={handleEditorKeyDown}
               />
 
-              {showAutocomplete && suggestions.length > 0 && (
-                <div className="south-autocomplete-menu" role="listbox" aria-label="Sugestões SQL">
-                  {suggestions.map((item, idx) => (
-                    <button
-                      key={`${item.kind}:${item.label}`}
-                      type="button"
-                      role="option"
-                      aria-selected={idx === selectedSuggestionIdx}
-                      className={`south-autocomplete-item ${idx === selectedSuggestionIdx ? 'is-active' : ''}`}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        applySuggestion(item);
-                      }}
+              {isAutocompleteVisible && (
+                <div
+                  ref={autocompleteMenuRef}
+                  className={`south-autocomplete-menu ${
+                    hasColumnDetailPanel ? 'has-detail-panel' : ''
+                  } ${autocompletePos?.placement === 'top' ? 'is-above' : 'is-below'}`}
+                  style={
+                    autocompletePos
+                      ? {
+                          top: `${autocompletePos.top}px`,
+                          left: `${autocompletePos.left}px`,
+                          maxHeight: `${autocompletePos.maxHeight}px`,
+                        }
+                      : undefined
+                  }
+                  role="dialog"
+                  aria-label="Sugestões contextuais SQL"
+                >
+                  <div className="south-autocomplete-list-column">
+                    {isLoadingAutocompleteColumns && (
+                      <div className="south-autocomplete-loading" role="status" aria-live="polite">
+                        <Loader2 size={11} className="south-spin" />
+                        <span>Carregando colunas das tabelas...</span>
+                      </div>
+                    )}
+
+                    {suggestions.length > 0 && (
+                      <div
+                        className="south-autocomplete-list"
+                        role="listbox"
+                        aria-label="Sugestões SQL"
+                      >
+                        {suggestions.map((item, idx) => {
+                          const isSelected = idx === clampedSuggestionIdx;
+                          const itemKey = `${item.kind}:${item.columnMeta?.tableAlias ?? item.columnMeta?.tableName ?? item.schema ?? ''}:${item.label}`;
+                          return (
+                            <button
+                              key={itemKey}
+                              ref={isSelected ? activeOptionRef : null}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              className={`south-autocomplete-item ${isSelected ? 'is-active' : ''}`}
+                              onMouseEnter={() => setSelectedSuggestionIdx(idx)}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                applySuggestion(item);
+                              }}
+                            >
+                              <span className="south-autocomplete-label-wrap">
+                                {renderAutocompleteIcon(item)}
+                                <span className="south-mono south-autocomplete-label">
+                                  {item.label}
+                                </span>
+                              </span>
+                              <span className="south-autocomplete-meta">
+                                {item.detail || KIND_LABELS[item.kind]}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {activeSuggestion?.columnMeta && (
+                    <aside
+                      className="south-autocomplete-detail-panel"
+                      aria-label="Detalhes da coluna selecionada"
                     >
-                      <span className="south-mono">{item.label}</span>
-                      <span className="south-autocomplete-meta">
-                        {item.detail || KIND_LABELS[item.kind]}
-                      </span>
-                    </button>
-                  ))}
+                      <div className="south-autocomplete-detail-header">
+                        <span className="south-mono south-autocomplete-detail-name">
+                          {activeSuggestion.label}
+                        </span>
+                        <div className="south-autocomplete-detail-badges">
+                          {activeSuggestion.columnMeta.isPrimaryKey && (
+                            <span className="south-ac-badge is-pk">PK</span>
+                          )}
+                          {activeSuggestion.columnMeta.isForeignKey && (
+                            <span className="south-ac-badge is-fk">FK</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <dl className="south-autocomplete-detail-grid">
+                        <div className="south-autocomplete-detail-row">
+                          <dt>Tipo</dt>
+                          <dd className="south-mono">{activeSuggestion.columnMeta.dataType}</dd>
+                        </div>
+
+                        {activeSuggestion.columnMeta.tableName && (
+                          <div className="south-autocomplete-detail-row">
+                            <dt>Origem</dt>
+                            <dd className="south-mono">
+                              {activeSuggestion.columnMeta.schema
+                                ? `${activeSuggestion.columnMeta.schema}.${activeSuggestion.columnMeta.tableName}`
+                                : activeSuggestion.columnMeta.tableName}
+                              {activeSuggestion.columnMeta.tableAlias &&
+                              activeSuggestion.columnMeta.tableAlias.toLowerCase() !==
+                                activeSuggestion.columnMeta.tableName.toLowerCase()
+                                ? ` (${activeSuggestion.columnMeta.tableAlias})`
+                                : ''}
+                            </dd>
+                          </div>
+                        )}
+
+                        {activeSuggestion.columnMeta.nullable !== undefined && (
+                          <div className="south-autocomplete-detail-row">
+                            <dt>Nulabilidade</dt>
+                            <dd>
+                              {activeSuggestion.columnMeta.nullable
+                                ? 'Permite nulo'
+                                : 'Obrigatório (NOT NULL)'}
+                            </dd>
+                          </div>
+                        )}
+
+                        {activeSuggestion.columnMeta.defaultValue !== undefined &&
+                          activeSuggestion.columnMeta.defaultValue !== null &&
+                          activeSuggestion.columnMeta.defaultValue !== '' && (
+                            <div className="south-autocomplete-detail-row">
+                              <dt>Valor padrão</dt>
+                              <dd className="south-mono">
+                                {activeSuggestion.columnMeta.defaultValue}
+                              </dd>
+                            </div>
+                          )}
+
+                        {activeSuggestion.columnMeta.foreignKeyTarget && (
+                          <div className="south-autocomplete-detail-row">
+                            <dt>Referência</dt>
+                            <dd className="south-mono">
+                              {activeSuggestion.columnMeta.foreignKeyTarget}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    </aside>
+                  )}
                 </div>
               )}
             </div>

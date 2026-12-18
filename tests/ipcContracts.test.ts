@@ -33,8 +33,16 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.CONNECTIONS_DISCONNECT).toBe('south:connections:disconnect');
     expect(IPC_CHANNELS.OBJECTS_LIST).toBe('south:objects:list');
     expect(IPC_CHANNELS.OBJECTS_GET_DETAILS).toBe('south:objects:get-details');
+    expect(IPC_CHANNELS.OBJECTS_GET_COLUMNS).toBe('south:objects:get-columns');
     expect(IPC_CHANNELS.QUERY_EXECUTE).toBe('south:query:execute');
     expect(IPC_CHANNELS.QUERY_CANCEL).toBe('south:query:cancel');
+    expect(IPC_CHANNELS.TRANSACTION_BEGIN).toBe('south:transaction:begin');
+    expect(IPC_CHANNELS.TRANSACTION_COMMIT).toBe('south:transaction:commit');
+    expect(IPC_CHANNELS.TRANSACTION_ROLLBACK).toBe('south:transaction:rollback');
+    expect(IPC_CHANNELS.TRANSACTION_SET_ISOLATION).toBe('south:transaction:set-isolation');
+    expect(IPC_CHANNELS.TRANSACTION_RELEASE_TAB).toBe('south:transaction:release-tab');
+    expect(IPC_CHANNELS.APP_BEFORE_CLOSE).toBe('south:app:before-close');
+    expect(IPC_CHANNELS.APP_CONFIRM_CLOSE).toBe('south:app:confirm-close');
   });
 
   it('expõe os canais IPC de atualização automática', () => {

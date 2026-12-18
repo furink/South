@@ -5,9 +5,9 @@
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
 | REC-013 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 🧪 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_013_seletor_base_dados_ativa_aba/` |
-| REC-014 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_014_controle_transacoes_por_aba/` |
+| REC-014 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🧪 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_014_controle_transacoes_por_aba/` |
 | REC-015 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🧪 | ⚡ Low | 17-12-2026 | — | Ver `novos_recursos/rec_015_protecao_comandos_destrutivos/` |
-| REC-016 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_016_autocomplete_contextual_inteligente/` |
+| REC-016 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🧪 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_016_autocomplete_contextual_inteligente/` |
 | REC-017 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 🧪 | ⚡ Low | 17-12-2026 | — | Ver `novos_recursos/rec_017_padroes_formatacao_sql_south/` |
 
 ## Recursos — Implementados

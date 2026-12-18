@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
@@ -11,6 +12,10 @@ import type {
   ObjectDetailsResult,
   QueryExecutionRequest,
   QueryExecutionResult,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationRequest,
+  TransactionTabRequest,
 } from '../shared/database';
 import type {
   AppInfo,
@@ -22,6 +27,8 @@ import type {
 // Mantido inline porque o preload roda com sandbox: true e não permite require() de módulos relativos.
 const IPC_CHANNELS: typeof SharedIpcChannels = {
   APP_GET_INFO: 'south:app:get-info',
+  APP_BEFORE_CLOSE: 'south:app:before-close',
+  APP_CONFIRM_CLOSE: 'south:app:confirm-close',
   WINDOW_MINIMIZE: 'south:window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'south:window:toggle-maximize',
   WINDOW_CLOSE: 'south:window:close',
@@ -38,8 +45,14 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
+  OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  TRANSACTION_BEGIN: 'south:transaction:begin',
+  TRANSACTION_COMMIT: 'south:transaction:commit',
+  TRANSACTION_ROLLBACK: 'south:transaction:rollback',
+  TRANSACTION_SET_ISOLATION: 'south:transaction:set-isolation',
+  TRANSACTION_RELEASE_TAB: 'south:transaction:release-tab',
   UPDATE_GET_STATUS: 'south:update:get-status',
   UPDATE_CHECK: 'south:update:check',
   UPDATE_DOWNLOAD: 'south:update:download',
@@ -49,6 +62,16 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
 
 const southApi: SouthApi = {
   getAppInfo: (): Promise<AppInfo> => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_INFO),
+  onBeforeAppClose: (listener: () => void): (() => void) => {
+    const handler = (): void => {
+      listener();
+    };
+    ipcRenderer.on(IPC_CHANNELS.APP_BEFORE_CLOSE, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.APP_BEFORE_CLOSE, handler);
+    };
+  },
+  confirmAppClose: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.APP_CONFIRM_CLOSE),
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.WINDOW_MINIMIZE),
   toggleMaximizeWindow: (): Promise<boolean> =>
     ipcRenderer.invoke(IPC_CHANNELS.WINDOW_TOGGLE_MAXIMIZE),
@@ -85,10 +108,24 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_LIST, request),
   getObjectDetails: (request: ObjectDetailsRequest): Promise<ObjectDetailsResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_GET_DETAILS, request),
+  getTableColumns: (request: TableColumnsRequest): Promise<ColumnMetadata[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_GET_COLUMNS, request),
   executeQuery: (request: QueryExecutionRequest): Promise<QueryExecutionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.QUERY_EXECUTE, request),
   cancelQuery: (queryId: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC_CHANNELS.QUERY_CANCEL, queryId),
+  beginTransaction: (request: TransactionTabRequest): Promise<TransactionActionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_BEGIN, request),
+  commitTransaction: (request: TransactionTabRequest): Promise<TransactionActionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_COMMIT, request),
+  rollbackTransaction: (request: TransactionTabRequest): Promise<TransactionActionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_ROLLBACK, request),
+  setTransactionIsolation: (
+    request: TransactionIsolationRequest,
+  ): Promise<TransactionActionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_SET_ISOLATION, request),
+  releaseTabSession: (connectionId: string, tabId: string): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_RELEASE_TAB, { connectionId, tabId }),
   getUpdateStatus: (): Promise<UpdateStatusSnapshot> =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_GET_STATUS),
   checkForUpdates: (): Promise<UpdateStatusSnapshot> =>

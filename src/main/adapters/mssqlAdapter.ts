@@ -13,7 +13,11 @@ import type {
   QueryColumn,
   QueryExecutionOptions,
   QueryExecutionResult,
+  QueryTabDatabaseContext,
   ResolvedEndpoint,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationLevel,
   TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
@@ -26,6 +30,7 @@ import {
   formatQualifiedName,
 } from './ddlBuilder';
 import { clampMaxRows, normalizeQueryRows } from './querySerializer';
+import { buildTabTransactionKey, DEFAULT_ISOLATION_LEVEL } from './transactionUtils';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -81,7 +86,7 @@ function buildMssqlConfig(
     connectionTimeout: CONNECT_TIMEOUT_MS,
     requestTimeout: REQUEST_TIMEOUT_MS,
     pool: {
-      max: 5,
+      max: 10,
       min: 0,
       idleTimeoutMillis: 30_000,
     },
@@ -93,6 +98,20 @@ function buildMssqlConfig(
 }
 
 export type MssqlPoolFactory = (config: sql.config) => sql.ConnectionPool;
+export type MssqlTransactionFactory = (pool: sql.ConnectionPool) => sql.Transaction;
+
+export function mapMssqlIsolationLevel(level: TransactionIsolationLevel): sql.IIsolationLevel {
+  switch (level) {
+    case 'read_uncommitted':
+      return sql.ISOLATION_LEVEL.READ_UNCOMMITTED;
+    case 'read_committed':
+      return sql.ISOLATION_LEVEL.READ_COMMITTED;
+    case 'repeatable_read':
+      return sql.ISOLATION_LEVEL.REPEATABLE_READ;
+    case 'serializable':
+      return sql.ISOLATION_LEVEL.SERIALIZABLE;
+  }
+}
 
 interface MssqlSessionMeta {
   config: ConnectionConfig;
@@ -101,16 +120,32 @@ interface MssqlSessionMeta {
   defaultDatabase: string;
 }
 
+interface MssqlTabTransaction {
+  connectionId: string;
+  tabId: string;
+  pool: sql.ConnectionPool;
+  transaction: sql.Transaction;
+  isolationLevel: TransactionIsolationLevel;
+  database?: string;
+}
+
 export class MssqlAdapter implements DatabaseAdapter {
   readonly engine = 'mssql' as const;
   private readonly poolFactory: MssqlPoolFactory;
+  private readonly transactionFactory: MssqlTransactionFactory;
   private readonly pools = new Map<string, sql.ConnectionPool>();
   private readonly sessions = new Map<string, MssqlSessionMeta>();
   private readonly databasePools = new Map<string, Map<string, sql.ConnectionPool>>();
   private readonly pendingDatabasePools = new Map<string, Promise<sql.ConnectionPool>>();
+  private readonly tabTransactions = new Map<string, MssqlTabTransaction>();
+  private readonly tabIsolationPreferences = new Map<string, TransactionIsolationLevel>();
 
-  constructor(poolFactory: MssqlPoolFactory = (cfg) => new sql.ConnectionPool(cfg)) {
+  constructor(
+    poolFactory: MssqlPoolFactory = (cfg) => new sql.ConnectionPool(cfg),
+    transactionFactory: MssqlTransactionFactory = (pool) => new sql.Transaction(pool),
+  ) {
     this.poolFactory = poolFactory;
+    this.transactionFactory = transactionFactory;
   }
 
   private getPool(connectionId: string): sql.ConnectionPool {
@@ -454,7 +489,168 @@ export class MssqlAdapter implements DatabaseAdapter {
     }
   }
 
+  async beginTransaction(
+    connectionId: string,
+    tabId: string,
+    options?: QueryTabDatabaseContext & { isolationLevel?: TransactionIsolationLevel },
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const existing = this.tabTransactions.get(key);
+    if (existing) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel: existing.isolationLevel,
+        message: 'Transação já está ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    const isolationLevel =
+      options?.isolationLevel ?? this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
+    const transaction = this.transactionFactory(pool);
+
+    try {
+      await transaction.begin(mapMssqlIsolationLevel(isolationLevel));
+      this.tabIsolationPreferences.set(key, isolationLevel);
+      this.tabTransactions.set(key, {
+        connectionId,
+        tabId,
+        pool,
+        transaction,
+        isolationLevel,
+        database: options?.database?.trim() || undefined,
+      });
+
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel,
+        message: 'Transação iniciada com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async commitTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    this.tabTransactions.delete(key);
+    try {
+      await tx.transaction.commit();
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: tx.isolationLevel,
+        message: 'Transação confirmada com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async rollbackTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    this.tabTransactions.delete(key);
+    try {
+      await tx.transaction.rollback();
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: tx.isolationLevel,
+        message: 'Transação revertida com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async setTransactionIsolation(
+    connectionId: string,
+    tabId: string,
+    isolationLevel: TransactionIsolationLevel,
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    this.tabIsolationPreferences.set(key, isolationLevel);
+
+    return {
+      connectionId,
+      tabId,
+      inTransaction: Boolean(tx),
+      isolationLevel,
+      message: tx
+        ? 'Nível de isolamento salvo para a próxima transação.'
+        : 'Nível de isolamento atualizado com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async releaseTabSession(connectionId: string, tabId: string): Promise<void> {
+    const key = buildTabTransactionKey(connectionId, tabId);
+    this.tabIsolationPreferences.delete(key);
+    const tx = this.tabTransactions.get(key);
+    if (tx) {
+      this.tabTransactions.delete(key);
+      await tx.transaction.rollback().catch(() => undefined);
+    }
+  }
+
   async disconnect(connectionId: string): Promise<void> {
+    const prefix = `${connectionId}::`;
+    const activeForConn = Array.from(this.tabTransactions.entries()).filter(([key]) =>
+      key.startsWith(prefix),
+    );
+    await Promise.allSettled(
+      activeForConn.map(async ([key, tx]) => {
+        this.tabTransactions.delete(key);
+        await tx.transaction.rollback().catch(() => undefined);
+      }),
+    );
+    for (const key of Array.from(this.tabIsolationPreferences.keys())) {
+      if (key.startsWith(prefix)) {
+        this.tabIsolationPreferences.delete(key);
+      }
+    }
+
     this.sessions.delete(connectionId);
     const pool = this.pools.get(connectionId);
     const secondaryMap = this.databasePools.get(connectionId);
@@ -618,7 +814,7 @@ export class MssqlAdapter implements DatabaseAdapter {
     connectionId: string,
     request: Omit<ObjectDetailsRequest, 'connectionId'>,
   ): Promise<ObjectDetailsResult> {
-    const pool = this.getPool(connectionId);
+    const pool = await this.resolvePoolForDatabase(connectionId, request.database);
     const schema = request.schema || 'dbo';
 
     try {
@@ -721,6 +917,19 @@ export class MssqlAdapter implements DatabaseAdapter {
     }
   }
 
+  async getTableColumns(
+    connectionId: string,
+    request: Omit<TableColumnsRequest, 'connectionId'>,
+  ): Promise<ColumnMetadata[]> {
+    const pool = await this.resolvePoolForDatabase(connectionId, request.database);
+    const schema = request.schema?.trim() || 'dbo';
+    try {
+      return await this.fetchColumns(pool, schema, request.table.trim());
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
   async executeQuery(
     connectionId: string,
     sqlText: string,
@@ -730,11 +939,26 @@ export class MssqlAdapter implements DatabaseAdapter {
       throw new Error('Consulta cancelada pelo usuário.');
     }
 
-    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
+    const tabId = options?.tabId?.trim();
+    const txKey = tabId ? buildTabTransactionKey(connectionId, tabId) : null;
+    let activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+
+    if (!activeTx && tabId && options?.useTransaction) {
+      await this.beginTransaction(connectionId, tabId, {
+        database: options.database,
+        schema: options.schema,
+        isolationLevel: options.isolationLevel,
+      });
+      activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+    }
+
+    const pool = activeTx
+      ? activeTx.pool
+      : await this.resolvePoolForDatabase(connectionId, options?.database);
     const maxRows = clampMaxRows(options?.maxRows);
     const startedAt = Date.now();
 
-    const request = pool.request();
+    const request = activeTx ? activeTx.transaction.request() : pool.request();
     request.stream = true;
 
     let abortedByUser = false;

@@ -21,7 +21,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { DestructiveActionPolicy } from '../../shared/database';
+import type {
+  DestructiveActionPolicy,
+  TransactionIsolationLevel,
+  TransactionMode,
+} from '../../shared/database';
 import type {
   ConnectionEnvironment,
   ThemePreference,
@@ -51,6 +55,10 @@ import {
   tokenizeSql,
   type SqlFormatterStyle,
 } from '../utils/sqlTools';
+import {
+  TRANSACTION_ISOLATION_OPTIONS,
+  TRANSACTION_MODE_OPTIONS,
+} from '../utils/transactionLabels';
 import { Tooltip } from './Tooltip';
 
 interface SettingsModalProps {
@@ -1007,6 +1015,84 @@ export function SettingsModal({
                             Cada conexão pode sobrescrever a política do seu ambiente na tela de
                             edição da conexão.
                           </span>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('security-transactions') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Controle de Transações Padrão"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define o modo transacional padrão aplicado ao abrir novas abas conforme o ambiente da conexão e o nível de isolamento inicial."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        {DESTRUCTIVE_ENVIRONMENTS.map(({ env, label }) => (
+                          <div key={`tx-${env}`} className="south-settings-row">
+                            <div className="south-settings-row-info">
+                              <strong>{label}</strong>
+                              <span>
+                                Modo inicial aplicado a novas abas abertas neste ambiente.
+                              </span>
+                            </div>
+                            <div className="south-settings-control">
+                              <select
+                                className="south-settings-select"
+                                aria-label={`Modo transacional padrão para ${label}`}
+                                value={settings.security.transactionModes[env]}
+                                onChange={(e) =>
+                                  updateSecurity({
+                                    transactionModes: {
+                                      [env]: e.target.value as TransactionMode,
+                                    },
+                                  })
+                                }
+                              >
+                                {TRANSACTION_MODE_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                        ))}
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Nível de isolamento padrão</strong>
+                            <span>
+                              Aplicado ao iniciar transações manuais ou inteligentes em novas abas.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <select
+                              className="south-settings-select"
+                              aria-label="Nível de isolamento padrão"
+                              value={settings.security.defaultIsolationLevel}
+                              onChange={(e) =>
+                                updateSecurity({
+                                  defaultIsolationLevel: e.target
+                                    .value as TransactionIsolationLevel,
+                                })
+                              }
+                            >
+                              {TRANSACTION_ISOLATION_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                  {opt.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
                       </section>
                     )}

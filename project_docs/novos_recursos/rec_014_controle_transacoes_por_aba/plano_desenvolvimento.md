@@ -3,7 +3,7 @@ tipo: plano
 rec: REC-014
 titulo: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)
 criado: 2026-12-17
-atualizado: 2026-12-17
+atualizado: 2026-12-18
 ---
 # Plano de Desenvolvimento: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)
 
@@ -11,13 +11,13 @@ atualizado: 2026-12-17
 
 | # | Etapa | Responsável | Status | Estimativa |
 |---|---|---|---|---|
-| 1 | Especificação e levantamento técnico | Agente | 🔄 | — |
-| 2 | Projetar e tipar sessões transacionais por `tabId` em `src/shared/database.ts`, `preload` e `DatabaseAdapter` | Agente | ⬜ | — |
-| 3 | Implementar gerenciamento de sessão dedicada, `COMMIT`/`ROLLBACK` e isolamento em `PostgresAdapter`, `MysqlAdapter` e `MssqlAdapter` | Agente | ⬜ | — |
-| 4 | Implementar estado transacional na store (`useQueryTabsStore`), modos Auto/Manual/Inteligente, proteção de fechamento e Log de Transações | Agente | ⬜ | — |
-| 5 | Construir UI na barra do Editor SQL (Commit, Rollback, seletor de modo, contador e modal/painel de Log) | Agente | ⬜ | — |
-| 6 | Testes unitários no Vitest + validação de `lint`, `typecheck`, `test` e `build` | Agente | ⬜ | — |
-| 7 | Testes funcionais e homologação | Usuário / Agente | ⬜ | — |
+| 1 | Especificação e levantamento técnico | Agente | ✅ | — |
+| 2 | Projetar e tipar sessões transacionais por `tabId` em `src/shared/database.ts`, `preload` e `DatabaseAdapter` | Agente | ✅ | — |
+| 3 | Implementar gerenciamento de sessão dedicada, `COMMIT`/`ROLLBACK` e isolamento em `PostgresAdapter`, `MysqlAdapter` e `MssqlAdapter` | Agente | ✅ | — |
+| 4 | Implementar estado transacional na store (`useQueryTabsStore`), modos Auto/Manual/Inteligente, proteção de fechamento e Log de Transações | Agente | ✅ | — |
+| 5 | Construir UI na barra do Editor SQL (Commit, Rollback, seletor de modo, contador e modal/painel de Log) | Agente | ✅ | — |
+| 6 | Testes unitários no Vitest + validação de `lint`, `typecheck`, `test` e `build` | Agente | ✅ | — |
+| 7 | Testes funcionais e homologação | Usuário / Agente | 🧪 | — |
 
 ## Dependências Técnicas
 - `src/main/adapters/` (`DatabaseAdapter`, `PostgresAdapter`, `MysqlAdapter`, `MssqlAdapter`).
@@ -40,5 +40,6 @@ atualizado: 2026-12-17
 
 ## Navegação do Recurso
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
 - **Ideia de Origem:** [IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)](../../novas_ideias/registro_ideias.md#ideia-010)
 - **Requisito Funcional:** [RF-019](../../especificacao_geral_sistema.md#6-requisitos-funcionais)
