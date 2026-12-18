@@ -5,11 +5,11 @@ description: >
   e envia todas as tags locais para o repositório remoto. Acionada quando o usuário
   usa o comando /atualiza-repositorio ou pede para atualizar o repositório remoto / fazer push de tudo.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/atualiza-repositorio/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/atualiza-repositorio/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Atualiza Repositório (Push de Branches e Tags)
 
-> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — ao iniciar, acione `node .agents/bin/nexus.mjs status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Sincronização de branches e tags (push)"`; ao concluir, libere via `node .agents/bin/nexus.mjs status -- --liberar-id AGT-007`.
+> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — ao iniciar, acione `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Sincronização de branches e tags (push)"`; ao concluir, libere via `npm run agt:status -- --liberar-id AGT-007`.
 
 Automatiza a verificação e o envio de todas as branches locais que possuam commits à frente do remoto (`ahead`), além de publicar todas as tags locais no repositório remoto (`origin`).
 

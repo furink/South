@@ -9,7 +9,7 @@ description: >
   Acionada quando o usuário usa o comando /auditoria-docs ou pede para verificar
   a integridade/consistência da documentação.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/auditoria-docs/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/auditoria-docs/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Auditoria de Integridade da Documentação
 
@@ -226,7 +226,7 @@ Formatar o resultado no formato abaixo, agrupando por categoria de verificação
 ##### V9: Harness Multiplataforma — Derivados Dessincronizados
 | Arquivo | Situação | Ação Recomendada |
 |---|---|---|
-| `.claude/skills/status-contexto/SKILL.md` | alterado | `node .agents/bin/nexus.mjs sync` |
+| `.claude/skills/status-contexto/SKILL.md` | alterado | `npm run sync:harness` |
 
 ##### V10: Colisões de Identificadores
 | Identificador | Ocorrência 1 | Ocorrência 2 | Arquivos |
@@ -257,7 +257,7 @@ Após apresentar o relatório, perguntar ao usuário se deseja que o agente corr
 - **V5 (Termos faltantes):** Criar entradas no glossário com descrição genérica para revisão do usuário.
 - **V7 (IDs inválidos no `.alerta.yaml`):** Remover IDs inexistentes do arquivo.
 - **V8 (Modal de Novidades desatualizado):** Executar `node scripts/sync_whats_new.mjs --sync`.
-- **V9 (Harness dessincronizado):** Executar `node .agents/bin/nexus.mjs sync`.
+- **V9 (Harness dessincronizado):** Executar `npm run sync:harness`.
 - **V11 (status divergente):** Executar `npm run sync:status`. Demais erros de frontmatter exigem correção manual com confirmação do usuário.
 
 **Ações que NÃO devem ser automáticas** (requerem decisão do usuário):

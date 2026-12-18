@@ -8,7 +8,7 @@ description: >
   manualmente via /sincronizar-alerta-ideias para validação sob demanda.
   Aliases (somente Antigravity e linguagem natural): /sincronizar-alerta.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/sincronizar-alerta-ideias/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/sincronizar-alerta-ideias/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Sincronizar Alerta ↔ Ideias
 

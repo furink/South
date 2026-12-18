@@ -21,7 +21,13 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { ThemePreference, UpdateState, UpdateStatusSnapshot } from '../../shared/ipc';
+import type { DestructiveActionPolicy } from '../../shared/database';
+import type {
+  ConnectionEnvironment,
+  ThemePreference,
+  UpdateState,
+  UpdateStatusSnapshot,
+} from '../../shared/ipc';
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
@@ -29,7 +35,6 @@ import {
   VALID_ROW_LIMITS,
   exportSettingsPayload,
   useSettingsStore,
-  type DestructiveGuardPolicy,
   type EditorFontFamilyId,
   type RowLimitOption,
 } from '../stores/useSettingsStore';
@@ -101,12 +106,35 @@ const FORMATTER_OPTIONS: ReadonlyArray<{
 ];
 
 const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
-  value: DestructiveGuardPolicy;
+  value: DestructiveActionPolicy;
   label: string;
 }> = [
-  { value: 'production_only', label: 'Apenas em Produção' },
-  { value: 'all_environments', label: 'Todos os ambientes' },
-  { value: 'disabled', label: 'Desativada' },
+  { value: 'disabled', label: 'Desativado' },
+  { value: 'confirm', label: 'Confirmar execução' },
+  { value: 'strict_confirm', label: 'Confirmação reforçada' },
+  { value: 'block', label: 'Bloquear execução' },
+];
+
+const DESTRUCTIVE_ENVIRONMENTS: ReadonlyArray<{
+  env: ConnectionEnvironment;
+  label: string;
+  description: string;
+}> = [
+  {
+    env: 'development',
+    label: 'Ambiente de Desenvolvimento',
+    description: 'Política aplicada por padrão às conexões marcadas como Desenvolvimento.',
+  },
+  {
+    env: 'staging',
+    label: 'Ambiente de Homologação',
+    description: 'Política aplicada por padrão às conexões marcadas como Homologação.',
+  },
+  {
+    env: 'production',
+    label: 'Ambiente de Produção',
+    description: 'Política aplicada por padrão às conexões marcadas como Produção.',
+  },
 ];
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
@@ -873,8 +901,9 @@ export function SettingsModal({
                           <div className="south-settings-row-info">
                             <strong>Estilo de formatação</strong>
                             <span>
-                              Clássico mantém colunas em linha única; South quebra e recua colunas
-                              e condições para leitura rápida.
+                              Clássico usa palavras-chave em maiúsculas em linhas compactas; South usa
+                              minúsculas, cláusulas isoladas, vírgula à esquerda e espaço interno em
+                              parênteses.
                             </span>
                           </div>
                           <div className="south-settings-control">
@@ -937,38 +966,47 @@ export function SettingsModal({
                           </h4>
                           <p>
                             <HighlightedText
-                              text="Exige confirmação antes de executar exclusões em lote ou alterações estruturais permanentes."
+                              text="Define políticas por ambiente para alterações em lote, comandos sem filtro e remoção estrutural."
                               query={searchQuery}
                             />
                           </p>
                         </div>
 
-                        <div className="south-settings-row">
-                          <div className="south-settings-row-info">
-                            <strong>Política de confirmação antes de executar</strong>
-                            <span>
-                              Bloqueia temporariamente exclusões ou alterações sem filtro até você
-                              confirmar a execução.
-                            </span>
+                        {DESTRUCTIVE_ENVIRONMENTS.map(({ env, label, description }) => (
+                          <div key={env} className="south-settings-row">
+                            <div className="south-settings-row-info">
+                              <strong>{label}</strong>
+                              <span>{description}</span>
+                            </div>
+                            <div className="south-settings-control">
+                              <select
+                                className="south-settings-select"
+                                aria-label={`Política de proteção para ${label}`}
+                                value={settings.security.destructivePolicies[env]}
+                                onChange={(e) =>
+                                  updateSecurity({
+                                    destructivePolicies: {
+                                      [env]: e.target.value as DestructiveActionPolicy,
+                                    },
+                                  })
+                                }
+                              >
+                                {DESTRUCTIVE_POLICY_OPTIONS.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
                           </div>
-                          <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Política de proteção contra comandos destrutivos"
-                              value={settings.security.destructiveGuardPolicy}
-                              onChange={(e) =>
-                                updateSecurity({
-                                  destructiveGuardPolicy: e.target.value as DestructiveGuardPolicy,
-                                })
-                              }
-                            >
-                              {DESTRUCTIVE_POLICY_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
+                        ))}
+
+                        <div className="south-settings-inline-note">
+                          <Info size={14} />
+                          <span>
+                            Cada conexão pode sobrescrever a política do seu ambiente na tela de
+                            edição da conexão.
+                          </span>
                         </div>
                       </section>
                     )}

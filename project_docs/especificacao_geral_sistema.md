@@ -120,6 +120,11 @@ project_docs/       # Documentação canônica do projeto
 | RF-015 | Atualização automática multiplataforma via GitHub Releases com fluxo híbrido macOS (`REC-010`) | Média | ✅ Concluído | Infraestrutura |
 | RF-016 | Modal de Novidades da Versão (`WhatsNewModal`) offline com histórico, filtros, abertura automática por versão e automação de sincronização (`REC-011`) | Média | ✅ Concluído | Interface & UX |
 | RF-017 | Animação de abertura autoral do sistema ("Rumo ao Sul • 180°") com saída em íris losangular, acessibilidade e sincronização de inicialização (`REC-012`) | Média | ✅ Concluído | Identidade Visual |
+| RF-018 | Seletor de base de dados (ou esquema) ativa isolada por aba do Editor SQL, com execução contextual por motor de banco e integração ao autocomplete (`REC-013`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-019 | Controle transacional isolado por aba do Editor SQL com Commit, Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador de pendências e log de transações (`REC-014`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-020 | Proteção avançada contra comandos destrutivos e alterações em massa com políticas configuráveis por ambiente/conexão e prévia de linhas afetadas (`REC-015`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-021 | Autocomplete contextual sensível à posição do cursor no Editor SQL, resolução de aliases, carregamento sob demanda de colunas e blindagem estrutural (`REC-016`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-022 | Suporte aos padrões de formatação SQL Clássico e South no formatador do Editor SQL com preferência persistida e integrada à página de Configurações (`REC-017`) | Média | 🔄 Em Andamento | Editor SQL |
 
 ---
 
@@ -160,14 +165,18 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — |
+| [REC-013](novos_recursos/rec_013_seletor_base_dados_ativa_aba/especificacao.md) (`RF-018`) | Seletor de Base de Dados Ativa por Aba do Editor SQL: dropdown por aba com execução isolada em PostgreSQL, MySQL/MariaDB e MSSQL | 🔄 Em Andamento |
+| [REC-014](novos_recursos/rec_014_controle_transacoes_por_aba/especificacao.md) (`RF-019`) | Controle de Transações por Aba do Editor SQL: Commit/Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador e Log de Transações | 🔄 Em Andamento |
+| [REC-015](novos_recursos/rec_015_protecao_comandos_destrutivos/especificacao.md) (`RF-020`) | Proteção Avançada contra Comandos Destrutivos: cobertura por ambiente, `WHERE` tautológico, `WITH`, política configurável e prévia `SELECT COUNT(*)` | 🔄 Em Andamento |
+| [REC-016](novos_recursos/rec_016_autocomplete_contextual_inteligente/especificacao.md) (`RF-021`) | Autocomplete Contextual Inteligente no Editor SQL: sugestões por cláusula, resolução de aliases, cache sob demanda e blindagem de cursor | 🔄 Em Andamento |
+| [REC-017](novos_recursos/rec_017_padroes_formatacao_sql_south/especificacao.md) (`RF-022`) | Padrões de Formatação SQL (Clássico e South): estilo South (minúsculas, vírgula à esquerda e espaço em parênteses) integrado a `REC-009` | 🔄 Em Andamento |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
 | Branch | Ideias Planejadas | Foco Principal | Status |
 |---|---|---|---|
 | `feature/pacote-atualizacoes-v1` | `REC-001` a `REC-012` (pacote integral concluído) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | ✅ Concluído |
-| `feature/pacote-atualizacoes-v2` | IDEIA-008, IDEIA-010, IDEIA-011, IDEIA-020, IDEIA-025 | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 📋 Planejada |
+| `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Customização Visual e Atalhos Customizáveis | 📋 Planejada |

@@ -8,11 +8,11 @@ description: >
   o cliente. Produz texto sem jargões técnicos, sem código e sem nomes de
   arquivos/classes.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/descricao-commit/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/descricao-commit/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Descrição Executiva da OS (Cliente)
 
-> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — acione `node .agents/bin/nexus.mjs status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Descrição executiva de commit" --hold-segundos 25` ao iniciar a análise do `git diff --cached` (quando acionado fora de `/commit-completo`).
+> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — acione `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Descrição executiva de commit" --hold-segundos 25` ao iniciar a análise do `git diff --cached` (quando acionado fora de `/commit-completo`).
 
 Você é um redator/analista e deve gerar uma **descrição executiva para enviar ao cliente**, com o mínimo de detalhes técnicos possível.
 

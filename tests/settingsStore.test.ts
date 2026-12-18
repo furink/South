@@ -68,7 +68,10 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       settings: {
         general: { ...DEFAULT_SYSTEM_SETTINGS.general },
         editor: { ...DEFAULT_SYSTEM_SETTINGS.editor },
-        security: { ...DEFAULT_SYSTEM_SETTINGS.security },
+        security: {
+          ...DEFAULT_SYSTEM_SETTINGS.security,
+          destructivePolicies: { ...DEFAULT_SYSTEM_SETTINGS.security.destructivePolicies },
+        },
         backup: { ...DEFAULT_SYSTEM_SETTINGS.backup },
       },
       lastSavedAt: null,
@@ -105,7 +108,11 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
           fontSize: 99,
         },
         security: {
-          destructiveGuardPolicy: 'invalido',
+          destructivePolicies: {
+            development: 'invalido',
+            staging: 'block',
+            production: 123,
+          },
           showProductionBanner: false,
         },
         backup: {
@@ -121,8 +128,38 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(sanitized.editor.defaultMaxRows).toBe(500);
     expect(sanitized.editor.fontFamily).toBe('jetbrains');
     expect(sanitized.editor.fontSize).toBe(EDITOR_FONT_SIZE_MAX);
-    expect(sanitized.security.destructiveGuardPolicy).toBe('production_only');
+    expect(sanitized.security.destructivePolicies).toEqual({
+      development: 'confirm',
+      staging: 'block',
+      production: 'strict_confirm',
+    });
     expect(sanitized.security.showProductionBanner).toBe(false);
+
+    // Migração retroativa a partir de destructiveGuardPolicy legado
+    expect(
+      sanitizeSettings({ security: { destructiveGuardPolicy: 'production_only' } }).security
+        .destructivePolicies,
+    ).toEqual({
+      development: 'disabled',
+      staging: 'disabled',
+      production: 'strict_confirm',
+    });
+    expect(
+      sanitizeSettings({ security: { destructiveGuardPolicy: 'all_environments' } }).security
+        .destructivePolicies,
+    ).toEqual({
+      development: 'confirm',
+      staging: 'confirm',
+      production: 'strict_confirm',
+    });
+    expect(
+      sanitizeSettings({ security: { destructiveGuardPolicy: 'disabled' } }).security
+        .destructivePolicies,
+    ).toEqual({
+      development: 'disabled',
+      staging: 'disabled',
+      production: 'disabled',
+    });
     expect(sanitized.backup.includeThemeInExport).toBe(true);
     expect(sanitized.backup.lastExportAt).toBeNull();
 
@@ -189,7 +226,14 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(storage.get('south.splash.enabled')).toBe('true');
 
     useThemeStore.getState().setThemePreference('auto');
-    useSettingsStore.getState().updateSecurity({ destructiveGuardPolicy: 'disabled' });
+    useSettingsStore.getState().updateSecurity({
+      destructivePolicies: { production: 'disabled' },
+    });
+    expect(useSettingsStore.getState().settings.security.destructivePolicies).toEqual({
+      development: 'confirm',
+      staging: 'confirm',
+      production: 'disabled',
+    });
     useSettingsStore.getState().resetAll();
     expect(useSettingsStore.getState().settings).toEqual(DEFAULT_SYSTEM_SETTINGS);
     expect(useThemeStore.getState().preference).toBe('clean');
@@ -263,21 +307,38 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       'SELECT id, nome, email\nFROM clientes\nWHERE ativo = 1 AND tipo = 2\nORDER BY nome',
     );
     expect(south).toBe(
-      'SELECT\n  id,\n  nome,\n  email\nFROM clientes\nWHERE ativo = 1\n  AND tipo = 2\nORDER BY nome',
+      'select\n\tid\n\t, nome\n\t, email\nfrom\n\tclientes\nwhere\n\tativo = 1\n\tand tipo = 2\norder by\n\tnome',
     );
   });
 
-  it('garante ausência de title= nativo em SettingsModal e remoção do aviso temporário no rodapé', () => {
+  it('garante ausência de title= nativo em SettingsModal e SqlEditorPane e expõe presets Clássico/South', () => {
     const settingsSource = readFileSync(
       resolve(__dirname, '../src/renderer/components/SettingsModal.tsx'),
+      'utf-8',
+    );
+    const editorSource = readFileSync(
+      resolve(__dirname, '../src/renderer/components/SqlEditorPane.tsx'),
       'utf-8',
     );
     const sidebarSource = readFileSync(
       resolve(__dirname, '../src/renderer/components/ConnectionsSidebar.tsx'),
       'utf-8',
     );
+    const guardModalSource = readFileSync(
+      resolve(__dirname, '../src/renderer/components/DestructiveGuardModal.tsx'),
+      'utf-8',
+    );
+    const connModalSource = readFileSync(
+      resolve(__dirname, '../src/renderer/components/ConnectionModal.tsx'),
+      'utf-8',
+    );
 
     expect(settingsSource).not.toMatch(/\btitle=/);
+    expect(editorSource).not.toMatch(/\btitle=/);
+    expect(guardModalSource).not.toMatch(/\btitle=/);
+    expect(connModalSource).not.toMatch(/\btitle=/);
+    expect(editorSource).toContain('Clássico');
+    expect(editorSource).toContain('South');
     expect(sidebarSource).not.toContain('Em breve: Configurações');
   });
 });

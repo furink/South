@@ -21,7 +21,7 @@
         "models": {
           "fast": "gemini-4-hydrogen-medium",
           "balanced": "gemini-pro-orchestrator-neon",
-          "deep": "gemini-4-carbon-high"
+          "deep": "gemini-4-neon-high"
         }
       },
       "claude": {

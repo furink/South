@@ -11,6 +11,7 @@ import type {
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryColumn,
+  QueryExecutionOptions,
   QueryExecutionResult,
   ResolvedEndpoint,
   TriggerMetadata,
@@ -50,6 +51,16 @@ export function parseMysqlDatabases(rows: ReadonlyArray<Record<string, unknown>>
   }
   return Array.from(seen).sort((a, b) => a.localeCompare(b));
 }
+
+export function quoteMysqlDatabaseIdentifier(database: string): string {
+  const trimmed = database.trim();
+  if (!trimmed || trimmed.includes('\0')) {
+    throw new Error('Nome de base de dados inválido para MySQL / MariaDB.');
+  }
+  return `\`${trimmed.replace(/`/g, '``')}\``;
+}
+
+export type MysqlPoolFactory = (config: mysql.PoolOptions) => Pool;
 
 interface VersionRow extends RowDataPacket {
   version: string;
@@ -103,7 +114,13 @@ interface MysqlShowCreateRow extends RowDataPacket {
 
 export class MysqlAdapter implements DatabaseAdapter {
   readonly engine = 'mysql' as const;
+  private readonly poolFactory: MysqlPoolFactory;
   private readonly pools = new Map<string, Pool>();
+  private readonly sessions = new Map<string, { defaultDatabase: string }>();
+
+  constructor(poolFactory: MysqlPoolFactory = (cfg) => mysql.createPool(cfg)) {
+    this.poolFactory = poolFactory;
+  }
 
   private getPool(connectionId: string): Pool {
     const pool = this.pools.get(connectionId);
@@ -302,10 +319,11 @@ export class MysqlAdapter implements DatabaseAdapter {
   ): Promise<void> {
     await this.disconnect(config.id);
 
-    const pool = mysql.createPool({
+    const defaultDatabase = config.database.trim();
+    const pool = this.poolFactory({
       host: endpoint.host,
       port: endpoint.port,
-      database: config.database || undefined,
+      database: defaultDatabase || undefined,
       user: config.username,
       password: secretPassword,
       connectionLimit: 5,
@@ -317,6 +335,7 @@ export class MysqlAdapter implements DatabaseAdapter {
       const conn = await pool.getConnection();
       conn.release();
       this.pools.set(config.id, pool);
+      this.sessions.set(config.id, { defaultDatabase });
     } catch (error) {
       await pool.end().catch(() => undefined);
       throw new Error(sanitizeDatabaseError(error));
@@ -324,15 +343,27 @@ export class MysqlAdapter implements DatabaseAdapter {
   }
 
   async disconnect(connectionId: string): Promise<void> {
+    this.sessions.delete(connectionId);
     const pool = this.pools.get(connectionId);
     if (!pool) return;
     this.pools.delete(connectionId);
     await pool.end().catch(() => undefined);
   }
 
+  async listSessionDatabases(connectionId: string): Promise<string[]> {
+    const pool = this.getPool(connectionId);
+    try {
+      const [rows] = await pool.query<RowDataPacket[]>(MYSQL_LIST_DATABASES_SQL);
+      return parseMysqlDatabases(rows);
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
   async listObjects(
     connectionId: string,
     parent?: ListObjectsParent,
+    _options?: { database?: string },
   ): Promise<DatabaseObjectNode[]> {
     const pool = this.getPool(connectionId);
 
@@ -586,13 +617,18 @@ export class MysqlAdapter implements DatabaseAdapter {
   async executeQuery(
     connectionId: string,
     sqlText: string,
-    options?: { maxRows?: number; signal?: AbortSignal },
+    options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult> {
     const pool = this.getPool(connectionId);
     const maxRows = clampMaxRows(options?.maxRows);
     const startedAt = Date.now();
+    const defaultDatabase = this.sessions.get(connectionId)?.defaultDatabase ?? '';
+    const requestedDatabase = options?.database?.trim() || options?.schema?.trim() || '';
+    const effectiveDatabase = requestedDatabase || defaultDatabase;
     let conn: PoolConnection | null = null;
     let aborted = false;
+    let needsDefaultRestore = false;
+    let destroyOnRelease = false;
 
     if (options?.signal?.aborted) {
       throw new Error('Consulta cancelada pelo usuário.');
@@ -614,6 +650,15 @@ export class MysqlAdapter implements DatabaseAdapter {
       try {
         if (options?.signal?.aborted) {
           throw new Error('Consulta cancelada pelo usuário.');
+        }
+
+        if (effectiveDatabase) {
+          await conn.query(`USE ${quoteMysqlDatabaseIdentifier(effectiveDatabase)}`);
+          if (!defaultDatabase && requestedDatabase) {
+            destroyOnRelease = true;
+          } else if (defaultDatabase && requestedDatabase && requestedDatabase !== defaultDatabase) {
+            needsDefaultRestore = true;
+          }
         }
 
         // Limita linhas diretamente no servidor MySQL/MariaDB sem reescrever a consulta do usuário.
@@ -672,7 +717,20 @@ export class MysqlAdapter implements DatabaseAdapter {
       }
       throw new Error(sanitizeDatabaseError(error));
     } finally {
-      conn?.release();
+      if (conn) {
+        if (needsDefaultRestore) {
+          try {
+            await conn.query(`USE ${quoteMysqlDatabaseIdentifier(defaultDatabase)}`);
+          } catch {
+            destroyOnRelease = true;
+          }
+        }
+        if (destroyOnRelease && typeof conn.destroy === 'function') {
+          conn.destroy();
+        } else {
+          conn.release();
+        }
+      }
     }
   }
 }

@@ -11,6 +11,7 @@ import type {
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryColumn,
+  QueryExecutionOptions,
   QueryExecutionResult,
   ResolvedEndpoint,
   TriggerMetadata,
@@ -91,9 +92,26 @@ function buildMssqlConfig(
   };
 }
 
+export type MssqlPoolFactory = (config: sql.config) => sql.ConnectionPool;
+
+interface MssqlSessionMeta {
+  config: ConnectionConfig;
+  endpoint: ResolvedEndpoint;
+  secretPassword: string;
+  defaultDatabase: string;
+}
+
 export class MssqlAdapter implements DatabaseAdapter {
   readonly engine = 'mssql' as const;
+  private readonly poolFactory: MssqlPoolFactory;
   private readonly pools = new Map<string, sql.ConnectionPool>();
+  private readonly sessions = new Map<string, MssqlSessionMeta>();
+  private readonly databasePools = new Map<string, Map<string, sql.ConnectionPool>>();
+  private readonly pendingDatabasePools = new Map<string, Promise<sql.ConnectionPool>>();
+
+  constructor(poolFactory: MssqlPoolFactory = (cfg) => new sql.ConnectionPool(cfg)) {
+    this.poolFactory = poolFactory;
+  }
 
   private getPool(connectionId: string): sql.ConnectionPool {
     const pool = this.pools.get(connectionId);
@@ -101,6 +119,72 @@ export class MssqlAdapter implements DatabaseAdapter {
       throw new Error('Sessão do SQL Server não está ativa.');
     }
     return pool;
+  }
+
+  private async resolvePoolForDatabase(
+    connectionId: string,
+    database?: string,
+  ): Promise<sql.ConnectionPool> {
+    const defaultPool = this.getPool(connectionId);
+    const targetDatabase = database?.trim() ?? '';
+    const session = this.sessions.get(connectionId);
+    if (
+      !targetDatabase ||
+      !session ||
+      targetDatabase.toLowerCase() === session.defaultDatabase.toLowerCase()
+    ) {
+      return defaultPool;
+    }
+
+    const normalizedKey = targetDatabase.toLowerCase();
+    const existing = this.databasePools.get(connectionId)?.get(normalizedKey);
+    if (existing) {
+      return existing;
+    }
+
+    const pendingKey = `${connectionId}::${normalizedKey}`;
+    const pending = this.pendingDatabasePools.get(pendingKey);
+    if (pending) {
+      return pending;
+    }
+
+    const creation = (async () => {
+      const secondaryConfig = buildMssqlConfig(
+        { ...session.config, database: targetDatabase },
+        session.endpoint,
+        session.secretPassword,
+      );
+      const secondaryPool = this.poolFactory({
+        ...secondaryConfig,
+        pool: {
+          max: 3,
+          min: 0,
+          idleTimeoutMillis: 30_000,
+        },
+      });
+      try {
+        await secondaryPool.connect();
+        if (!this.pools.has(connectionId)) {
+          await secondaryPool.close().catch(() => undefined);
+          throw new Error('Sessão do SQL Server não está ativa.');
+        }
+        let byDb = this.databasePools.get(connectionId);
+        if (!byDb) {
+          byDb = new Map<string, sql.ConnectionPool>();
+          this.databasePools.set(connectionId, byDb);
+        }
+        byDb.set(normalizedKey, secondaryPool);
+        return secondaryPool;
+      } catch (error) {
+        await secondaryPool.close().catch(() => undefined);
+        throw new Error(sanitizeDatabaseError(error));
+      } finally {
+        this.pendingDatabasePools.delete(pendingKey);
+      }
+    })();
+
+    this.pendingDatabasePools.set(pendingKey, creation);
+    return creation;
   }
 
   private async fetchColumns(
@@ -354,10 +438,16 @@ export class MssqlAdapter implements DatabaseAdapter {
   ): Promise<void> {
     await this.disconnect(config.id);
 
-    const pool = new sql.ConnectionPool(buildMssqlConfig(config, endpoint, secretPassword));
+    const pool = this.poolFactory(buildMssqlConfig(config, endpoint, secretPassword));
     try {
       await pool.connect();
       this.pools.set(config.id, pool);
+      this.sessions.set(config.id, {
+        config,
+        endpoint,
+        secretPassword,
+        defaultDatabase: config.database.trim(),
+      });
     } catch (error) {
       await pool.close().catch(() => undefined);
       throw new Error(sanitizeDatabaseError(error));
@@ -365,17 +455,37 @@ export class MssqlAdapter implements DatabaseAdapter {
   }
 
   async disconnect(connectionId: string): Promise<void> {
+    this.sessions.delete(connectionId);
     const pool = this.pools.get(connectionId);
-    if (!pool) return;
+    const secondaryMap = this.databasePools.get(connectionId);
     this.pools.delete(connectionId);
-    await pool.close().catch(() => undefined);
+    this.databasePools.delete(connectionId);
+
+    const toClose: sql.ConnectionPool[] = [];
+    if (pool) toClose.push(pool);
+    if (secondaryMap) {
+      toClose.push(...secondaryMap.values());
+    }
+    if (toClose.length === 0) return;
+    await Promise.allSettled(toClose.map((p) => p.close().catch(() => undefined)));
+  }
+
+  async listSessionDatabases(connectionId: string): Promise<string[]> {
+    const pool = this.getPool(connectionId);
+    try {
+      const result = await pool.request().query<{ name: string }>(MSSQL_LIST_DATABASES_SQL);
+      return parseMssqlDatabases(result.recordset);
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
   async listObjects(
     connectionId: string,
     parent?: ListObjectsParent,
+    options?: { database?: string },
   ): Promise<DatabaseObjectNode[]> {
-    const pool = this.getPool(connectionId);
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
 
     try {
       if (!parent) {
@@ -614,15 +724,15 @@ export class MssqlAdapter implements DatabaseAdapter {
   async executeQuery(
     connectionId: string,
     sqlText: string,
-    options?: { maxRows?: number; signal?: AbortSignal },
+    options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult> {
-    const pool = this.getPool(connectionId);
-    const maxRows = clampMaxRows(options?.maxRows);
-    const startedAt = Date.now();
-
     if (options?.signal?.aborted) {
       throw new Error('Consulta cancelada pelo usuário.');
     }
+
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
+    const maxRows = clampMaxRows(options?.maxRows);
+    const startedAt = Date.now();
 
     const request = pool.request();
     request.stream = true;

@@ -3,7 +3,7 @@ description: Diretrizes específicas do projeto South (fonte: .agents/AGENTS.pro
 globs:
 alwaysApply: true
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/AGENTS.project.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/AGENTS.project.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Diretrizes Específicas do Projeto — South
 

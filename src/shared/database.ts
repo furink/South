@@ -22,11 +22,28 @@ export interface SshConfig {
   privateKeyPath?: string;
 }
 
+export type DestructiveActionPolicy = 'disabled' | 'confirm' | 'strict_confirm' | 'block';
+
+export const VALID_DESTRUCTIVE_ACTION_POLICIES: readonly DestructiveActionPolicy[] = [
+  'disabled',
+  'confirm',
+  'strict_confirm',
+  'block',
+] as const;
+
+export function isDestructiveActionPolicy(value: unknown): value is DestructiveActionPolicy {
+  return (
+    typeof value === 'string' &&
+    VALID_DESTRUCTIVE_ACTION_POLICIES.includes(value as DestructiveActionPolicy)
+  );
+}
+
 export interface ConnectionConfig {
   id: string;
   name: string;
   engine: DatabaseEngine;
   environment: ConnectionEnvironment;
+  destructivePolicy?: DestructiveActionPolicy;
   group?: string;
   host: string;
   port: number;
@@ -45,6 +62,7 @@ export interface ConnectionSavePayload {
   name: string;
   engine: DatabaseEngine;
   environment: ConnectionEnvironment;
+  destructivePolicy?: DestructiveActionPolicy;
   group?: string;
   host: string;
   port: number;
@@ -98,11 +116,34 @@ export interface QueryColumn {
   dataType: string;
 }
 
-export interface QueryExecutionRequest {
+export interface QueryTabDatabaseContext {
+  database?: string;
+  schema?: string;
+}
+
+export interface QueryTab<TPendingConfirmation = unknown> extends QueryTabDatabaseContext {
+  id: string;
+  connectionId: string;
+  title: string;
+  sql: string;
+  maxRows: number;
+  isRunning: boolean;
+  activeQueryId: string | null;
+  result: QueryExecutionResult | null;
+  error: string | null;
+  pendingConfirmation: TPendingConfirmation | null;
+}
+
+export interface QueryExecutionRequest extends QueryTabDatabaseContext {
   queryId: string;
   connectionId: string;
   sql: string;
   maxRows?: number;
+}
+
+export interface QueryExecutionOptions extends QueryTabDatabaseContext {
+  maxRows?: number;
+  signal?: AbortSignal;
 }
 
 export interface QueryExecutionResult {
@@ -150,6 +191,7 @@ export type ListObjectsParent = Pick<
 export interface ListObjectsRequest {
   connectionId: string;
   parent?: ListObjectsParent;
+  database?: string;
 }
 
 export interface ObjectDetailsRequest {
@@ -214,7 +256,12 @@ export interface DatabaseAdapter {
     secretPassword: string,
   ): Promise<void>;
   disconnect(connectionId: string): Promise<void>;
-  listObjects(connectionId: string, parent?: ListObjectsParent): Promise<DatabaseObjectNode[]>;
+  listSessionDatabases?(connectionId: string): Promise<string[]>;
+  listObjects(
+    connectionId: string,
+    parent?: ListObjectsParent,
+    options?: { database?: string },
+  ): Promise<DatabaseObjectNode[]>;
   getObjectDetails(
     connectionId: string,
     request: Omit<ObjectDetailsRequest, 'connectionId'>,
@@ -222,6 +269,6 @@ export interface DatabaseAdapter {
   executeQuery(
     connectionId: string,
     sql: string,
-    options?: { maxRows?: number; signal?: AbortSignal },
+    options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult>;
 }

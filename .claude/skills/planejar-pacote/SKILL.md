@@ -9,7 +9,7 @@ description: >
   Acionada via comando /planejar-pacote ou quando o usuário solicita o
   planejamento do próximo pacote de atualizações.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/planejar-pacote/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/planejar-pacote/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Planejar Pacote de Atualizações
 

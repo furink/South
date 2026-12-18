@@ -1,4 +1,4 @@
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/ — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/ — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 # South — Instruções para Agentes de IA
 
 Este arquivo é apenas um ponteiro. As regras do projeto estão em **`.agents/AGENTS.md`** (fonte única compartilhada entre Antigravity, Claude Code e Cursor). Leia-o integralmente antes de qualquer tarefa, junto com as regras:
@@ -7,7 +7,7 @@ Este arquivo é apenas um ponteiro. As regras do projeto estão em **`.agents/AG
 - `.agents/rules/comportamento_escritorio_virtual.md`
 
 - Skills: `.agents/skills/<nome>/SKILL.md`, acionadas por `/nome-da-skill`.
-- Para alterar regras ou skills, edite **somente** `.agents/` e execute `node .agents/bin/nexus.mjs sync`.
+- Para alterar regras ou skills, edite **somente** `.agents/` e execute `npm run sync:harness`.
 
 ## Contexto da Stack Ativa
 - **Stack:** `node-typescript` | **Perfil:** `enterprise`

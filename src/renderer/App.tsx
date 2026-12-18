@@ -40,7 +40,13 @@ import {
   createInitialExplorerState,
   useObjectExplorerStore,
 } from './stores/useObjectExplorerStore';
-import { useQueryTabsStore } from './stores/useQueryTabsStore';
+import {
+  buildDatabaseScopeKey,
+  buildObjectScopeKey,
+  buildTabAutocompleteItems,
+  resolveIntrospectionSchema,
+  useQueryTabsStore,
+} from './stores/useQueryTabsStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { AUTO_THEME_CHECK_INTERVAL_MS, useThemeStore } from './stores/useThemeStore';
 import {
@@ -81,7 +87,7 @@ const ENVIRONMENT_NAMES: Record<ConnectionEnvironment, string> = {
 
 export function App() {
   const { preference, hydrateTheme, syncAutoTheme } = useThemeStore();
-  const { settings, hydrateSettings } = useSettingsStore();
+  const { settings, hydrateSettings, updateEditor } = useSettingsStore();
   const {
     connections,
     statuses,
@@ -132,14 +138,25 @@ export function App() {
   const {
     tabs,
     activeTabId,
+    databasesByConnection,
+    loadingDatabasesByConnection,
+    databaseListErrorByConnection,
+    schemasByScope,
+    loadingSchemasByScope,
+    objectsByScope,
     openNewTab,
     ensureTabForConnection,
     closeTab,
     setActiveTab,
     updateTabSql,
     setTabMaxRows,
+    setTabDatabaseContext,
+    loadConnectionDatabases,
+    loadDatabaseSchemas,
+    loadScopeAutocompleteObjects,
     formatTabSql,
     executeTabQuery,
+    estimateAffectedRows,
     cancelTabQuery,
     dismissConfirmation,
     closeTabsForConnection,
@@ -234,8 +251,15 @@ export function App() {
     if (selectedConnection && selectedStatus === 'connected') {
       void loadRootObjects(selectedConnection.id);
       ensureTabForConnection(selectedConnection.id);
+      void loadConnectionDatabases(selectedConnection.id);
     }
-  }, [selectedConnection, selectedStatus, loadRootObjects, ensureTabForConnection]);
+  }, [
+    selectedConnection,
+    selectedStatus,
+    loadRootObjects,
+    ensureTabForConnection,
+    loadConnectionDatabases,
+  ]);
 
   const toggleExplorerCollapsed = useCallback(() => {
     setIsExplorerCollapsed((prev) => {
@@ -386,7 +410,18 @@ export function App() {
         details.name,
         details.schema,
       );
-      openNewTab(selectedConnection.id, sql, details.name);
+      const tabContext =
+        selectedConnection.engine === 'mysql'
+          ? { database: details.schema || selectedConnection.database || undefined }
+          : selectedConnection.engine === 'postgresql'
+            ? {
+                database: selectedConnection.database || 'postgres',
+                schema: details.schema || 'public',
+              }
+            : {
+                database: selectedConnection.database || undefined,
+              };
+      openNewTab(selectedConnection.id, sql, details.name, tabContext);
       setRightViewMode('sql');
     },
     [selectedConnection, openNewTab],
@@ -406,36 +441,108 @@ export function App() {
     return connectionTabs.find((t) => t.id === activeTabId) ?? connectionTabs[0];
   }, [connectionTabs, activeTabId]);
 
-  const autocompleteItems = useMemo<AutocompleteItem[]>(() => {
-    if (!activeExplorer) return [];
-    const items: AutocompleteItem[] = [];
-    for (const node of activeExplorer.rootNodes) {
-      if (node.kind === 'schema') {
-        items.push({ label: node.name, kind: 'schema', detail: 'Schema' });
-      }
+  const activeTabDatabase = useMemo(() => {
+    if (!selectedConnection) return '';
+    return (
+      activeQueryTab?.database?.trim() ||
+      selectedConnection.database.trim() ||
+      (selectedConnection.engine === 'postgresql' ? 'postgres' : '')
+    );
+  }, [selectedConnection, activeQueryTab?.database]);
+
+  const activeTabSchema = useMemo(() => {
+    if (!selectedConnection) return '';
+    return resolveIntrospectionSchema(
+      selectedConnection.engine,
+      activeTabDatabase,
+      activeQueryTab?.schema,
+    );
+  }, [selectedConnection, activeTabDatabase, activeQueryTab?.schema]);
+
+  useEffect(() => {
+    if (!selectedConnection || selectedStatus !== 'connected' || !activeQueryTab) return;
+    if (selectedConnection.engine === 'postgresql') {
+      void loadDatabaseSchemas(selectedConnection.id, activeTabDatabase);
     }
-    for (const children of Object.values(activeExplorer.childrenByNodeId)) {
-      for (const child of children) {
-        if (child.kind === 'table' || child.kind === 'view' || child.kind === 'column') {
-          items.push({
-            label: child.name,
-            kind: child.kind,
-            detail: child.schema ?? child.parentObject,
-          });
-        }
-      }
+    if (activeTabSchema) {
+      void loadScopeAutocompleteObjects(
+        selectedConnection.id,
+        selectedConnection.engine,
+        activeTabDatabase,
+        activeTabSchema,
+      );
     }
-    if (activeExplorer.selectedDetails) {
-      for (const col of activeExplorer.selectedDetails.columns) {
-        items.push({
-          label: col.name,
-          kind: 'column',
-          detail: col.dataType,
-        });
-      }
+  }, [
+    selectedConnection,
+    selectedStatus,
+    activeQueryTab,
+    activeTabDatabase,
+    activeTabSchema,
+    loadDatabaseSchemas,
+    loadScopeAutocompleteObjects,
+  ]);
+
+  const availableDatabases = useMemo(
+    () => (selectedConnection ? (databasesByConnection[selectedConnection.id] ?? []) : []),
+    [selectedConnection, databasesByConnection],
+  );
+
+  const schemaScopeKey = selectedConnection
+    ? buildDatabaseScopeKey(selectedConnection.id, activeTabDatabase)
+    : '';
+
+  const availableSchemas = useMemo(() => {
+    if (!selectedConnection) return [];
+    const cached = schemaScopeKey ? schemasByScope[schemaScopeKey] : undefined;
+    if (cached && cached.length > 0) return cached;
+    const defaultConnDb =
+      selectedConnection.database.trim() ||
+      (selectedConnection.engine === 'postgresql' ? 'postgres' : '');
+    if (
+      activeExplorer &&
+      (!activeTabDatabase ||
+        !defaultConnDb ||
+        activeTabDatabase.toLowerCase() === defaultConnDb.toLowerCase())
+    ) {
+      return activeExplorer.rootNodes
+        .filter((node) => node.kind === 'schema')
+        .map((node) => node.name);
     }
-    return items;
-  }, [activeExplorer]);
+    return [];
+  }, [selectedConnection, schemaScopeKey, schemasByScope, activeExplorer, activeTabDatabase]);
+
+  const objectScopeKey = selectedConnection
+    ? buildObjectScopeKey(
+        selectedConnection.id,
+        selectedConnection.engine === 'mysql' ? activeTabSchema : activeTabDatabase,
+        activeTabSchema,
+      )
+    : '';
+
+  const scopedObjects = useMemo(
+    () => (objectScopeKey ? (objectsByScope[objectScopeKey] ?? []) : []),
+    [objectScopeKey, objectsByScope],
+  );
+
+  const autocompleteItems = useMemo<AutocompleteItem[]>(
+    () =>
+      buildTabAutocompleteItems({
+        connection: selectedConnection,
+        activeTab: activeQueryTab,
+        explorer: activeExplorer,
+        availableDatabases,
+        availableSchemas,
+        scopedObjects,
+      }),
+    [
+      selectedConnection,
+      activeQueryTab,
+      activeExplorer,
+      availableDatabases,
+      availableSchemas,
+      scopedObjects,
+    ],
+  );
 
   return (
     <div className="south-shell">
@@ -576,16 +683,47 @@ export function App() {
                     <SqlEditorPane
                       tabs={connectionTabs}
                       activeTab={activeQueryTab}
-                      isProduction={selectedConnection.environment === 'production'}
+                      connectionEngine={selectedConnection.engine}
+                      defaultDatabase={selectedConnection.database}
+                      availableDatabases={availableDatabases}
+                      availableSchemas={availableSchemas}
+                      isLoadingDatabases={
+                        loadingDatabasesByConnection[selectedConnection.id] ?? false
+                      }
+                      isLoadingSchemas={
+                        schemaScopeKey ? (loadingSchemasByScope[schemaScopeKey] ?? false) : false
+                      }
+                      databaseListError={databaseListErrorByConnection[selectedConnection.id] ?? null}
+                      connectionEnvironment={selectedConnection.environment}
+                      connectionPolicyOverride={selectedConnection.destructivePolicy}
+                      connectionName={selectedConnection.name}
                       autocompleteItems={autocompleteItems}
+                      formatterStyle={settings.editor.formatterStyle}
                       onSelectTab={setActiveTab}
                       onNewTab={() => openNewTab(selectedConnection.id)}
                       onCloseTab={closeTab}
                       onSqlChange={updateTabSql}
                       onMaxRowsChange={setTabMaxRows}
+                      onDatabaseContextChange={setTabDatabaseContext}
+                      onRefreshDatabases={() => {
+                        void loadConnectionDatabases(selectedConnection.id, true);
+                      }}
+                      onRefreshSchemas={() => {
+                        void loadDatabaseSchemas(selectedConnection.id, activeTabDatabase, true);
+                      }}
+                      onOpenDatabaseSelector={() => {
+                        void loadConnectionDatabases(selectedConnection.id);
+                        if (selectedConnection.engine === 'postgresql') {
+                          void loadDatabaseSchemas(selectedConnection.id, activeTabDatabase);
+                        }
+                      }}
                       onFormat={formatTabSql}
+                      onFormatterStyleChange={(formatterStyle) => updateEditor({ formatterStyle })}
                       onExecute={(tabId, opts) => {
                         void executeTabQuery(tabId, opts);
+                      }}
+                      onEstimateAffectedRows={(tabId) => {
+                        void estimateAffectedRows(tabId);
                       }}
                       onCancel={(tabId) => {
                         void cancelTabQuery(tabId);

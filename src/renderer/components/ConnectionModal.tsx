@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, Loader2, Shield, Terminal, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Loader2, Shield, ShieldAlert, Terminal, X, XCircle } from 'lucide-react';
 import {
   DEFAULT_PORTS,
   type ConnectionConfig,
   type ConnectionSavePayload,
   type ConnectionTestPayload,
   type ConnectionTestResult,
+  type DestructiveActionPolicy,
   type SshAuthMethod,
 } from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
+import { useSettingsStore } from '../stores/useSettingsStore';
 import { buildDatabaseCacheKey } from '../utils/comboboxUtils';
 import { cleanErrorMessage } from '../utils/errorMessage';
 import { SearchableCombobox } from './SearchableCombobox';
@@ -34,10 +36,28 @@ const ENVIRONMENT_OPTIONS: Array<{ value: ConnectionEnvironment; label: string }
   { value: 'production', label: 'Produção' },
 ];
 
+const DESTRUCTIVE_POLICY_LABELS: Record<DestructiveActionPolicy, string> = {
+  disabled: 'Desativado',
+  confirm: 'Confirmar execução',
+  strict_confirm: 'Confirmação reforçada',
+  block: 'Bloquear execução',
+};
+
+const DESTRUCTIVE_OVERRIDE_OPTIONS: Array<{
+  value: DestructiveActionPolicy;
+  label: string;
+}> = [
+  { value: 'disabled', label: 'Desativado' },
+  { value: 'confirm', label: 'Confirmar execução' },
+  { value: 'strict_confirm', label: 'Confirmação reforçada' },
+  { value: 'block', label: 'Bloquear execução' },
+];
+
 interface FormState {
   name: string;
   engine: DatabaseEngine;
   environment: ConnectionEnvironment;
+  destructivePolicy: DestructiveActionPolicy | '';
   group: string;
   host: string;
   port: string;
@@ -62,6 +82,7 @@ function buildInitialState(conn: ConnectionConfig | null): FormState {
       name: '',
       engine: 'postgresql',
       environment: 'development',
+      destructivePolicy: '',
       group: '',
       host: 'localhost',
       port: String(DEFAULT_PORTS.postgresql),
@@ -85,6 +106,7 @@ function buildInitialState(conn: ConnectionConfig | null): FormState {
     name: conn.name,
     engine: conn.engine,
     environment: conn.environment,
+    destructivePolicy: conn.destructivePolicy ?? '',
     group: conn.group ?? '',
     host: conn.host,
     port: String(conn.port),
@@ -112,7 +134,9 @@ export function ConnectionModal({
   onTest,
   onListDatabases,
 }: ConnectionModalProps) {
+  const destructivePolicies = useSettingsStore((state) => state.settings.security.destructivePolicies);
   const [form, setForm] = useState<FormState>(() => buildInitialState(editingConnection));
+  const envDefaultPolicy = destructivePolicies[form.environment];
   const [showPassword, setShowPassword] = useState(false);
   const [showSshSecret, setShowSshSecret] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -345,6 +369,7 @@ export function ConnectionModal({
         name: form.name,
         engine: form.engine,
         environment: form.environment,
+        destructivePolicy: form.destructivePolicy || undefined,
         group: form.group || undefined,
         host: form.host,
         port: parsePort(form.port, DEFAULT_PORTS[form.engine]),
@@ -532,6 +557,37 @@ export function ConnectionModal({
           </div>
 
           <div className="south-section-box">
+            <label className="south-field">
+              <span className="south-connection-guard-label">
+                <ShieldAlert size={14} />
+                <span>Proteção contra comandos destrutivos</span>
+              </span>
+              <select
+                value={form.destructivePolicy}
+                aria-label="Política de proteção contra comandos destrutivos da conexão"
+                onChange={(e) =>
+                  updateField(
+                    'destructivePolicy',
+                    e.target.value as DestructiveActionPolicy | '',
+                  )
+                }
+              >
+                <option value="">
+                  Seguir padrão do ambiente ({DESTRUCTIVE_POLICY_LABELS[envDefaultPolicy]})
+                </option>
+                {DESTRUCTIVE_OVERRIDE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="south-connection-guard-hint">
+              Permite sobrescrever a regra global do ambiente apenas para esta conexão.
+            </p>
+          </div>
+
+          <div className="south-section-box">
             <label className="south-checkbox-row">
               <input
                 type="checkbox"
@@ -552,6 +608,37 @@ export function ConnectionModal({
                 <span>Validar certificado do servidor</span>
               </label>
             )}
+          </div>
+
+          <div className="south-section-box">
+            <label className="south-field">
+              <span className="south-connection-guard-label">
+                <ShieldAlert size={14} />
+                <span>Proteção contra comandos destrutivos</span>
+              </span>
+              <select
+                value={form.destructivePolicy}
+                aria-label="Política de proteção contra comandos destrutivos da conexão"
+                onChange={(e) =>
+                  updateField(
+                    'destructivePolicy',
+                    e.target.value as DestructiveActionPolicy | '',
+                  )
+                }
+              >
+                <option value="">
+                  Seguir padrão do ambiente ({DESTRUCTIVE_POLICY_LABELS[envDefaultPolicy]})
+                </option>
+                {DESTRUCTIVE_OVERRIDE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="south-connection-guard-hint">
+              Permite sobrescrever a regra global do ambiente apenas para esta conexão.
+            </p>
           </div>
 
           <div className="south-section-box">

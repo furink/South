@@ -3,7 +3,7 @@ description: Regra do projeto South (fonte: .agents/rules/alerta_janela_contexto
 globs:
 alwaysApply: true
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/rules/alerta_janela_contexto.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/rules/alerta_janela_contexto.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Regra: Monitoramento e Alerta da Janela de Contexto
 

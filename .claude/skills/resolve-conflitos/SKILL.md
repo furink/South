@@ -5,11 +5,11 @@ description: >
   dividida em levantamento, resolução arquivo a arquivo com confirmação e encerramento.
   Acionada quando o usuário usa o comando /resolve-conflitos ou pede ajuda para resolver conflitos de merge/Git.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/resolve-conflitos/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/resolve-conflitos/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Resolução de Conflitos de Merge
 
-> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — ao iniciar, acione `node .agents/bin/nexus.mjs status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Resolução de conflitos de merge Git"`; libere via `node .agents/bin/nexus.mjs status -- --liberar-id AGT-007` ao finalizar a Fase 3.
+> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — ao iniciar, acione `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Resolução de conflitos de merge Git"`; libere via `npm run agt:status -- --liberar-id AGT-007` ao finalizar a Fase 3.
 
 Ajude o usuário a resolver conflitos de merge seguindo um processo em etapas. Não pule etapas nem tente resolver tudo de uma vez. Toda confirmação mencionada abaixo é a confirmação explícita do usuário, conforme definida no `.agents/AGENTS.md`.
 

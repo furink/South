@@ -155,6 +155,13 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_LIST_SESSION_DATABASES,
+    (_event, id: string) => {
+      return manager.listSessionDatabases(id);
+    },
+  );
+
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, (_event, id: string) => {
     return manager.connect(id);
   });

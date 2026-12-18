@@ -19,6 +19,7 @@ import type { ConnectionRepository } from './connectionRepository';
 
 interface ActiveSession {
   engine: DatabaseEngine;
+  endpoint: ResolvedEndpoint;
   tunnel: ActiveSshTunnel | null;
 }
 
@@ -192,6 +193,7 @@ export class ConnectionManager {
       await adapter.connect(config, endpoint, password);
       this.activeSessions.set(connectionId, {
         engine: config.engine,
+        endpoint,
         tunnel,
       });
 
@@ -245,12 +247,37 @@ export class ConnectionManager {
     await Promise.allSettled(ids.map((id) => this.disconnect(id)));
   }
 
+  async listSessionDatabases(connectionId: string): Promise<string[]> {
+    const session = this.activeSessions.get(connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de listar as bases disponíveis.');
+    }
+
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.listSessionDatabases === 'function') {
+      return adapter.listSessionDatabases(connectionId);
+    }
+
+    const config = this.repository.getById(connectionId);
+    if (!config) {
+      throw new Error('Conexão não encontrada.');
+    }
+    const password = this.repository.getDatabasePassword(connectionId);
+    return adapter.listDatabases(config, session.endpoint, password);
+  }
+
   async listObjects(request: ListObjectsRequest): Promise<DatabaseObjectNode[]> {
     const session = this.activeSessions.get(request.connectionId);
     if (!session) {
       throw new Error('Conecte-se ao servidor antes de explorar os objetos.');
     }
     const adapter = this.registry.get(session.engine);
+    const targetDatabase = request.database?.trim();
+    if (targetDatabase) {
+      return adapter.listObjects(request.connectionId, request.parent, {
+        database: targetDatabase,
+      });
+    }
     return adapter.listObjects(request.connectionId, request.parent);
   }
 
@@ -282,9 +309,13 @@ export class ConnectionManager {
 
     try {
       const adapter = this.registry.get(session.engine);
+      const targetDatabase = request.database?.trim();
+      const targetSchema = request.schema?.trim();
       return await adapter.executeQuery(request.connectionId, sqlText, {
         maxRows: request.maxRows,
         signal: controller.signal,
+        ...(targetDatabase ? { database: targetDatabase } : {}),
+        ...(targetSchema ? { schema: targetSchema } : {}),
       });
     } finally {
       this.runningQueries.delete(request.queryId);

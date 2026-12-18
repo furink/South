@@ -9,10 +9,10 @@
 | IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` (REC-006) |
 | IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md` (REC-007) |
 | IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 🚀 Promovida | Alta | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_001_tooltips_estilizadas.md` (REC-001) |
-| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v2` | Dropdown estilizado ao lado de Sugestões para escolher base/esquema ativo por aba |
+| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 🚀 Promovida | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v2` | Ver `novos_recursos/rec_013_seletor_base_dados_ativa_aba/` (REC-013) |
 | IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` (REC-003) |
-| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Commit/Rollback por aba, modos Auto/Manual/Inteligente, isolamento, contador e log de pendentes |
-| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v2` | Expandir guarda de UPDATE/DELETE sem WHERE para todos os ambientes, WHERE sempre verdadeiro e política por ambiente |
+| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🚀 Promovida | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Ver `novos_recursos/rec_014_controle_transacoes_por_aba/` (REC-014) |
+| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🚀 Promovida | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v2` | Ver `novos_recursos/rec_015_protecao_comandos_destrutivos/` (REC-015) |
 | IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v3` | Estatísticas em tempo real (soma, média, mínimo, máximo, mediana, moda, nulos) com modo widget flutuante |
 | IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Controle segmentado [Padrão \| Pan \| Seleção] na barra da grade + Pan temporário e sinergia com IDEIA-012 |
 | IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Destacar automaticamente todas as células com o mesmo valor da célula selecionada, independente da coluna |
@@ -21,12 +21,12 @@
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
 | IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
-| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Sugestões por contexto da cláusula, resolução de tabelas/aliases, carga sob demanda de colunas e blindagem de cursor |
+| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Ver `novos_recursos/rec_016_autocomplete_contextual_inteligente/` (REC-016) |
 | IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Edição direta em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
 | IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v4` | Visualização lazy de registros na tabela com filtro SQL/clique rápido, paginação server-side, pin de colunas e edição inline |
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v4` | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v4` | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
-| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v2` | Novo estilo South (minúsculas, vírgula à esquerda, indentação por cláusula, espaços em parênteses) alternável com o Clássico |
+| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 🚀 Promovida | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v2` | Ver `novos_recursos/rec_017_padroes_formatacao_sql_south/` (REC-017) |
 | IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🚀 Promovida | Alta | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_009_pagina_configuracoes_sistema.md` (REC-009) |
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Personalização visual inspirada no GruppeDesktop integrada à página de Configurações (IDEIA-026) |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
@@ -225,7 +225,7 @@ Coesão visual total em toda a interface (barra lateral colapsada, explorador de
 
 ### IDEIA-008: Seletor de Base de Dados Ativa por Aba do Editor SQL
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v2`, promovida em 17-12-2026 como `REC-013`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
@@ -281,7 +281,7 @@ Identificação instantânea do ambiente em execução em todas as superfícies 
 
 ### IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v2`, promovida em 17-12-2026 como `REC-014`)
 - **Prioridade:** Alta
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -315,7 +315,7 @@ Elevação drástica da segurança operacional do South, paridade com ferramenta
 
 ### IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v2`, promovida em 17-12-2026 como `REC-015`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** ⚡ Low
@@ -575,7 +575,7 @@ Redução de falhas na configuração inicial de conexões, ganho de produtivida
 
 ### IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v2`, promovida em 17-12-2026 como `REC-016`)
 - **Prioridade:** Alta
 - **Complexidade:** Alta
 - **Esforço:** 🧠 High
@@ -755,7 +755,7 @@ Redução significativa de erros de sintaxe em alterações estruturais multi-SG
 
 ### IDEIA-025: Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v2`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v2`, promovida em 17-12-2026 como `REC-017`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
