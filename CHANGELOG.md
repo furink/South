@@ -5,6 +5,22 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.0] - 2026-12-18
+
+### Adicionado
+- **Seletor de Base de Dados Ativa por Aba (`REC-013`):** Alternância independente da base de dados ativa diretamente em cada aba de consulta.
+- **Controle de Transações por Aba (`REC-014`):** Controles explícitos de transação por aba para confirmar ou reverter alterações com segurança.
+- **Proteção contra Comandos Destrutivos (`REC-015`):** Modal de confirmação dedicado para instruções sensíveis ou potencialmente destrutivas.
+- **Autocomplete Contextual Inteligente (`REC-016`):** Sugestões aprimoradas no editor SQL conforme o contexto da consulta e da base ativa.
+- **Padrões de Formatação SQL South (`REC-017`):** Regras padronizadas de indentação e legibilidade para formatação automática de SQL.
+
+### Modificado
+- **Campos de Seleção Pesquisáveis:** Melhoria na busca e seleção em listas suspensas de configurações e conexões.
+- **Estabilidade Geral:** Ajustes de estabilidade no gerenciamento de abas, configurações e execução de consultas.
+
+### Infraestrutura e Documentação
+- Ajustes no workflow de build e release multiplataforma e revisão/padronização integral da documentação (`REC-001` a `REC-017`).
+
 ## [1.1.0] - 2026-12-17
 
 ### Adicionado
@@ -38,5 +54,6 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.2.0]: https://github.com/furink/South/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/furink/South/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/furink/South/releases/tag/v1.0.0

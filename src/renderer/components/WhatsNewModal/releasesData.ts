@@ -1,8 +1,59 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.1.0';
+export const VERSAO_ATUAL = '1.2.0';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.2.0',
+    data: '18-12-2026',
+    titulo: 'Controle de Transações, Proteção Destrutiva e Autocomplete Inteligente',
+    destaque:
+      'A versão 1.2.0 aprimora a produtividade e a segurança operacional no editor SQL do South. Agora cada aba conta com seletor independente de base de dados ativa e controle explícito de transações, além de proteção reforçada contra comandos destrutivos, autocomplete contextual inteligente e padrões de formatação SQL consistentes.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Seletor de Base de Dados Ativa por Aba (REC-013)',
+        descricao:
+          'Permite alternar a base de dados em uso diretamente em cada aba de consulta, mantendo contexto independente e suporte completo nos adaptadores PostgreSQL, MySQL/MariaDB e MSSQL.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Controle de Transações por Aba (REC-014)',
+        descricao:
+          'Adição de modos e controles explícitos de transação por aba, permitindo confirmar ou reverter alterações com segurança antes de encerrar o trabalho.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Proteção contra Comandos Destrutivos (REC-015)',
+        descricao:
+          'Novo modal de confirmação para instruções sensíveis ou potencialmente destrutivas, ajudando a evitar alterações ou remoções acidentais de dados.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Autocomplete Contextual Inteligente (REC-016)',
+        descricao:
+          'Sugestões aprimoradas no editor SQL com base no contexto da instrução e nos objetos da base de dados ativa.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Padrões de Formatação SQL South (REC-017)',
+        descricao:
+          'Regras padronizadas de indentação, quebra de linha e legibilidade para formatação automática de consultas SQL.',
+      },
+      {
+        tipo: 'melhoria',
+        titulo: 'Campos de Seleção Pesquisáveis',
+        descricao:
+          'Melhoria na experiência de busca e seleção em listas suspensas de configurações e conexões.',
+      },
+      {
+        tipo: 'correcao',
+        titulo: 'Estabilidade Geral',
+        descricao:
+          'Ajustes de estabilidade no gerenciamento de abas, persistência de configurações e execução de consultas.',
+      },
+    ],
+  },
   {
     versao: '1.1.0',
     data: '17-12-2026',
