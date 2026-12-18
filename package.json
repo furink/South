@@ -1,7 +1,7 @@
 {
   "name": "south",
   "productName": "South",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Aplicativo desktop cliente de SGBD leve e moderno (PostgreSQL, MySQL/MariaDB e MSSQL)",
   "author": "South Contributors",
   "homepage": "https://github.com/furink/South",
