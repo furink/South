@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * scripts/pre_push_check.mjs
  *

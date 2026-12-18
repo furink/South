@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 /**
  * scripts/pre_commit_check.mjs
  *
