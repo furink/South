@@ -117,10 +117,8 @@ jobs:
         with:
           timeout_minutes: 25
           max_attempts: 2
-          command: npm run dist
+          command: npm run dist -- --publish never
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ steps.mac_sign.outputs.signed == 'true' && 'true' || 'false' }}
 
       - name: Verificar assinatura no macOS
