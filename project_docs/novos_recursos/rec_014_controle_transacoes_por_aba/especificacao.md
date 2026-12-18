@@ -6,7 +6,7 @@ ideia:
   - IDEIA-010
 rf:
   - RF-019
-status: em_testes
+status: concluido
 criado: 2026-12-17
 atualizado: 2026-12-18
 ---
@@ -65,5 +65,6 @@ Implementar controle transacional completo e isolado por aba do Editor SQL, insp
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_014_controle_transacoes_por_aba.md](../../recursos_implementados/rec_014_controle_transacoes_por_aba.md)
 - **Ideia de Origem:** [IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)](../../novas_ideias/registro_ideias.md#ideia-010)
 - **Requisito Funcional:** [RF-019](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

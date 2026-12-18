@@ -6,7 +6,7 @@ ideia:
   - IDEIA-020
 rf:
   - RF-021
-status: em_testes
+status: concluido
 criado: 2026-12-17
 atualizado: 2026-12-18
 ---
@@ -67,5 +67,6 @@ Evoluir o sistema de sugestões do Editor SQL (`SqlEditorPane.tsx` e `sqlTools.t
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_016_autocomplete_contextual_inteligente.md](../../recursos_implementados/rec_016_autocomplete_contextual_inteligente.md)
 - **Ideia de Origem:** [IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)](../../novas_ideias/registro_ideias.md#ideia-020)
 - **Requisito Funcional:** [RF-021](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

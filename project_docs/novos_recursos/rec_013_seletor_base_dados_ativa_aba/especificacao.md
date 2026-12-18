@@ -6,7 +6,7 @@ ideia:
   - IDEIA-008
 rf:
   - RF-018
-status: em_testes
+status: concluido
 criado: 2026-12-17
 atualizado: 2026-12-18
 ---
@@ -62,5 +62,6 @@ Adicionar um seletor estilizado com menu dropdown na barra de ferramentas do Edi
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_013_seletor_base_dados_ativa_aba.md](../../recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md)
 - **Ideia de Origem:** [IDEIA-008: Seletor de Base de Dados Ativa por Aba do Editor SQL](../../novas_ideias/registro_ideias.md#ideia-008)
 - **Requisito Funcional:** [RF-018](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

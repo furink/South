@@ -4,11 +4,7 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
-| REC-013 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 🧪 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_013_seletor_base_dados_ativa_aba/` |
-| REC-014 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🧪 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_014_controle_transacoes_por_aba/` |
-| REC-015 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🧪 | ⚡ Low | 17-12-2026 | — | Ver `novos_recursos/rec_015_protecao_comandos_destrutivos/` |
-| REC-016 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🧪 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_016_autocomplete_contextual_inteligente/` |
-| REC-017 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 🧪 | ⚡ Low | 17-12-2026 | — | Ver `novos_recursos/rec_017_padroes_formatacao_sql_south/` |
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
 
 ## Recursos — Implementados
 
@@ -26,6 +22,11 @@
 | REC-012 | Animação de Abertura do Sistema (Rumo ao Sul • 180°) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` |
 | REC-009 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | ✅ | 🧠 High | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_009_pagina_configuracoes_sistema.md` |
 | REC-010 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | ✅ | 🧠 High | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_010_auto_update_github_releases.md` |
+| REC-013 | Seletor de Base de Dados Ativa por Aba do Editor SQL | ✅ | 🧠 High | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md` |
+| REC-014 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | ✅ | 🧠 High | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_014_controle_transacoes_por_aba.md` |
+| REC-015 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | ✅ | ⚡ Low | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` |
+| REC-016 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | ✅ | 🧠 High | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` |
+| REC-017 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | ✅ | ⚡ Low | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_017_padroes_formatacao_sql_south.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -43,10 +44,10 @@
 | IDEIA-005 | Modo de Tema Automático por Horário do Dia (Clean/Dark) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_006_tema_automatico_horario.md` (REC-006) |
 | IDEIA-006 | Explorador de Objetos no Painel Lateral Direito Ocultável | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md` (REC-007) |
 | IDEIA-007 | Sistema Unificado de Tooltips Estilizadas (Clean/Dark) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_001_tooltips_estilizadas.md` (REC-001) |
-| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 🚀 Promovida | Alta | 17-12-2026 | Ver `novos_recursos/rec_013_seletor_base_dados_ativa_aba/` (REC-013) |
+| IDEIA-008 | Seletor de Base de Dados Ativa por Aba do Editor SQL | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md` (REC-013) |
 | IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` (REC-003) |
-| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🚀 Promovida | Alta | 17-12-2026 | Ver `novos_recursos/rec_014_controle_transacoes_por_aba/` (REC-014) |
-| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🚀 Promovida | Alta | 17-12-2026 | Ver `novos_recursos/rec_015_protecao_comandos_destrutivos/` (REC-015) |
+| IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_014_controle_transacoes_por_aba.md` (REC-014) |
+| IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` (REC-015) |
 | IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |
 | IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 📋 Planejada | Média | 17-12-2026 | Controle segmentado de 3 modos na barra da grade + Pan temporário e sinergia com IDEIA-012 |
 | IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 📋 Planejada | Baixa | 17-12-2026 | Destacar células com valor igual ao selecionado em toda a grade, independente da coluna |
@@ -55,12 +56,12 @@
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
 | IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
-| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | 17-12-2026 | Ver `novos_recursos/rec_016_autocomplete_contextual_inteligente/` (REC-016) |
+| IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` (REC-016) |
 | IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | 17-12-2026 | Edição em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
 | IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | 17-12-2026 | Aba lazy no Inspetor reutilizando Grade de Resultados com filtro SQL/clique rápido, paginação, pin de colunas e edição inline |
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | 17-12-2026 | Painel único por seções (PK, UNIQUE, FK, Referenciada por, CHECK) com navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | 17-12-2026 | Gestão visual de colunas e chaves com staging, preview DDL por dialeto, análise de impacto e seletor de tipos |
-| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 🚀 Promovida | Média | 17-12-2026 | Ver `novos_recursos/rec_017_padroes_formatacao_sql_south/` (REC-017) |
+| IDEIA-025 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_017_padroes_formatacao_sql_south.md` (REC-017) |
 | IDEIA-026 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_009_pagina_configuracoes_sistema.md` (REC-009) |
 | IDEIA-027 | Customização Visual do Sistema (Accent Color, Tipografia, Toasts, Densidade e Papel de Parede) | 📋 Planejada | Média | 17-12-2026 | Accent Color, Tipografia UI, posição de Toasts, modo compacto e wallpaper opcional integrados à IDEIA-026 |
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |

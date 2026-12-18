@@ -21,11 +21,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type {
-  DestructiveActionPolicy,
-  TransactionIsolationLevel,
-  TransactionMode,
-} from '../../shared/database';
+import type { DestructiveActionPolicy } from '../../shared/database';
 import type {
   ConnectionEnvironment,
   ThemePreference,
@@ -59,6 +55,7 @@ import {
   TRANSACTION_ISOLATION_OPTIONS,
   TRANSACTION_MODE_OPTIONS,
 } from '../utils/transactionLabels';
+import { SearchableSelect } from './SearchableSelect';
 import { Tooltip } from './Tooltip';
 
 interface SettingsModalProps {
@@ -792,24 +789,20 @@ export function SettingsModal({
                             </span>
                           </div>
                           <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Família de fonte do editor"
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Família de fonte do editor"
                               value={settings.editor.fontFamily}
-                              onChange={(e) =>
-                                updateEditor({ fontFamily: e.target.value as EditorFontFamilyId })
-                              }
-                            >
-                              {(
+                              options={(
                                 Object.entries(EDITOR_FONT_STACKS) as Array<
                                   [EditorFontFamilyId, { label: string; stack: string }]
                                 >
-                              ).map(([fontId, meta]) => (
-                                <option key={fontId} value={fontId}>
-                                  {meta.label}
-                                </option>
-                              ))}
-                            </select>
+                              ).map(([fontId, meta]) => ({
+                                value: fontId,
+                                label: meta.label,
+                              }))}
+                              onChange={(fontFamily) => updateEditor({ fontFamily })}
+                            />
                           </div>
                         </div>
 
@@ -867,22 +860,20 @@ export function SettingsModal({
                             </span>
                           </div>
                           <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Limite padrão de linhas"
-                              value={settings.editor.defaultMaxRows}
-                              onChange={(e) =>
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Limite padrão de linhas"
+                              value={String(settings.editor.defaultMaxRows)}
+                              options={VALID_ROW_LIMITS.map((limit) => ({
+                                value: String(limit),
+                                label: `${limit.toLocaleString('pt-BR')} linhas`,
+                              }))}
+                              onChange={(val) =>
                                 updateEditor({
-                                  defaultMaxRows: Number(e.target.value) as RowLimitOption,
+                                  defaultMaxRows: Number(val) as RowLimitOption,
                                 })
                               }
-                            >
-                              {VALID_ROW_LIMITS.map((limit) => (
-                                <option key={limit} value={limit}>
-                                  {limit.toLocaleString('pt-BR')} linhas
-                                </option>
-                              ))}
-                            </select>
+                            />
                           </div>
                         </div>
                       </section>
@@ -987,24 +978,19 @@ export function SettingsModal({
                               <span>{description}</span>
                             </div>
                             <div className="south-settings-control">
-                              <select
-                                className="south-settings-select"
-                                aria-label={`Política de proteção para ${label}`}
+                              <SearchableSelect
+                                variant="settings"
+                                ariaLabel={`Política de proteção para ${label}`}
                                 value={settings.security.destructivePolicies[env]}
-                                onChange={(e) =>
+                                options={DESTRUCTIVE_POLICY_OPTIONS}
+                                onChange={(policy) =>
                                   updateSecurity({
                                     destructivePolicies: {
-                                      [env]: e.target.value as DestructiveActionPolicy,
+                                      [env]: policy,
                                     },
                                   })
                                 }
-                              >
-                                {DESTRUCTIVE_POLICY_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                              />
                             </div>
                           </div>
                         ))}
@@ -1045,24 +1031,19 @@ export function SettingsModal({
                               </span>
                             </div>
                             <div className="south-settings-control">
-                              <select
-                                className="south-settings-select"
-                                aria-label={`Modo transacional padrão para ${label}`}
+                              <SearchableSelect
+                                variant="settings"
+                                ariaLabel={`Modo transacional padrão para ${label}`}
                                 value={settings.security.transactionModes[env]}
-                                onChange={(e) =>
+                                options={TRANSACTION_MODE_OPTIONS}
+                                onChange={(mode) =>
                                   updateSecurity({
                                     transactionModes: {
-                                      [env]: e.target.value as TransactionMode,
+                                      [env]: mode,
                                     },
                                   })
                                 }
-                              >
-                                {TRANSACTION_MODE_OPTIONS.map((opt) => (
-                                  <option key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </option>
-                                ))}
-                              </select>
+                              />
                             </div>
                           </div>
                         ))}
@@ -1075,23 +1056,17 @@ export function SettingsModal({
                             </span>
                           </div>
                           <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Nível de isolamento padrão"
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Nível de isolamento padrão"
                               value={settings.security.defaultIsolationLevel}
-                              onChange={(e) =>
+                              options={TRANSACTION_ISOLATION_OPTIONS}
+                              onChange={(defaultIsolationLevel) =>
                                 updateSecurity({
-                                  defaultIsolationLevel: e.target
-                                    .value as TransactionIsolationLevel,
+                                  defaultIsolationLevel,
                                 })
                               }
-                            >
-                              {TRANSACTION_ISOLATION_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
+                            />
                           </div>
                         </div>
                       </section>

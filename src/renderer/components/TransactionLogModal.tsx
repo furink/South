@@ -334,7 +334,7 @@ export function TransactionLogModal({
           )}
         </div>
 
-        <div className="south-modal-footer">
+        <div className="south-modal-footer south-tx-log-footer">
           <span className="south-tx-log-footer-meta">
             {filteredEntries.length}{' '}
             {filteredEntries.length === 1 ? 'registro exibido' : 'registros exibidos'} de{' '}

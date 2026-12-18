@@ -65,6 +65,7 @@ import {
   TRANSACTION_MODE_OPTIONS,
 } from '../utils/transactionLabels';
 import { DestructiveGuardModal } from './DestructiveGuardModal';
+import { SearchableSelect } from './SearchableSelect';
 import { Tooltip } from './Tooltip';
 import { TransactionLogModal } from './TransactionLogModal';
 
@@ -1369,27 +1370,18 @@ export function SqlEditorPane({
                       : 'Alterar nível de isolamento desta aba'
                   }
                 >
-                  <label className="south-tx-isolation-wrap">
-                    <Layers size={12} aria-hidden="true" />
-                    <select
-                      className="south-tx-isolation-select"
+                  <div className="south-tx-isolation-control">
+                    <SearchableSelect
+                      variant="compact"
+                      leadingIcon={<Layers size={12} aria-hidden="true" />}
                       value={activeTab.transaction.isolationLevel}
+                      options={TRANSACTION_ISOLATION_OPTIONS}
                       disabled={activeTab.isRunning || activeTab.transaction.inTransaction}
-                      aria-label="Nível de isolamento da transação"
-                      onChange={(e) =>
-                        onIsolationLevelChange?.(
-                          activeTab.id,
-                          e.target.value as TransactionIsolationLevel,
-                        )
-                      }
-                    >
-                      {TRANSACTION_ISOLATION_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      ariaLabel="Nível de isolamento da transação"
+                      dropdownMinWidth={210}
+                      onChange={(val) => onIsolationLevelChange?.(activeTab.id, val)}
+                    />
+                  </div>
                 </Tooltip>
 
                 <Tooltip
@@ -1460,20 +1452,20 @@ export function SqlEditorPane({
               </div>
             </div>
 
-            <label className="south-limit-select">
+            <div className="south-limit-select">
               <span>Limite:</span>
-              <select
-                value={activeTab.maxRows}
-                onChange={(e) => onMaxRowsChange(activeTab.id, Number(e.target.value))}
-                aria-label="Limite de linhas"
-              >
-                {ROW_LIMIT_OPTIONS.map((opt) => (
-                  <option key={opt} value={opt}>
-                    {opt.toLocaleString('pt-BR')} linhas
-                  </option>
-                ))}
-              </select>
-            </label>
+              <SearchableSelect
+                variant="compact"
+                value={String(activeTab.maxRows)}
+                options={ROW_LIMIT_OPTIONS.map((opt) => ({
+                  value: String(opt),
+                  label: `${opt.toLocaleString('pt-BR')} linhas`,
+                }))}
+                ariaLabel="Limite de linhas"
+                dropdownMinWidth={170}
+                onChange={(val) => onMaxRowsChange(activeTab.id, Number(val))}
+              />
+            </div>
           </div>
 
           <DestructiveGuardModal

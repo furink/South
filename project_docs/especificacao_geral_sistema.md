@@ -143,6 +143,11 @@ project_docs/       # Documentação canônica do projeto
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | Implementação de Atualização Automática Multiplataforma (Auto-Update via GitHub Releases). | 17-12-2026 | `recursos_implementados/rec_010_auto_update_github_releases.md` |
+| Seletor de Base de Dados Ativa por Aba do Editor SQL | Implementação de Seletor de Base de Dados Ativa por Aba do Editor SQL. | 18-12-2026 | `recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md` |
+| Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | Implementação de Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log). | 18-12-2026 | `recursos_implementados/rec_014_controle_transacoes_por_aba.md` |
+| Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | Implementação de Proteção Avançada contra Comandos Destrutivos e Alterações em Massa. | 18-12-2026 | `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` |
+| Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | Implementação de Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor). | 18-12-2026 | `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` |
+| Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | Implementação de Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema. | 18-12-2026 | `recursos_implementados/rec_017_padroes_formatacao_sql_south.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -165,6 +170,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
 | [REC-013](novos_recursos/rec_013_seletor_base_dados_ativa_aba/especificacao.md) (`RF-018`) | Seletor de Base de Dados Ativa por Aba do Editor SQL: dropdown por aba com execução isolada em PostgreSQL, MySQL/MariaDB e MSSQL | 🔄 Em Andamento |
 | [REC-014](novos_recursos/rec_014_controle_transacoes_por_aba/especificacao.md) (`RF-019`) | Controle de Transações por Aba do Editor SQL: Commit/Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador e Log de Transações | 🔄 Em Andamento |
 | [REC-015](novos_recursos/rec_015_protecao_comandos_destrutivos/especificacao.md) (`RF-020`) | Proteção Avançada contra Comandos Destrutivos: cobertura por ambiente, `WHERE` tautológico, `WITH`, política configurável e prévia `SELECT COUNT(*)` | 🔄 Em Andamento |

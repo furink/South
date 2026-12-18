@@ -29,7 +29,12 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
-import { clampMaxRows, normalizeQueryRows } from './querySerializer';
+import {
+  clampMaxRows,
+  disambiguateColumnNames,
+  mapArrayRowToRecord,
+  normalizeQueryRows,
+} from './querySerializer';
 import { buildTabTransactionKey, DEFAULT_ISOLATION_LEVEL } from './transactionUtils';
 
 const CONNECT_TIMEOUT_MS = 10_000;
@@ -960,12 +965,15 @@ export class MssqlAdapter implements DatabaseAdapter {
 
     const request = activeTx ? activeTx.transaction.request() : pool.request();
     request.stream = true;
+    // Evita que o driver `mssql` agrupe colunas com nomes repetidos em arrays (ex.: [" ", " "]).
+    request.arrayRowMode = true;
 
     let abortedByUser = false;
     let limitReached = false;
     let settled = false;
     let hasRecordset = false;
     let columns: QueryColumn[] = [];
+    let columnNames: string[] = [];
     const collectedRows: Record<string, unknown>[] = [];
     let totalAffectedRows = 0;
 
@@ -1020,15 +1028,20 @@ export class MssqlAdapter implements DatabaseAdapter {
         if (limitReached || settled) return;
         hasRecordset = true;
         if (columns.length === 0 && colMetadata) {
-          const entries = Object.values(colMetadata as Record<string, { name: string; type?: { name?: string } }>);
-          columns = entries.map((col) => ({
-            name: col.name,
-            dataType: col.type?.name ? String(col.type.name) : '',
-          }));
+          const rawEntries = (
+            Array.isArray(colMetadata) ? colMetadata : Object.values(colMetadata)
+          ) as Array<{ name: string; type?: { name?: string } }>;
+          columns = disambiguateColumnNames(
+            rawEntries.map((col) => ({
+              name: col.name,
+              dataType: col.type?.name ? String(col.type.name) : '',
+            })),
+          );
+          columnNames = columns.map((col) => col.name);
         }
       });
 
-      request.on('row', (row: Record<string, unknown>) => {
+      request.on('row', (row: Record<string, unknown> | unknown[]) => {
         if (limitReached || settled) return;
         if (collectedRows.length >= maxRows) {
           limitReached = true;
@@ -1036,7 +1049,9 @@ export class MssqlAdapter implements DatabaseAdapter {
           finishSuccess();
           return;
         }
-        collectedRows.push(row);
+        collectedRows.push(
+          Array.isArray(row) ? mapArrayRowToRecord(row, columnNames) : row,
+        );
       });
 
       request.on('rowsaffected', (rowCount: number) => {

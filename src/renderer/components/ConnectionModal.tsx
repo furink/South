@@ -14,6 +14,7 @@ import { useSettingsStore } from '../stores/useSettingsStore';
 import { buildDatabaseCacheKey } from '../utils/comboboxUtils';
 import { cleanErrorMessage } from '../utils/errorMessage';
 import { SearchableCombobox } from './SearchableCombobox';
+import { SearchableSelect } from './SearchableSelect';
 
 interface ConnectionModalProps {
   isOpen: boolean;
@@ -430,33 +431,27 @@ export function ConnectionModal({
               />
             </label>
 
-            <label className="south-field">
+            <div className="south-field">
               <span>Motor do banco</span>
-              <select
+              <SearchableSelect
+                variant="field"
+                ariaLabel="Motor do banco"
                 value={form.engine}
-                onChange={(e) => handleEngineChange(e.target.value as DatabaseEngine)}
-              >
-                {ENGINE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={ENGINE_OPTIONS}
+                onChange={(engine) => handleEngineChange(engine)}
+              />
+            </div>
 
-            <label className="south-field">
+            <div className="south-field">
               <span>Ambiente</span>
-              <select
+              <SearchableSelect
+                variant="field"
+                ariaLabel="Ambiente"
                 value={form.environment}
-                onChange={(e) => updateField('environment', e.target.value as ConnectionEnvironment)}
-              >
-                {ENVIRONMENT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={ENVIRONMENT_OPTIONS}
+                onChange={(environment) => updateField('environment', environment)}
+              />
+            </div>
 
             <label className="south-field">
               <span>Grupo (opcional)</span>
@@ -557,37 +552,6 @@ export function ConnectionModal({
           </div>
 
           <div className="south-section-box">
-            <label className="south-field">
-              <span className="south-connection-guard-label">
-                <ShieldAlert size={14} />
-                <span>Proteção contra comandos destrutivos</span>
-              </span>
-              <select
-                value={form.destructivePolicy}
-                aria-label="Política de proteção contra comandos destrutivos da conexão"
-                onChange={(e) =>
-                  updateField(
-                    'destructivePolicy',
-                    e.target.value as DestructiveActionPolicy | '',
-                  )
-                }
-              >
-                <option value="">
-                  Seguir padrão do ambiente ({DESTRUCTIVE_POLICY_LABELS[envDefaultPolicy]})
-                </option>
-                {DESTRUCTIVE_OVERRIDE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="south-connection-guard-hint">
-              Permite sobrescrever a regra global do ambiente apenas para esta conexão.
-            </p>
-          </div>
-
-          <div className="south-section-box">
             <label className="south-checkbox-row">
               <input
                 type="checkbox"
@@ -611,31 +575,25 @@ export function ConnectionModal({
           </div>
 
           <div className="south-section-box">
-            <label className="south-field">
+            <div className="south-field">
               <span className="south-connection-guard-label">
                 <ShieldAlert size={14} />
                 <span>Proteção contra comandos destrutivos</span>
               </span>
-              <select
+              <SearchableSelect<DestructiveActionPolicy | ''>
+                variant="field"
                 value={form.destructivePolicy}
-                aria-label="Política de proteção contra comandos destrutivos da conexão"
-                onChange={(e) =>
-                  updateField(
-                    'destructivePolicy',
-                    e.target.value as DestructiveActionPolicy | '',
-                  )
-                }
-              >
-                <option value="">
-                  Seguir padrão do ambiente ({DESTRUCTIVE_POLICY_LABELS[envDefaultPolicy]})
-                </option>
-                {DESTRUCTIVE_OVERRIDE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                ariaLabel="Política de proteção contra comandos destrutivos da conexão"
+                options={[
+                  {
+                    value: '',
+                    label: `Seguir padrão do ambiente (${DESTRUCTIVE_POLICY_LABELS[envDefaultPolicy]})`,
+                  },
+                  ...DESTRUCTIVE_OVERRIDE_OPTIONS,
+                ]}
+                onChange={(policy) => updateField('destructivePolicy', policy)}
+              />
+            </div>
             <p className="south-connection-guard-hint">
               Permite sobrescrever a regra global do ambiente apenas para esta conexão.
             </p>
@@ -685,16 +643,19 @@ export function ConnectionModal({
                   />
                 </label>
 
-                <label className="south-field">
+                <div className="south-field">
                   <span>Autenticação SSH</span>
-                  <select
+                  <SearchableSelect<SshAuthMethod>
+                    variant="field"
+                    ariaLabel="Autenticação SSH"
                     value={form.sshAuthMethod}
-                    onChange={(e) => updateField('sshAuthMethod', e.target.value as SshAuthMethod)}
-                  >
-                    <option value="password">Senha</option>
-                    <option value="privateKey">Chave Privada</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'password', label: 'Senha' },
+                      { value: 'privateKey', label: 'Chave Privada' },
+                    ]}
+                    onChange={(sshAuthMethod) => updateField('sshAuthMethod', sshAuthMethod)}
+                  />
+                </div>
 
                 {form.sshAuthMethod === 'privateKey' && (
                   <label className="south-field south-col-span-2">
