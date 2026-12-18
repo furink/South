@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, Tray } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, shell, Tray } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import type {
@@ -8,13 +8,14 @@ import type {
   ObjectDetailsRequest,
   QueryExecutionRequest,
 } from '../shared/database';
-import { IPC_CHANNELS, type AppInfo } from '../shared/ipc';
+import { IPC_CHANNELS, type AppInfo, type UpdateStatusSnapshot } from '../shared/ipc';
 import {
   detectIsDev,
   formatAppTitle,
   resolveDevUserDataPath,
   resolveIconAssetPath,
 } from './appEnvironment';
+import { AutoUpdaterService } from './autoUpdater';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
 import { MysqlAdapter } from './adapters/mysqlAdapter';
@@ -33,6 +34,8 @@ if (devUserDataPath) {
 }
 
 let connectionManager: ConnectionManager | null = null;
+let autoUpdaterService: AutoUpdaterService | null = null;
+let unsubscribeAutoUpdater: (() => void) | null = null;
 let appTray: Tray | null = null;
 
 function resolveAppIcon(filename: string): string {
@@ -64,8 +67,33 @@ function getConnectionManager(): ConnectionManager {
   return connectionManager;
 }
 
+function getAutoUpdaterService(): AutoUpdaterService {
+  if (!autoUpdaterService) {
+    autoUpdaterService = new AutoUpdaterService({
+      currentVersion: app.getVersion(),
+      isPackaged: app.isPackaged,
+      platform: process.platform,
+      arch: process.arch,
+      execPath: process.execPath,
+      downloadsDir: app.getPath('downloads'),
+      openPath: (targetPath) => shell.openPath(targetPath),
+      showItemInFolder: (targetPath) => shell.showItemInFolder(targetPath),
+    });
+
+    unsubscribeAutoUpdater = autoUpdaterService.onStatusChange((snapshot: UpdateStatusSnapshot) => {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed()) {
+          win.webContents.send(IPC_CHANNELS.UPDATE_STATUS_CHANGED, snapshot);
+        }
+      }
+    });
+  }
+  return autoUpdaterService;
+}
+
 function registerIpcHandlers(): void {
   const manager = getConnectionManager();
+  const updater = getAutoUpdaterService();
 
   ipcMain.handle(IPC_CHANNELS.APP_GET_INFO, (): AppInfo => {
     return {
@@ -149,6 +177,22 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
     return manager.cancelQuery(queryId);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_GET_STATUS, () => {
+    return updater.getStatus();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_CHECK, () => {
+    return updater.checkForUpdates();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_DOWNLOAD, () => {
+    return updater.downloadUpdate();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.UPDATE_INSTALL, () => {
+    return updater.installUpdate();
   });
 }
 
@@ -235,6 +279,7 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   createMainWindow();
   createAppTray();
+  getAutoUpdaterService().start();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -244,6 +289,13 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => {
+  if (unsubscribeAutoUpdater) {
+    unsubscribeAutoUpdater();
+    unsubscribeAutoUpdater = null;
+  }
+  if (autoUpdaterService) {
+    autoUpdaterService.dispose();
+  }
   if (appTray) {
     appTray.destroy();
     appTray = null;

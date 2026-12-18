@@ -2,7 +2,7 @@
 
 | ID | Título | Status | Prioridade | Complexidade | Esforço | Branch Planejada | Observações |
 |---|---|---|---|---|---|---|---|
-| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `novos_recursos/rec_010_auto_update_github_releases/` (REC-010) |
+| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_010_auto_update_github_releases.md` (REC-010) |
 | IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` (REC-004) |
 | IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` (REC-005) |
 | IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 🚀 Promovida | Alta | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_002_identidade_visual_icones.md` (REC-002) |
@@ -37,7 +37,7 @@
 
 ### IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)
 
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v1`)
+- **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-010`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** 🧠 High

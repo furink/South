@@ -6,7 +6,7 @@ ideia:
   - IDEIA-001
 rf:
   - RF-015
-status: em_andamento
+status: concluido
 criado: 2026-12-17
 atualizado: 2026-12-17
 ---
@@ -49,12 +49,12 @@ Implementar verificação, download e instalação de novas versões do South di
 - Paridade total com modos Clean, Dark e Dev usando exclusivamente tokens CSS e `<Tooltip>`.
 
 ## Critérios de Aceite
-- [ ] `build.publish` configurado e `electron-updater` integrado ao processo `main`.
-- [ ] Contratos IPC tipados entre `main`, `preload` e `renderer` para status, verificação, download e instalação.
-- [ ] Fluxo macOS híbrido (parsing `latest-mac.yml`, stream para `Downloads`, guarda `/Volumes/`) e fluxo Windows/Linux (`quitAndInstall`) implementados e testados unitariamente.
-- [ ] Card **Atualizações do Aplicativo** em Configurações (`REC-009`) funcional com badges de versão, última verificação, progresso e ações.
-- [ ] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
-- [ ] Homologação aprovada pelo usuário.
+- [x] `build.publish` configurado e `electron-updater` integrado ao processo `main`.
+- [x] Contratos IPC tipados entre `main`, `preload` e `renderer` para status, verificação, download e instalação.
+- [x] Fluxo macOS híbrido (parsing `latest-mac.yml`, stream para `Downloads`, guarda `/Volumes/`) e fluxo Windows/Linux (`quitAndInstall`) implementados e testados unitariamente.
+- [x] Card **Atualizações do Aplicativo** em Configurações (`REC-009`) funcional com badges de versão, última verificação, progresso e ações.
+- [x] Validações de `npm run lint`, `npm run typecheck`, `npm test` e `npm run build` com 0 erros.
+- [x] Homologação aprovada pelo usuário.
 
 ## Dependências
 - `REC-009` (Página de Configurações — card **Atualizações do Aplicativo**).
@@ -63,5 +63,7 @@ Implementar verificação, download e instalação de novas versões do South di
 
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_010_auto_update_github_releases.md](../../recursos_implementados/rec_010_auto_update_github_releases.md)
 - **Ideia de Origem:** [IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)](../../novas_ideias/registro_ideias.md#ideia-001)
 - **Requisito Funcional:** [RF-015](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

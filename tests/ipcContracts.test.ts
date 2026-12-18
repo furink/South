@@ -37,6 +37,14 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.QUERY_CANCEL).toBe('south:query:cancel');
   });
 
+  it('expõe os canais IPC de atualização automática', () => {
+    expect(IPC_CHANNELS.UPDATE_GET_STATUS).toBe('south:update:get-status');
+    expect(IPC_CHANNELS.UPDATE_CHECK).toBe('south:update:check');
+    expect(IPC_CHANNELS.UPDATE_DOWNLOAD).toBe('south:update:download');
+    expect(IPC_CHANNELS.UPDATE_INSTALL).toBe('south:update:install');
+    expect(IPC_CHANNELS.UPDATE_STATUS_CHANGED).toBe('south:update:status-changed');
+  });
+
   it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {
     const preloadSource = readFileSync(resolve(__dirname, '../src/preload/index.ts'), 'utf-8');
     const relativeImportRegex = /^\s*import\s+(?!type\b)[^;]+from\s+['"]\.\.?\/[^'"]+['"];?/gm;

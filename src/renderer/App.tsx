@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpCircle,
   Code2,
   Database,
+  Download,
   FileCode2,
   PanelRightClose,
   PanelRightOpen,
@@ -10,11 +12,17 @@ import {
   Plug,
   PlugZap,
   Plus,
+  RefreshCw,
   Shield,
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import type { AppInfo, ConnectionEnvironment, DatabaseEngine } from '../shared/ipc';
+import type {
+  AppInfo,
+  ConnectionEnvironment,
+  DatabaseEngine,
+  UpdateStatusSnapshot,
+} from '../shared/ipc';
 import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
@@ -98,6 +106,7 @@ export function App() {
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatusSnapshot | null>(null);
   const [rightViewMode, setRightViewMode] = useState<'inspector' | 'sql'>('sql');
   const [isExplorerCollapsed, setIsExplorerCollapsed] = useState<boolean>(
     readInitialExplorerCollapsed,
@@ -146,12 +155,21 @@ export function App() {
     setIsWhatsNewOpen(shouldOpenWhatsNew);
 
     const bootTasks: Array<Promise<unknown>> = [loadConnections()];
+    let unsubscribeUpdates: (() => void) | undefined;
     if (window.southApi) {
       bootTasks.push(
         window.southApi.getAppInfo().then((info) => {
           if (active) setAppInfo(info);
         }),
       );
+      bootTasks.push(
+        window.southApi.getUpdateStatus().then((status) => {
+          if (active) setUpdateStatus(status);
+        }),
+      );
+      unsubscribeUpdates = window.southApi.onUpdateStatus((status) => {
+        if (active) setUpdateStatus(status);
+      });
     }
 
     void Promise.allSettled(bootTasks).finally(() => {
@@ -162,6 +180,7 @@ export function App() {
 
     return () => {
       active = false;
+      unsubscribeUpdates?.();
     };
   }, [hydrateTheme, hydrateSettings, loadConnections]);
 
@@ -302,6 +321,21 @@ export function App() {
     },
     [connect],
   );
+
+  const handleCheckForUpdates = useCallback(() => {
+    if (!window.southApi) return;
+    void window.southApi.checkForUpdates().then(setUpdateStatus).catch(() => undefined);
+  }, []);
+
+  const handleDownloadUpdate = useCallback(() => {
+    if (!window.southApi) return;
+    void window.southApi.downloadUpdate().then(setUpdateStatus).catch(() => undefined);
+  }, []);
+
+  const handleInstallUpdate = useCallback(() => {
+    if (!window.southApi) return;
+    void window.southApi.installUpdate().then(setUpdateStatus).catch(() => undefined);
+  }, []);
 
   const handleSidebarDisconnect = useCallback(
     (id: string) => {
@@ -720,12 +754,65 @@ export function App() {
           South {appInfo ? `v${appInfo.version}` : 'v1.0.0'} — {connectedCount}{' '}
           {connectedCount === 1 ? 'conexão ativa' : 'conexões ativas'}
         </span>
-        {appInfo?.secureStorageAvailable && (
-          <span className="south-badge south-badge-success">
-            <ShieldCheck size={13} />
-            Cofre de credenciais ativo
-          </span>
-        )}
+        <div className="south-statusbar-right">
+          {updateStatus?.state === 'available' && updateStatus.availableVersion && (
+            <Tooltip
+              content={`Nova versão ${updateStatus.availableVersion} disponível. Clique para ver detalhes.`}
+              placement="top"
+            >
+              <button
+                type="button"
+                className="south-update-pill south-update-pill-info"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <ArrowUpCircle size={13} />
+                <span>Nova versão v{updateStatus.availableVersion}</span>
+              </button>
+            </Tooltip>
+          )}
+          {updateStatus?.state === 'downloading' && (
+            <Tooltip content="Baixando atualização do aplicativo em segundo plano" placement="top">
+              <button
+                type="button"
+                className="south-update-pill south-update-pill-info"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <RefreshCw size={12} className="south-spin" />
+                <span>
+                  Baixando atualização
+                  {updateStatus.progressPercent !== null
+                    ? ` (${updateStatus.progressPercent}%)`
+                    : '...'}
+                </span>
+              </button>
+            </Tooltip>
+          )}
+          {updateStatus?.state === 'downloaded' && updateStatus.availableVersion && (
+            <Tooltip
+              content={
+                updateStatus.installMode === 'manual-dmg'
+                  ? 'Instalador salvo em Downloads. Clique para abrir e atualizar.'
+                  : 'Atualização pronta. Clique para abrir e reiniciar o aplicativo.'
+              }
+              placement="top"
+            >
+              <button
+                type="button"
+                className="south-update-pill south-update-pill-ready"
+                onClick={() => setIsSettingsOpen(true)}
+              >
+                <Download size={13} />
+                <span>Atualização v{updateStatus.availableVersion} pronta</span>
+              </button>
+            </Tooltip>
+          )}
+          {appInfo?.secureStorageAvailable && (
+            <span className="south-badge south-badge-success">
+              <ShieldCheck size={13} />
+              Cofre de credenciais ativo
+            </span>
+          )}
+        </div>
       </footer>
 
       <ConnectionModal
@@ -747,6 +834,10 @@ export function App() {
         appVersion={appInfo?.version ?? VERSAO_ATUAL}
         onClose={() => setIsSettingsOpen(false)}
         onClearMetadataCache={clearAllCache}
+        updateStatus={updateStatus}
+        onCheckForUpdates={handleCheckForUpdates}
+        onDownloadUpdate={handleDownloadUpdate}
+        onInstallUpdate={handleInstallUpdate}
       />
 
       {showSplash && (

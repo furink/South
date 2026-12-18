@@ -48,6 +48,11 @@ export const IPC_CHANNELS = {
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  UPDATE_GET_STATUS: 'south:update:get-status',
+  UPDATE_CHECK: 'south:update:check',
+  UPDATE_DOWNLOAD: 'south:update:download',
+  UPDATE_INSTALL: 'south:update:install',
+  UPDATE_STATUS_CHANGED: 'south:update:status-changed',
 } as const;
 
 export interface AppInfo {
@@ -56,6 +61,31 @@ export interface AppInfo {
   platform: string;
   secureStorageAvailable: boolean;
   isDev: boolean;
+}
+
+export type UpdateState =
+  | 'idle'
+  | 'dev-mode'
+  | 'checking'
+  | 'available'
+  | 'not-available'
+  | 'downloading'
+  | 'downloaded'
+  | 'installing'
+  | 'error';
+
+export type UpdateInstallMode = 'auto' | 'manual-dmg';
+
+export interface UpdateStatusSnapshot {
+  state: UpdateState;
+  currentVersion: string;
+  availableVersion: string | null;
+  progressPercent: number | null;
+  lastCheckedAt: string | null;
+  message: string;
+  installMode: UpdateInstallMode;
+  downloadedFilePath: string | null;
+  runningFromReadOnlyVolume: boolean;
 }
 
 export interface SouthApi {
@@ -77,4 +107,9 @@ export interface SouthApi {
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
   executeQuery: (request: QueryExecutionRequest) => Promise<QueryExecutionResult>;
   cancelQuery: (queryId: string) => Promise<boolean>;
+  getUpdateStatus: () => Promise<UpdateStatusSnapshot>;
+  checkForUpdates: () => Promise<UpdateStatusSnapshot>;
+  downloadUpdate: () => Promise<UpdateStatusSnapshot>;
+  installUpdate: () => Promise<UpdateStatusSnapshot>;
+  onUpdateStatus: (listener: (snapshot: UpdateStatusSnapshot) => void) => () => void;
 }

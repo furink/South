@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertTriangle,
+  ArrowUpCircle,
   Check,
   Clock,
   Code2,
@@ -19,7 +21,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { ThemePreference } from '../../shared/ipc';
+import type { ThemePreference, UpdateState, UpdateStatusSnapshot } from '../../shared/ipc';
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
@@ -51,9 +53,27 @@ interface SettingsModalProps {
   appVersion: string;
   onClose: () => void;
   onClearMetadataCache?: () => void;
+  updateStatus?: UpdateStatusSnapshot | null;
   updateStatusText?: string;
   onCheckForUpdates?: () => void;
+  onDownloadUpdate?: () => void;
+  onInstallUpdate?: () => void;
 }
+
+const UPDATE_STATE_BADGE: Record<
+  UpdateState,
+  { label: string; tone: 'neutral' | 'info' | 'success' | 'warning' | 'danger' }
+> = {
+  idle: { label: 'Pronto', tone: 'neutral' },
+  'dev-mode': { label: 'Modo desenvolvimento', tone: 'warning' },
+  checking: { label: 'Verificando', tone: 'info' },
+  available: { label: 'Nova versão disponível', tone: 'info' },
+  'not-available': { label: 'Atualizado', tone: 'success' },
+  downloading: { label: 'Baixando', tone: 'info' },
+  downloaded: { label: 'Pronto para instalar', tone: 'success' },
+  installing: { label: 'Reiniciando', tone: 'info' },
+  error: { label: 'Atenção', tone: 'danger' },
+};
 
 const SECTION_ICONS: Record<SettingsSectionId, typeof Settings> = {
   general: SlidersHorizontal,
@@ -134,8 +154,11 @@ export function SettingsModal({
   appVersion,
   onClose,
   onClearMetadataCache,
+  updateStatus,
   updateStatusText,
   onCheckForUpdates,
+  onDownloadUpdate,
+  onInstallUpdate,
 }: SettingsModalProps) {
   const { preference, setThemePreference } = useThemeStore();
   const {
@@ -300,7 +323,15 @@ export function SettingsModal({
 
   const activeSectionMeta =
     SETTINGS_SECTIONS.find((section) => section.id === activeSection) ?? SETTINGS_SECTIONS[0];
-  const resolvedUpdateStatus = updateStatusText ?? localUpdateStatus;
+  const isUpdateBusy =
+    updateStatus?.state === 'checking' ||
+    updateStatus?.state === 'downloading' ||
+    updateStatus?.state === 'installing';
+  const updateBadge = updateStatus ? UPDATE_STATE_BADGE[updateStatus.state] : UPDATE_STATE_BADGE.idle;
+  const formattedLastUpdateCheck = updateStatus?.lastCheckedAt
+    ? new Date(updateStatus.lastCheckedAt).toLocaleString('pt-BR')
+    : null;
+  const resolvedUpdateStatus = updateStatus?.message ?? updateStatusText ?? localUpdateStatus;
   const formattedLastExport = settings.backup.lastExportAt
     ? new Date(settings.backup.lastExportAt).toLocaleString('pt-BR')
     : null;
@@ -596,12 +627,104 @@ export function SettingsModal({
                           </div>
                         </div>
 
-                        <div className="south-settings-inline-note">
-                          <Info size={14} />
-                          <span>
-                            Versão instalada: <strong>South v{appVersion}</strong>. Você também pode
-                            solicitar uma verificação manual no rodapé desta janela.
-                          </span>
+                        <div className="south-settings-update-box">
+                          <div className="south-settings-update-top">
+                            <div className="south-settings-update-badges">
+                              <span className="south-update-chip">
+                                Versão atual: <strong>v{appVersion}</strong>
+                              </span>
+                              {updateStatus?.availableVersion && (
+                                <span className="south-update-chip is-info">
+                                  Disponível: <strong>v{updateStatus.availableVersion}</strong>
+                                </span>
+                              )}
+                              <span className={`south-update-chip is-${updateBadge.tone}`}>
+                                {updateBadge.label}
+                              </span>
+                            </div>
+
+                            <div className="south-settings-actions-row">
+                              <button
+                                type="button"
+                                className="south-btn south-btn-compact"
+                                disabled={isUpdateBusy}
+                                onClick={handleCheckUpdatesClick}
+                              >
+                                <RefreshCw
+                                  size={13}
+                                  className={updateStatus?.state === 'checking' ? 'south-spin' : ''}
+                                />
+                                <span>
+                                  {updateStatus?.state === 'checking'
+                                    ? 'Verificando...'
+                                    : 'Verificar agora'}
+                                </span>
+                              </button>
+
+                              {updateStatus?.state === 'available' && onDownloadUpdate && (
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-primary south-btn-compact"
+                                  onClick={onDownloadUpdate}
+                                >
+                                  <Download size={13} />
+                                  <span>Baixar atualização</span>
+                                </button>
+                              )}
+
+                              {updateStatus?.state === 'downloaded' && onInstallUpdate && (
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-primary south-btn-compact"
+                                  onClick={onInstallUpdate}
+                                >
+                                  <ArrowUpCircle size={13} />
+                                  <span>
+                                    {updateStatus.installMode === 'manual-dmg'
+                                      ? 'Abrir instalador'
+                                      : 'Reiniciar e instalar'}
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {updateStatus?.state === 'downloading' && (
+                            <div
+                              className="south-update-progress"
+                              role="progressbar"
+                              aria-valuenow={updateStatus.progressPercent ?? 0}
+                              aria-valuemin={0}
+                              aria-valuemax={100}
+                            >
+                              <div
+                                className="south-update-progress-bar"
+                                style={{ width: `${updateStatus.progressPercent ?? 0}%` }}
+                              />
+                            </div>
+                          )}
+
+                          {updateStatus?.runningFromReadOnlyVolume && (
+                            <div className="south-settings-feedback is-info" role="status">
+                              <AlertTriangle size={14} />
+                              <span>
+                                O aplicativo está sendo executado direto da imagem de instalação.
+                                Arraste o South para a pasta Aplicativos para receber atualizações
+                                diretamente.
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="south-settings-inline-note">
+                            <Info size={14} />
+                            <span>
+                              {resolvedUpdateStatus ??
+                                `Você está usando o South v${appVersion}.`}
+                              {formattedLastUpdateCheck
+                                ? ` Última verificação: ${formattedLastUpdateCheck}.`
+                                : ''}
+                            </span>
+                          </div>
                         </div>
                       </section>
                     )}
@@ -1094,9 +1217,19 @@ export function SettingsModal({
           </div>
 
           <div className="south-modal-footer-right">
-            <button type="button" className="south-btn" onClick={handleCheckUpdatesClick}>
-              <RefreshCw size={14} />
-              <span>Verificar atualizações</span>
+            <button
+              type="button"
+              className="south-btn"
+              disabled={isUpdateBusy}
+              onClick={handleCheckUpdatesClick}
+            >
+              <RefreshCw
+                size={14}
+                className={updateStatus?.state === 'checking' ? 'south-spin' : ''}
+              />
+              <span>
+                {updateStatus?.state === 'checking' ? 'Verificando...' : 'Verificar atualizações'}
+              </span>
             </button>
             <button type="button" className="south-btn south-btn-primary" onClick={onClose}>
               <Check size={14} />

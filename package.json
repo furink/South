@@ -87,13 +87,23 @@
     "mac": {
       "icon": "build/icon.icns",
       "category": "public.app-category.developer-tools",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.inherit.plist",
       "target": [
         "dmg",
         "zip"
       ]
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "furink",
+      "repo": "South"
     }
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "lucide-react": "^0.511.0",
     "mssql": "^11.0.1",
     "mysql2": "^3.14.0",

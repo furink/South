@@ -4,7 +4,7 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
-| REC-010 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🔄 | 🧠 High | 17-12-2026 | — | Ver `novos_recursos/rec_010_auto_update_github_releases/` |
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
 
 ## Recursos — Implementados
 
@@ -21,6 +21,7 @@
 | REC-011 | Modal de Novidades da Versão (WhatsNewModal) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` |
 | REC-012 | Animação de Abertura do Sistema (Rumo ao Sul • 180°) | ✅ | ⚡ Low | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` |
 | REC-009 | Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup) | ✅ | 🧠 High | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_009_pagina_configuracoes_sistema.md` |
+| REC-010 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | ✅ | 🧠 High | 17-12-2026 | 17-12-2026 | Ver `recursos_implementados/rec_010_auto_update_github_releases.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -31,7 +32,7 @@
 
 | # | Ideia | Status | Prioridade | Registrada em | Observações |
 |---|---|---|---|---|---|
-| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🚀 Promovida | Média | 17-12-2026 | Ver `novos_recursos/rec_010_auto_update_github_releases/` (REC-010) |
+| IDEIA-001 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_010_auto_update_github_releases.md` (REC-010) |
 | IDEIA-002 | Menu Lateral de Conexões Colapsável (Modo Compacto) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_004_menu_lateral_colapsavel.md` (REC-004) |
 | IDEIA-003 | Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md` (REC-005) |
 | IDEIA-004 | Identidade Visual e Conjunto Completo de Ícones do South | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_002_identidade_visual_icones.md` (REC-002) |

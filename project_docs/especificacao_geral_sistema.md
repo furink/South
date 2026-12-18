@@ -117,7 +117,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-012 | Explorador de Objetos posicionado no painel lateral direito com opção de ocultar/exibir e persistência local (`REC-007`) | Média | ✅ Concluído | Navegador de Objetos |
 | RF-013 | Seletor pesquisável (Combobox) híbrido de banco de dados no cadastro/edição de conexão (`REC-008`) | Média | ✅ Concluído | Gerenciador de Conexões |
 | RF-014 | Página dedicada de Configurações do sistema (Geral, Editor/Formatador, Segurança e Backup) com busca `Ctrl+F` (`REC-009`) | Alta | ✅ Concluído | Interface & UX |
-| RF-015 | Atualização automática multiplataforma via GitHub Releases com fluxo híbrido macOS (`REC-010`) | Média | 🔄 Em Andamento | Infraestrutura |
+| RF-015 | Atualização automática multiplataforma via GitHub Releases com fluxo híbrido macOS (`REC-010`) | Média | ✅ Concluído | Infraestrutura |
 | RF-016 | Modal de Novidades da Versão (`WhatsNewModal`) offline com histórico, filtros, abertura automática por versão e automação de sincronização (`REC-011`) | Média | ✅ Concluído | Interface & UX |
 | RF-017 | Animação de abertura autoral do sistema ("Rumo ao Sul • 180°") com saída em íris losangular, acessibilidade e sincronização de inicialização (`REC-012`) | Média | ✅ Concluído | Identidade Visual |
 
@@ -137,6 +137,8 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
+| Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | Implementação de Atualização Automática Multiplataforma (Auto-Update via GitHub Releases). | 17-12-2026 | `recursos_implementados/rec_010_auto_update_github_releases.md` |
+| [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
 | [REC-011](recursos_implementados/rec_011_modal_novidades_versao.md) (`RF-016`) | Modal de Novidades da Versão (`WhatsNewModal`): portal offline, histórico por abas, filtros por categoria, detecção automática no startup e automação `sync:whats-new` | 17-12-2026 | [rec_011_modal_novidades_versao.md](recursos_implementados/rec_011_modal_novidades_versao.md) |
@@ -158,13 +160,13 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| [REC-010](novos_recursos/rec_010_auto_update_github_releases/especificacao.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 🔄 Em Andamento |
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
 | Branch | Ideias Planejadas | Foco Principal | Status |
 |---|---|---|---|
-| `feature/pacote-atualizacoes-v1` | IDEIA-030 (em fechamento com REC-001 a REC-012) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v1` | `REC-001` a `REC-012` (pacote integral concluído) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | ✅ Concluído |
 | `feature/pacote-atualizacoes-v2` | IDEIA-008, IDEIA-010, IDEIA-011, IDEIA-020, IDEIA-025 | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 📋 Planejada |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
