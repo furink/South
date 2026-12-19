@@ -1,8 +1,29 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.2.0';
+export const VERSAO_ATUAL = '1.2.1';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.2.1',
+    data: '19-12-2026',
+    titulo: 'Restauração do Pacote de Melhorias do Editor e Correção da Atualização Automática',
+    destaque:
+      'A versão 1.2.1 é uma atualização de manutenção do South que restaura o pacote de melhorias do editor SQL e corrige o comportamento da atualização automática.',
+    itens: [
+      {
+        tipo: 'melhoria',
+        titulo: 'Pacote de Melhorias do Editor',
+        descricao:
+          'Restauração dos recursos e aprimoramentos do editor SQL da linha 1.2.x.',
+      },
+      {
+        tipo: 'correcao',
+        titulo: 'Atualização Automática',
+        descricao:
+          'Correção no fluxo de verificação e aplicação de atualizações automáticas.',
+      },
+    ],
+  },
   {
     versao: '1.2.0',
     data: '18-12-2026',

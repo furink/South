@@ -5,6 +5,14 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.2.1] - 2026-12-19
+
+### Modificado
+- **Pacote de Melhorias do Editor:** Restauração dos recursos e aprimoramentos do editor SQL.
+
+### Corrigido
+- **Atualização Automática:** Correção no fluxo de verificação e aplicação de atualizações automáticas.
+
 ## [1.2.0] - 2026-12-18
 
 ### Adicionado
@@ -54,6 +62,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.2.1]: https://github.com/furink/South/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/furink/South/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/furink/South/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/furink/South/releases/tag/v1.0.0
