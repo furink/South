@@ -35,7 +35,8 @@ describe('Instância Única e Foco da Janela (REC-019)', () => {
     expect(onLockFailed).not.toHaveBeenCalled();
     expect(secondInstanceHandler).not.toBeNull();
 
-    secondInstanceHandler?.();
+    const handler = secondInstanceHandler as (() => void) | null;
+    handler?.();
     expect(onSecondInstance).toHaveBeenCalledTimes(1);
   });
 

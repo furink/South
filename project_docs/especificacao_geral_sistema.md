@@ -176,15 +176,15 @@ project_docs/       # Documentação canônica do projeto
 | REC-015 (`RF-020`) | Proteção Avançada contra Comandos Destrutivos: cobertura por ambiente, `WHERE` tautológico, `WITH`, política configurável e prévia `SELECT COUNT(*)` | 18-12-2026 | [rec_015_protecao_comandos_destrutivos.md](recursos_implementados/rec_015_protecao_comandos_destrutivos.md) |
 | REC-016 (`RF-021`) | Autocomplete Contextual Inteligente no Editor SQL: sugestões por cláusula, resolução de aliases, cache sob demanda e blindagem de cursor | 18-12-2026 | [rec_016_autocomplete_contextual_inteligente.md](recursos_implementados/rec_016_autocomplete_contextual_inteligente.md) |
 | REC-017 (`RF-022`) | Padrões de Formatação SQL (Clássico e South): estilo South (minúsculas, vírgula à esquerda e espaço em parênteses) integrado a `REC-009` | 18-12-2026 | [rec_017_padroes_formatacao_sql_south.md](recursos_implementados/rec_017_padroes_formatacao_sql_south.md) |
+| REC-018 (`RF-023`) | Preferências de Comportamento da Janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor | 19-12-2026 | [rec_018_preferencias_comportamento_janela.md](recursos_implementados/rec_018_preferencias_comportamento_janela.md) |
+| REC-019 (`RF-024`) | Instância Única do Aplicativo com Foco na Janela Principal (sem abertura de `.sql` via CLI) | 19-12-2026 | [rec_019_instancia_unica_foco_janela.md](recursos_implementados/rec_019_instancia_unica_foco_janela.md) |
+| REC-020 (`RF-025`) | Controle de Zoom Geral da Aplicação (75%–150%, passo 10%) com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL | 19-12-2026 | [rec_020_controle_zoom_geral_aplicacao.md](recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md) |
 
 ### 8.2 Recursos em Desenvolvimento
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
-| [REC-018](novos_recursos/rec_018_preferencias_comportamento_janela/especificacao.md) (`RF-023`) | Preferências de Comportamento da Janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor | 🧪 Em Testes |
-| [REC-019](novos_recursos/rec_019_instancia_unica_foco_janela/especificacao.md) (`RF-024`) | Instância Única do Aplicativo com Foco na Janela Principal (sem abertura de `.sql` via CLI) | 🧪 Em Testes |
-| [REC-020](novos_recursos/rec_020_controle_zoom_geral_aplicacao/especificacao.md) (`RF-025`) | Controle de Zoom Geral da Aplicação (75%–150%, passo 10%) com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL | 🧪 Em Testes |
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
