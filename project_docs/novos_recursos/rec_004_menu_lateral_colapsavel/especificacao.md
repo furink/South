@@ -60,4 +60,4 @@ Permitir alternar o menu lateral de conexões (`ConnectionsSidebar.tsx`) entre a
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_004_menu_lateral_colapsavel.md](../../recursos_implementados/rec_004_menu_lateral_colapsavel.md)
 - **Ideia de Origem:** [IDEIA-002: Menu Lateral de Conexões Colapsável (Modo Compacto)](../../novas_ideias/registro_ideias.md#ideia-002)
-- **Requisito Funcional:** [RF-009](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-009](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

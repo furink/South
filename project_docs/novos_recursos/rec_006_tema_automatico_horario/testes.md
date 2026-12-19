@@ -40,4 +40,4 @@ atualizado: 2026-12-17
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_006_tema_automatico_horario.md](../../recursos_implementados/rec_006_tema_automatico_horario.md)
 - **Ideia de Origem:** [IDEIA-005: Modo de Tema Automático por Horário do Dia (Clean/Dark)](../../novas_ideias/registro_ideias.md#ideia-005)
-- **Requisito Funcional:** [RF-011](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-011](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

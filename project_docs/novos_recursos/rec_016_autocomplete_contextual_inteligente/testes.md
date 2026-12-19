@@ -47,4 +47,4 @@ atualizado: 2026-12-18
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_016_autocomplete_contextual_inteligente.md](../../recursos_implementados/rec_016_autocomplete_contextual_inteligente.md)
 - **Ideia de Origem:** [IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)](../../novas_ideias/registro_ideias.md#ideia-020)
-- **Requisito Funcional:** [RF-021](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-021](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

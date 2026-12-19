@@ -38,4 +38,4 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_017_padroes_formatacao_sql_south/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_017_padroes_formatacao_sql_south/testes.md)
 - **Ideia de Origem:** [IDEIA-025: Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema](../novas_ideias/registro_ideias.md#ideia-025)
-- **Requisito Funcional:** [RF-022](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-022](../especificacao_geral_sistema.md#6-requisitos-funcionais)
