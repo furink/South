@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpCircle,
@@ -23,7 +23,15 @@ import type {
   ConnectionEnvironment,
   DatabaseEngine,
   UpdateStatusSnapshot,
+  WindowPreferences,
+  WindowPreferencesPatch,
 } from '../shared/ipc';
+import {
+  ZOOM_FACTOR_DEFAULT,
+  formatZoomPercent,
+  resolveZoomShortcutAction,
+  stepZoomFactor,
+} from '../shared/zoom';
 import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
@@ -116,10 +124,20 @@ export function App() {
     listDatabases,
     connect,
     disconnect,
+    markAllDisconnected,
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatusSnapshot | null>(null);
+  const [windowPreferences, setWindowPreferences] = useState<WindowPreferences>({
+    startMaximized: false,
+    minimizeToTrayOnClose: false,
+    zoomFactor: ZOOM_FACTOR_DEFAULT,
+    bounds: null,
+  });
+  const [zoomToast, setZoomToast] = useState<{ label: string; key: number } | null>(null);
+  const zoomToastTimerRef = useRef<number | null>(null);
+  const zoomFactorRef = useRef<number>(ZOOM_FACTOR_DEFAULT);
   const [rightViewMode, setRightViewMode] = useState<'inspector' | 'sql'>('sql');
   const [isExplorerCollapsed, setIsExplorerCollapsed] = useState<boolean>(
     readInitialExplorerCollapsed,
@@ -193,6 +211,7 @@ export function App() {
     const bootTasks: Array<Promise<unknown>> = [loadConnections()];
     let unsubscribeUpdates: (() => void) | undefined;
     let unsubscribeBeforeClose: (() => void) | undefined;
+    let unsubscribeAllDisconnected: (() => void) | undefined;
     if (window.southApi) {
       bootTasks.push(
         window.southApi.getAppInfo().then((info) => {
@@ -204,9 +223,30 @@ export function App() {
           if (active) setUpdateStatus(status);
         }),
       );
+      if (typeof window.southApi.getWindowPreferences === 'function') {
+        bootTasks.push(
+          window.southApi.getWindowPreferences().then((prefs) => {
+            if (active && prefs) {
+              zoomFactorRef.current = prefs.zoomFactor;
+              setWindowPreferences(prefs);
+            }
+          }),
+        );
+      }
       unsubscribeUpdates = window.southApi.onUpdateStatus((status) => {
         if (active) setUpdateStatus(status);
       });
+      if (typeof window.southApi.onAllConnectionsDisconnected === 'function') {
+        unsubscribeAllDisconnected = window.southApi.onAllConnectionsDisconnected(() => {
+          if (!active) return;
+          const prevConns = useConnectionsStore.getState().connections;
+          markAllDisconnected();
+          for (const conn of prevConns) {
+            clearConnection(conn.id);
+            closeTabsForConnection(conn.id);
+          }
+        });
+      }
       if (typeof window.southApi.onBeforeAppClose === 'function') {
         unsubscribeBeforeClose = window.southApi.onBeforeAppClose(() => {
           if (!active) return;
@@ -245,8 +285,85 @@ export function App() {
       active = false;
       unsubscribeUpdates?.();
       unsubscribeBeforeClose?.();
+      unsubscribeAllDisconnected?.();
     };
-  }, [hydrateTheme, hydrateSettings, loadConnections]);
+  }, [
+    hydrateTheme,
+    hydrateSettings,
+    loadConnections,
+    markAllDisconnected,
+    clearConnection,
+    closeTabsForConnection,
+  ]);
+
+  const showZoomFeedback = useCallback((label: string) => {
+    if (zoomToastTimerRef.current !== null) {
+      window.clearTimeout(zoomToastTimerRef.current);
+    }
+    setZoomToast({ label, key: Date.now() });
+    zoomToastTimerRef.current = window.setTimeout(() => {
+      setZoomToast(null);
+      zoomToastTimerRef.current = null;
+    }, 1400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (zoomToastTimerRef.current !== null) {
+        window.clearTimeout(zoomToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleUpdateWindowPreferences = useCallback(
+    (patch: WindowPreferencesPatch, showToast = false) => {
+      setWindowPreferences((prev) => {
+        const next: WindowPreferences = {
+          startMaximized: patch.startMaximized ?? prev.startMaximized,
+          minimizeToTrayOnClose: patch.minimizeToTrayOnClose ?? prev.minimizeToTrayOnClose,
+          zoomFactor: patch.zoomFactor ?? prev.zoomFactor,
+          bounds: patch.bounds === undefined ? prev.bounds : patch.bounds,
+        };
+        zoomFactorRef.current = next.zoomFactor;
+        return next;
+      });
+      if (showToast && patch.zoomFactor !== undefined) {
+        showZoomFeedback(`Zoom: ${formatZoomPercent(patch.zoomFactor)}`);
+      }
+      if (window.southApi && typeof window.southApi.updateWindowPreferences === 'function') {
+        void window.southApi
+          .updateWindowPreferences(patch)
+          .then((persisted) => {
+            zoomFactorRef.current = persisted.zoomFactor;
+            setWindowPreferences(persisted);
+          })
+          .catch(() => undefined);
+      }
+    },
+    [showZoomFeedback],
+  );
+
+  useEffect(() => {
+    const handleZoomShortcut = (event: KeyboardEvent) => {
+      const action = resolveZoomShortcutAction(event);
+      if (!action) return;
+      event.preventDefault();
+      const current = zoomFactorRef.current;
+      const next =
+        action === 'reset' ? ZOOM_FACTOR_DEFAULT : stepZoomFactor(current, action);
+      handleUpdateWindowPreferences({ zoomFactor: next }, true);
+    };
+
+    window.addEventListener('keydown', handleZoomShortcut);
+    return () => window.removeEventListener('keydown', handleZoomShortcut);
+  }, [handleUpdateWindowPreferences]);
+
+  const handleEditorFontSizeZoom = useCallback(
+    (fontSize: number) => {
+      showZoomFeedback(`Fonte do editor: ${fontSize} px`);
+    },
+    [showZoomFeedback],
+  );
 
   useEffect(() => {
     if (preference !== 'auto') return;
@@ -946,6 +1063,7 @@ export function App() {
                         void rollbackTabTransaction(tabId);
                       }}
                       onClearTransactionLog={clearTabTransactionLog}
+                      onEditorFontSizeZoom={handleEditorFontSizeZoom}
                     />
 
                     <ResultsGrid
@@ -1193,6 +1311,8 @@ export function App() {
         onCheckForUpdates={handleCheckForUpdates}
         onDownloadUpdate={handleDownloadUpdate}
         onInstallUpdate={handleInstallUpdate}
+        windowPreferences={windowPreferences}
+        onUpdateWindowPreferences={(patch) => handleUpdateWindowPreferences(patch, false)}
       />
 
       <PendingTransactionModal
@@ -1209,6 +1329,17 @@ export function App() {
           void resolvePendingTransactionDialog('rollback');
         }}
       />
+
+      {zoomToast && (
+        <div
+          key={zoomToast.key}
+          className="south-zoom-toast"
+          role="status"
+          aria-live="polite"
+        >
+          {zoomToast.label}
+        </div>
+      )}
 
       {showSplash && (
         <SplashScreen

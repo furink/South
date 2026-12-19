@@ -28,11 +28,13 @@
 | SSH | *Secure Shell* — protocolo criptográfico para comunicação segura e tunelamento de rede | Suporte a túneis SSH no Gerenciador de Conexões para acesso a bancos em redes privadas |
 | SSL | *Secure Sockets Layer* (e seu sucessor TLS) — protocolo de criptografia de transporte | Criptografia de conexões entre o South e servidores de banco de dados |
 | SVG | *Scalable Vector Graphics* — formato vetorial escalável baseado em XML | Vetor mestre da identidade visual do South (`build/`) e componente de marca `SouthLogo` na interface |
+| System Tray | Bandeja do sistema operacional (área de notificação) onde aplicativos permanecem ativos em segundo plano | Hospeda o ícone do South com menu dinâmico de conexões ativas, **Desconectar todas**, **Abrir South** e **Sair** (`REC-018`) |
 | UI | *User Interface* — interface gráfica com o usuário | Telas, componentes, árvore de objetos, editor e grade de resultados em `src/renderer/` |
 | UX | *User Experience* — experiência de uso do aplicativo | Ergonomia, fluidez, atalhos de teclado e clareza visual no uso diário do South |
 | Vite | Ferramenta de build e servidor de desenvolvimento rápido para aplicações web | Empacotamento e hot-reload da camada `renderer` do Electron |
 | Vitest | Framework de testes unitários e de integração compatível com Vite e TypeScript | Execução da suíte de testes automatizados do South (`npm test`) |
 | WCAG | *Web Content Accessibility Guidelines* — diretrizes de acessibilidade para conteúdo web | Referência de contraste mínimo AA adotada nos tokens visuais dos modos Clean, Dark e Modo Dev (`REC-003`) |
+| Zoom Factor | Fator nativo de escala do Chromium/Electron (`webContents.setZoomFactor()`) aplicado de forma vetorial à janela | Controle de zoom global da interface entre `75%` e `150%` em passos de `10%` (`REC-020`) |
 | Zustand | Biblioteca leve de gerenciamento de estado para React | Gerenciamento de estado de conexões ativas, abas do editor SQL e preferências de tema |
 
 ## Siglas Dispensadas

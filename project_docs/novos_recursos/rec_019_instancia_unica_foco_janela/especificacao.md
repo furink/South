@@ -6,7 +6,7 @@ ideia:
   - IDEIA-032
 rf:
   - RF-024
-status: em_andamento
+status: concluido
 criado: 2026-12-19
 atualizado: 2026-12-19
 ---
@@ -65,5 +65,7 @@ Quando o usuário acionar novamente o atalho ou ícone do aplicativo enquanto el
 
 ## Navegação do Recurso
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_019_instancia_unica_foco_janela.md](../../recursos_implementados/rec_019_instancia_unica_foco_janela.md)
 - **Ideia de Origem:** [IDEIA-032: Instância Única do Aplicativo com Foco na Janela Principal](../../novas_ideias/registro_ideias.md#ideia-032)
-- **Requisito Funcional:** [RF-024: Instância Única do Aplicativo com Foco na Janela Principal](../../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-024](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

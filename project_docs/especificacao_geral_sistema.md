@@ -125,9 +125,9 @@ project_docs/       # Documentação canônica do projeto
 | RF-020 | Proteção avançada contra comandos destrutivos e alterações em massa com políticas configuráveis por ambiente/conexão e prévia de linhas afetadas (`REC-015`) | Alta | 🔄 Em Andamento | Editor SQL |
 | RF-021 | Autocomplete contextual sensível à posição do cursor no Editor SQL, resolução de aliases, carregamento sob demanda de colunas e blindagem estrutural (`REC-016`) | Alta | 🔄 Em Andamento | Editor SQL |
 | RF-022 | Suporte aos padrões de formatação SQL Clássico e South no formatador do Editor SQL com preferência persistida e integrada à página de Configurações (`REC-017`) | Média | 🔄 Em Andamento | Editor SQL |
-| RF-023 | Preferências de comportamento da janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor (`REC-018`) | Alta | 🔄 Em Andamento | Interface & UX |
-| RF-024 | Instância única do aplicativo por ambiente (`userData`) com restauração e foco da janela principal existente (`REC-019`) | Alta | 🔄 Em Andamento | Infraestrutura |
-| RF-025 | Controle de zoom global da aplicação (75%–150%, passo 10%) via `webContents.setZoomFactor()` com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL (`REC-020`) | Alta | 🔄 Em Andamento | Interface & UX |
+| RF-023 | Preferências de comportamento da janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor (`REC-018`) | Alta | 🧪 Em Testes | Interface & UX |
+| RF-024 | Instância única do aplicativo por ambiente (`userData`) com restauração e foco da janela principal existente (`REC-019`) | Alta | 🧪 Em Testes | Infraestrutura |
+| RF-025 | Controle de zoom global da aplicação (75%–150%, passo 10%) via `webContents.setZoomFactor()` com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL (`REC-020`) | Alta | 🧪 Em Testes | Interface & UX |
 
 ---
 
@@ -151,6 +151,9 @@ project_docs/       # Documentação canônica do projeto
 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | Implementação de Proteção Avançada contra Comandos Destrutivos e Alterações em Massa. | 18-12-2026 | `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` |
 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | Implementação de Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor). | 18-12-2026 | `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` |
 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | Implementação de Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema. | 18-12-2026 | `recursos_implementados/rec_017_padroes_formatacao_sql_south.md` |
+| Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | Implementação de Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja). | 19-12-2026 | `recursos_implementados/rec_018_preferencias_comportamento_janela.md` |
+| Instância Única do Aplicativo com Foco na Janela Principal | Implementação de Instância Única do Aplicativo com Foco na Janela Principal. | 19-12-2026 | `recursos_implementados/rec_019_instancia_unica_foco_janela.md` |
+| Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | Implementação de Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência). | 19-12-2026 | `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -178,9 +181,10 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| [REC-018](novos_recursos/rec_018_preferencias_comportamento_janela/especificacao.md) (`RF-023`) | Preferências de Comportamento da Janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor | 🔄 Em Andamento |
-| [REC-019](novos_recursos/rec_019_instancia_unica_foco_janela/especificacao.md) (`RF-024`) | Instância Única do Aplicativo com Foco na Janela Principal (sem abertura de `.sql` via CLI) | 🔄 Em Andamento |
-| [REC-020](novos_recursos/rec_020_controle_zoom_geral_aplicacao/especificacao.md) (`RF-025`) | Controle de Zoom Geral da Aplicação (75%–150%, passo 10%) com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL | 🔄 Em Andamento |
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
+| [REC-018](novos_recursos/rec_018_preferencias_comportamento_janela/especificacao.md) (`RF-023`) | Preferências de Comportamento da Janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor | 🧪 Em Testes |
+| [REC-019](novos_recursos/rec_019_instancia_unica_foco_janela/especificacao.md) (`RF-024`) | Instância Única do Aplicativo com Foco na Janela Principal (sem abertura de `.sql` via CLI) | 🧪 Em Testes |
+| [REC-020](novos_recursos/rec_020_controle_zoom_geral_aplicacao/especificacao.md) (`RF-025`) | Controle de Zoom Geral da Aplicação (75%–150%, passo 10%) com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL | 🧪 Em Testes |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 

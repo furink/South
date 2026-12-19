@@ -64,5 +64,7 @@ atualizado: 2026-12-19
 
 ## Navegação do Recurso
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_018_preferencias_comportamento_janela.md](../../recursos_implementados/rec_018_preferencias_comportamento_janela.md)
 - **Ideia de Origem:** [IDEIA-031: Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja)](../../novas_ideias/registro_ideias.md#ideia-031)
 - **Requisito Funcional:** [RF-023](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -67,5 +67,7 @@ atualizado: 2026-12-19
 
 ## Navegação do Recurso
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
+- **Roteiro de Testes:** [testes.md](testes.md)
+- **Registro de Implementação:** [rec_020_controle_zoom_geral_aplicacao.md](../../recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md)
 - **Ideia de Origem:** [IDEIA-039: Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência)](../../novas_ideias/registro_ideias.md#ideia-039)
 - **Requisito Funcional:** [RF-025](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

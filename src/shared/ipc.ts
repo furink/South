@@ -43,6 +43,8 @@ export const IPC_CHANNELS = {
   WINDOW_CLOSE: 'south:window:close',
   WINDOW_IS_MAXIMIZED: 'south:window:is-maximized',
   WINDOW_MAXIMIZED_CHANGED: 'south:window:maximized-changed',
+  WINDOW_GET_PREFERENCES: 'south:window:get-preferences',
+  WINDOW_UPDATE_PREFERENCES: 'south:window:update-preferences',
   CONNECTIONS_LIST: 'south:connections:list',
   CONNECTIONS_SAVE: 'south:connections:save',
   CONNECTIONS_DELETE: 'south:connections:delete',
@@ -52,6 +54,7 @@ export const IPC_CHANNELS = {
   CONNECTIONS_LIST_SESSION_DATABASES: 'south:connections:list-session-databases',
   CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
+  CONNECTIONS_ALL_DISCONNECTED: 'south:connections:all-disconnected',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
@@ -68,6 +71,27 @@ export const IPC_CHANNELS = {
   UPDATE_INSTALL: 'south:update:install',
   UPDATE_STATUS_CHANGED: 'south:update:status-changed',
 } as const;
+
+export interface WindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface WindowPreferences {
+  startMaximized: boolean;
+  minimizeToTrayOnClose: boolean;
+  zoomFactor: number;
+  bounds: WindowBounds | null;
+}
+
+export interface WindowPreferencesPatch {
+  startMaximized?: boolean;
+  minimizeToTrayOnClose?: boolean;
+  zoomFactor?: number;
+  bounds?: WindowBounds | null;
+}
 
 export interface AppInfo {
   name: string;
@@ -111,6 +135,8 @@ export interface SouthApi {
   closeWindow: () => Promise<void>;
   isWindowMaximized: () => Promise<boolean>;
   onWindowMaximizedChange: (listener: (isMaximized: boolean) => void) => () => void;
+  getWindowPreferences: () => Promise<WindowPreferences>;
+  updateWindowPreferences: (patch: WindowPreferencesPatch) => Promise<WindowPreferences>;
   listConnections: () => Promise<ConnectionConfig[]>;
   saveConnection: (payload: ConnectionSavePayload) => Promise<ConnectionConfig>;
   deleteConnection: (id: string) => Promise<void>;
@@ -120,6 +146,7 @@ export interface SouthApi {
   listSessionDatabases: (connectionId: string) => Promise<string[]>;
   connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  onAllConnectionsDisconnected: (listener: () => void) => () => void;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
   getTableColumns: (request: TableColumnsRequest) => Promise<ColumnMetadata[]>;

@@ -35,6 +35,12 @@ import type {
   TransactionMode,
 } from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
+import { computeNextEditorFontSize } from '../../shared/zoom';
+import {
+  EDITOR_FONT_SIZE_MAX,
+  EDITOR_FONT_SIZE_MIN,
+  useSettingsStore,
+} from '../stores/useSettingsStore';
 import {
   canCommitTabTransaction,
   canRollbackTabTransaction,
@@ -147,6 +153,7 @@ interface SqlEditorPaneProps {
   onCommitTransaction?: (tabId: string) => void;
   onRollbackTransaction?: (tabId: string) => void;
   onClearTransactionLog?: (tabId: string) => void;
+  onEditorFontSizeZoom?: (fontSize: number) => void;
 }
 
 const ROW_LIMIT_OPTIONS = [100, 500, 1000, 5000] as const;
@@ -254,6 +261,7 @@ export function SqlEditorPane({
   onCommitTransaction,
   onRollbackTransaction,
   onClearTransactionLog,
+  onEditorFontSizeZoom,
 }: SqlEditorPaneProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
@@ -264,7 +272,33 @@ export function SqlEditorPane({
   const dbSelectorRef = useRef<HTMLDivElement | null>(null);
   const dbSearchInputRef = useRef<HTMLInputElement | null>(null);
   const txMenuRef = useRef<HTMLDivElement | null>(null);
+  const codeAreaRef = useRef<HTMLDivElement | null>(null);
   const dbListboxId = useId();
+
+  useEffect(() => {
+    const codeArea = codeAreaRef.current;
+    if (!codeArea) return;
+
+    const handleWheel = (event: WheelEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const currentSize = useSettingsStore.getState().settings.editor.fontSize;
+      const nextSize = computeNextEditorFontSize(
+        currentSize,
+        event.deltaY,
+        EDITOR_FONT_SIZE_MIN,
+        EDITOR_FONT_SIZE_MAX,
+      );
+      if (nextSize !== currentSize) {
+        useSettingsStore.getState().updateEditor({ fontSize: nextSize });
+      }
+      onEditorFontSizeZoom?.(nextSize);
+    };
+
+    codeArea.addEventListener('wheel', handleWheel, { passive: false });
+    return () => codeArea.removeEventListener('wheel', handleWheel);
+  }, [activeTab?.id, onEditorFontSizeZoom]);
 
   const [hasSelection, setHasSelection] = useState(false);
   const [cursorPos, setCursorPos] = useState(0);
@@ -1500,7 +1534,7 @@ export function SqlEditorPane({
               ))}
             </div>
 
-            <div className="south-sql-code-area">
+            <div className="south-sql-code-area" ref={codeAreaRef}>
               <pre className="south-sql-highlight" ref={highlightRef} aria-hidden="true">
                 {tokens.map((token, idx) => (
                   <span key={idx} className={`south-tok-${token.type}`}>

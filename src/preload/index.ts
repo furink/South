@@ -22,6 +22,8 @@ import type {
   IPC_CHANNELS as SharedIpcChannels,
   SouthApi,
   UpdateStatusSnapshot,
+  WindowPreferences,
+  WindowPreferencesPatch,
 } from '../shared/ipc';
 
 // Mantido inline porque o preload roda com sandbox: true e não permite require() de módulos relativos.
@@ -34,6 +36,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   WINDOW_CLOSE: 'south:window:close',
   WINDOW_IS_MAXIMIZED: 'south:window:is-maximized',
   WINDOW_MAXIMIZED_CHANGED: 'south:window:maximized-changed',
+  WINDOW_GET_PREFERENCES: 'south:window:get-preferences',
+  WINDOW_UPDATE_PREFERENCES: 'south:window:update-preferences',
   CONNECTIONS_LIST: 'south:connections:list',
   CONNECTIONS_SAVE: 'south:connections:save',
   CONNECTIONS_DELETE: 'south:connections:delete',
@@ -43,6 +47,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_LIST_SESSION_DATABASES: 'south:connections:list-session-databases',
   CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
+  CONNECTIONS_ALL_DISCONNECTED: 'south:connections:all-disconnected',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
@@ -86,6 +91,10 @@ const southApi: SouthApi = {
       ipcRenderer.removeListener(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, handler);
     };
   },
+  getWindowPreferences: (): Promise<WindowPreferences> =>
+    ipcRenderer.invoke(IPC_CHANNELS.WINDOW_GET_PREFERENCES),
+  updateWindowPreferences: (patch: WindowPreferencesPatch): Promise<WindowPreferences> =>
+    ipcRenderer.invoke(IPC_CHANNELS.WINDOW_UPDATE_PREFERENCES, patch),
   listConnections: (): Promise<ConnectionConfig[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_LIST),
   saveConnection: (payload: ConnectionSavePayload): Promise<ConnectionConfig> =>
@@ -104,6 +113,15 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id),
   disconnectDatabase: (id: string): Promise<ConnectionSessionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DISCONNECT, id),
+  onAllConnectionsDisconnected: (listener: () => void): (() => void) => {
+    const handler = (): void => {
+      listener();
+    };
+    ipcRenderer.on(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED, handler);
+    };
+  },
   listObjects: (request: ListObjectsRequest): Promise<DatabaseObjectNode[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.OBJECTS_LIST, request),
   getObjectDetails: (request: ObjectDetailsRequest): Promise<ObjectDetailsResult> =>
