@@ -4,7 +4,9 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
+| REC-018 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 🔄 | ⚡ Low | 19-12-2026 | — | Ver `novos_recursos/rec_018_preferencias_comportamento_janela/` |
+| REC-019 | Instância Única do Aplicativo com Foco na Janela Principal | 🔄 | ⚡ Low | 19-12-2026 | — | Ver `novos_recursos/rec_019_instancia_unica_foco_janela/` |
+| REC-020 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 🔄 | ⚡ Low | 19-12-2026 | — | Ver `novos_recursos/rec_020_controle_zoom_geral_aplicacao/` |
 
 ## Recursos — Implementados
 
@@ -67,15 +69,15 @@
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |
 | IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
 | IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` (REC-012) |
-| IDEIA-031 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 📋 Planejada | Média | 19-12-2026 | Iniciar maximizado e minimizar para o System Tray ao fechar nas Configurações (padrão desativado) |
-| IDEIA-032 | Instância Única do Aplicativo com Foco na Janela Principal | 📋 Planejada | Média | 19-12-2026 | Impedir múltiplas instâncias via single-instance lock e restaurar/focar janela principal |
+| IDEIA-031 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 🚀 Promovida | Média | 19-12-2026 | Ver `novos_recursos/rec_018_preferencias_comportamento_janela/` (REC-018) |
+| IDEIA-032 | Instância Única do Aplicativo com Foco na Janela Principal | 🚀 Promovida | Média | 19-12-2026 | Ver `novos_recursos/rec_019_instancia_unica_foco_janela/` (REC-019) |
 | IDEIA-033 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | 📋 Planejada | Média | 19-12-2026 | Indicador visual de ambiente (Dev/Homolog/Prod) no botão compacto e tooltip com grupo, banco e status |
 | IDEIA-034 | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | 📋 Planejada | Média | 19-12-2026 | Sugerir e inserir palavras-chave SQL em caixa baixa no autocomplete quando o modo South estiver ativo |
 | IDEIA-035 | Redimensionamento de Painéis da Interface por Arraste do Mouse | 📋 Planejada | Alta | 19-12-2026 | Divisores arrastáveis entre conexões, editor SQL, grade de resultados e explorador de objetos com persistência |
 | IDEIA-036 | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | 📋 Planejada | Alta | 19-12-2026 | Filtragem por trecho parcial, segmento após underscore e subsequência difusa com ranqueamento por relevância |
 | IDEIA-037 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | 📋 Planejada | Média | 19-12-2026 | Manter indentação da linha superior ao dar Enter, resetar após `;` e opção nas Configurações (padrão ativado) |
 | IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | 19-12-2026 | Salvar abas SQL em SQLite integrado com pastas, tags, favoritos, busca, reabertura automática e importação/exportação |
-| IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 📋 Planejada | Média | 19-12-2026 | Escala global 75%–150% via Electron, atalhos Ctrl++/-/0, controle nas Configurações e persistência |
+| IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 🚀 Promovida | Média | 19-12-2026 | Ver `novos_recursos/rec_020_controle_zoom_geral_aplicacao/` (REC-020) |
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | 19-12-2026 | Gerador visual de comandos CLI multi-motor (MySQL/PostgreSQL/MSSQL) preenchido pela conexão ativa, seguro e sem expor senha |
 
 ## Correções e Melhorias (Bugs)

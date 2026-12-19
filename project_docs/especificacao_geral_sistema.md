@@ -125,6 +125,9 @@ project_docs/       # Documentação canônica do projeto
 | RF-020 | Proteção avançada contra comandos destrutivos e alterações em massa com políticas configuráveis por ambiente/conexão e prévia de linhas afetadas (`REC-015`) | Alta | 🔄 Em Andamento | Editor SQL |
 | RF-021 | Autocomplete contextual sensível à posição do cursor no Editor SQL, resolução de aliases, carregamento sob demanda de colunas e blindagem estrutural (`REC-016`) | Alta | 🔄 Em Andamento | Editor SQL |
 | RF-022 | Suporte aos padrões de formatação SQL Clássico e South no formatador do Editor SQL com preferência persistida e integrada à página de Configurações (`REC-017`) | Média | 🔄 Em Andamento | Editor SQL |
+| RF-023 | Preferências de comportamento da janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor (`REC-018`) | Alta | 🔄 Em Andamento | Interface & UX |
+| RF-024 | Instância única do aplicativo por ambiente (`userData`) com restauração e foco da janela principal existente (`REC-019`) | Alta | 🔄 Em Andamento | Infraestrutura |
+| RF-025 | Controle de zoom global da aplicação (75%–150%, passo 10%) via `webContents.setZoomFactor()` com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL (`REC-020`) | Alta | 🔄 Em Andamento | Interface & UX |
 
 ---
 
@@ -175,7 +178,9 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — |
+| [REC-018](novos_recursos/rec_018_preferencias_comportamento_janela/especificacao.md) (`RF-023`) | Preferências de Comportamento da Janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor | 🔄 Em Andamento |
+| [REC-019](novos_recursos/rec_019_instancia_unica_foco_janela/especificacao.md) (`RF-024`) | Instância Única do Aplicativo com Foco na Janela Principal (sem abertura de `.sql` via CLI) | 🔄 Em Andamento |
+| [REC-020](novos_recursos/rec_020_controle_zoom_geral_aplicacao/especificacao.md) (`RF-025`) | Controle de Zoom Geral da Aplicação (75%–150%, passo 10%) com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL | 🔄 Em Andamento |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
@@ -186,5 +191,5 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028, IDEIA-038 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Gerenciador de Scripts SQLite, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
-| `feature/pacote-atualizacoes-v6` | IDEIA-031, IDEIA-032, IDEIA-033, IDEIA-034, IDEIA-035, IDEIA-036, IDEIA-037, IDEIA-039 | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Janela/Bandeja, Instância Única, Barra Recolhida, Splitters, Zoom, Autocomplete South/Fuzzy e Auto-Indent) | 📋 Planejada |
+| `feature/pacote-atualizacoes-v6` | IDEIA-033, IDEIA-034, IDEIA-035, IDEIA-036, IDEIA-037 | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
