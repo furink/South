@@ -32,6 +32,16 @@
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Remapeamento pesquisável de atalhos do South integrado à página de Configurações (IDEIA-026) |
 | IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
 | IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` (REC-012) |
+| IDEIA-031 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Opções na página de Configurações (padrão desativado): abrir janela maximizada e minimizar para o System Tray ao fechar |
+| IDEIA-032 | Instância Única do Aplicativo com Foco na Janela Principal | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Impedir abertura de múltiplas janelas e restaurar/focar a janela principal (inclusive minimizada ou oculta na bandeja) |
+| IDEIA-033 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Exibir indicador visual de ambiente (Dev/Homolog/Prod) nos botões compactos e enriquecer a tooltip (grupo, banco, status, motor e host) |
+| IDEIA-034 | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Sugerir e inserir palavras-chave SQL em caixa baixa quando o formatador estiver no modo South (mantendo caixa alta no modo Clássico) |
+| IDEIA-035 | Redimensionamento de Painéis da Interface por Arraste do Mouse | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v6` | Divisores arrastáveis (splitters) entre conexões, editor SQL, grade de resultados e explorador de objetos com limites e persistência |
+| IDEIA-036 | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v6` | Localizar colunas, tabelas e objetos por trecho parcial, segmento após underscore ou subsequência difusa (ex.: `dele` → `D_E_L_E_T_`, `filial` → `zc3_filial`, `cd` → `zc3_cd_*`) |
+| IDEIA-037 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Manter indentação da linha superior ao pressionar Enter, resetar para coluna inicial após `;` e incluir toggle nas Configurações (padrão ativado) |
+| IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v5` | Salvar abas SQL em banco integrado (SQLite), gerenciador com pastas/tags/favoritos/busca, reabertura automática de abas salvas e importação/exportação (.sql, .txt, .md) |
+| IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Ajuste de escala global (75% a 150%) via `webContents.setZoomFactor`, atalhos `Ctrl++`/`Ctrl+-`/`Ctrl+0`, controle nas Configurações e persistência local |
+| IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v7` | Painel gerador de comandos CLI preenchido pela conexão ativa (MySQL, PostgreSQL e MSSQL), modos shell/interativo/SSH, receitas seguras sem expor senha e suporte a Bash/PowerShell |
 
 ## Registro Detalhado de Ideias
 
@@ -945,3 +955,319 @@ Primeira impressão marcante e totalmente autoral ao abrir o South, transição 
 **Próximos Passos:**
 - Promover `IDEIA-030` na branch `feature/pacote-atualizacoes-v1` após fechamento da etapa atual.
 - Implementar o componente, coreografia CSS/SVG, orquestração no `App.tsx`, opção na página de Configurações (`REC-009`) e testes unitários no Vitest.
+
+### IDEIA-031: Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Adicionar duas opções na seção **Geral** da página de Configurações do Sistema (`REC-009`), ambas **desativadas por padrão**: (1) **Iniciar com janela maximizada**, fazendo com que a janela principal do South abra maximizada na inicialização; e (2) **Minimizar para a bandeja do sistema ao fechar**, interceptando o clique no botão de fechar da janela para ocultar o aplicativo na bandeja do sistema (*System Tray*) mantendo-o em execução em segundo plano, com ícone dedicado e menu de contexto para restaurar a janela ou encerrar o aplicativo definitivamente.
+
+**Motivação:**
+Oferecer maior controle ergonômico sobre o ciclo de vida da janela desktop, atendendo usuários que preferem trabalhar imediatamente em tela cheia ao abrir o South e aqueles que mantêm o cliente de banco aberto ao longo do expediente sem ocupar espaço na barra de tarefas nem encerrar conexões/abas por fechamento acidental.
+
+**Impacto Esperado:**
+Melhor experiência de uso diário no ambiente desktop, prevenção contra encerramento acidental de sessões de consulta e maior aderência ao padrão de aplicativos desktop nativos (Windows, Linux e macOS), sem alterar o comportamento padrão para usuários existentes.
+
+**Notas da Discussão:**
+- Ambas as opções devem nascer com valor padrão **desativado** (`false`), preservando o comportamento atual do aplicativo até que o usuário opte por habilitá-las.
+- Integração direta na página de Configurações do Sistema (`REC-009`), seção **Geral** (bloco de Comportamento da Janela), com persistência local no arquivo de configurações do processo principal (`src/main/`) para aplicação imediata já na criação da `BrowserWindow`.
+- Para a opção de minimizar para a bandeja do sistema (*System Tray*), reutilizar os micro-ícones já previstos em `build/` (`REC-002`) e disponibilizar ações no menu da bandeja (ex.: **Abrir South** / clique no ícone para restaurar e **Sair** para encerramento real, diferenciando fechamento da janela de encerramento completo do aplicativo e garantindo compatibilidade com o fluxo de atualização automática de `REC-010`).
+- Manter a blindagem de termos técnicos na interface (rótulos claros em português como *"Iniciar com janela maximizada"* e *"Minimizar para a bandeja ao fechar"*).
+- **Menu inteligente na bandeja (*System Tray*):** listar as conexões ativas com indicador visual e ação rápida **"Desconectar todas"** diretamente pelo menu da bandeja, permitindo encerrar sessões de banco rapidamente sem precisar restaurar a janela.
+- **Memória de geometria e monitor:** quando *Iniciar com janela maximizada* estiver desativado, restaurar a última posição, tamanho e monitor em que a janela estava ao fechar (suporte ergonômico a múltiplos monitores).
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-031` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, especificar contratos IPC de preferências de janela, ciclo de vida do ícone de bandeja por sistema operacional (Windows, Linux e macOS) e testes unitários no Vitest.
+
+### IDEIA-032: Instância Única do Aplicativo com Foco na Janela Principal
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Garantir que o South execute apenas uma instância ativa por ambiente no sistema operacional utilizando o mecanismo nativo de bloqueio de instância única do Electron (`app.requestSingleInstanceLock()` e evento `second-instance`). Caso o usuário clique novamente no ícone do aplicativo enquanto ele já estiver aberto, a segunda tentativa deve encerrar imediatamente e a instância existente deve restaurar (caso minimizada ou oculta na bandeja do sistema), exibir e trazer a janela principal para o primeiro plano.
+
+**Motivação:**
+Evitar a abertura acidental de múltiplas janelas independentes do aplicativo em produção ao clicar repetidamente no atalho ou ícone da área de trabalho, prevenindo confusão de contexto, duplicação de conexões/abas e consumo desnecessário de memória.
+
+**Impacto Esperado:**
+Comportamento previsível e aderente ao padrão de aplicativos desktop modernos, menor consumo de recursos do sistema e transição rápida para a sessão já aberta do South.
+
+**Notas da Discussão:**
+- Chamar `app.requestSingleInstanceLock()` em `src/main/index.ts` imediatamente após `app.setPath('userData', devUserDataPath)` e antes da criação da janela principal; se retornar `false`, encerrar o processo secundário imediatamente via `app.quit()`.
+- No listener de `second-instance`, localizar a janela principal existente, restaurá-la se estiver minimizada (`isMinimized() → restore()`), exibi-la caso esteja oculta na bandeja do sistema (`show()`) e trazê-la para frente (`focus()`).
+- Sinergia direta com `IDEIA-031` (Minimizar para a Bandeja): quando o aplicativo estiver oculto na bandeja, clicar no atalho do sistema voltará a exibir a janela principal em vez de abrir uma segunda instância.
+- Compatibilidade com `REC-003` (Modo Dev): como `resolveDevUserDataPath` já isola o diretório `userData` em modo de desenvolvimento, o bloqueio de instância única em produção não impede executar uma instância de desenvolvimento simultaneamente.
+- **Abertura direta de arquivos `.sql` na instância ativa:** aproveitar o evento `second-instance` para receber argumentos de linha de comando (ex.: duplo clique em um arquivo `.sql` no sistema operacional) e abrir o script diretamente em uma nova aba da instância já em execução (sinergia com `IDEIA-038`).
+
+**Próximos Passos:**
+- Avaliar inclusão conjunta de `IDEIA-032` e `IDEIA-031` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, especificar comportamento por plataforma (Windows, Linux e macOS) e cobrir a lógica de guarda/foco com testes unitários no Vitest.
+
+### IDEIA-033: Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Aprimorar os botões de conexão exibidos quando a barra lateral de conexões está recolhida no modo compacto (`REC-004`), adicionando duas melhorias visuais e informativas: (1) um indicador visual claro do ambiente da conexão (**Desenvolvimento**, **Homologação** ou **Produção**) diretamente no botão compacto — em paridade semântica com as tags de ambiente exibidas no modo expandido —, convivendo sem ambiguidade com o indicador de status da conexão (conectado, conectando, erro ou desconectado); e (2) uma tooltip estilizada mais completa e estruturada ao passar o mouse sobre o botão recolhido, exibindo informações adicionais que facilitem diferenciar conexões semelhantes (como grupo/pasta da conexão, banco de dados padrão, status atual da conexão, usuário ou uso de túnel SSH, além de nome, ambiente, motor e servidor/porta já exibidos).
+
+**Motivação:**
+No modo recolhido atual, todos os botões de conexão apresentam o mesmo ícone genérico diferenciado apenas pela bolinha de status, dificultando distinguir visualmente conexões de **Produção** das de **Desenvolvimento** ou **Homologação** — especialmente quando há conexões com nomes curtos e repetidos em grupos diferentes (por exemplo, `Dev` e `Prod` dentro de um grupo específico). Além disso, a tooltip atual omite o grupo/pasta e o banco de dados padrão, obrigando o usuário a expandir a barra lateral ou clicar na conexão para confirmar qual servidor está selecionando.
+
+**Impacto Esperado:**
+Maior segurança operacional (reconhecimento visual imediato de conexões de Produção mesmo com a barra recolhida), identificação mais rápida da conexão correta via tooltip sem precisar expandir o menu lateral e melhoria direta na ergonomia do modo compacto (`REC-004`).
+
+**Notas da Discussão:**
+- **Indicador visual de ambiente no botão compacto (`ConnectionsSidebar.tsx`):** avaliar na etapa de especificação visual (UX/UI) a melhor representação no espaço reduzido sem conflitar com o ponto de status (bolinha no canto superior direito) — por exemplo, faixa/borda lateral ou inferior colorida por ambiente, mini-badge discreto (`D`/`H`/`P` ou `Dev`/`Hml`/`Prod`) ou acento visual usando exclusivamente os tokens CSS já definidos para `Dev` (verde), `Homolog` (âmbar) e `Prod` (vermelho) nos modos Clean e Dark.
+- **Tooltip enriquecida no modo recolhido:** manter o componente oficial `Tooltip` do Design System (`REC-001`) com layout limpo e hierarquia visual clara, incluindo:
+  - **Grupo / Pasta** da conexão (quando preenchido, ex.: `Poly`, `Gruppe`), fundamental para desambiguar nomes genéricos;
+  - **Nome da conexão** e **Badge/rótulo de ambiente** (Desenvolvimento, Homologação ou Produção);
+  - **Status atual da conexão** (Conectado, Conectando, Erro ao conectar ou Desconectado);
+  - **Motor e Servidor** (`host:porta`);
+  - **Banco de dados padrão** (quando configurado) e indicação discreta de **SSH/SSL** quando ativos.
+- Garantir contraste mínimo WCAG AA em ambos os temas (Clean e Dark) e blindagem total de termos técnicos na interface.
+- **Monograma inteligente no botão compacto:** avaliar exibir iniciais personalizadas da conexão/grupo (ex.: `Po`, `Gr`) em vez do mesmo ícone genérico em todos os botões, combinadas a uma faixa lateral fina colorida pelo ambiente (verde, âmbar ou vermelho) e ao ponto de status no canto, permitindo identificação instantânea sem depender da tooltip.
+- **Ações rápidas no botão recolhido:** suportar menu de contexto (clique direito) ou clique do meio (*middle-click*) para conectar/desconectar rapidamente direto do modo compacto.
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-033` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, definir o layout exato do indicador de ambiente no botão compacto e a estrutura final da tooltip no componente `ConnectionsSidebar.tsx`, com cobertura de testes unitários no Vitest.
+
+### IDEIA-034: Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Sincronizar a capitalização das palavras-chave SQL exibidas e inseridas pelo autocomplete contextual do Editor SQL (`REC-016`) com o padrão de formatação SQL ativo (`REC-017`). Quando o modo de formatação estiver configurado como **South** (que adota palavras-chave em minúsculas, ex.: `select`, `from`, `where`, `insert`), o menu de sugestões deve exibir as palavras-chave em caixa baixa e inseri-las no editor em caixa baixa ao confirmar a sugestão. Quando o modo ativo for **Clássico**, o comportamento atual em caixa alta (`SELECT`, `FROM`, `WHERE`, `INSERT`) permanece preservado.
+
+**Motivação:**
+Atualmente, mesmo com o padrão **South** selecionado na barra do Editor SQL ou nas Configurações do Sistema, o autocomplete sugere e insere palavras-chave sempre em caixa alta, quebrando a consistência visual durante a digitação e obrigando o usuário a reformatar a consulta manualmente para adequá-la ao estilo South.
+
+**Impacto Esperado:**
+Maior fluidez e consistência na escrita de consultas SQL no modo South, reduzindo a necessidade de formatação corretiva após aceitar sugestões do autocomplete e integrando de forma coesa os recursos de autocomplete (`REC-016`) e padrões de formatação (`REC-017`).
+
+**Notas da Discussão:**
+- A regra aplica-se exclusivamente a sugestões classificadas como **palavra-chave** SQL (e cláusulas/operadores SQL sugeridos pelo autocomplete), preservando integralmente a grafia original de identificadores do banco de dados (schemas, tabelas, *views*, colunas e aliases).
+- A capitalização deve refletir imediatamente a troca do seletor rápido (`Clássico` / `South`) na barra de ferramentas do Editor SQL, sem necessidade de reiniciar ou reabrir a aba.
+- A busca/filtragem das sugestões deve continuar insensível a maiúsculas e minúsculas (*case-insensitive*), garantindo correspondência independentemente de como o usuário digitar.
+- **Funções SQL e intenção explícita do usuário:** estender a adaptação de caixa também para funções SQL nativas (ex.: `count()`, `coalesce()`, `cast()`) conforme o padrão ativo, avaliando respeitar caixa alta pontual caso o usuário digite explicitamente em maiúsculas (ou manter sempre o padrão South conforme preferência).
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-034` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, conectar o motor de sugestões do Editor SQL ao estado do padrão de formatação ativo (`REC-017`) e cobrir ambos os modos (`Clássico` e `South`) com testes unitários no Vitest.
+
+### IDEIA-035: Redimensionamento de Painéis da Interface por Arraste do Mouse
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Adicionar divisores interativos (*splitters*) arrastáveis com o mouse entre os principais painéis da área de trabalho do South, seguindo o comportamento padrão de clientes SGBD de mercado como o DBeaver. O usuário poderá ajustar livremente: (1) a largura do **Menu Lateral de Conexões** (quando expandido), (2) a proporção vertical entre o **Editor SQL** e a **Grade de Resultados**, e (3) a largura do **Explorador de Objetos** no painel lateral direito (quando visível), respeitando tamanhos mínimos e máximos seguros e persistindo as dimensões escolhidas entre sessões.
+
+**Motivação:**
+Atualmente os painéis possuem dimensões fixas, o que limita a produtividade em cenários variados — como consultas SQL longas que exigem mais área no editor, tabelas com muitas linhas/colunas que exigem mais espaço na grade de resultados ou bancos com nomes extensos que ficam truncados no Explorador de Objetos e no Menu de Conexões.
+
+**Impacto Esperado:**
+Ganho expressivo de ergonomia e produtividade no uso diário, melhor aproveitamento de monitores de diferentes resoluções (notebooks e telas *ultrawide*) e experiência alinhada às expectativas de usuários acostumados a clientes SGBD consolidados.
+
+**Notas da Discussão:**
+- **Divisores previstos na primeira entrega:**
+  1. Vertical esquerdo: Menu Lateral de Conexões (ativo apenas no modo expandido; preservando largura fixa quando recolhido via `REC-004`).
+  2. Horizontal central: Editor SQL (topo) ↔ Grade de Resultados (base).
+  3. Vertical direito: Área Principal ↔ Explorador de Objetos (`REC-007`, ativo quando o painel estiver visível).
+- **Experiência visual e interação:** cursor adequado (`col-resize` / `row-resize`), área de clique confortável com realce discreto no *hover* e durante o arraste usando exclusivamente tokens CSS do Design System (modos Clean e Dark), bloqueio de seleção acidental de texto durante o arraste e duplo clique no divisor para restaurar a dimensão padrão.
+- **Limites e persistência:** aplicar limites mínimos e máximos (*clamp*) responsivos ao redimensionamento da janela principal para impedir que qualquer painel desapareça ou quebre o layout, e salvar as dimensões localmente para restaurá-las ao reabrir o South.
+- **Reutilização:** encapsular a lógica em um componente/hook reutilizável de divisor arrastável para facilitar futura adoção em painéis acoplados (como `IDEIA-012` e `IDEIA-015`).
+- **Presets de layout e maximização rápida da grade:** complementar o arraste livre com atalhos/botões discretos de proporção (**Foco Editor 80/20**, **Equilibrado 50/50** e **Foco Resultados 20/80**) e duplo clique na barra da Grade de Resultados para maximizar/restaurar rapidamente a visualização dos dados.
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-035` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, definir limites mínimos/máximos por painel, estratégia de persistência na store/configurações e testes unitários de cálculo de dimensões e *clamp* no Vitest.
+
+### IDEIA-036: Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Evoluir o algoritmo de filtragem e ranqueamento do autocomplete contextual do Editor SQL (`REC-016`) para suportar correspondência parcial em qualquer posição (*substring / contains*) e busca difusa por subsequência (*fuzzy matching* ignorando separadores como `_`), no mesmo padrão de agilidade do DBeaver. Dessa forma, o usuário consegue localizar rapidamente colunas, tabelas, *views* e schemas digitando apenas parte do nome ou letras em sequência — por exemplo: digitar `dele` ou `delet` encontra `D_E_L_E_T_`; digitar `filial` encontra `zc3_filial`; digitar `cd` traz todos os campos contendo a sequência `cd` (como `zc3_cd_2f`, `zc3_cd_3a` e `zc3_acomde`).
+
+**Motivação:**
+Em bases corporativas (como sistemas legados e bancos com prefixos padronizados de tabela nas colunas, ex.: `zc3_*`, `D_E_L_E_T_`), exigir correspondência apenas por prefixo obriga o usuário a digitar o prefixo inteiro ou lembrar separadores exatos antes de encontrar o campo desejado, reduzindo significativamente a velocidade de escrita de consultas SQL.
+
+**Impacto Esperado:**
+Aumento expressivo na velocidade e precisão ao escrever consultas SQL em bancos com convenções de nomenclatura extensas ou com separadores, aproximando a experiência de digitação do South ao padrão de produtividade do DBeaver.
+
+**Notas da Discussão:**
+- **Critérios de correspondência e ordenação por relevância (score):**
+  1. Correspondência exata (maior prioridade);
+  2. Correspondência por prefixo no início do identificador;
+  3. Correspondência no início de um segmento após separador (`_` ou mudança de caixa, ex.: `filial` em `zc3_filial`, `cd` em `zc3_cd_2f`);
+  4. Correspondência contígua em qualquer posição (*contains*);
+  5. Correspondência por subsequência ordenada (*fuzzy matching*, ex.: `dele` / `delet` em `D_E_L_E_T_`, `cd` em `zc3_acomde`), priorizando menor distância entre os caracteres casados.
+- **Escopo de aplicação:** aplicar a busca parcial e difusa principalmente para **colunas**, **tabelas**, *views* e **schemas** (incluindo contexto qualificado após ponto, ex.: `zc3.dele` ou `zc3.cd`). Para **palavras-chave SQL**, avaliar manter ranqueamento mais estrito (prefixo/contíguo) para não poluir a lista quando o usuário busca identificadores curtos.
+- **Destaque visual opcional:** realçar na lista de sugestões os caracteres que casaram com o texto digitado, facilitando a leitura imediata do motivo da sugestão (respeitando tokens CSS dos modos Clean e Dark).
+- **Desempenho:** garantir execução leve e instantânea mesmo em tabelas com centenas de colunas, mantendo limite de exibição e ordenação determinística.
+- **Aprendizado de frequência local (Mais Usados Recentemente):** registrar localmente as escolhas recentes do usuário por tabela/contexto para priorizar no topo da lista os campos mais utilizados no cotidiano (ex.: promover automaticamente `D_E_L_E_T_` ou `zc3_filial` após usos recorrentes).
+- **Reforço do destaque visual:** enfatizar os caracteres casados na lista de sugestões com negrito e cor de acento do tema para deixar imediato o motivo da correspondência.
+
+**Próximos Passos:**
+- Avaliar inclusão conjunta de `IDEIA-036` e `IDEIA-034` (melhorias de autocomplete SQL) em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, implementar a função pura de *fuzzy matching* e pontuação no motor de autocomplete (`REC-016`) e cobrir todos os casos de exemplo (`dele` → `D_E_L_E_T_`, `filial` → `zc3_filial`, `cd` → `zc3_cd_*` / `zc3_acomde`) com testes unitários no Vitest.
+
+### IDEIA-037: Indentação Automática Contextual no Editor SQL com Opção nas Configurações
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Implementar indentação automática contextual ao pressionar `Enter` no Editor SQL (`RF-003`), preservando a indentação da linha imediatamente superior durante a edição de consultas formatadas em múltiplos níveis e retornando automaticamente à coluna inicial quando a instrução terminar com ponto e vírgula (`;`) ou quando a linha superior não possuir indentação. O comportamento deve ser controlável por uma opção dedicada na página de Configurações do Sistema (`REC-009`, seção **Editor / Formatador**), nascendo **ativada por padrão**.
+
+**Motivação:**
+Ao editar consultas SQL já indentadas em vários níveis (por exemplo, adicionando novas condições `and` em uma cláusula `where`), pressionar `Enter` atualmente posiciona o cursor no início da linha, exigindo alinhamento manual repetitivo com espaços ou `Tab`. Por outro lado, após encerrar uma instrução com `;`, manter a indentação da última linha obrigaria o usuário a apagar espaços antes de iniciar a próxima consulta.
+
+**Impacto Esperado:**
+Escrita de consultas SQL mais fluida, rápida e ergonômica (em paridade com editores como o DBeaver), reduzindo ajustes manuais de espaçamento durante a edição e oferecendo controle opcional nas Configurações para usuários que prefiram quebra de linha sem indentação automática.
+
+**Notas da Discussão:**
+- **Três cenários canônicos de comportamento ao pressionar `Enter`:**
+  1. **Linha indentada em continuação (sem `;` ao final):** insere quebra de linha seguida dos mesmos caracteres de indentação (espaços ou tabs) da linha superior, posicionando o cursor exatamente na mesma coluna.
+  2. **Linha indentada encerrada com `;` (ignorando espaços em branco finais após `;`):** reconhece o fim da instrução SQL e posiciona o cursor na coluna inicial (`0`) da nova linha, sem copiar a indentação anterior.
+  3. **Linha única sem indentação (com ou sem `;`):** posiciona o cursor na coluna inicial (`0`) da próxima linha.
+- **Integração com Configurações (`REC-009`):** adicionar switch na seção **Editor / Formatador** (rótulo amigável em português, ex.: *"Manter indentação automática ao quebrar linha"*), com valor padrão **ativado** (`true`) e persistência nas configurações locais do aplicativo.
+- **Interação com autocomplete e desfazer:** garantir que o tratamento da tecla `Enter` não conflite com a confirmação de itens abertos no menu de autocomplete (`REC-016`) e preserve corretamente o histórico de desfazer/refazer do editor.
+- **Recuo inteligente em cláusulas de bloco (*Smart Outdent*) e subconsultas:** ao digitar cláusulas principais (`from`, `where`, `group by`, `order by`) logo após uma linha indentada de colunas, alinhar automaticamente no nível do `select` correspondente; e incrementar automaticamente um nível de indentação ao quebrar linha logo após abrir parêntese `(` em subconsultas ou CTEs.
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-037` junto às demais melhorias do Editor SQL (`IDEIA-034`, `IDEIA-036`) em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, implementar a função pura de cálculo de indentação da próxima linha, integrar ao manipulador de teclado do Editor SQL e à página de Configurações (`REC-009`), e cobrir os três cenários com testes unitários no Vitest.
+
+### IDEIA-038: Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v5`)
+- **Prioridade:** Alta
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Criar um **Gerenciador Interno de Scripts SQL** sustentado por um banco de dados local integrado ao South (SQLite nativo via `node:sqlite` no processo principal), substituindo a dependência de pastas externas de arquivos soltos no computador. O usuário poderá salvar abas do Editor SQL como registros persistentes — com nome, pasta virtual, etiquetas e marcação de favorito — vinculados opcionalmente à conexão e base de dados de origem (com liberdade para desvincular ou abrir em outra conexão). Todas as abas salvas que estiverem abertas ao encerrar o South serão reabertas automaticamente na próxima inicialização, enquanto abas não salvas (rascunhos) solicitarão confirmação ao fechar. O gerenciador incluirá busca por nome ou conteúdo SQL, agrupamento/filtro por conexão, importação de arquivos `.sql` existentes no computador e exportação de scripts salvos em múltiplos formatos (`.sql`, `.txt`, `.md`, entre outros).
+
+**Motivação:**
+Em clientes SGBD tradicionais como DBeaver e MySQL Workbench, cada aba gera arquivos soltos em diretórios locais difíceis de organizar, pesquisar ou migrar entre máquinas. Centralizar os scripts em um banco de dados integrado ao South oferece organização estruturada, busca instantânea no conteúdo, portabilidade via backup único e controle explícito sobre o que deve permanecer salvo e reaberto entre sessões.
+
+**Impacto Esperado:**
+Diferencial competitivo claro para o South no gerenciamento de scripts SQL, eliminação de arquivos soltos perdidos no disco, continuidade imediata de trabalho ao reabrir o aplicativo e criação de uma fundação de armazenamento local estruturado (SQLite) reaproveitável por outros recursos do roadmap, como o histórico de consultas (`IDEIA-017`) e o backup de configurações (`REC-009`).
+
+**Notas da Discussão:**
+- **Persistência em banco integrado (`src/main/`):** utilizar `node:sqlite` nativo (já disponível no Electron 43 / Node 22+, sem dependências nativas externas nem necessidade de recompilação por sistema operacional), armazenando o arquivo `.db` em `userData/storage/` (isolado entre produção e Modo Dev `REC-003`).
+- **Vínculo com conexões:** cada script salvo registra a conexão e a base ativa (`REC-013`) de origem por padrão, permitindo reabri-lo diretamente no contexto correto, mas oferecendo opções explícitas para desvincular (script global) ou executar em outra conexão.
+- **Fluxo de salvamento e ciclo de vida das abas:**
+  - Criação manual ao salvar pela primeira vez (definindo título, pasta virtual e etiquetas opcionais);
+  - Após salvo, suporte a salvamento manual (`Ctrl+S` / botão Salvar) com indicador visual de alterações pendentes (`*`) e opção configurável de salvamento automático (*auto-save*);
+  - Ao encerrar o South, registrar o conjunto de abas salvas abertas (ordem, aba ativa e posição de rolagem/cursor) para reabertura automática no próximo boot; rascunhos não salvos exibem confirmação antes do fechamento.
+- **Gerenciador Interno de Scripts (UX/UI):**
+  - Árvore hierárquica de pastas virtuais (criar, renomear, mover e excluir pastas e scripts);
+  - Etiquetas (*tags*) e marcação de favoritos;
+  - Filtro e agrupamento por conexão e busca rápida por título ou conteúdo SQL;
+  - Importação de arquivos `.sql` / `.txt` do computador para dentro do banco integrado e exportação de um ou mais scripts escolhendo o formato de saída (`.sql`, `.txt`, `.md`).
+- **Sinergia com o roadmap:** alinhar o modelo de dados SQLite com a `IDEIA-017` (*Histórico Automático de Consultas e Favoritos*), integrar os scripts salvos ao fluxo de Backup/Restauração das Configurações (`REC-009`) e disponibilizar busca rápida de scripts na Paleta de Comandos (`IDEIA-016`).
+- **Histórico de versões por script (*snapshots* automáticos):** armazenar automaticamente no SQLite as últimas revisões a cada salvamento (`Ctrl+S`), permitindo comparar e restaurar versões anteriores de um script em caso de edição acidental.
+- **Variáveis/parâmetros de consulta (`:parametro` ou `{{parametro}}`):** ao executar um script salvo contendo marcadores de parâmetro, exibir um modal enxuto solicitando os valores antes da execução, transformando scripts salvos em consultas reutilizáveis.
+- **Exportação em lote (`.zip`):** permitir exportar uma pasta inteira do gerenciador preservando a estrutura hierárquica de diretórios em arquivos `.sql` para compartilhamento com a equipe.
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-038` junto à `IDEIA-017` em um pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`), definindo o schema compartilhado do banco integrado SQLite.
+- Ao promover para recurso, especificar o modelo relacional (pastas, scripts, etiquetas e estado de sessão de abas), contratos IPC no processo principal, interface do Gerenciador de Scripts (Clean/Dark) e testes unitários de persistência e importação/exportação no Vitest.
+
+### IDEIA-039: Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v6`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Permitir ao usuário ajustar o nível de zoom geral de toda a interface do South dentro de uma faixa segura (`75%` a `150%`, com padrão `100%` e incrementos de `5%` ou `10%`), utilizando a API nativa de escala do Electron (`webContents.setZoomFactor()`) no processo principal. O controle ficará acessível tanto por atalhos de teclado globais da janela (`Ctrl + +` / `Ctrl + =` para aumentar, `Ctrl + -` para diminuir e `Ctrl + 0` para restaurar `100%`) quanto por um controle dedicado na página de Configurações do Sistema (`REC-009`), com feedback visual discreto do percentual aplicado e persistência automática entre sessões.
+
+**Motivação:**
+Diferentes resoluções de monitor, escalas de sistema operacional e preferências de acessibilidade visual fazem com que o tamanho padrão da interface possa parecer grande demais em telas menores (reduzindo área útil da grade de resultados e do editor) ou pequeno demais em monitores de alta densidade.
+
+**Impacto Esperado:**
+Conforto visual imediato para qualquer perfil de monitor ou preferência ergonômica, ganho de acessibilidade e experiência alinhada ao padrão de aplicativos desktop modernos sem comprometer a nitidez vetorial nem o posicionamento de popovers e tooltips.
+
+**Notas da Discussão:**
+- **Implementação via processo principal (`src/main/`):** utilizar `webContents.setZoomFactor(factor)` em vez de CSS `zoom` ou `transform: scale()`, garantindo escala uniforme do viewport sem distorcer cálculos de coordenadas de tooltips (`REC-001`), modais e dropdown de autocomplete (`REC-016`).
+- **Aplicação imediata no boot:** restaurar o fator de zoom salvo antes ou no momento da exibição da janela principal (`BrowserWindow`) para evitar salto visual na abertura.
+- **Controles e feedback:**
+  - Atalhos `Ctrl + +` / `Ctrl + =`, `Ctrl + -` e `Ctrl + 0` (no macOS: `Cmd`), exibindo um indicador rápido discreto (toast ou pill temporário) com o percentual atual;
+  - Seletor/controle deslizante na página de Configurações (`REC-009`) com botão **Restaurar 100%** e possibilidade de exibir acesso rápido no menu dropdown do sistema (`REC-005`).
+- **Sinergia:** complementa a `IDEIA-027` (*Customização Visual / Modo de Densidade Compacta*) e a `IDEIA-028` (*Atalhos de Teclado Customizáveis*), mantendo independência para entrega rápida.
+- **Zoom independente da fonte do Editor SQL:** manter `Ctrl + +` / `Ctrl + -` para o zoom global da interface e disponibilizar `Ctrl + Scroll` dentro da área do Editor SQL para ajustar exclusivamente o tamanho da fonte do código (com opção de restauração independente).
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-039` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, definir contratos IPC para leitura/atualização do zoom, validar limites (*clamp* `0.75`–`1.50`), conferir posicionamento de tooltips/autocomplete em zoom extremo e cobrir a lógica de cálculo/normalização com testes unitários no Vitest.
+
+### IDEIA-040: Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v7`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 19-12-2026
+
+**Descrição:**
+Incorporar ao South um painel visual **Construtor de Comandos CLI** alimentado automaticamente pelos parâmetros da conexão ativa (host, porta, usuário, banco de dados, SSL e dados de túnel SSH), cobrindo os três motores suportados (**MySQL/MariaDB**, **PostgreSQL** e **MSSQL**). O usuário poderá escolher o modo de operação — **Sessão Interativa** (logar no banco via terminal + guia rápido de comandos internos do cliente), **Comando Direto no Shell** (receitas configuráveis com caixas de seleção para backup/dump lógico, restauração/importação, execução de script ou exportação CSV e diagnóstico rápido) ou **Envolvido via SSH** (reaproveitando as configurações SSH da conexão) — e copiar o comando pronto com segurança, escolhendo o shell alvo (Bash/Zsh no Linux/macOS ou PowerShell no Windows) e visualizando a explicação de cada opção incluída.
+
+**Motivação:**
+Manipular bancos de dados em servidores Linux via linha de comando frequentemente exige consultar manualmente flags específicas de ferramentas como `mysqldump`, `pg_dump`, `psql`, `mysql` e `sqlcmd`, além de adaptar parâmetros de conexão, compactação e encaminhamento SSH. Automatizar a montagem segura desses comandos dentro do próprio South economiza tempo e reduz erros operacionais em servidores remotos.
+
+**Impacto Esperado:**
+Diferencial prático de alta utilidade para administradores e desenvolvedores que alternam entre interface gráfica e acesso via terminal em servidores Linux, menor risco de erro de sintaxe ou vazamento acidental de senhas no histórico do shell e curva de aprendizado reduzida para operações de backup, restore e diagnóstico via CLI.
+
+**Notas da Discussão:**
+- **Foco seguro na primeira versão (gerador sem emulador embutido):** priorizar o construtor visual copiável com preview seguro e legenda educativa de flags, evitando acoplar dependências nativas pesadas de emulação de terminal na entrega inicial.
+- **Modos configuráveis de geração:**
+  1. **Sessão Interativa:** gera o comando de login no cliente nativo (`mysql`, `psql`, `sqlcmd`) acompanhado de um guia rápido (*cheat sheet*) clicável de comandos úteis daquele motor (listar tabelas, descrever estrutura, trocar banco, ver processos ativos).
+  2. **Comando Direto no Shell (receitas visuais):**
+     - *Backup / Dump lógico* com switches visuais (compactação `.gz`, apenas estrutura, apenas dados, tabela específica, carimbo de data/hora no nome do arquivo, transação consistente sem travar tabelas);
+     - *Restauração / Importação* de arquivos `.sql`, `.gz` ou dump binário;
+     - *Execução de script / consulta inline* e exportação CSV;
+     - *Diagnóstico rápido* (teste de conectividade de porta, processos ativos e tamanho de bases).
+  3. **Wrapper SSH automático:** toggle opcional **"Via SSH"** que encapsula o comando remoto ou gera o encaminhamento de porta utilizando os dados SSH já configurados na conexão.
+- **Proteção de credenciais (regra estrita do South):** nunca inserir senhas em texto puro diretamente nos argumentos do comando copiado por padrão (evitando exposição no histórico do bash ou na lista de processos); adotar prompt interativo ou o padrão seguro de variável de ambiente de cada motor, exibindo alerta visual explícito em conexões marcadas como **Produção** para receitas de escrita ou restauração.
+- **Seletor de Shell alvo:** alternância entre **Bash / Zsh (Linux/macOS)** e **PowerShell (Windows)**, ajustando automaticamente aspas, redirecionamentos e sintaxe de variáveis de ambiente.
+- **Legenda educativa das flags:** exibir descrição clara em português do papel de cada flag adicionada ao comando gerado.
+- **Visão futura — Integração opcional com o North (Suíte Compass):** manter o Construtor de Comandos CLI desacoplado e preparado para um gancho futuro (**"Abrir no North"**) quando o aplicativo irmão **North** (gerenciador de conexões SSH, APIs e containers na futura suíte **Compass**) estiver instalado no computador. A comunicação entre módulos deverá ocorrer por protocolo dedicado (`north://` / `south://`) ou canal local autenticado (*loopback* com token efêmero, sem nunca trafegar senhas ou chaves privadas em argumentos de URL), preservando a arquitetura *stand-alone first* com processos independentes e degradação elegante caso o North não esteja presente.
+
+**Próximos Passos:**
+- Avaliar inclusão da `IDEIA-040` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, implementar geradores puros por motor (`mysql`, `postgres`, `mssql`) e por shell (`bash`, `powershell`) em `src/shared/` ou `src/renderer/`, interface do painel seguindo o Design System (Clean/Dark) e cobertura completa de geração e sanitização de argumentos no Vitest.

@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
 **Versão do Documento:** 1.1  
-**Última atualização:** 17-12-2026  
+**Última atualização:** 19-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -185,4 +185,6 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | ✅ Concluído |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
-| `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
+| `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028, IDEIA-038 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Gerenciador de Scripts SQLite, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
+| `feature/pacote-atualizacoes-v6` | IDEIA-031, IDEIA-032, IDEIA-033, IDEIA-034, IDEIA-035, IDEIA-036, IDEIA-037, IDEIA-039 | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Janela/Bandeja, Instância Única, Barra Recolhida, Splitters, Zoom, Autocomplete South/Fuzzy e Auto-Indent) | 📋 Planejada |
+| `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |

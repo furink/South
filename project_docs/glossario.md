@@ -4,6 +4,7 @@
 
 | Sigla / Termo | Descrição | Aplicação no Projeto |
 |---|---|---|
+| CLI | *Command-Line Interface* — interface de linha de comando operada via terminal/shell | Ferramentas de terminal dos bancos suportados (`mysql`, `psql`, `sqlcmd`, utilitários de dump/restore) cobertas pelo Assistente de Comandos (`IDEIA-040`) |
 | CSS | *Cascading Style Sheets* — linguagem de folhas de estilo para estilização de interfaces web | Definição dos tokens visuais e temas (Clean e Dark) do Design System em `src/renderer/styles/` |
 | CTE | *Common Table Expression* — expressão de tabela comum definida com a cláusula WITH em consultas SQL | Suporte planejado para reconhecimento de escopo e colunas no autocomplete contextual do Editor SQL |
 | DDL | *Data Definition Language* — subconjunto do SQL para definição e inspeção de estruturas de banco de dados | Geração e visualização da estrutura de tabelas, *views* e índices no Navegador de Objetos |
@@ -23,6 +24,7 @@
 | React | Biblioteca JavaScript/TypeScript para construção de interfaces declarativas | Camada de interface do usuário em `src/renderer/` |
 | SGBD | Sistema Gerenciador de Banco de Dados | Domínio central do aplicativo South (cliente desktop para bancos relacionais) |
 | SQL | *Structured Query Language* — linguagem padrão para consulta e manipulação de bancos relacionais | Linguagem principal editada, formatada e executada no Editor SQL do South |
+| SQLite | Sistema gerenciador de banco de dados relacional embarcado em arquivo único | Banco de dados local integrado planejado para persistência de scripts SQL salvos, abas persistentes e histórico (`IDEIA-038`) |
 | SSH | *Secure Shell* — protocolo criptográfico para comunicação segura e tunelamento de rede | Suporte a túneis SSH no Gerenciador de Conexões para acesso a bancos em redes privadas |
 | SSL | *Secure Sockets Layer* (e seu sucessor TLS) — protocolo de criptografia de transporte | Criptografia de conexões entre o South e servidores de banco de dados |
 | SVG | *Scalable Vector Graphics* — formato vetorial escalável baseado em XML | Vetor mestre da identidade visual do South (`build/`) e componente de marca `SouthLogo` na interface |
