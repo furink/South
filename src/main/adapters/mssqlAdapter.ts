@@ -11,8 +11,13 @@ import type {
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryColumn,
+  QueryExecutionOptions,
   QueryExecutionResult,
+  QueryTabDatabaseContext,
   ResolvedEndpoint,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationLevel,
   TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
@@ -24,7 +29,13 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
-import { clampMaxRows, normalizeQueryRows } from './querySerializer';
+import {
+  clampMaxRows,
+  disambiguateColumnNames,
+  mapArrayRowToRecord,
+  normalizeQueryRows,
+} from './querySerializer';
+import { buildTabTransactionKey, DEFAULT_ISOLATION_LEVEL } from './transactionUtils';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -80,7 +91,7 @@ function buildMssqlConfig(
     connectionTimeout: CONNECT_TIMEOUT_MS,
     requestTimeout: REQUEST_TIMEOUT_MS,
     pool: {
-      max: 5,
+      max: 10,
       min: 0,
       idleTimeoutMillis: 30_000,
     },
@@ -91,9 +102,56 @@ function buildMssqlConfig(
   };
 }
 
+export type MssqlPoolFactory = (config: sql.config) => sql.ConnectionPool;
+export type MssqlTransactionFactory = (pool: sql.ConnectionPool) => sql.Transaction;
+
+export function mapMssqlIsolationLevel(level: TransactionIsolationLevel): sql.IIsolationLevel {
+  switch (level) {
+    case 'read_uncommitted':
+      return sql.ISOLATION_LEVEL.READ_UNCOMMITTED;
+    case 'read_committed':
+      return sql.ISOLATION_LEVEL.READ_COMMITTED;
+    case 'repeatable_read':
+      return sql.ISOLATION_LEVEL.REPEATABLE_READ;
+    case 'serializable':
+      return sql.ISOLATION_LEVEL.SERIALIZABLE;
+  }
+}
+
+interface MssqlSessionMeta {
+  config: ConnectionConfig;
+  endpoint: ResolvedEndpoint;
+  secretPassword: string;
+  defaultDatabase: string;
+}
+
+interface MssqlTabTransaction {
+  connectionId: string;
+  tabId: string;
+  pool: sql.ConnectionPool;
+  transaction: sql.Transaction;
+  isolationLevel: TransactionIsolationLevel;
+  database?: string;
+}
+
 export class MssqlAdapter implements DatabaseAdapter {
   readonly engine = 'mssql' as const;
+  private readonly poolFactory: MssqlPoolFactory;
+  private readonly transactionFactory: MssqlTransactionFactory;
   private readonly pools = new Map<string, sql.ConnectionPool>();
+  private readonly sessions = new Map<string, MssqlSessionMeta>();
+  private readonly databasePools = new Map<string, Map<string, sql.ConnectionPool>>();
+  private readonly pendingDatabasePools = new Map<string, Promise<sql.ConnectionPool>>();
+  private readonly tabTransactions = new Map<string, MssqlTabTransaction>();
+  private readonly tabIsolationPreferences = new Map<string, TransactionIsolationLevel>();
+
+  constructor(
+    poolFactory: MssqlPoolFactory = (cfg) => new sql.ConnectionPool(cfg),
+    transactionFactory: MssqlTransactionFactory = (pool) => new sql.Transaction(pool),
+  ) {
+    this.poolFactory = poolFactory;
+    this.transactionFactory = transactionFactory;
+  }
 
   private getPool(connectionId: string): sql.ConnectionPool {
     const pool = this.pools.get(connectionId);
@@ -101,6 +159,72 @@ export class MssqlAdapter implements DatabaseAdapter {
       throw new Error('Sessão do SQL Server não está ativa.');
     }
     return pool;
+  }
+
+  private async resolvePoolForDatabase(
+    connectionId: string,
+    database?: string,
+  ): Promise<sql.ConnectionPool> {
+    const defaultPool = this.getPool(connectionId);
+    const targetDatabase = database?.trim() ?? '';
+    const session = this.sessions.get(connectionId);
+    if (
+      !targetDatabase ||
+      !session ||
+      targetDatabase.toLowerCase() === session.defaultDatabase.toLowerCase()
+    ) {
+      return defaultPool;
+    }
+
+    const normalizedKey = targetDatabase.toLowerCase();
+    const existing = this.databasePools.get(connectionId)?.get(normalizedKey);
+    if (existing) {
+      return existing;
+    }
+
+    const pendingKey = `${connectionId}::${normalizedKey}`;
+    const pending = this.pendingDatabasePools.get(pendingKey);
+    if (pending) {
+      return pending;
+    }
+
+    const creation = (async () => {
+      const secondaryConfig = buildMssqlConfig(
+        { ...session.config, database: targetDatabase },
+        session.endpoint,
+        session.secretPassword,
+      );
+      const secondaryPool = this.poolFactory({
+        ...secondaryConfig,
+        pool: {
+          max: 3,
+          min: 0,
+          idleTimeoutMillis: 30_000,
+        },
+      });
+      try {
+        await secondaryPool.connect();
+        if (!this.pools.has(connectionId)) {
+          await secondaryPool.close().catch(() => undefined);
+          throw new Error('Sessão do SQL Server não está ativa.');
+        }
+        let byDb = this.databasePools.get(connectionId);
+        if (!byDb) {
+          byDb = new Map<string, sql.ConnectionPool>();
+          this.databasePools.set(connectionId, byDb);
+        }
+        byDb.set(normalizedKey, secondaryPool);
+        return secondaryPool;
+      } catch (error) {
+        await secondaryPool.close().catch(() => undefined);
+        throw new Error(sanitizeDatabaseError(error));
+      } finally {
+        this.pendingDatabasePools.delete(pendingKey);
+      }
+    })();
+
+    this.pendingDatabasePools.set(pendingKey, creation);
+    return creation;
   }
 
   private async fetchColumns(
@@ -354,28 +478,215 @@ export class MssqlAdapter implements DatabaseAdapter {
   ): Promise<void> {
     await this.disconnect(config.id);
 
-    const pool = new sql.ConnectionPool(buildMssqlConfig(config, endpoint, secretPassword));
+    const pool = this.poolFactory(buildMssqlConfig(config, endpoint, secretPassword));
     try {
       await pool.connect();
       this.pools.set(config.id, pool);
+      this.sessions.set(config.id, {
+        config,
+        endpoint,
+        secretPassword,
+        defaultDatabase: config.database.trim(),
+      });
     } catch (error) {
       await pool.close().catch(() => undefined);
       throw new Error(sanitizeDatabaseError(error));
     }
   }
 
+  async beginTransaction(
+    connectionId: string,
+    tabId: string,
+    options?: QueryTabDatabaseContext & { isolationLevel?: TransactionIsolationLevel },
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const existing = this.tabTransactions.get(key);
+    if (existing) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel: existing.isolationLevel,
+        message: 'Transação já está ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    const isolationLevel =
+      options?.isolationLevel ?? this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
+    const transaction = this.transactionFactory(pool);
+
+    try {
+      await transaction.begin(mapMssqlIsolationLevel(isolationLevel));
+      this.tabIsolationPreferences.set(key, isolationLevel);
+      this.tabTransactions.set(key, {
+        connectionId,
+        tabId,
+        pool,
+        transaction,
+        isolationLevel,
+        database: options?.database?.trim() || undefined,
+      });
+
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel,
+        message: 'Transação iniciada com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async commitTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    this.tabTransactions.delete(key);
+    try {
+      await tx.transaction.commit();
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: tx.isolationLevel,
+        message: 'Transação confirmada com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async rollbackTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    this.tabTransactions.delete(key);
+    try {
+      await tx.transaction.rollback();
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: tx.isolationLevel,
+        message: 'Transação revertida com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async setTransactionIsolation(
+    connectionId: string,
+    tabId: string,
+    isolationLevel: TransactionIsolationLevel,
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    this.tabIsolationPreferences.set(key, isolationLevel);
+
+    return {
+      connectionId,
+      tabId,
+      inTransaction: Boolean(tx),
+      isolationLevel,
+      message: tx
+        ? 'Nível de isolamento salvo para a próxima transação.'
+        : 'Nível de isolamento atualizado com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async releaseTabSession(connectionId: string, tabId: string): Promise<void> {
+    const key = buildTabTransactionKey(connectionId, tabId);
+    this.tabIsolationPreferences.delete(key);
+    const tx = this.tabTransactions.get(key);
+    if (tx) {
+      this.tabTransactions.delete(key);
+      await tx.transaction.rollback().catch(() => undefined);
+    }
+  }
+
   async disconnect(connectionId: string): Promise<void> {
+    const prefix = `${connectionId}::`;
+    const activeForConn = Array.from(this.tabTransactions.entries()).filter(([key]) =>
+      key.startsWith(prefix),
+    );
+    await Promise.allSettled(
+      activeForConn.map(async ([key, tx]) => {
+        this.tabTransactions.delete(key);
+        await tx.transaction.rollback().catch(() => undefined);
+      }),
+    );
+    for (const key of Array.from(this.tabIsolationPreferences.keys())) {
+      if (key.startsWith(prefix)) {
+        this.tabIsolationPreferences.delete(key);
+      }
+    }
+
+    this.sessions.delete(connectionId);
     const pool = this.pools.get(connectionId);
-    if (!pool) return;
+    const secondaryMap = this.databasePools.get(connectionId);
     this.pools.delete(connectionId);
-    await pool.close().catch(() => undefined);
+    this.databasePools.delete(connectionId);
+
+    const toClose: sql.ConnectionPool[] = [];
+    if (pool) toClose.push(pool);
+    if (secondaryMap) {
+      toClose.push(...secondaryMap.values());
+    }
+    if (toClose.length === 0) return;
+    await Promise.allSettled(toClose.map((p) => p.close().catch(() => undefined)));
+  }
+
+  async listSessionDatabases(connectionId: string): Promise<string[]> {
+    const pool = this.getPool(connectionId);
+    try {
+      const result = await pool.request().query<{ name: string }>(MSSQL_LIST_DATABASES_SQL);
+      return parseMssqlDatabases(result.recordset);
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
   async listObjects(
     connectionId: string,
     parent?: ListObjectsParent,
+    options?: { database?: string },
   ): Promise<DatabaseObjectNode[]> {
-    const pool = this.getPool(connectionId);
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
 
     try {
       if (!parent) {
@@ -508,7 +819,7 @@ export class MssqlAdapter implements DatabaseAdapter {
     connectionId: string,
     request: Omit<ObjectDetailsRequest, 'connectionId'>,
   ): Promise<ObjectDetailsResult> {
-    const pool = this.getPool(connectionId);
+    const pool = await this.resolvePoolForDatabase(connectionId, request.database);
     const schema = request.schema || 'dbo';
 
     try {
@@ -611,27 +922,58 @@ export class MssqlAdapter implements DatabaseAdapter {
     }
   }
 
+  async getTableColumns(
+    connectionId: string,
+    request: Omit<TableColumnsRequest, 'connectionId'>,
+  ): Promise<ColumnMetadata[]> {
+    const pool = await this.resolvePoolForDatabase(connectionId, request.database);
+    const schema = request.schema?.trim() || 'dbo';
+    try {
+      return await this.fetchColumns(pool, schema, request.table.trim());
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
   async executeQuery(
     connectionId: string,
     sqlText: string,
-    options?: { maxRows?: number; signal?: AbortSignal },
+    options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult> {
-    const pool = this.getPool(connectionId);
-    const maxRows = clampMaxRows(options?.maxRows);
-    const startedAt = Date.now();
-
     if (options?.signal?.aborted) {
       throw new Error('Consulta cancelada pelo usuário.');
     }
 
-    const request = pool.request();
+    const tabId = options?.tabId?.trim();
+    const txKey = tabId ? buildTabTransactionKey(connectionId, tabId) : null;
+    let activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+
+    if (!activeTx && tabId && options?.useTransaction) {
+      await this.beginTransaction(connectionId, tabId, {
+        database: options.database,
+        schema: options.schema,
+        isolationLevel: options.isolationLevel,
+      });
+      activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+    }
+
+    const pool = activeTx
+      ? activeTx.pool
+      : await this.resolvePoolForDatabase(connectionId, options?.database);
+    const maxRows = clampMaxRows(options?.maxRows);
+    const startedAt = Date.now();
+
+    const request = activeTx ? activeTx.transaction.request() : pool.request();
     request.stream = true;
+    // Evita que o driver `mssql` agrupe colunas com nomes repetidos em arrays (ex.: [" ", " "]).
+    request.arrayRowMode = true;
 
     let abortedByUser = false;
     let limitReached = false;
     let settled = false;
     let hasRecordset = false;
     let columns: QueryColumn[] = [];
+    let columnNames: string[] = [];
     const collectedRows: Record<string, unknown>[] = [];
     let totalAffectedRows = 0;
 
@@ -686,15 +1028,20 @@ export class MssqlAdapter implements DatabaseAdapter {
         if (limitReached || settled) return;
         hasRecordset = true;
         if (columns.length === 0 && colMetadata) {
-          const entries = Object.values(colMetadata as Record<string, { name: string; type?: { name?: string } }>);
-          columns = entries.map((col) => ({
-            name: col.name,
-            dataType: col.type?.name ? String(col.type.name) : '',
-          }));
+          const rawEntries = (
+            Array.isArray(colMetadata) ? colMetadata : Object.values(colMetadata)
+          ) as Array<{ name: string; type?: { name?: string } }>;
+          columns = disambiguateColumnNames(
+            rawEntries.map((col) => ({
+              name: col.name,
+              dataType: col.type?.name ? String(col.type.name) : '',
+            })),
+          );
+          columnNames = columns.map((col) => col.name);
         }
       });
 
-      request.on('row', (row: Record<string, unknown>) => {
+      request.on('row', (row: Record<string, unknown> | unknown[]) => {
         if (limitReached || settled) return;
         if (collectedRows.length >= maxRows) {
           limitReached = true;
@@ -702,7 +1049,9 @@ export class MssqlAdapter implements DatabaseAdapter {
           finishSuccess();
           return;
         }
-        collectedRows.push(row);
+        collectedRows.push(
+          Array.isArray(row) ? mapArrayRowToRecord(row, columnNames) : row,
+        );
       });
 
       request.on('rowsaffected', (rowCount: number) => {

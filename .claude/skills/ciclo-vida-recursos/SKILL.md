@@ -7,7 +7,7 @@ description: >
   iniciar desenvolvimento, mover itens para testes, concluir após aprovação
   explícita do usuário ou registrar correções.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/ciclo-vida-recursos/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/ciclo-vida-recursos/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Ciclo de Vida de Recursos e Entregas
 

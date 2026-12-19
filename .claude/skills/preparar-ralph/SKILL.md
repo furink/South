@@ -7,11 +7,11 @@ description: >
   tabular para aprovação, grava a fila em .agents/inbox.json e valida via
   nexus:ralph --dry-run e harness:estrategia. Acionada via /preparar-ralph.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/preparar-ralph/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/preparar-ralph/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Preparar Ralph (Fatiamento Interativo & Pré-Voo)
 
-Transforma planos técnicos, recursos ou demandas em uma fila estruturada e segura em `.agents/inbox.json`, pronta para execução autônoma via `node .agents/bin/nexus.mjs ralph` com contexto fresco (5%–25%) por iteração.
+Transforma planos técnicos, recursos ou demandas em uma fila estruturada e segura em `.agents/inbox.json`, pronta para execução autônoma via `npm run nexus:ralph` com contexto fresco (5%–25%) por iteração.
 
 ---
 
@@ -49,9 +49,9 @@ Após confirmação do usuário:
 2. **Atenção à ordem no `ralph_core.mjs`:** o orquestrador processa os itens pendentes do mais antigo para o mais novo invertendo o array (`inbox.itens.filter(...).reverse()`). Portanto, ao inserir um novo lote no topo do array `itens`, coloque a **última** fatia da ordem de execução no índice `0` e a **primeira** fatia após ela, ou valide a ordem exata no `--dry-run`.
 3. **Executar validação pré-voo (Nível 0):**
    ```bash
-   node .agents/bin/nexus.mjs ralph -- --dry-run
-   node .agents/bin/nexus.mjs estrategia -- --inbox .agents/inbox.json --json
+   npm run nexus:ralph -- --dry-run
+   npm run harness:estrategia -- --inbox .agents/inbox.json --json
    ```
 4. **Alerta inteligente de ROI:**
    - Se o `harness:estrategia` retornar `modo: "multi_agente"` (fatias disjuntas `🧠 High` sem conflito de escrita) ou `modo: "sessao_unica"` (apenas 1 fatia pequena), alerte o usuário mostrando a alternativa de maior ROI antes de disparar o loop.
-   - Se o `harness:estrategia` confirmar `ralph_loop` e o `--dry-run` listar a fila na ordem esperada, informe o comando pronto: `node .agents/bin/nexus.mjs ralph`.
+   - Se o `harness:estrategia` confirmar `ralph_loop` e o `--dry-run` listar a fila na ordem esperada, informe o comando pronto: `npm run nexus:ralph`.

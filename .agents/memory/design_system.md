@@ -14,6 +14,7 @@ O **South** adota a linguagem visual limpa, corporativa e de alta legibilidade d
 - **Acessibilidade:** contraste mínimo AA (WCAG 2.1), estados de foco visíveis via teclado (`:focus-visible`) e suporte a atalhos de teclado nas ações principais do editor e navegador.
 - **Blindagem de UI:** nunca exibir termos internos de código (`null` sem formatação visual adequada de célula vazia, `undefined`, nomes de colunas internas da aplicação ou stack traces brutos) em elementos de interface.
 - **Tooltips Estilizadas (Sem Exceção):** proibido o uso de tooltips nativas do navegador (atributo HTML `title`). Toda tooltip da interface deve usar o componente estilizado do Design System com tokens de superfície, borda, sombra e tipografia nos modos Clean e Dark.
+- **Selects Estilizados e Pesquisáveis (Sem Exceção):** proibido o uso do elemento HTML nativo `<select>` na interface. Todo campo de seleção deve usar o componente estilizado e pesquisável (`SearchableSelect` ou `SearchableCombobox`) do Design System com tokens de superfície, borda, sombra e tipografia nos modos Clean e Dark.
 
 ---
 

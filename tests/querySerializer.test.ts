@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   clampMaxRows,
   DEFAULT_MAX_ROWS,
+  disambiguateColumnNames,
+  mapArrayRowToRecord,
   MAX_ALLOWED_ROWS,
   normalizeQueryRows,
   normalizeQueryValue,
@@ -41,5 +43,39 @@ describe('querySerializer', () => {
       { id: 1, name: 'A' },
       { id: 2, name: 'B' },
     ]);
+  });
+
+  it('desambigua nomes de colunas repetidos preservando a ordem posicional', () => {
+    const columns = disambiguateColumnNames([
+      { name: 'D_E_L_E_T_', dataType: 'varchar' },
+      { name: 'ZC3_FILIAL', dataType: 'varchar' },
+      { name: 'D_E_L_E_T_', dataType: 'varchar' },
+      { name: 'D_E_L_E_T_ (2)', dataType: 'varchar' },
+      { name: 'D_E_L_E_T_', dataType: 'varchar' },
+      { name: '', dataType: 'varchar' },
+    ]);
+
+    expect(columns.map((c) => c.name)).toEqual([
+      'D_E_L_E_T_',
+      'ZC3_FILIAL',
+      'D_E_L_E_T_ (2)',
+      'D_E_L_E_T_ (2) (2)',
+      'D_E_L_E_T_ (3)',
+      '(sem nome)',
+    ]);
+  });
+
+  it('mapeia linha posicional em array para registro com chaves desambiguadas', () => {
+    const cols = disambiguateColumnNames([
+      { name: 'D_E_L_E_T_', dataType: 'varchar' },
+      { name: 'ZC3_FILIAL', dataType: 'varchar' },
+      { name: 'D_E_L_E_T_', dataType: 'varchar' },
+    ]);
+    const record = mapArrayRowToRecord(['*', '', ' '], cols.map((c) => c.name));
+    expect(record).toEqual({
+      D_E_L_E_T_: '*',
+      ZC3_FILIAL: '',
+      'D_E_L_E_T_ (2)': ' ',
+    });
   });
 });

@@ -110,4 +110,24 @@ describe('ConnectionRepository', () => {
     expect(repository.list()).toHaveLength(0);
     expect(secretStore.hasSecret(`conn:${created.id}:password`)).toBe(false);
   });
+
+  it('persiste, duplica e remove sobrescrita de política destrutiva por conexão', () => {
+    const created = repository.save(
+      makePayload({
+        destructivePolicy: 'block',
+      }),
+    );
+    expect(created.destructivePolicy).toBe('block');
+
+    const duplicated = repository.duplicate(created.id);
+    expect(duplicated.destructivePolicy).toBe('block');
+
+    const reverted = repository.save(
+      makePayload({
+        id: created.id,
+        destructivePolicy: undefined,
+      }),
+    );
+    expect(reverted.destructivePolicy).toBeUndefined();
+  });
 });

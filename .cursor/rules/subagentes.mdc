@@ -3,7 +3,7 @@ description: Orquestração híbrida em três níveis, guardrails anti-explosão
 globs:
 alwaysApply: true
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/subagentes — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/subagentes — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Orquestração Híbrida e Catálogo de Subagentes
 

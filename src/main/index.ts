@@ -7,6 +7,9 @@ import type {
   ListObjectsRequest,
   ObjectDetailsRequest,
   QueryExecutionRequest,
+  TableColumnsRequest,
+  TransactionIsolationRequest,
+  TransactionTabRequest,
 } from '../shared/database';
 import { IPC_CHANNELS, type AppInfo, type UpdateStatusSnapshot } from '../shared/ipc';
 import {
@@ -37,6 +40,9 @@ let connectionManager: ConnectionManager | null = null;
 let autoUpdaterService: AutoUpdaterService | null = null;
 let unsubscribeAutoUpdater: (() => void) | null = null;
 let appTray: Tray | null = null;
+let allowWindowClose = false;
+let isShutdownCleanupDone = false;
+let quitRequested = false;
 
 function resolveAppIcon(filename: string): string {
   return resolveIconAssetPath({
@@ -105,6 +111,23 @@ function registerIpcHandlers(): void {
     };
   });
 
+  ipcMain.handle(IPC_CHANNELS.APP_CONFIRM_CLOSE, async (event): Promise<void> => {
+    allowWindowClose = true;
+    if (connectionManager) {
+      await connectionManager.disconnectAll().catch(() => undefined);
+    }
+    const win = getSenderWindow(event);
+    if (quitRequested) {
+      app.quit();
+      return;
+    }
+    if (win && !win.isDestroyed()) {
+      win.close();
+    } else {
+      app.quit();
+    }
+  });
+
   ipcMain.handle(IPC_CHANNELS.WINDOW_MINIMIZE, (event): void => {
     getSenderWindow(event)?.minimize();
   });
@@ -155,6 +178,13 @@ function registerIpcHandlers(): void {
     },
   );
 
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_LIST_SESSION_DATABASES,
+    (_event, id: string) => {
+      return manager.listSessionDatabases(id);
+    },
+  );
+
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, (_event, id: string) => {
     return manager.connect(id);
   });
@@ -171,6 +201,10 @@ function registerIpcHandlers(): void {
     return manager.getObjectDetails(request);
   });
 
+  ipcMain.handle(IPC_CHANNELS.OBJECTS_GET_COLUMNS, (_event, request: TableColumnsRequest) => {
+    return manager.getTableColumns(request);
+  });
+
   ipcMain.handle(IPC_CHANNELS.QUERY_EXECUTE, (_event, request: QueryExecutionRequest) => {
     return manager.executeQuery(request);
   });
@@ -178,6 +212,32 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
     return manager.cancelQuery(queryId);
   });
+
+  ipcMain.handle(IPC_CHANNELS.TRANSACTION_BEGIN, (_event, request: TransactionTabRequest) => {
+    return manager.beginTransaction(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.TRANSACTION_COMMIT, (_event, request: TransactionTabRequest) => {
+    return manager.commitTransaction(request);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.TRANSACTION_ROLLBACK, (_event, request: TransactionTabRequest) => {
+    return manager.rollbackTransaction(request);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.TRANSACTION_SET_ISOLATION,
+    (_event, request: TransactionIsolationRequest) => {
+      return manager.setTransactionIsolation(request);
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.TRANSACTION_RELEASE_TAB,
+    (_event, request: { connectionId: string; tabId: string }) => {
+      return manager.releaseTabSession(request.connectionId, request.tabId);
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.UPDATE_GET_STATUS, () => {
     return updater.getStatus();
@@ -225,6 +285,15 @@ function createMainWindow(): BrowserWindow {
 
   mainWindow.on('unmaximize', () => {
     mainWindow.webContents.send(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, false);
+  });
+
+  mainWindow.on('close', (event) => {
+    if (!allowWindowClose && connectionManager?.hasOpenTransactions()) {
+      event.preventDefault();
+      if (!mainWindow.isDestroyed()) {
+        mainWindow.webContents.send(IPC_CHANNELS.APP_BEFORE_CLOSE);
+      }
+    }
   });
 
   if (isDev) {
@@ -288,7 +357,37 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', (event) => {
+  if (!allowWindowClose && connectionManager?.hasOpenTransactions()) {
+    const activeWindow = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+    if (activeWindow) {
+      quitRequested = true;
+      event.preventDefault();
+      if (activeWindow.isMinimized()) {
+        activeWindow.restore();
+      }
+      activeWindow.show();
+      activeWindow.focus();
+      activeWindow.webContents.send(IPC_CHANNELS.APP_BEFORE_CLOSE);
+      return;
+    }
+  }
+
+  if (!isShutdownCleanupDone && connectionManager?.hasOpenTransactions()) {
+    event.preventDefault();
+    isShutdownCleanupDone = true;
+    allowWindowClose = true;
+    const managerToClose = connectionManager;
+    void Promise.race([
+      managerToClose.disconnectAll().catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+    ]).finally(() => {
+      app.quit();
+    });
+    return;
+  }
+
+  isShutdownCleanupDone = true;
   if (unsubscribeAutoUpdater) {
     unsubscribeAutoUpdater();
     unsubscribeAutoUpdater = null;

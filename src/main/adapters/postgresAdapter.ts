@@ -1,4 +1,4 @@
-import { Client, Pool, type PoolClient } from 'pg';
+import { Client, Pool, type PoolClient, type PoolConfig } from 'pg';
 import type {
   ColumnMetadata,
   ConnectionConfig,
@@ -11,8 +11,13 @@ import type {
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryColumn,
+  QueryExecutionOptions,
   QueryExecutionResult,
+  QueryTabDatabaseContext,
   ResolvedEndpoint,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationLevel,
   TriggerMetadata,
 } from '../../shared/database';
 import { sanitizeDatabaseError } from './adapterRegistry';
@@ -24,6 +29,11 @@ import {
   formatQualifiedName,
 } from './ddlBuilder';
 import { clampMaxRows, normalizeQueryRows } from './querySerializer';
+import {
+  buildTabTransactionKey,
+  DEFAULT_ISOLATION_LEVEL,
+  formatSqlIsolationLevel,
+} from './transactionUtils';
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
@@ -61,6 +71,36 @@ export function parsePostgresDatabases(rows: ReadonlyArray<{ datname?: unknown }
     }
   }
   return Array.from(seen).sort((a, b) => a.localeCompare(b));
+}
+
+export function formatPostgresSearchPath(schema: string): string {
+  const trimmed = schema.trim();
+  if (!trimmed || trimmed.includes('\0')) {
+    throw new Error('Nome de esquema inválido para PostgreSQL.');
+  }
+  const quoted = `"${trimmed.replace(/"/g, '""')}"`;
+  return trimmed === 'public' ? quoted : `${quoted}, "public"`;
+}
+
+export type PostgresPoolFactory = (config: PoolConfig) => Pool;
+
+interface PostgresSessionMeta {
+  config: ConnectionConfig;
+  endpoint: ResolvedEndpoint;
+  secretPassword: string;
+  defaultDatabase: string;
+}
+
+interface PostgresTabTransaction {
+  connectionId: string;
+  tabId: string;
+  pool: Pool;
+  client: PoolClient;
+  backendPid?: number;
+  isolationLevel: TransactionIsolationLevel;
+  database?: string;
+  schema?: string;
+  searchPathApplied: boolean;
 }
 
 function formatPgColumnType(row: {
@@ -140,7 +180,17 @@ function stripTrailingSemicolonIfSingleSelect(sqlText: string): string | null {
 
 export class PostgresAdapter implements DatabaseAdapter {
   readonly engine = 'postgresql' as const;
+  private readonly poolFactory: PostgresPoolFactory;
   private readonly pools = new Map<string, Pool>();
+  private readonly sessions = new Map<string, PostgresSessionMeta>();
+  private readonly databasePools = new Map<string, Map<string, Pool>>();
+  private readonly pendingDatabasePools = new Map<string, Promise<Pool>>();
+  private readonly tabTransactions = new Map<string, PostgresTabTransaction>();
+  private readonly tabIsolationPreferences = new Map<string, TransactionIsolationLevel>();
+
+  constructor(poolFactory: PostgresPoolFactory = (cfg) => new Pool(cfg)) {
+    this.poolFactory = poolFactory;
+  }
 
   private getPool(connectionId: string): Pool {
     const pool = this.pools.get(connectionId);
@@ -148,6 +198,80 @@ export class PostgresAdapter implements DatabaseAdapter {
       throw new Error('Sessão do PostgreSQL não está ativa.');
     }
     return pool;
+  }
+
+  private buildPoolOptions(
+    config: ConnectionConfig,
+    endpoint: ResolvedEndpoint,
+    secretPassword: string,
+    database: string,
+    max = 5,
+  ): PoolConfig {
+    return {
+      host: endpoint.host,
+      port: endpoint.port,
+      database,
+      user: config.username,
+      password: secretPassword,
+      max,
+      connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+      ssl: config.ssl.enabled ? { rejectUnauthorized: config.ssl.rejectUnauthorized } : false,
+    };
+  }
+
+  private async resolvePoolForDatabase(connectionId: string, database?: string): Promise<Pool> {
+    const defaultPool = this.getPool(connectionId);
+    const targetDatabase = database?.trim() ?? '';
+    const session = this.sessions.get(connectionId);
+    if (!targetDatabase || !session || targetDatabase === session.defaultDatabase) {
+      return defaultPool;
+    }
+
+    const existing = this.databasePools.get(connectionId)?.get(targetDatabase);
+    if (existing) {
+      return existing;
+    }
+
+    const pendingKey = `${connectionId}::${targetDatabase}`;
+    const pending = this.pendingDatabasePools.get(pendingKey);
+    if (pending) {
+      return pending;
+    }
+
+    const creation = (async () => {
+      const secondaryPool = this.poolFactory(
+        this.buildPoolOptions(
+          session.config,
+          session.endpoint,
+          session.secretPassword,
+          targetDatabase,
+          3,
+        ),
+      );
+      try {
+        const client = await secondaryPool.connect();
+        client.release();
+        if (!this.pools.has(connectionId)) {
+          await secondaryPool.end().catch(() => undefined);
+          throw new Error('Sessão do PostgreSQL não está ativa.');
+        }
+        let byDb = this.databasePools.get(connectionId);
+        if (!byDb) {
+          byDb = new Map<string, Pool>();
+          this.databasePools.set(connectionId, byDb);
+        }
+        byDb.set(targetDatabase, secondaryPool);
+        return secondaryPool;
+      } catch (error) {
+        await secondaryPool.end().catch(() => undefined);
+        throw new Error(sanitizeDatabaseError(error));
+      } finally {
+        this.pendingDatabasePools.delete(pendingKey);
+      }
+    })();
+
+    this.pendingDatabasePools.set(pendingKey, creation);
+    return creation;
   }
 
   private async fetchColumns(
@@ -387,39 +511,258 @@ export class PostgresAdapter implements DatabaseAdapter {
   ): Promise<void> {
     await this.disconnect(config.id);
 
-    const pool = new Pool({
-      host: endpoint.host,
-      port: endpoint.port,
-      database: config.database || 'postgres',
-      user: config.username,
-      password: secretPassword,
-      max: 5,
-      connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
-      ssl: config.ssl.enabled ? { rejectUnauthorized: config.ssl.rejectUnauthorized } : false,
-    });
+    const defaultDatabase = config.database.trim() || 'postgres';
+    const pool = this.poolFactory(
+      this.buildPoolOptions(config, endpoint, secretPassword, defaultDatabase, 10),
+    );
 
     try {
       const client = await pool.connect();
       client.release();
       this.pools.set(config.id, pool);
+      this.sessions.set(config.id, {
+        config,
+        endpoint,
+        secretPassword,
+        defaultDatabase,
+      });
     } catch (error) {
       await pool.end().catch(() => undefined);
       throw new Error(sanitizeDatabaseError(error));
     }
   }
 
+  private async finishTabTransaction(
+    key: string,
+    tx: PostgresTabTransaction,
+    action: 'COMMIT' | 'ROLLBACK',
+    silent = false,
+  ): Promise<void> {
+    this.tabTransactions.delete(key);
+    let destroyClient = false;
+    try {
+      await tx.client.query(action);
+    } catch (error) {
+      destroyClient = true;
+      if (!silent) {
+        throw new Error(sanitizeDatabaseError(error));
+      }
+    } finally {
+      if (!destroyClient && tx.searchPathApplied) {
+        try {
+          await tx.client.query('RESET search_path');
+        } catch {
+          destroyClient = true;
+        }
+      }
+      tx.client.release(destroyClient || undefined);
+    }
+  }
+
+  async beginTransaction(
+    connectionId: string,
+    tabId: string,
+    options?: QueryTabDatabaseContext & { isolationLevel?: TransactionIsolationLevel },
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const existing = this.tabTransactions.get(key);
+    if (existing) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel: existing.isolationLevel,
+        message: 'Transação já está ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    const isolationLevel =
+      options?.isolationLevel ?? this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
+    const client = await pool.connect();
+
+    try {
+      const pidResult = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const backendPid = pidResult.rows[0]?.pid;
+
+      const requestedSchema = options?.schema?.trim();
+      let searchPathApplied = false;
+      if (requestedSchema) {
+        const searchPath = formatPostgresSearchPath(requestedSchema);
+        await client.query('SELECT set_config($1, $2, false)', ['search_path', searchPath]);
+        searchPathApplied = true;
+      }
+
+      await client.query(`BEGIN ISOLATION LEVEL ${formatSqlIsolationLevel(isolationLevel)}`);
+
+      this.tabIsolationPreferences.set(key, isolationLevel);
+      this.tabTransactions.set(key, {
+        connectionId,
+        tabId,
+        pool,
+        client,
+        backendPid,
+        isolationLevel,
+        database: options?.database?.trim() || undefined,
+        schema: requestedSchema || undefined,
+        searchPathApplied,
+      });
+
+      return {
+        connectionId,
+        tabId,
+        inTransaction: true,
+        isolationLevel,
+        message: 'Transação iniciada com sucesso.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    } catch (error) {
+      client.release(true);
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
+  async commitTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    await this.finishTabTransaction(key, tx, 'COMMIT');
+    return {
+      connectionId,
+      tabId,
+      inTransaction: false,
+      isolationLevel: tx.isolationLevel,
+      message: 'Transação confirmada com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async rollbackTransaction(connectionId: string, tabId: string): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const tx = this.tabTransactions.get(key);
+    const fallbackLevel = this.tabIsolationPreferences.get(key) ?? DEFAULT_ISOLATION_LEVEL;
+    if (!tx) {
+      return {
+        connectionId,
+        tabId,
+        inTransaction: false,
+        isolationLevel: fallbackLevel,
+        message: 'Nenhuma transação ativa nesta aba.',
+        executionTimeMs: Date.now() - startedAt,
+      };
+    }
+
+    await this.finishTabTransaction(key, tx, 'ROLLBACK');
+    return {
+      connectionId,
+      tabId,
+      inTransaction: false,
+      isolationLevel: tx.isolationLevel,
+      message: 'Transação revertida com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async setTransactionIsolation(
+    connectionId: string,
+    tabId: string,
+    isolationLevel: TransactionIsolationLevel,
+  ): Promise<TransactionActionResult> {
+    const startedAt = Date.now();
+    const key = buildTabTransactionKey(connectionId, tabId);
+    this.tabIsolationPreferences.set(key, isolationLevel);
+
+    const tx = this.tabTransactions.get(key);
+    if (tx) {
+      try {
+        await tx.client.query(
+          `SET TRANSACTION ISOLATION LEVEL ${formatSqlIsolationLevel(isolationLevel)}`,
+        );
+        tx.isolationLevel = isolationLevel;
+      } catch (error) {
+        throw new Error(sanitizeDatabaseError(error));
+      }
+    }
+
+    return {
+      connectionId,
+      tabId,
+      inTransaction: Boolean(tx),
+      isolationLevel,
+      message: 'Nível de isolamento atualizado com sucesso.',
+      executionTimeMs: Date.now() - startedAt,
+    };
+  }
+
+  async releaseTabSession(connectionId: string, tabId: string): Promise<void> {
+    const key = buildTabTransactionKey(connectionId, tabId);
+    this.tabIsolationPreferences.delete(key);
+    const tx = this.tabTransactions.get(key);
+    if (tx) {
+      await this.finishTabTransaction(key, tx, 'ROLLBACK', true);
+    }
+  }
+
   async disconnect(connectionId: string): Promise<void> {
+    const prefix = `${connectionId}::`;
+    const activeForConn = Array.from(this.tabTransactions.entries()).filter(([key]) =>
+      key.startsWith(prefix),
+    );
+    await Promise.allSettled(
+      activeForConn.map(([key, tx]) => this.finishTabTransaction(key, tx, 'ROLLBACK', true)),
+    );
+    for (const key of Array.from(this.tabIsolationPreferences.keys())) {
+      if (key.startsWith(prefix)) {
+        this.tabIsolationPreferences.delete(key);
+      }
+    }
+
+    this.sessions.delete(connectionId);
     const pool = this.pools.get(connectionId);
-    if (!pool) return;
+    const secondaryMap = this.databasePools.get(connectionId);
     this.pools.delete(connectionId);
-    await pool.end().catch(() => undefined);
+    this.databasePools.delete(connectionId);
+
+    const toClose: Pool[] = [];
+    if (pool) toClose.push(pool);
+    if (secondaryMap) {
+      toClose.push(...secondaryMap.values());
+    }
+    if (toClose.length === 0) return;
+    await Promise.allSettled(toClose.map((p) => p.end().catch(() => undefined)));
+  }
+
+  async listSessionDatabases(connectionId: string): Promise<string[]> {
+    const pool = this.getPool(connectionId);
+    try {
+      const res = await pool.query<{ datname: string }>(POSTGRES_LIST_DATABASES_SQL);
+      return parsePostgresDatabases(res.rows);
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 
   async listObjects(
     connectionId: string,
     parent?: ListObjectsParent,
+    options?: { database?: string },
   ): Promise<DatabaseObjectNode[]> {
-    const pool = this.getPool(connectionId);
+    const pool = await this.resolvePoolForDatabase(connectionId, options?.database);
 
     try {
       if (!parent) {
@@ -540,7 +883,7 @@ export class PostgresAdapter implements DatabaseAdapter {
     connectionId: string,
     request: Omit<ObjectDetailsRequest, 'connectionId'>,
   ): Promise<ObjectDetailsResult> {
-    const pool = this.getPool(connectionId);
+    const pool = await this.resolvePoolForDatabase(connectionId, request.database);
     const schema = request.schema || 'public';
 
     try {
@@ -642,29 +985,67 @@ export class PostgresAdapter implements DatabaseAdapter {
     }
   }
 
+  async getTableColumns(
+    connectionId: string,
+    request: Omit<TableColumnsRequest, 'connectionId'>,
+  ): Promise<ColumnMetadata[]> {
+    const pool = await this.resolvePoolForDatabase(connectionId, request.database);
+    const schema = request.schema?.trim() || 'public';
+    try {
+      return await this.fetchColumns(pool, schema, request.table.trim());
+    } catch (error) {
+      throw new Error(sanitizeDatabaseError(error));
+    }
+  }
+
   async executeQuery(
     connectionId: string,
     sqlText: string,
-    options?: { maxRows?: number; signal?: AbortSignal },
+    options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult> {
-    const pool = this.getPool(connectionId);
+    if (options?.signal?.aborted) {
+      throw new Error('Consulta cancelada pelo usuário.');
+    }
+
+    const tabId = options?.tabId?.trim();
+    const txKey = tabId ? buildTabTransactionKey(connectionId, tabId) : null;
+    let activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+
+    if (!activeTx && tabId && options?.useTransaction) {
+      await this.beginTransaction(connectionId, tabId, {
+        database: options.database,
+        schema: options.schema,
+        isolationLevel: options.isolationLevel,
+      });
+      activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+    }
+
+    const pool = activeTx
+      ? activeTx.pool
+      : await this.resolvePoolForDatabase(connectionId, options?.database);
     const maxRows = clampMaxRows(options?.maxRows);
     const startedAt = Date.now();
-    let client: PoolClient | null = null;
+    let client: PoolClient | null = activeTx ? activeTx.client : null;
+    const ownsClient = !activeTx;
     let aborted = false;
+    let searchPathApplied = false;
+    let destroyClientOnRelease = false;
 
     const onAbort = () => {
       aborted = true;
     };
 
-    if (options?.signal?.aborted) {
-      throw new Error('Consulta cancelada pelo usuário.');
-    }
-
     try {
-      client = await pool.connect();
-      const pidResult = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-      const backendPid = pidResult.rows[0]?.pid;
+      let backendPid = activeTx?.backendPid;
+      if (ownsClient) {
+        client = await pool.connect();
+        const pidResult = await client.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+        backendPid = pidResult.rows[0]?.pid;
+      }
+
+      if (!client) {
+        throw new Error('Sessão do PostgreSQL não está ativa.');
+      }
 
       const cancelHandler = () => {
         onAbort();
@@ -680,9 +1061,35 @@ export class PostgresAdapter implements DatabaseAdapter {
           throw new Error('Consulta cancelada pelo usuário.');
         }
 
+        const requestedSchema = options?.schema?.trim();
+        if (requestedSchema && (ownsClient || requestedSchema !== activeTx?.schema)) {
+          const searchPath = formatPostgresSearchPath(requestedSchema);
+          await client.query('SELECT set_config($1, $2, false)', ['search_path', searchPath]);
+          if (ownsClient) {
+            searchPathApplied = true;
+          } else if (activeTx) {
+            activeTx.schema = requestedSchema;
+            activeTx.searchPathApplied = true;
+          }
+        }
+
         const cursorSql = stripTrailingSemicolonIfSingleSelect(sqlText);
         const result = cursorSql
           ? await (async () => {
+              if (activeTx) {
+                await client.query(`DECLARE _south_cur NO SCROLL CURSOR FOR ${cursorSql}`);
+                try {
+                  const fetched = await client.query<Record<string, unknown>>(
+                    `FETCH ${maxRows + 1} FROM _south_cur`,
+                  );
+                  await client.query('CLOSE _south_cur').catch(() => undefined);
+                  return fetched;
+                } catch (cursorErr) {
+                  await client.query('CLOSE _south_cur').catch(() => undefined);
+                  throw cursorErr;
+                }
+              }
+
               await client.query('BEGIN');
               try {
                 await client.query(`DECLARE _south_cur NO SCROLL CURSOR FOR ${cursorSql}`);
@@ -740,7 +1147,16 @@ export class PostgresAdapter implements DatabaseAdapter {
       }
       throw new Error(sanitizeDatabaseError(error));
     } finally {
-      client?.release();
+      if (ownsClient && client) {
+        if (searchPathApplied) {
+          try {
+            await client.query('RESET search_path');
+          } catch {
+            destroyClientOnRelease = true;
+          }
+        }
+        client.release(destroyClientOnRelease || undefined);
+      }
     }
   }
 }

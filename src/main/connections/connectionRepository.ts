@@ -1,11 +1,13 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import type {
-  ConnectionConfig,
-  ConnectionSavePayload,
-  SshConfig,
-  SslConfig,
+import {
+  isDestructiveActionPolicy,
+  type ConnectionConfig,
+  type ConnectionSavePayload,
+  type DestructiveActionPolicy,
+  type SshConfig,
+  type SslConfig,
 } from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
 import type { SecretStore } from '../security/secretStore';
@@ -15,6 +17,7 @@ interface StoredConnectionRecord {
   name: string;
   engine: DatabaseEngine;
   environment: ConnectionEnvironment;
+  destructivePolicy?: DestructiveActionPolicy;
   group?: string;
   host: string;
   port: number;
@@ -126,6 +129,9 @@ export class ConnectionRepository {
       name: payload.name.trim(),
       engine: payload.engine,
       environment: payload.environment,
+      ...(isDestructiveActionPolicy(payload.destructivePolicy)
+        ? { destructivePolicy: payload.destructivePolicy }
+        : {}),
       ...(cleanGroup ? { group: cleanGroup } : {}),
       host: payload.host.trim(),
       port: payload.port,
@@ -219,8 +225,10 @@ export class ConnectionRepository {
   }
 
   private hydrate(record: StoredConnectionRecord): ConnectionConfig {
+    const { destructivePolicy, ...rest } = record;
     return {
-      ...record,
+      ...rest,
+      ...(isDestructiveActionPolicy(destructivePolicy) ? { destructivePolicy } : {}),
       hasPassword: this.secretStore.hasSecret(passwordSecretKey(record.id)),
       hasSshSecret: this.secretStore.hasSecret(sshSecretKey(record.id)),
     };

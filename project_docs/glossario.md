@@ -39,4 +39,5 @@
 |---|---|
 | Identificadores | `IDEIA`, `REC`, `BUG`, `RF`, `CT`, `ID` |
 | Formatos e Padrões Comuns | `CSV`, `HTML`, `JSON`, `XML`, `YAML`, `MD`, `API`, `URL`, `HTTP`, `INDEX`, `AA`, `TLS`, `DD`, `MM`, `YY`, `YYYY`, `HH`, `YYYYMMDD` |
-| Cláusulas e Palavras-chave SQL | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `WHERE`, `SET`, `WITH`, `COUNT`, `IN` |
+| Cláusulas e Palavras-chave SQL | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `WHERE`, `SET`, `WITH`, `COUNT`, `IN`, `AND`, `AS`, `ASC`, `BEGIN`, `BY`, `CASCADE`, `CHECK`, `COLUMN`, `COMMIT`, `DATABASES`, `DESC`, `DISTINCT`, `EXISTS`, `FETCH`, `FROM`, `GROUP`, `HAVING`, `INNER`, `INTO`, `JOIN`, `LEFT`, `LIMIT`, `MODIFY`, `NOLOCK`, `NOT`, `NULL`, `OFFSET`, `ON`, `OR`, `ORDER`, `PROCEDURE`, `READUNCOMMITTED`, `RENAME`, `RESET`, `ROLLBACK`, `SCHEMATA`, `SHOW`, `TABLE`, `TYPE`, `UNION`, `UNIQUE`, `USE`, `VIEW` |
+| Web, Interface e Convenções | `APPDATA`, `BR`, `CD`, `CHANGELOG`, `CI`, `CONFIRMAR`, `DOM`, `INPUT`, `JSX`, `QA`, `README`, `SOUTH`, `TEXTAREA` |

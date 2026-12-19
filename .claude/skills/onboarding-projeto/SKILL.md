@@ -7,7 +7,7 @@ description: >
   e gera os artefatos iniciais da camada Project preservados em upgrade.
   Acionada via /onboarding-projeto.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/onboarding-projeto/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/onboarding-projeto/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Onboarding de Projeto (Brownfield & Greenfield)
 
@@ -20,7 +20,7 @@ Skill unificada para inicializar o contexto arquitetural, funcional e visual do 
 Execute o mapeamento determinístico sem consumir tokens de análise bruta:
 
 ```bash
-node .agents/bin/nexus.mjs map
+npm run harness:map
 ```
 
 Inspecione `.agents/codebase_map.md` (seções `## Perfil Técnico (Scanner Nível 0)` e `## Estrutura`) e os diretórios configurados em `src, tests`:
@@ -33,7 +33,7 @@ Inspecione `.agents/codebase_map.md` (seções `## Perfil Técnico (Scanner Nív
 
 1. **Observabilidade:** acione as personas de análise e especificação:
    ```bash
-   node .agents/bin/nexus.mjs status -- --id AGT-004 --status arquitetando --local mesa_trabalho_4 --tarefa "Onboarding Brownfield (South)"
+   npm run agt:status -- --id AGT-004 --status arquitetando --local mesa_trabalho_4 --tarefa "Onboarding Brownfield (South)"
    ```
 2. **Leitura direcionada:** parta exclusivamente do `.agents/codebase_map.md` e leia apenas os arquivos centrais dos módulos (rotas, controladores, modelos, entrada principal, estilos/tokens e configuração de build/testes).
    - **Blindagem de segredos:** nunca leia `.env`, chaves privadas (`*.pem`, `*.key`) ou credenciais reais; utilize apenas `.env.example` (somente nomes de variáveis).
@@ -51,7 +51,7 @@ Inspecione `.agents/codebase_map.md` (seções `## Perfil Técnico (Scanner Nív
 
 1. **Observabilidade:** abra a reunião multidisciplinar na sala de reunião:
    ```bash
-   node .agents/bin/nexus.mjs status -- --reuniao AGT-003,AGT-004,AGT-005 --holograma true --tarefa "Onboarding Greenfield (South)"
+   npm run agt:status -- --reuniao AGT-003,AGT-004,AGT-005 --holograma true --tarefa "Onboarding Greenfield (South)"
    ```
 2. **Entrevista estruturada em 4 blocos objetivos** (conduza de forma direta, confirmando respostas curtas):
    - **Bloco 1 — Produto & MVP (`AGT-003 Helena Spec`):** objetivo central do sistema, público-alvo, funcionalidades essenciais do MVP e restrições de negócio.
@@ -71,12 +71,12 @@ Inspecione `.agents/codebase_map.md` (seções `## Perfil Técnico (Scanner Nív
 
 1. Recompile o harness e atualize o mapa do projeto:
    ```bash
-   node .agents/bin/nexus.mjs sync
-   node .agents/bin/nexus.mjs map
+   npm run sync:harness
+   npm run harness:map
    npm run audit:harness
    ```
 2. Confirme que os novos artefatos estão na camada `Project` (preservada por `upgrade`).
 3. Libere a equipe no escritório virtual:
    ```bash
-   node .agents/bin/nexus.mjs status -- --liberar
+   npm run agt:status -- --liberar
    ```

@@ -1,5 +1,13 @@
 import { create } from 'zustand';
-import type { ThemePreference } from '../../shared/ipc';
+import {
+  isDestructiveActionPolicy,
+  isTransactionIsolationLevel,
+  isTransactionMode,
+  type DestructiveActionPolicy,
+  type TransactionIsolationLevel,
+  type TransactionMode,
+} from '../../shared/database';
+import type { ConnectionEnvironment, ThemePreference } from '../../shared/ipc';
 import type { SettingsSectionId } from '../utils/settingsSearch';
 import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
 import type { SqlFormatterStyle } from '../utils/sqlTools';
@@ -15,7 +23,15 @@ export type RowLimitOption = (typeof VALID_ROW_LIMITS)[number];
 
 export type EditorFontFamilyId = 'jetbrains' | 'fira' | 'cascadia' | 'consolas' | 'system';
 
-export type DestructiveGuardPolicy = 'production_only' | 'all_environments' | 'disabled';
+export type EnvironmentDestructivePolicies = Record<ConnectionEnvironment, DestructiveActionPolicy>;
+export type EnvironmentTransactionModes = Record<ConnectionEnvironment, TransactionMode>;
+
+export type SecuritySettingsPatch = Partial<
+  Omit<SecuritySettings, 'destructivePolicies' | 'transactionModes'>
+> & {
+  destructivePolicies?: Partial<EnvironmentDestructivePolicies>;
+  transactionModes?: Partial<EnvironmentTransactionModes>;
+};
 
 export interface GeneralSettings {
   showSplashOnStartup: boolean;
@@ -31,7 +47,9 @@ export interface EditorSettings {
 }
 
 export interface SecuritySettings {
-  destructiveGuardPolicy: DestructiveGuardPolicy;
+  destructivePolicies: EnvironmentDestructivePolicies;
+  transactionModes: EnvironmentTransactionModes;
+  defaultIsolationLevel: TransactionIsolationLevel;
   showProductionBanner: boolean;
   confirmBeforeDisconnect: boolean;
 }
@@ -97,7 +115,17 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     fontSize: 13,
   },
   security: {
-    destructiveGuardPolicy: 'production_only',
+    destructivePolicies: {
+      development: 'confirm',
+      staging: 'confirm',
+      production: 'strict_confirm',
+    },
+    transactionModes: {
+      development: 'auto',
+      staging: 'smart',
+      production: 'manual',
+    },
+    defaultIsolationLevel: 'read_committed',
     showProductionBanner: true,
     confirmBeforeDisconnect: false,
   },
@@ -143,15 +171,74 @@ function readFontSize(value: unknown): number {
   return Math.max(EDITOR_FONT_SIZE_MIN, Math.min(EDITOR_FONT_SIZE_MAX, rounded));
 }
 
-function readDestructivePolicy(value: unknown): DestructiveGuardPolicy {
-  if (
-    value === 'production_only' ||
-    value === 'all_environments' ||
-    value === 'disabled'
-  ) {
-    return value;
+function readEnvironmentPolicies(security: Record<string, unknown>): EnvironmentDestructivePolicies {
+  const defaults = DEFAULT_SYSTEM_SETTINGS.security.destructivePolicies;
+
+  if (isPlainRecord(security.destructivePolicies)) {
+    const raw = security.destructivePolicies;
+    return {
+      development: isDestructiveActionPolicy(raw.development)
+        ? raw.development
+        : defaults.development,
+      staging: isDestructiveActionPolicy(raw.staging) ? raw.staging : defaults.staging,
+      production: isDestructiveActionPolicy(raw.production) ? raw.production : defaults.production,
+    };
   }
-  return DEFAULT_SYSTEM_SETTINGS.security.destructiveGuardPolicy;
+
+  // Migração retroativa a partir do formato legado destructiveGuardPolicy
+  if (security.destructiveGuardPolicy === 'disabled') {
+    return { development: 'disabled', staging: 'disabled', production: 'disabled' };
+  }
+  if (security.destructiveGuardPolicy === 'all_environments') {
+    return { development: 'confirm', staging: 'confirm', production: 'strict_confirm' };
+  }
+  if (security.destructiveGuardPolicy === 'production_only') {
+    return { development: 'disabled', staging: 'disabled', production: 'strict_confirm' };
+  }
+
+  return { ...defaults };
+}
+
+function readEnvironmentTransactionModes(
+  security: Record<string, unknown>,
+): EnvironmentTransactionModes {
+  const defaults = DEFAULT_SYSTEM_SETTINGS.security.transactionModes;
+  if (isPlainRecord(security.transactionModes)) {
+    const raw = security.transactionModes;
+    return {
+      development: isTransactionMode(raw.development) ? raw.development : defaults.development,
+      staging: isTransactionMode(raw.staging) ? raw.staging : defaults.staging,
+      production: isTransactionMode(raw.production) ? raw.production : defaults.production,
+    };
+  }
+  return { ...defaults };
+}
+
+function readIsolationLevel(value: unknown): TransactionIsolationLevel {
+  return isTransactionIsolationLevel(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.security.defaultIsolationLevel;
+}
+
+/**
+ * Resolve o modo transacional padrão para o ambiente da conexão.
+ */
+export function resolveDefaultTransactionMode(
+  environment: ConnectionEnvironment,
+  modes: EnvironmentTransactionModes,
+): TransactionMode {
+  return modes[environment] ?? 'auto';
+}
+
+/**
+ * Resolve a política efetiva considerando sobrescrita da conexão ou padrão global do ambiente.
+ */
+export function resolveEffectiveDestructivePolicy(
+  environment: ConnectionEnvironment,
+  policies: EnvironmentDestructivePolicies,
+  connectionOverride?: DestructiveActionPolicy,
+): DestructiveActionPolicy {
+  return connectionOverride ?? policies[environment];
 }
 
 function readOptionalIsoDate(value: unknown): string | null {
@@ -204,7 +291,9 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
       fontSize: readFontSize(editor.fontSize),
     },
     security: {
-      destructiveGuardPolicy: readDestructivePolicy(security.destructiveGuardPolicy),
+      destructivePolicies: readEnvironmentPolicies(security),
+      transactionModes: readEnvironmentTransactionModes(security),
+      defaultIsolationLevel: readIsolationLevel(security.defaultIsolationLevel),
       showProductionBanner: readBoolean(
         security.showProductionBanner,
         DEFAULT_SYSTEM_SETTINGS.security.showProductionBanner,
@@ -228,7 +317,11 @@ function cloneDefaultSettings(): SystemSettings {
   return {
     general: { ...DEFAULT_SYSTEM_SETTINGS.general },
     editor: { ...DEFAULT_SYSTEM_SETTINGS.editor },
-    security: { ...DEFAULT_SYSTEM_SETTINGS.security },
+    security: {
+      ...DEFAULT_SYSTEM_SETTINGS.security,
+      destructivePolicies: { ...DEFAULT_SYSTEM_SETTINGS.security.destructivePolicies },
+      transactionModes: { ...DEFAULT_SYSTEM_SETTINGS.security.transactionModes },
+    },
     backup: { ...DEFAULT_SYSTEM_SETTINGS.backup },
   };
 }
@@ -367,7 +460,7 @@ interface SettingsState {
   hydrateSettings: () => void;
   updateGeneral: (patch: Partial<GeneralSettings>) => void;
   updateEditor: (patch: Partial<EditorSettings>) => void;
-  updateSecurity: (patch: Partial<SecuritySettings>) => void;
+  updateSecurity: (patch: SecuritySettingsPatch) => void;
   updateBackup: (patch: Partial<BackupSettings>) => void;
   resetSection: (section: SettingsSectionId) => void;
   resetAll: () => void;
@@ -410,7 +503,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     const current = get().settings;
     const next = sanitizeSettings({
       ...current,
-      security: { ...current.security, ...patch },
+      security: {
+        ...current.security,
+        ...patch,
+        destructivePolicies: {
+          ...current.security.destructivePolicies,
+          ...(patch.destructivePolicies ?? {}),
+        },
+        transactionModes: {
+          ...current.security.transactionModes,
+          ...(patch.transactionModes ?? {}),
+        },
+      },
     });
     persistSettings(next);
     set({ settings: next, lastSavedAt: Date.now() });

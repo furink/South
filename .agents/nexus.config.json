@@ -19,9 +19,9 @@
         "modo": "cli",
         "comando": "agy --mode accept-edits --dangerously-skip-permissions --model {model} -p \"Leia e execute integralmente as instruções em {promptFile}.\"",
         "models": {
-          "fast": "gemini-4-hydrogen-medium",
+          "fast": "gemini-helium-medium",
           "balanced": "gemini-pro-orchestrator-neon",
-          "deep": "gemini-4-carbon-high"
+          "deep": "gemini-4-neon-high"
         }
       },
       "claude": {

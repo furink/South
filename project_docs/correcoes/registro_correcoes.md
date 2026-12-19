@@ -2,13 +2,14 @@
 
 | ID | Título | Status | Severidade | Data |
 |---|---|---|---|---|
-| BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🐛 Aberto | Média | 17-12-2026 |
+| BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🧪 Em Testes | Média | 17-12-2026 |
+| BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (espaços vs. hífens/pontos) | ✅ Corrigido | Alta | 18-12-2026 |
 
 ## Registro Detalhado de Correções
 
 ### BUG-001: Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor
 
-- **Status:** 🐛 Aberto
+- **Status:** 🧪 Em Testes
 - **Severidade:** Média
 - **Recurso Afetado:** `RF-003` (Editor SQL Multi-abas)
 - **Data de Registro:** 17-12-2026
@@ -26,3 +27,34 @@ Em `src/renderer/styles/global.css` (`.south-autocomplete-menu`), o menu está p
 
 **Direcionamento da Correção:**
 Calcular dinamicamente as coordenadas `(top, left)` do cursor no `<textarea>` (via elemento espelho ou métricas da fonte monoespaçada + posição de linha/coluna e rolagem), ancorando o dropdown logo abaixo da linha do cursor e aplicando inversão automática (*flip*) para cima ou deslocamento horizontal quando estiver próximo às bordas do painel.
+
+**Correção Aplicada (18-12-2026 — aguardando homologação junto ao `REC-016`):**
+Implementado o módulo `src/renderer/utils/caretPosition.ts` (`measureTextareaCaretViewport` via elemento espelho com réplica dos estilos computados + compensação de `scrollTop`/`scrollLeft` e `computeAutocompletePopupPosition` com inversão automática para cima e deslocamento horizontal junto às bordas). Removido o posicionamento estático em `src/renderer/styles/global.css` (`.south-autocomplete-menu`) e integrado ao `src/renderer/components/SqlEditorPane.tsx` com recálculo em digitação, rolagem e redimensionamento da janela. Validado por testes unitários em `tests/sqlAutocomplete.test.ts`.
+
+### BUG-002: Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (espaços vs. hífens/pontos)
+
+- **Status:** ✅ Corrigido
+- **Severidade:** Alta
+- **Recurso Afetado:** `REC-010` (Atualização Automática Multiplataforma — Auto-Update via GitHub Releases)
+- **Data de Registro:** 18-12-2026
+- **Data de Resolução:** 18-12-2026
+
+**Descrição:**
+Na versão de produção no Windows (`v1.1.0`), o atualizador automático detecta corretamente a nova release `v1.2.0` (`Disponível: v1.2.0`), mas falha ao concluir o processo exibindo a mensagem genérica de erro ("Não foi possível concluir a verificação de atualizações agora. Tente novamente mais tarde.").
+
+**Passos para Reproduzir:**
+1. Executar a versão instalada `v1.1.0` do South no Windows com a release `v1.2.0` publicada no GitHub Releases.
+2. Abrir as Configurações → Atualizações do Aplicativo e acionar a verificação/atualização.
+3. Observar que a versão `v1.2.0` é reconhecida, porém o download falha imediatamente com mensagem de atenção.
+
+**Causa Raiz Técnica:**
+O bloco `build.nsis` em `package.json` não definia `artifactName`, fazendo o `electron-builder` gerar o instalador Windows com espaços (`South Setup 1.2.0.exe` e `South Setup 1.2.0.exe.blockmap`), enquanto o manifesto `latest.yml` registra o nome normalizado com hífens (`South-Setup-1.2.0.exe`). Ao publicar os artefatos via `softprops/action-gh-release` em `.github/workflows/release.yml`, o GitHub Releases substitui espaços por pontos no nome dos assets (`South.Setup.1.2.0.exe` e `South.Setup.1.2.0.exe.blockmap`). Assim, o cliente lê `latest.yml`, tenta baixar `South-Setup-1.2.0.exe` e recebe HTTP 404.
+
+**Solução Aplicada:**
+1. Adicionado `"artifactName": "${productName}-Setup-${version}.${ext}"` em `build.nsis` no `package.json` para eliminar espaços no nome do instalador NSIS gerado nas próximas releases.
+2. Adicionado o step `Validar consistência dos manifestos latest*.yml` no job `release` de `.github/workflows/release.yml` para garantir que nenhum nome em `url`/`path` contenha espaços e que todos os arquivos referenciados existam exatamente com o nome esperado em `release/` antes da criação da release no GitHub.
+3. *Ação manual pontual para a release `v1.2.0`:* renomear no GitHub Releases os assets `South.Setup.1.2.0.exe` → `South-Setup-1.2.0.exe` e `South.Setup.1.2.0.exe.blockmap` → `South-Setup-1.2.0.exe.blockmap` para destravar imediatamente a atualização da `v1.1.0` para a `v1.2.0`.
+
+**Arquivos Alterados:**
+- `package.json`
+- `.github/workflows/release.yml`

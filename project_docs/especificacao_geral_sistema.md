@@ -120,6 +120,11 @@ project_docs/       # Documentação canônica do projeto
 | RF-015 | Atualização automática multiplataforma via GitHub Releases com fluxo híbrido macOS (`REC-010`) | Média | ✅ Concluído | Infraestrutura |
 | RF-016 | Modal de Novidades da Versão (`WhatsNewModal`) offline com histórico, filtros, abertura automática por versão e automação de sincronização (`REC-011`) | Média | ✅ Concluído | Interface & UX |
 | RF-017 | Animação de abertura autoral do sistema ("Rumo ao Sul • 180°") com saída em íris losangular, acessibilidade e sincronização de inicialização (`REC-012`) | Média | ✅ Concluído | Identidade Visual |
+| RF-018 | Seletor de base de dados (ou esquema) ativa isolada por aba do Editor SQL, com execução contextual por motor de banco e integração ao autocomplete (`REC-013`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-019 | Controle transacional isolado por aba do Editor SQL com Commit, Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador de pendências e log de transações (`REC-014`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-020 | Proteção avançada contra comandos destrutivos e alterações em massa com políticas configuráveis por ambiente/conexão e prévia de linhas afetadas (`REC-015`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-021 | Autocomplete contextual sensível à posição do cursor no Editor SQL, resolução de aliases, carregamento sob demanda de colunas e blindagem estrutural (`REC-016`) | Alta | 🔄 Em Andamento | Editor SQL |
+| RF-022 | Suporte aos padrões de formatação SQL Clássico e South no formatador do Editor SQL com preferência persistida e integrada à página de Configurações (`REC-017`) | Média | 🔄 Em Andamento | Editor SQL |
 
 ---
 
@@ -138,6 +143,11 @@ project_docs/       # Documentação canônica do projeto
 | Recurso | Descrição | Concluído em | Documentação |
 |---|---|---|---|
 | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases) | Implementação de Atualização Automática Multiplataforma (Auto-Update via GitHub Releases). | 17-12-2026 | `recursos_implementados/rec_010_auto_update_github_releases.md` |
+| Seletor de Base de Dados Ativa por Aba do Editor SQL | Implementação de Seletor de Base de Dados Ativa por Aba do Editor SQL. | 18-12-2026 | `recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md` |
+| Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | Implementação de Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log). | 18-12-2026 | `recursos_implementados/rec_014_controle_transacoes_por_aba.md` |
+| Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | Implementação de Proteção Avançada contra Comandos Destrutivos e Alterações em Massa. | 18-12-2026 | `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` |
+| Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | Implementação de Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor). | 18-12-2026 | `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` |
+| Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | Implementação de Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema. | 18-12-2026 | `recursos_implementados/rec_017_padroes_formatacao_sql_south.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -155,6 +165,11 @@ project_docs/       # Documentação canônica do projeto
 | RF-003 | Editor SQL com múltiplas abas, destaque de sintaxe, autocomplete contextual, formatação, trava de Produção, execução por instrução no cursor e cancelamento assíncrono | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-004 | Grade tabular de resultados de consultas com limite de linhas no servidor, tempo de execução, contagem de registros e feedback amigável de erros | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
 | RF-005 | Alternância entre modo Claro (Clean) e Escuro (Dark) com tokens CSS semânticos, detecção automática do sistema e persistência local | 16-12-2026 | [especificacao_geral_sistema.md](especificacao_geral_sistema.md) |
+| REC-013 (`RF-018`) | Seletor de Base de Dados Ativa por Aba do Editor SQL: dropdown por aba com execução isolada em PostgreSQL, MySQL/MariaDB e MSSQL | 18-12-2026 | [rec_013_seletor_base_dados_ativa_aba.md](recursos_implementados/rec_013_seletor_base_dados_ativa_aba.md) |
+| REC-014 (`RF-019`) | Controle de Transações por Aba do Editor SQL: Commit/Rollback, modos Auto/Manual/Inteligente, níveis de isolamento, contador e Log de Transações | 18-12-2026 | [rec_014_controle_transacoes_por_aba.md](recursos_implementados/rec_014_controle_transacoes_por_aba.md) |
+| REC-015 (`RF-020`) | Proteção Avançada contra Comandos Destrutivos: cobertura por ambiente, `WHERE` tautológico, `WITH`, política configurável e prévia `SELECT COUNT(*)` | 18-12-2026 | [rec_015_protecao_comandos_destrutivos.md](recursos_implementados/rec_015_protecao_comandos_destrutivos.md) |
+| REC-016 (`RF-021`) | Autocomplete Contextual Inteligente no Editor SQL: sugestões por cláusula, resolução de aliases, cache sob demanda e blindagem de cursor | 18-12-2026 | [rec_016_autocomplete_contextual_inteligente.md](recursos_implementados/rec_016_autocomplete_contextual_inteligente.md) |
+| REC-017 (`RF-022`) | Padrões de Formatação SQL (Clássico e South): estilo South (minúsculas, vírgula à esquerda e espaço em parênteses) integrado a `REC-009` | 18-12-2026 | [rec_017_padroes_formatacao_sql_south.md](recursos_implementados/rec_017_padroes_formatacao_sql_south.md) |
 
 ### 8.2 Recursos em Desenvolvimento
 
@@ -167,7 +182,7 @@ project_docs/       # Documentação canônica do projeto
 | Branch | Ideias Planejadas | Foco Principal | Status |
 |---|---|---|---|
 | `feature/pacote-atualizacoes-v1` | `REC-001` a `REC-012` (pacote integral concluído) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | ✅ Concluído |
-| `feature/pacote-atualizacoes-v2` | IDEIA-008, IDEIA-010, IDEIA-011, IDEIA-020, IDEIA-025 | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | 📋 Planejada |
+| `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | ✅ Concluído |
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Customização Visual e Atalhos Customizáveis | 📋 Planejada |

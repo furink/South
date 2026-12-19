@@ -8,7 +8,7 @@ description: >
   Acionada quando o usuário usa o comando /reverter-recurso ou pede para
   reverter, congelar, abandonar ou despromover um recurso.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/reverter-recurso/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/reverter-recurso/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Reverter Recurso
 
