@@ -9,7 +9,7 @@ description: >
   ou durante o fluxo da skill /gerar-changelog. Aliases (somente Antigravity e
   linguagem natural): /auditar-novidades.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/sincronizar-novidades-versao/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/sincronizar-novidades-versao/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Sincronizar e Auditar Novidades da Versão (What's New Sync & Audit)
 

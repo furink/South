@@ -6,7 +6,7 @@ description: >
   sobre o consumo, tokens utilizados ou percentual restante da janela de contexto.
   Aliases (somente Antigravity e linguagem natural): /contexto.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/status-contexto/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/status-contexto/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Status da Janela de Contexto
 

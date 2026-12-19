@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, Loader2, Shield, Terminal, X, XCircle } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Loader2, Shield, ShieldAlert, Terminal, X, XCircle } from 'lucide-react';
 import {
   DEFAULT_PORTS,
   type ConnectionConfig,
   type ConnectionSavePayload,
   type ConnectionTestPayload,
   type ConnectionTestResult,
+  type DestructiveActionPolicy,
   type SshAuthMethod,
 } from '../../shared/database';
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
+import { useSettingsStore } from '../stores/useSettingsStore';
 import { buildDatabaseCacheKey } from '../utils/comboboxUtils';
 import { cleanErrorMessage } from '../utils/errorMessage';
 import { SearchableCombobox } from './SearchableCombobox';
+import { SearchableSelect } from './SearchableSelect';
 
 interface ConnectionModalProps {
   isOpen: boolean;
@@ -34,10 +37,28 @@ const ENVIRONMENT_OPTIONS: Array<{ value: ConnectionEnvironment; label: string }
   { value: 'production', label: 'Produção' },
 ];
 
+const DESTRUCTIVE_POLICY_LABELS: Record<DestructiveActionPolicy, string> = {
+  disabled: 'Desativado',
+  confirm: 'Confirmar execução',
+  strict_confirm: 'Confirmação reforçada',
+  block: 'Bloquear execução',
+};
+
+const DESTRUCTIVE_OVERRIDE_OPTIONS: Array<{
+  value: DestructiveActionPolicy;
+  label: string;
+}> = [
+  { value: 'disabled', label: 'Desativado' },
+  { value: 'confirm', label: 'Confirmar execução' },
+  { value: 'strict_confirm', label: 'Confirmação reforçada' },
+  { value: 'block', label: 'Bloquear execução' },
+];
+
 interface FormState {
   name: string;
   engine: DatabaseEngine;
   environment: ConnectionEnvironment;
+  destructivePolicy: DestructiveActionPolicy | '';
   group: string;
   host: string;
   port: string;
@@ -62,6 +83,7 @@ function buildInitialState(conn: ConnectionConfig | null): FormState {
       name: '',
       engine: 'postgresql',
       environment: 'development',
+      destructivePolicy: '',
       group: '',
       host: 'localhost',
       port: String(DEFAULT_PORTS.postgresql),
@@ -85,6 +107,7 @@ function buildInitialState(conn: ConnectionConfig | null): FormState {
     name: conn.name,
     engine: conn.engine,
     environment: conn.environment,
+    destructivePolicy: conn.destructivePolicy ?? '',
     group: conn.group ?? '',
     host: conn.host,
     port: String(conn.port),
@@ -112,7 +135,9 @@ export function ConnectionModal({
   onTest,
   onListDatabases,
 }: ConnectionModalProps) {
+  const destructivePolicies = useSettingsStore((state) => state.settings.security.destructivePolicies);
   const [form, setForm] = useState<FormState>(() => buildInitialState(editingConnection));
+  const envDefaultPolicy = destructivePolicies[form.environment];
   const [showPassword, setShowPassword] = useState(false);
   const [showSshSecret, setShowSshSecret] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -345,6 +370,7 @@ export function ConnectionModal({
         name: form.name,
         engine: form.engine,
         environment: form.environment,
+        destructivePolicy: form.destructivePolicy || undefined,
         group: form.group || undefined,
         host: form.host,
         port: parsePort(form.port, DEFAULT_PORTS[form.engine]),
@@ -405,33 +431,27 @@ export function ConnectionModal({
               />
             </label>
 
-            <label className="south-field">
+            <div className="south-field">
               <span>Motor do banco</span>
-              <select
+              <SearchableSelect
+                variant="field"
+                ariaLabel="Motor do banco"
                 value={form.engine}
-                onChange={(e) => handleEngineChange(e.target.value as DatabaseEngine)}
-              >
-                {ENGINE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={ENGINE_OPTIONS}
+                onChange={(engine) => handleEngineChange(engine)}
+              />
+            </div>
 
-            <label className="south-field">
+            <div className="south-field">
               <span>Ambiente</span>
-              <select
+              <SearchableSelect
+                variant="field"
+                ariaLabel="Ambiente"
                 value={form.environment}
-                onChange={(e) => updateField('environment', e.target.value as ConnectionEnvironment)}
-              >
-                {ENVIRONMENT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={ENVIRONMENT_OPTIONS}
+                onChange={(environment) => updateField('environment', environment)}
+              />
+            </div>
 
             <label className="south-field">
               <span>Grupo (opcional)</span>
@@ -555,6 +575,31 @@ export function ConnectionModal({
           </div>
 
           <div className="south-section-box">
+            <div className="south-field">
+              <span className="south-connection-guard-label">
+                <ShieldAlert size={14} />
+                <span>Proteção contra comandos destrutivos</span>
+              </span>
+              <SearchableSelect<DestructiveActionPolicy | ''>
+                variant="field"
+                value={form.destructivePolicy}
+                ariaLabel="Política de proteção contra comandos destrutivos da conexão"
+                options={[
+                  {
+                    value: '',
+                    label: `Seguir padrão do ambiente (${DESTRUCTIVE_POLICY_LABELS[envDefaultPolicy]})`,
+                  },
+                  ...DESTRUCTIVE_OVERRIDE_OPTIONS,
+                ]}
+                onChange={(policy) => updateField('destructivePolicy', policy)}
+              />
+            </div>
+            <p className="south-connection-guard-hint">
+              Permite sobrescrever a regra global do ambiente apenas para esta conexão.
+            </p>
+          </div>
+
+          <div className="south-section-box">
             <label className="south-checkbox-row">
               <input
                 type="checkbox"
@@ -598,16 +643,19 @@ export function ConnectionModal({
                   />
                 </label>
 
-                <label className="south-field">
+                <div className="south-field">
                   <span>Autenticação SSH</span>
-                  <select
+                  <SearchableSelect<SshAuthMethod>
+                    variant="field"
+                    ariaLabel="Autenticação SSH"
                     value={form.sshAuthMethod}
-                    onChange={(e) => updateField('sshAuthMethod', e.target.value as SshAuthMethod)}
-                  >
-                    <option value="password">Senha</option>
-                    <option value="privateKey">Chave Privada</option>
-                  </select>
-                </label>
+                    options={[
+                      { value: 'password', label: 'Senha' },
+                      { value: 'privateKey', label: 'Chave Privada' },
+                    ]}
+                    onChange={(sshAuthMethod) => updateField('sshAuthMethod', sshAuthMethod)}
+                  />
+                </div>
 
                 {form.sshAuthMethod === 'privateKey' && (
                   <label className="south-field south-col-span-2">

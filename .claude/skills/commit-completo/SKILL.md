@@ -8,7 +8,7 @@ description: >
   para o cliente. Sempre que este comando for acionado, o agente deve
   operar com baixo esforço de raciocínio, quando a plataforma permitir.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/commit-completo/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/commit-completo/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Commit Completo
 
@@ -20,9 +20,9 @@ Executa o fluxo completo de stage → descrição → confirmação → commit.
 
 > 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — Bancada 6 (`mesa_trabalho_6`), `status: versionando`.
 > - Ao iniciar o Passo 1, acione Dante Scout imediatamente:
->   `node .agents/bin/nexus.mjs status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Preparando stage e analisando diff"`
+>   `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Preparando stage e analisando diff"`
 > - Ao apresentar a mensagem no Passo 3, atualize o progresso para `"Aguardando confirmação do commit pelo usuário"` e **NÃO libere `AGT-007` para `ocioso`** enquanto aguarda o "sim" do usuário.
-> - Somente após o Passo 5 (commit criado) ou cancelamento explícito pelo usuário, libere Dante via `node .agents/bin/nexus.mjs status -- --liberar-id AGT-007`.
+> - Somente após o Passo 5 (commit criado) ou cancelamento explícito pelo usuário, libere Dante via `npm run agt:status -- --liberar-id AGT-007`.
 
 ---
 
@@ -47,7 +47,7 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 - Pergunte explicitamente: **"Posso commitar com essa mensagem?"**
 - **NÃO execute `git commit` até receber uma confirmação clara do usuário** (ex: "sim", "pode", "confirmado").
 - Se o usuário pedir ajustes na mensagem, refaça o texto e pergunte novamente antes de prosseguir.
-- Se o usuário cancelar o commit, libere Dante com `node .agents/bin/nexus.mjs status -- --liberar-id AGT-007`.
+- Se o usuário cancelar o commit, libere Dante com `npm run agt:status -- --liberar-id AGT-007`.
 
 ## Passo 4 — Commit
 
@@ -59,7 +59,7 @@ git commit -m "<título gerado>" -m "<corpo gerado>"
 ## Passo 5 — Confirmação final
 
 - Rode `git log -1 --stat` e mostre o resumo do commit criado ao usuário.
-- Libere Dante Scout para a área de lazer com `node .agents/bin/nexus.mjs status -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."`.
+- Libere Dante Scout para a área de lazer com `npm run agt:status -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."`.
 
 ---
 

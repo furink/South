@@ -49,4 +49,4 @@ Execuções em modo Dev exibem identidade visual âmbar, badge `Dev`, sufixo `So
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_003_modo_dev_indicadores/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_003_modo_dev_indicadores/testes.md)
 - **Ideia de Origem:** [IDEIA-009: Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev)](../novas_ideias/registro_ideias.md#ideia-009)
-- **Requisito Funcional:** [RF-008](../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-008](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

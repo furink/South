@@ -6,7 +6,7 @@ description: >
   durante a execução e marcando como concluída após finalizar. Acionada quando o
   usuário usa `/ler-inbox` ou pede para verificar/executar a fila da Inbox.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/ler-inbox/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/ler-inbox/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Ler e Processar Inbox do Escritório Virtual
 
@@ -20,14 +20,14 @@ Consome demandas, rascunhos de ideias e defeitos registrados na fila local `.age
 2. **Filtrar pendências:** selecione os itens com `status: "pendente"` (ou `"em_execucao"`), preservando ordem cronológica ou agrupamento informado pelo usuário.
 3. **Sinalizar início na Inbox e no Escritório:**
    - Atualize `status` do item em processamento para `"em_execucao"` (via edição atômica de `.agents/inbox.json` ou `PATCH http://127.0.0.1:3333/api/inbox` quando o servidor estiver ativo).
-   - Ative visualmente a persona sugerida em `personaSugerida` usando `node .agents/bin/nexus.mjs status`.
+   - Ative visualmente a persona sugerida em `personaSugerida` usando `npm run agt:status`.
 4. **Executar cada demanda conforme seu `tipo`:**
    - `demanda`: execute a tarefa solicitada seguindo as regras padrão do repositório (pesquisa, codificação, testes, auditoria ou documentação).
    - `ideia`: conduza o registro ou refinamento via skill `/ciclo-vida-recursos` (Fase 1), respeitando todas as validações e confirmações antes de alterar `registro_ideias.md`.
    - `bug`: conduza o registro formal via skill `/ciclo-vida-recursos` (Fase 4 — `BUG-XXX`).
 5. **Concluir o item na Inbox:**
    - Após concluir (ou mediante aprovação quando aplicável), atualize `status` do item para `"concluida"` e registre `atualizado_em` (ISO 8601).
-   - Ao finalizar todo o lote, libere os colaboradores para o estado ocioso com `node .agents/bin/nexus.mjs status -- --liberar`.
+   - Ao finalizar todo o lote, libere os colaboradores para o estado ocioso com `npm run agt:status -- --liberar`.
 
 ---
 
@@ -36,13 +36,13 @@ Consome demandas, rascunhos de ideias e defeitos registrados na fila local `.age
 Para consumir a fila em lote com **contexto sempre fresco** (5%–25%), use o orquestrador Nível 0:
 
 ```bash
-node .agents/bin/nexus.mjs ralph -- --dry-run            # lista o que seria processado
-node .agents/bin/nexus.mjs ralph -- --max-items 3        # executa até 3 itens, uma sessão limpa por item
-node .agents/bin/nexus.mjs ralph -- --runner assisted    # prepara .agents/ralph_prompt.md + handoff.json e para
+npm run nexus:ralph -- --dry-run            # lista o que seria processado
+npm run nexus:ralph -- --max-items 3        # executa até 3 itens, uma sessão limpa por item
+npm run nexus:ralph -- --runner assisted    # prepara .agents/ralph_prompt.md + handoff.json e para
 ```
 
 - Ciclo por item: `Safe-Point → sessão limpa do agente (config agentRunner) → harness:loop → concluida`.
 - Falha: rollback ao Safe-Point e nova tentativa (máx. 3, `--max-retries`); o histórico de falhas fica em `.agents/handoff.json` (`failed_attempts`) e é injetado no prompt seguinte.
 - Circuit breaker: item com `requer_humano: true` (ou homologação `🧪 Em Testes`) vira `aguardando_humano`; esgotadas as tentativas vira `bloqueada` e o loop encerra (exit 8; pausa humana = exit 7).
 - Bloqueado em `main`/`master` (Protected Branch Lock). Nunca faz push nem conclui recurso sem homologação.
-- Acompanhe no widget de saúde do Escritório (`http://localhost:3333`). Janela dedicada: `node .agents/bin/nexus.mjs escritorio -- start --app`.
+- Acompanhe no widget de saúde do Escritório (`http://localhost:3333`). Janela dedicada: `npm run nexus -- start --app`.

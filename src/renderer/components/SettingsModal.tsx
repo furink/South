@@ -21,7 +21,13 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { ThemePreference, UpdateState, UpdateStatusSnapshot } from '../../shared/ipc';
+import type { DestructiveActionPolicy } from '../../shared/database';
+import type {
+  ConnectionEnvironment,
+  ThemePreference,
+  UpdateState,
+  UpdateStatusSnapshot,
+} from '../../shared/ipc';
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
@@ -29,7 +35,6 @@ import {
   VALID_ROW_LIMITS,
   exportSettingsPayload,
   useSettingsStore,
-  type DestructiveGuardPolicy,
   type EditorFontFamilyId,
   type RowLimitOption,
 } from '../stores/useSettingsStore';
@@ -46,6 +51,11 @@ import {
   tokenizeSql,
   type SqlFormatterStyle,
 } from '../utils/sqlTools';
+import {
+  TRANSACTION_ISOLATION_OPTIONS,
+  TRANSACTION_MODE_OPTIONS,
+} from '../utils/transactionLabels';
+import { SearchableSelect } from './SearchableSelect';
 import { Tooltip } from './Tooltip';
 
 interface SettingsModalProps {
@@ -101,12 +111,35 @@ const FORMATTER_OPTIONS: ReadonlyArray<{
 ];
 
 const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
-  value: DestructiveGuardPolicy;
+  value: DestructiveActionPolicy;
   label: string;
 }> = [
-  { value: 'production_only', label: 'Apenas em Produção' },
-  { value: 'all_environments', label: 'Todos os ambientes' },
-  { value: 'disabled', label: 'Desativada' },
+  { value: 'disabled', label: 'Desativado' },
+  { value: 'confirm', label: 'Confirmar execução' },
+  { value: 'strict_confirm', label: 'Confirmação reforçada' },
+  { value: 'block', label: 'Bloquear execução' },
+];
+
+const DESTRUCTIVE_ENVIRONMENTS: ReadonlyArray<{
+  env: ConnectionEnvironment;
+  label: string;
+  description: string;
+}> = [
+  {
+    env: 'development',
+    label: 'Ambiente de Desenvolvimento',
+    description: 'Política aplicada por padrão às conexões marcadas como Desenvolvimento.',
+  },
+  {
+    env: 'staging',
+    label: 'Ambiente de Homologação',
+    description: 'Política aplicada por padrão às conexões marcadas como Homologação.',
+  },
+  {
+    env: 'production',
+    label: 'Ambiente de Produção',
+    description: 'Política aplicada por padrão às conexões marcadas como Produção.',
+  },
 ];
 
 function HighlightedText({ text, query }: { text: string; query: string }) {
@@ -756,24 +789,20 @@ export function SettingsModal({
                             </span>
                           </div>
                           <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Família de fonte do editor"
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Família de fonte do editor"
                               value={settings.editor.fontFamily}
-                              onChange={(e) =>
-                                updateEditor({ fontFamily: e.target.value as EditorFontFamilyId })
-                              }
-                            >
-                              {(
+                              options={(
                                 Object.entries(EDITOR_FONT_STACKS) as Array<
                                   [EditorFontFamilyId, { label: string; stack: string }]
                                 >
-                              ).map(([fontId, meta]) => (
-                                <option key={fontId} value={fontId}>
-                                  {meta.label}
-                                </option>
-                              ))}
-                            </select>
+                              ).map(([fontId, meta]) => ({
+                                value: fontId,
+                                label: meta.label,
+                              }))}
+                              onChange={(fontFamily) => updateEditor({ fontFamily })}
+                            />
                           </div>
                         </div>
 
@@ -831,22 +860,20 @@ export function SettingsModal({
                             </span>
                           </div>
                           <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Limite padrão de linhas"
-                              value={settings.editor.defaultMaxRows}
-                              onChange={(e) =>
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Limite padrão de linhas"
+                              value={String(settings.editor.defaultMaxRows)}
+                              options={VALID_ROW_LIMITS.map((limit) => ({
+                                value: String(limit),
+                                label: `${limit.toLocaleString('pt-BR')} linhas`,
+                              }))}
+                              onChange={(val) =>
                                 updateEditor({
-                                  defaultMaxRows: Number(e.target.value) as RowLimitOption,
+                                  defaultMaxRows: Number(val) as RowLimitOption,
                                 })
                               }
-                            >
-                              {VALID_ROW_LIMITS.map((limit) => (
-                                <option key={limit} value={limit}>
-                                  {limit.toLocaleString('pt-BR')} linhas
-                                </option>
-                              ))}
-                            </select>
+                            />
                           </div>
                         </div>
                       </section>
@@ -873,8 +900,9 @@ export function SettingsModal({
                           <div className="south-settings-row-info">
                             <strong>Estilo de formatação</strong>
                             <span>
-                              Clássico mantém colunas em linha única; South quebra e recua colunas
-                              e condições para leitura rápida.
+                              Clássico usa palavras-chave em maiúsculas em linhas compactas; South usa
+                              minúsculas, cláusulas isoladas, vírgula à esquerda e espaço interno em
+                              parênteses.
                             </span>
                           </div>
                           <div className="south-settings-control">
@@ -937,37 +965,108 @@ export function SettingsModal({
                           </h4>
                           <p>
                             <HighlightedText
-                              text="Exige confirmação antes de executar exclusões em lote ou alterações estruturais permanentes."
+                              text="Define políticas por ambiente para alterações em lote, comandos sem filtro e remoção estrutural."
                               query={searchQuery}
                             />
                           </p>
                         </div>
 
+                        {DESTRUCTIVE_ENVIRONMENTS.map(({ env, label, description }) => (
+                          <div key={env} className="south-settings-row">
+                            <div className="south-settings-row-info">
+                              <strong>{label}</strong>
+                              <span>{description}</span>
+                            </div>
+                            <div className="south-settings-control">
+                              <SearchableSelect
+                                variant="settings"
+                                ariaLabel={`Política de proteção para ${label}`}
+                                value={settings.security.destructivePolicies[env]}
+                                options={DESTRUCTIVE_POLICY_OPTIONS}
+                                onChange={(policy) =>
+                                  updateSecurity({
+                                    destructivePolicies: {
+                                      [env]: policy,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                          </div>
+                        ))}
+
+                        <div className="south-settings-inline-note">
+                          <Info size={14} />
+                          <span>
+                            Cada conexão pode sobrescrever a política do seu ambiente na tela de
+                            edição da conexão.
+                          </span>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('security-transactions') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Controle de Transações Padrão"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define o modo transacional padrão aplicado ao abrir novas abas conforme o ambiente da conexão e o nível de isolamento inicial."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        {DESTRUCTIVE_ENVIRONMENTS.map(({ env, label }) => (
+                          <div key={`tx-${env}`} className="south-settings-row">
+                            <div className="south-settings-row-info">
+                              <strong>{label}</strong>
+                              <span>
+                                Modo inicial aplicado a novas abas abertas neste ambiente.
+                              </span>
+                            </div>
+                            <div className="south-settings-control">
+                              <SearchableSelect
+                                variant="settings"
+                                ariaLabel={`Modo transacional padrão para ${label}`}
+                                value={settings.security.transactionModes[env]}
+                                options={TRANSACTION_MODE_OPTIONS}
+                                onChange={(mode) =>
+                                  updateSecurity({
+                                    transactionModes: {
+                                      [env]: mode,
+                                    },
+                                  })
+                                }
+                              />
+                            </div>
+                          </div>
+                        ))}
+
                         <div className="south-settings-row">
                           <div className="south-settings-row-info">
-                            <strong>Política de confirmação antes de executar</strong>
+                            <strong>Nível de isolamento padrão</strong>
                             <span>
-                              Bloqueia temporariamente exclusões ou alterações sem filtro até você
-                              confirmar a execução.
+                              Aplicado ao iniciar transações manuais ou inteligentes em novas abas.
                             </span>
                           </div>
                           <div className="south-settings-control">
-                            <select
-                              className="south-settings-select"
-                              aria-label="Política de proteção contra comandos destrutivos"
-                              value={settings.security.destructiveGuardPolicy}
-                              onChange={(e) =>
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Nível de isolamento padrão"
+                              value={settings.security.defaultIsolationLevel}
+                              options={TRANSACTION_ISOLATION_OPTIONS}
+                              onChange={(defaultIsolationLevel) =>
                                 updateSecurity({
-                                  destructiveGuardPolicy: e.target.value as DestructiveGuardPolicy,
+                                  defaultIsolationLevel,
                                 })
                               }
-                            >
-                              {DESTRUCTIVE_POLICY_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </select>
+                            />
                           </div>
                         </div>
                       </section>

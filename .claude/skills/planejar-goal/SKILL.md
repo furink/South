@@ -12,7 +12,7 @@ description: >
   quando o usuário usa o comando /planejar-goal ou pede para planejar/agrupar
   recursos para goal.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/planejar-goal/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/planejar-goal/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Planejar Goal (Análise de Lote e Particionamento)
 

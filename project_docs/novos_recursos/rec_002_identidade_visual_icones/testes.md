@@ -39,4 +39,4 @@ atualizado: 2026-12-17
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_002_identidade_visual_icones.md](../../recursos_implementados/rec_002_identidade_visual_icones.md)
 - **Ideia de Origem:** [IDEIA-004: Identidade Visual e Conjunto Completo de Ícones do South](../../novas_ideias/registro_ideias.md#ideia-004)
-- **Requisito Funcional:** [RF-007](../../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-007](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

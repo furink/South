@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
+import type { TransactionIsolationLevel, TransactionMode } from '../shared/database';
 import type {
   AppInfo,
   ConnectionEnvironment,
@@ -27,6 +28,11 @@ import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
+import {
+  PendingTransactionModal,
+  type PendingTransactionDialogState,
+  type PendingTransactionItem,
+} from './components/PendingTransactionModal';
 import { ResultsGrid } from './components/ResultsGrid';
 import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen } from './components/SplashScreen/SplashScreen';
@@ -40,7 +46,14 @@ import {
   createInitialExplorerState,
   useObjectExplorerStore,
 } from './stores/useObjectExplorerStore';
-import { useQueryTabsStore } from './stores/useQueryTabsStore';
+import {
+  buildDatabaseScopeKey,
+  buildObjectScopeKey,
+  buildTabAutocompleteItems,
+  hasTabPendingTransaction,
+  resolveIntrospectionSchema,
+  useQueryTabsStore,
+} from './stores/useQueryTabsStore';
 import { useSettingsStore } from './stores/useSettingsStore';
 import { AUTO_THEME_CHECK_INTERVAL_MS, useThemeStore } from './stores/useThemeStore';
 import {
@@ -81,7 +94,7 @@ const ENVIRONMENT_NAMES: Record<ConnectionEnvironment, string> = {
 
 export function App() {
   const { preference, hydrateTheme, syncAutoTheme } = useThemeStore();
-  const { settings, hydrateSettings } = useSettingsStore();
+  const { settings, hydrateSettings, updateEditor } = useSettingsStore();
   const {
     connections,
     statuses,
@@ -113,6 +126,9 @@ export function App() {
   );
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
+  const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
+    null,
+  );
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() =>
     useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
     shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
@@ -132,17 +148,37 @@ export function App() {
   const {
     tabs,
     activeTabId,
+    databasesByConnection,
+    loadingDatabasesByConnection,
+    databaseListErrorByConnection,
+    schemasByScope,
+    loadingSchemasByScope,
+    objectsByScope,
+    columnsByTableKey,
+    loadingColumnsByTableKey,
     openNewTab,
     ensureTabForConnection,
     closeTab,
     setActiveTab,
     updateTabSql,
     setTabMaxRows,
+    setTabDatabaseContext,
+    loadConnectionDatabases,
+    loadDatabaseSchemas,
+    loadScopeAutocompleteObjects,
+    loadTableColumnsForAutocomplete,
+    clearAutocompleteColumnsCache,
     formatTabSql,
     executeTabQuery,
+    estimateAffectedRows,
     cancelTabQuery,
     dismissConfirmation,
     closeTabsForConnection,
+    setTabTransactionMode,
+    setTabIsolationLevel,
+    commitTabTransaction,
+    rollbackTabTransaction,
+    clearTabTransactionLog,
   } = useQueryTabsStore();
 
   useEffect(() => {
@@ -156,6 +192,7 @@ export function App() {
 
     const bootTasks: Array<Promise<unknown>> = [loadConnections()];
     let unsubscribeUpdates: (() => void) | undefined;
+    let unsubscribeBeforeClose: (() => void) | undefined;
     if (window.southApi) {
       bootTasks.push(
         window.southApi.getAppInfo().then((info) => {
@@ -170,6 +207,32 @@ export function App() {
       unsubscribeUpdates = window.southApi.onUpdateStatus((status) => {
         if (active) setUpdateStatus(status);
       });
+      if (typeof window.southApi.onBeforeAppClose === 'function') {
+        unsubscribeBeforeClose = window.southApi.onBeforeAppClose(() => {
+          if (!active) return;
+          const allTabs = useQueryTabsStore.getState().tabs;
+          const allConns = useConnectionsStore.getState().connections;
+          const pendingTabs = allTabs.filter((t) => hasTabPendingTransaction(t));
+          if (pendingTabs.length === 0) {
+            void window.southApi?.confirmAppClose();
+            return;
+          }
+          const items: PendingTransactionItem[] = pendingTabs.map((t) => ({
+            tabId: t.id,
+            tabTitle: t.title,
+            connectionId: t.connectionId,
+            connectionName:
+              allConns.find((c) => c.id === t.connectionId)?.name ?? 'Conexão ativa',
+            pendingCount: t.transaction.pendingCount,
+          }));
+          setPendingTxDialog({
+            reason: 'close-app',
+            items,
+            isProcessing: false,
+            errorMessage: null,
+          });
+        });
+      }
     }
 
     void Promise.allSettled(bootTasks).finally(() => {
@@ -181,6 +244,7 @@ export function App() {
     return () => {
       active = false;
       unsubscribeUpdates?.();
+      unsubscribeBeforeClose?.();
     };
   }, [hydrateTheme, hydrateSettings, loadConnections]);
 
@@ -234,8 +298,15 @@ export function App() {
     if (selectedConnection && selectedStatus === 'connected') {
       void loadRootObjects(selectedConnection.id);
       ensureTabForConnection(selectedConnection.id);
+      void loadConnectionDatabases(selectedConnection.id);
     }
-  }, [selectedConnection, selectedStatus, loadRootObjects, ensureTabForConnection]);
+  }, [
+    selectedConnection,
+    selectedStatus,
+    loadRootObjects,
+    ensureTabForConnection,
+    loadConnectionDatabases,
+  ]);
 
   const toggleExplorerCollapsed = useCallback(() => {
     setIsExplorerCollapsed((prev) => {
@@ -280,7 +351,7 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedConnection, selectedStatus, toggleExplorerCollapsed]);
 
-  const handleDisconnect = useCallback(
+  const executeDisconnectNow = useCallback(
     async (id: string) => {
       setConfirmDisconnectId(null);
       await disconnect(id);
@@ -290,8 +361,145 @@ export function App() {
     [disconnect, clearConnection, closeTabsForConnection],
   );
 
+  const handleDisconnect = useCallback(
+    async (id: string) => {
+      const pendingTabs = useQueryTabsStore
+        .getState()
+        .tabs.filter((t) => t.connectionId === id && hasTabPendingTransaction(t));
+      if (pendingTabs.length > 0) {
+        const connName =
+          useConnectionsStore.getState().connections.find((c) => c.id === id)?.name ??
+          'Conexão ativa';
+        setPendingTxDialog({
+          reason: 'disconnect',
+          items: pendingTabs.map((t) => ({
+            tabId: t.id,
+            tabTitle: t.title,
+            connectionId: t.connectionId,
+            connectionName: connName,
+            pendingCount: t.transaction.pendingCount,
+          })),
+          isProcessing: false,
+          errorMessage: null,
+        });
+        return;
+      }
+      await executeDisconnectNow(id);
+    },
+    [executeDisconnectNow],
+  );
+
+  const requestCloseTab = useCallback(
+    (tabId: string) => {
+      const tab = useQueryTabsStore.getState().tabs.find((t) => t.id === tabId);
+      if (tab && hasTabPendingTransaction(tab)) {
+        const connName =
+          useConnectionsStore.getState().connections.find((c) => c.id === tab.connectionId)
+            ?.name ?? 'Conexão ativa';
+        setPendingTxDialog({
+          reason: 'close-tab',
+          items: [
+            {
+              tabId: tab.id,
+              tabTitle: tab.title,
+              connectionId: tab.connectionId,
+              connectionName: connName,
+              pendingCount: tab.transaction.pendingCount,
+            },
+          ],
+          isProcessing: false,
+          errorMessage: null,
+        });
+        return;
+      }
+      closeTab(tabId);
+    },
+    [closeTab],
+  );
+
+  const requestTransactionModeChange = useCallback(
+    (tabId: string, mode: TransactionMode) => {
+      const tab = useQueryTabsStore.getState().tabs.find((t) => t.id === tabId);
+      if (mode === 'auto' && tab && hasTabPendingTransaction(tab)) {
+        const connName =
+          useConnectionsStore.getState().connections.find((c) => c.id === tab.connectionId)
+            ?.name ?? 'Conexão ativa';
+        setPendingTxDialog({
+          reason: 'switch-auto',
+          items: [
+            {
+              tabId: tab.id,
+              tabTitle: tab.title,
+              connectionId: tab.connectionId,
+              connectionName: connName,
+              pendingCount: tab.transaction.pendingCount,
+            },
+          ],
+          isProcessing: false,
+          errorMessage: null,
+        });
+        return;
+      }
+      void setTabTransactionMode(tabId, mode);
+    },
+    [setTabTransactionMode],
+  );
+
+  const resolvePendingTransactionDialog = useCallback(
+    async (resolution: 'commit' | 'rollback') => {
+      if (!pendingTxDialog || pendingTxDialog.isProcessing) return;
+      const snapshot = pendingTxDialog;
+      setPendingTxDialog({ ...snapshot, isProcessing: true, errorMessage: null });
+
+      for (const item of snapshot.items) {
+        const ok =
+          resolution === 'commit'
+            ? await commitTabTransaction(item.tabId)
+            : await rollbackTabTransaction(item.tabId);
+        if (!ok) {
+          const failedTab = useQueryTabsStore.getState().tabs.find((t) => t.id === item.tabId);
+          setPendingTxDialog({
+            ...snapshot,
+            isProcessing: false,
+            errorMessage:
+              failedTab?.error ??
+              `Não foi possível ${resolution === 'commit' ? 'confirmar' : 'reverter'} a transação em ${item.tabTitle}.`,
+          });
+          return;
+        }
+      }
+
+      setPendingTxDialog(null);
+
+      if (snapshot.reason === 'close-tab' && snapshot.items[0]) {
+        closeTab(snapshot.items[0].tabId);
+      } else if (snapshot.reason === 'switch-auto' && snapshot.items[0]) {
+        await setTabTransactionMode(snapshot.items[0].tabId, 'auto');
+      } else if (snapshot.reason === 'disconnect' && snapshot.items[0]) {
+        await executeDisconnectNow(snapshot.items[0].connectionId);
+      } else if (snapshot.reason === 'close-app') {
+        await window.southApi?.confirmAppClose();
+      }
+    },
+    [
+      pendingTxDialog,
+      commitTabTransaction,
+      rollbackTabTransaction,
+      closeTab,
+      setTabTransactionMode,
+      executeDisconnectNow,
+    ],
+  );
+
   const requestDisconnect = useCallback(
     (id: string) => {
+      const hasPendingTx = useQueryTabsStore
+        .getState()
+        .tabs.some((t) => t.connectionId === id && hasTabPendingTransaction(t));
+      if (hasPendingTx) {
+        void handleDisconnect(id);
+        return;
+      }
       if (settings.security.confirmBeforeDisconnect && confirmDisconnectId !== id) {
         setConfirmDisconnectId(id);
         return;
@@ -346,9 +554,15 @@ export function App() {
 
   const handleRefreshExplorer = useCallback(() => {
     if (selectedConnectionId) {
+      clearAutocompleteColumnsCache(selectedConnectionId);
       void refreshConnection(selectedConnectionId);
     }
-  }, [selectedConnectionId, refreshConnection]);
+  }, [selectedConnectionId, refreshConnection, clearAutocompleteColumnsCache]);
+
+  const handleClearMetadataCache = useCallback(() => {
+    clearAllCache();
+    clearAutocompleteColumnsCache();
+  }, [clearAllCache, clearAutocompleteColumnsCache]);
 
   const handleExplorerSearch = useCallback(
     (query: string) => {
@@ -386,7 +600,18 @@ export function App() {
         details.name,
         details.schema,
       );
-      openNewTab(selectedConnection.id, sql, details.name);
+      const tabContext =
+        selectedConnection.engine === 'mysql'
+          ? { database: details.schema || selectedConnection.database || undefined }
+          : selectedConnection.engine === 'postgresql'
+            ? {
+                database: selectedConnection.database || 'postgres',
+                schema: details.schema || 'public',
+              }
+            : {
+                database: selectedConnection.database || undefined,
+              };
+      openNewTab(selectedConnection.id, sql, details.name, tabContext);
       setRightViewMode('sql');
     },
     [selectedConnection, openNewTab],
@@ -406,36 +631,108 @@ export function App() {
     return connectionTabs.find((t) => t.id === activeTabId) ?? connectionTabs[0];
   }, [connectionTabs, activeTabId]);
 
-  const autocompleteItems = useMemo<AutocompleteItem[]>(() => {
-    if (!activeExplorer) return [];
-    const items: AutocompleteItem[] = [];
-    for (const node of activeExplorer.rootNodes) {
-      if (node.kind === 'schema') {
-        items.push({ label: node.name, kind: 'schema', detail: 'Schema' });
-      }
+  const activeTabDatabase = useMemo(() => {
+    if (!selectedConnection) return '';
+    return (
+      activeQueryTab?.database?.trim() ||
+      selectedConnection.database.trim() ||
+      (selectedConnection.engine === 'postgresql' ? 'postgres' : '')
+    );
+  }, [selectedConnection, activeQueryTab?.database]);
+
+  const activeTabSchema = useMemo(() => {
+    if (!selectedConnection) return '';
+    return resolveIntrospectionSchema(
+      selectedConnection.engine,
+      activeTabDatabase,
+      activeQueryTab?.schema,
+    );
+  }, [selectedConnection, activeTabDatabase, activeQueryTab?.schema]);
+
+  useEffect(() => {
+    if (!selectedConnection || selectedStatus !== 'connected' || !activeQueryTab) return;
+    if (selectedConnection.engine === 'postgresql') {
+      void loadDatabaseSchemas(selectedConnection.id, activeTabDatabase);
     }
-    for (const children of Object.values(activeExplorer.childrenByNodeId)) {
-      for (const child of children) {
-        if (child.kind === 'table' || child.kind === 'view' || child.kind === 'column') {
-          items.push({
-            label: child.name,
-            kind: child.kind,
-            detail: child.schema ?? child.parentObject,
-          });
-        }
-      }
+    if (activeTabSchema) {
+      void loadScopeAutocompleteObjects(
+        selectedConnection.id,
+        selectedConnection.engine,
+        activeTabDatabase,
+        activeTabSchema,
+      );
     }
-    if (activeExplorer.selectedDetails) {
-      for (const col of activeExplorer.selectedDetails.columns) {
-        items.push({
-          label: col.name,
-          kind: 'column',
-          detail: col.dataType,
-        });
-      }
+  }, [
+    selectedConnection,
+    selectedStatus,
+    activeQueryTab,
+    activeTabDatabase,
+    activeTabSchema,
+    loadDatabaseSchemas,
+    loadScopeAutocompleteObjects,
+  ]);
+
+  const availableDatabases = useMemo(
+    () => (selectedConnection ? (databasesByConnection[selectedConnection.id] ?? []) : []),
+    [selectedConnection, databasesByConnection],
+  );
+
+  const schemaScopeKey = selectedConnection
+    ? buildDatabaseScopeKey(selectedConnection.id, activeTabDatabase)
+    : '';
+
+  const availableSchemas = useMemo(() => {
+    if (!selectedConnection) return [];
+    const cached = schemaScopeKey ? schemasByScope[schemaScopeKey] : undefined;
+    if (cached && cached.length > 0) return cached;
+    const defaultConnDb =
+      selectedConnection.database.trim() ||
+      (selectedConnection.engine === 'postgresql' ? 'postgres' : '');
+    if (
+      activeExplorer &&
+      (!activeTabDatabase ||
+        !defaultConnDb ||
+        activeTabDatabase.toLowerCase() === defaultConnDb.toLowerCase())
+    ) {
+      return activeExplorer.rootNodes
+        .filter((node) => node.kind === 'schema')
+        .map((node) => node.name);
     }
-    return items;
-  }, [activeExplorer]);
+    return [];
+  }, [selectedConnection, schemaScopeKey, schemasByScope, activeExplorer, activeTabDatabase]);
+
+  const objectScopeKey = selectedConnection
+    ? buildObjectScopeKey(
+        selectedConnection.id,
+        selectedConnection.engine === 'mysql' ? activeTabSchema : activeTabDatabase,
+        activeTabSchema,
+      )
+    : '';
+
+  const scopedObjects = useMemo(
+    () => (objectScopeKey ? (objectsByScope[objectScopeKey] ?? []) : []),
+    [objectScopeKey, objectsByScope],
+  );
+
+  const autocompleteItems = useMemo<AutocompleteItem[]>(
+    () =>
+      buildTabAutocompleteItems({
+        connection: selectedConnection,
+        activeTab: activeQueryTab,
+        explorer: activeExplorer,
+        availableDatabases,
+        availableSchemas,
+        scopedObjects,
+      }),
+    [
+      selectedConnection,
+      activeQueryTab,
+      activeExplorer,
+      availableDatabases,
+      availableSchemas,
+      scopedObjects,
+    ],
+  );
 
   return (
     <div className="south-shell">
@@ -576,21 +873,79 @@ export function App() {
                     <SqlEditorPane
                       tabs={connectionTabs}
                       activeTab={activeQueryTab}
-                      isProduction={selectedConnection.environment === 'production'}
+                      connectionId={selectedConnection.id}
+                      connectionEngine={selectedConnection.engine}
+                      defaultDatabase={selectedConnection.database}
+                      availableDatabases={availableDatabases}
+                      availableSchemas={availableSchemas}
+                      isLoadingDatabases={
+                        loadingDatabasesByConnection[selectedConnection.id] ?? false
+                      }
+                      isLoadingSchemas={
+                        schemaScopeKey ? (loadingSchemasByScope[schemaScopeKey] ?? false) : false
+                      }
+                      databaseListError={databaseListErrorByConnection[selectedConnection.id] ?? null}
+                      connectionEnvironment={selectedConnection.environment}
+                      connectionPolicyOverride={selectedConnection.destructivePolicy}
+                      connectionName={selectedConnection.name}
                       autocompleteItems={autocompleteItems}
+                      columnsByTableKey={columnsByTableKey}
+                      loadingColumnsByTableKey={loadingColumnsByTableKey}
+                      onRequestTableColumns={(tables) => {
+                        void Promise.all(
+                          tables.map((t) =>
+                            loadTableColumnsForAutocomplete({
+                              connectionId: selectedConnection.id,
+                              engine: selectedConnection.engine,
+                              database: t.database || activeTabDatabase,
+                              schema: t.schema || activeTabSchema,
+                              table: t.table,
+                            }),
+                          ),
+                        );
+                      }}
+                      formatterStyle={settings.editor.formatterStyle}
                       onSelectTab={setActiveTab}
                       onNewTab={() => openNewTab(selectedConnection.id)}
-                      onCloseTab={closeTab}
+                      onCloseTab={requestCloseTab}
                       onSqlChange={updateTabSql}
                       onMaxRowsChange={setTabMaxRows}
+                      onDatabaseContextChange={setTabDatabaseContext}
+                      onRefreshDatabases={() => {
+                        void loadConnectionDatabases(selectedConnection.id, true);
+                      }}
+                      onRefreshSchemas={() => {
+                        void loadDatabaseSchemas(selectedConnection.id, activeTabDatabase, true);
+                      }}
+                      onOpenDatabaseSelector={() => {
+                        void loadConnectionDatabases(selectedConnection.id);
+                        if (selectedConnection.engine === 'postgresql') {
+                          void loadDatabaseSchemas(selectedConnection.id, activeTabDatabase);
+                        }
+                      }}
                       onFormat={formatTabSql}
+                      onFormatterStyleChange={(formatterStyle) => updateEditor({ formatterStyle })}
                       onExecute={(tabId, opts) => {
                         void executeTabQuery(tabId, opts);
+                      }}
+                      onEstimateAffectedRows={(tabId) => {
+                        void estimateAffectedRows(tabId);
                       }}
                       onCancel={(tabId) => {
                         void cancelTabQuery(tabId);
                       }}
                       onDismissConfirmation={dismissConfirmation}
+                      onTransactionModeChange={requestTransactionModeChange}
+                      onIsolationLevelChange={(tabId, level: TransactionIsolationLevel) => {
+                        void setTabIsolationLevel(tabId, level);
+                      }}
+                      onCommitTransaction={(tabId) => {
+                        void commitTabTransaction(tabId);
+                      }}
+                      onRollbackTransaction={(tabId) => {
+                        void rollbackTabTransaction(tabId);
+                      }}
+                      onClearTransactionLog={clearTabTransactionLog}
                     />
 
                     <ResultsGrid
@@ -833,11 +1188,26 @@ export function App() {
         isOpen={isSettingsOpen}
         appVersion={appInfo?.version ?? VERSAO_ATUAL}
         onClose={() => setIsSettingsOpen(false)}
-        onClearMetadataCache={clearAllCache}
+        onClearMetadataCache={handleClearMetadataCache}
         updateStatus={updateStatus}
         onCheckForUpdates={handleCheckForUpdates}
         onDownloadUpdate={handleDownloadUpdate}
         onInstallUpdate={handleInstallUpdate}
+      />
+
+      <PendingTransactionModal
+        dialog={pendingTxDialog}
+        onCancel={() => {
+          if (!pendingTxDialog?.isProcessing) {
+            setPendingTxDialog(null);
+          }
+        }}
+        onCommitAndProceed={() => {
+          void resolvePendingTransactionDialog('commit');
+        }}
+        onRollbackAndProceed={() => {
+          void resolvePendingTransactionDialog('rollback');
+        }}
       />
 
       {showSplash && (

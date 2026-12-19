@@ -49,4 +49,4 @@ Identidade visual oficial aplicada em todas as superfícies da interface e do si
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_002_identidade_visual_icones/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_002_identidade_visual_icones/testes.md)
 - **Ideia de Origem:** [IDEIA-004: Identidade Visual e Conjunto Completo de Ícones do South](../novas_ideias/registro_ideias.md#ideia-004)
-- **Requisito Funcional:** [RF-007](../especificacao_geral_sistema.md#6-requisitos-funcionais)
+- **Requisito Funcional:** [RF-007](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)

@@ -8,11 +8,11 @@ description: >
   Acionada quando o usuário usa o comando /sugerir-versao ou pergunta qual
   versão adotar.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/sugerir-versao/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/sugerir-versao/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Sugerir Versão (SemVer & Release)
 
-> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — ao iniciar, acione `node .agents/bin/nexus.mjs status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Análise SemVer e sugestão de versão" --hold-segundos 25`.
+> 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — ao iniciar, acione `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Análise SemVer e sugestão de versão" --hold-segundos 25`.
 
 Analisa as modificações acumuladas desde a última release e recomenda o próximo número de versão conforme o **Semantic Versioning 2.0.0** (`MAJOR.MINOR.PATCH`) definido em `project_docs/convencoes.md`.
 

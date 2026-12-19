@@ -1,4 +1,4 @@
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/ — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/ — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 # South — Instruções para Agentes de IA
 
 Este arquivo é apenas um ponteiro. As regras do projeto estão em **`.agents/AGENTS.md`** (fonte única compartilhada entre Antigravity, Claude Code e Cursor). Leia-o integralmente antes de qualquer tarefa, junto com as regras:
@@ -7,7 +7,7 @@ Este arquivo é apenas um ponteiro. As regras do projeto estão em **`.agents/AG
 - `.agents/rules/comportamento_escritorio_virtual.md`
 
 - Skills: `.agents/skills/<nome>/SKILL.md`, acionadas por `/nome-da-skill`.
-- Para alterar regras ou skills, edite **somente** `.agents/` e execute `node .agents/bin/nexus.mjs sync`.
+- Para alterar regras ou skills, edite **somente** `.agents/` e execute `npm run sync:harness`.
 
 ## Contexto da Stack Ativa
 - **Stack:** `node-typescript` | **Perfil:** `enterprise`
@@ -58,4 +58,5 @@ Este documento concentra as regras técnicas, arquiteturais e de domínio exclus
   - Comandos oficiais: `npm run lint`, `npm test` (Vitest) e `npm run build`.
 - **UI & Design System:** utilizar exclusivamente os tokens CSS definidos em `src/renderer/styles/` (sem cores hardcoded nos componentes) para garantir paridade entre os modos Clean (claro) e Dark (escuro).
 - **Tooltips Estilizadas (Regra Estrita):** é proibido utilizar o atributo HTML nativo `title="..."` para tooltips na interface (`src/renderer/`). Todas as tooltips do sistema, sem exceção, devem utilizar o componente oficial de Tooltip do Design System, estilizado exclusivamente com tokens CSS e adaptado aos modos Clean e Dark.
+- **Selects Estilizados e Pesquisáveis (Regra Estrita):** é proibido utilizar o elemento HTML nativo `<select>` na interface (`src/renderer/`). Todos os campos de seleção do sistema, sem exceção, devem utilizar o componente oficial `SearchableSelect` (ou `SearchableCombobox` quando houver entrada livre com atualização remota) do Design System, sempre com busca integrada, estilizado exclusivamente com tokens CSS e adaptado aos modos Clean e Dark.
 - **Cancelamento e responsividade:** execuções SQL devem suportar cancelamento e limites configuráveis de linhas/paginação para nunca congelar o *renderer*.

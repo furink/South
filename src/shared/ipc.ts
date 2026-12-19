@@ -1,4 +1,5 @@
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
@@ -10,6 +11,10 @@ import type {
   ObjectDetailsResult,
   QueryExecutionRequest,
   QueryExecutionResult,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationRequest,
+  TransactionTabRequest,
 } from './database';
 
 /**
@@ -31,6 +36,8 @@ export const SUPPORTED_ENGINES: readonly DatabaseEngine[] = [
 
 export const IPC_CHANNELS = {
   APP_GET_INFO: 'south:app:get-info',
+  APP_BEFORE_CLOSE: 'south:app:before-close',
+  APP_CONFIRM_CLOSE: 'south:app:confirm-close',
   WINDOW_MINIMIZE: 'south:window:minimize',
   WINDOW_TOGGLE_MAXIMIZE: 'south:window:toggle-maximize',
   WINDOW_CLOSE: 'south:window:close',
@@ -42,12 +49,19 @@ export const IPC_CHANNELS = {
   CONNECTIONS_DUPLICATE: 'south:connections:duplicate',
   CONNECTIONS_TEST: 'south:connections:test',
   CONNECTIONS_LIST_DATABASES: 'south:connections:list-databases',
+  CONNECTIONS_LIST_SESSION_DATABASES: 'south:connections:list-session-databases',
   CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
+  OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  TRANSACTION_BEGIN: 'south:transaction:begin',
+  TRANSACTION_COMMIT: 'south:transaction:commit',
+  TRANSACTION_ROLLBACK: 'south:transaction:rollback',
+  TRANSACTION_SET_ISOLATION: 'south:transaction:set-isolation',
+  TRANSACTION_RELEASE_TAB: 'south:transaction:release-tab',
   UPDATE_GET_STATUS: 'south:update:get-status',
   UPDATE_CHECK: 'south:update:check',
   UPDATE_DOWNLOAD: 'south:update:download',
@@ -90,6 +104,8 @@ export interface UpdateStatusSnapshot {
 
 export interface SouthApi {
   getAppInfo: () => Promise<AppInfo>;
+  onBeforeAppClose: (listener: () => void) => () => void;
+  confirmAppClose: () => Promise<void>;
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<boolean>;
   closeWindow: () => Promise<void>;
@@ -101,12 +117,21 @@ export interface SouthApi {
   duplicateConnection: (id: string) => Promise<ConnectionConfig>;
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
   listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
+  listSessionDatabases: (connectionId: string) => Promise<string[]>;
   connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
+  getTableColumns: (request: TableColumnsRequest) => Promise<ColumnMetadata[]>;
   executeQuery: (request: QueryExecutionRequest) => Promise<QueryExecutionResult>;
   cancelQuery: (queryId: string) => Promise<boolean>;
+  beginTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
+  commitTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
+  rollbackTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
+  setTransactionIsolation: (
+    request: TransactionIsolationRequest,
+  ) => Promise<TransactionActionResult>;
+  releaseTabSession: (connectionId: string, tabId: string) => Promise<void>;
   getUpdateStatus: () => Promise<UpdateStatusSnapshot>;
   checkForUpdates: () => Promise<UpdateStatusSnapshot>;
   downloadUpdate: () => Promise<UpdateStatusSnapshot>;

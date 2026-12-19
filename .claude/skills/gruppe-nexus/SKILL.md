@@ -6,7 +6,7 @@ description: >
   Acionada quando o usuário usa o comando /gruppe-nexus ou pede para ligar, desligar, abrir ou verificar o status do escritório virtual.
   Aliases (somente Antigravity e linguagem natural): /nexus, /escritorio.
 ---
-<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/gruppe-nexus/SKILL.md — NÃO EDITAR. Edite a fonte e execute: node .agents/bin/nexus.mjs sync -->
+<!-- GERADO por scripts/sync_harness.mjs a partir de .agents/skills/gruppe-nexus/SKILL.md — NÃO EDITAR. Edite a fonte e execute: npm run sync:harness -->
 
 # Skill: Switch do Escritório Virtual GruppeNexus
 
@@ -34,20 +34,20 @@ Esta skill atua como o interruptor (**switch liga/desliga**) do **Escritório Vi
 
 #### A. Para Consultar Status:
 ```bash
-node .agents/bin/nexus.mjs escritorio -- status
+npm run nexus -- status
 ```
 
 #### B. Para Desligar (Off):
 ```bash
-node .agents/bin/nexus.mjs escritorio -- stop
+npm run nexus -- stop
 ```
 
 #### C. Para Ligar (On):
-- **No Antigravity:** Iniciar o processo de suporte em background usando a ferramenta `run_command` com `CommandLine: "node .agents/bin/nexus.mjs escritorio -- start"`, `IsDaemon: true` e `WaitMsBeforeAsync: 500`. (O servidor abrirá automaticamente o navegador padrão em `http://localhost:3333`).
-- **No Claude Code, Cursor ou Terminal CLI:** Executar `node .agents/bin/nexus.mjs escritorio -- start`.
+- **No Antigravity:** Iniciar o processo de suporte em background usando a ferramenta `run_command` com `CommandLine: "npm run nexus -- start"`, `IsDaemon: true` e `WaitMsBeforeAsync: 500`. (O servidor abrirá automaticamente o navegador padrão em `http://localhost:3333`).
+- **No Claude Code, Cursor ou Terminal CLI:** Executar `npm run nexus -- start`.
 
 #### D. Para Alternar (Toggle):
-1. Verificar status com `node .agents/bin/nexus.mjs escritorio -- status`.
+1. Verificar status com `npm run nexus -- status`.
 2. Se estiver `🟢 ATIVO`, executar o procedimento de **Desligar**.
 3. Se estiver `🔴 DESATIVADO`, executar o procedimento de **Ligar**.
 
@@ -67,7 +67,7 @@ node .agents/bin/nexus.mjs escritorio -- stop
   - 🏛️ `AGT-004 Marcus Arch` (Arquiteto de Software & Dados)
   - 🎨 `AGT-005 Maya Design` (Especialista em UX/UI & Acessibilidade)
 - **Estado:** Monitorando `.agents/estado.json` via Server-Sent Events (SSE).
-- **Para desligar:** use `/gruppe-nexus` novamente ou `node .agents/bin/nexus.mjs escritorio -- stop`.
+- **Para desligar:** use `/gruppe-nexus` novamente ou `npm run nexus -- stop`.
 ```
 
 ### Quando Desativado:
@@ -75,7 +75,7 @@ node .agents/bin/nexus.mjs escritorio -- stop
 🏢 **Escritório Virtual GruppeNexus: 🔴 DESATIVADO**
 
 - O servidor local na porta `3333` foi encerrado.
-- Para reativar a qualquer momento, use `/gruppe-nexus` ou `node .agents/bin/nexus.mjs escritorio`.
+- Para reativar a qualquer momento, use `/gruppe-nexus` ou `npm run nexus`.
 ```
 
 ### Quando Apenas Consultado o Status:

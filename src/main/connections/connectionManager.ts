@@ -1,4 +1,5 @@
 import type {
+  ColumnMetadata,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
@@ -11,14 +12,20 @@ import type {
   QueryExecutionRequest,
   QueryExecutionResult,
   ResolvedEndpoint,
+  TableColumnsRequest,
+  TransactionActionResult,
+  TransactionIsolationRequest,
+  TransactionTabRequest,
 } from '../../shared/database';
 import type { DatabaseEngine } from '../../shared/ipc';
 import type { AdapterRegistry } from '../adapters/adapterRegistry';
+import { buildTabTransactionKey } from '../adapters/transactionUtils';
 import type { ActiveSshTunnel, TunnelOpener } from '../ssh/sshTunnelManager';
 import type { ConnectionRepository } from './connectionRepository';
 
 interface ActiveSession {
   engine: DatabaseEngine;
+  endpoint: ResolvedEndpoint;
   tunnel: ActiveSshTunnel | null;
 }
 
@@ -34,6 +41,7 @@ export class ConnectionManager {
     string,
     { connectionId: string; controller: AbortController }
   >();
+  private readonly openTabTransactions = new Set<string>();
 
   constructor(
     repository: ConnectionRepository,
@@ -66,6 +74,17 @@ export class ConnectionManager {
 
   isConnected(id: string): boolean {
     return this.activeSessions.has(id);
+  }
+
+  hasOpenTransactions(connectionId?: string): boolean {
+    if (!connectionId) {
+      return this.openTabTransactions.size > 0;
+    }
+    const prefix = `${connectionId}::`;
+    for (const key of this.openTabTransactions) {
+      if (key.startsWith(prefix)) return true;
+    }
+    return false;
   }
 
   private resolvePayloadSecrets(payload: ConnectionTestPayload): {
@@ -192,6 +211,7 @@ export class ConnectionManager {
       await adapter.connect(config, endpoint, password);
       this.activeSessions.set(connectionId, {
         engine: config.engine,
+        endpoint,
         tunnel,
       });
 
@@ -221,6 +241,12 @@ export class ConnectionManager {
     }
 
     this.activeSessions.delete(connectionId);
+    const txPrefix = `${connectionId}::`;
+    for (const key of Array.from(this.openTabTransactions)) {
+      if (key.startsWith(txPrefix)) {
+        this.openTabTransactions.delete(key);
+      }
+    }
     for (const [queryId, running] of this.runningQueries.entries()) {
       if (running.connectionId === connectionId) {
         running.controller.abort();
@@ -245,12 +271,37 @@ export class ConnectionManager {
     await Promise.allSettled(ids.map((id) => this.disconnect(id)));
   }
 
+  async listSessionDatabases(connectionId: string): Promise<string[]> {
+    const session = this.activeSessions.get(connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de listar as bases disponíveis.');
+    }
+
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.listSessionDatabases === 'function') {
+      return adapter.listSessionDatabases(connectionId);
+    }
+
+    const config = this.repository.getById(connectionId);
+    if (!config) {
+      throw new Error('Conexão não encontrada.');
+    }
+    const password = this.repository.getDatabasePassword(connectionId);
+    return adapter.listDatabases(config, session.endpoint, password);
+  }
+
   async listObjects(request: ListObjectsRequest): Promise<DatabaseObjectNode[]> {
     const session = this.activeSessions.get(request.connectionId);
     if (!session) {
       throw new Error('Conecte-se ao servidor antes de explorar os objetos.');
     }
     const adapter = this.registry.get(session.engine);
+    const targetDatabase = request.database?.trim();
+    if (targetDatabase) {
+      return adapter.listObjects(request.connectionId, request.parent, {
+        database: targetDatabase,
+      });
+    }
     return adapter.listObjects(request.connectionId, request.parent);
   }
 
@@ -262,6 +313,34 @@ export class ConnectionManager {
     const adapter = this.registry.get(session.engine);
     const { connectionId, ...detailsRequest } = request;
     return adapter.getObjectDetails(connectionId, detailsRequest);
+  }
+
+  async getTableColumns(request: TableColumnsRequest): Promise<ColumnMetadata[]> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de consultar colunas das tabelas.');
+    }
+    const tableName = request.table.trim();
+    if (!tableName) return [];
+
+    const adapter = this.registry.get(session.engine);
+    const normalized = {
+      table: tableName,
+      ...(request.schema?.trim() ? { schema: request.schema.trim() } : {}),
+      ...(request.database?.trim() ? { database: request.database.trim() } : {}),
+    };
+
+    if (typeof adapter.getTableColumns === 'function') {
+      return adapter.getTableColumns(request.connectionId, normalized);
+    }
+
+    const details = await adapter.getObjectDetails(request.connectionId, {
+      kind: 'table',
+      name: normalized.table,
+      schema: normalized.schema,
+      database: normalized.database,
+    });
+    return details.columns;
   }
 
   async executeQuery(request: QueryExecutionRequest): Promise<QueryExecutionResult> {
@@ -282,12 +361,105 @@ export class ConnectionManager {
 
     try {
       const adapter = this.registry.get(session.engine);
+      const targetDatabase = request.database?.trim();
+      const targetSchema = request.schema?.trim();
+      const targetTabId = request.tabId?.trim();
+      if (targetTabId && request.useTransaction) {
+        this.openTabTransactions.add(buildTabTransactionKey(request.connectionId, targetTabId));
+      }
       return await adapter.executeQuery(request.connectionId, sqlText, {
         maxRows: request.maxRows,
         signal: controller.signal,
+        ...(targetTabId ? { tabId: targetTabId } : {}),
+        ...(request.useTransaction !== undefined ? { useTransaction: request.useTransaction } : {}),
+        ...(request.isolationLevel ? { isolationLevel: request.isolationLevel } : {}),
+        ...(targetDatabase ? { database: targetDatabase } : {}),
+        ...(targetSchema ? { schema: targetSchema } : {}),
       });
     } finally {
       this.runningQueries.delete(request.queryId);
+    }
+  }
+
+  async beginTransaction(request: TransactionTabRequest): Promise<TransactionActionResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de iniciar uma transação.');
+    }
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.beginTransaction !== 'function') {
+      throw new Error('Controle explícito de transações não é suportado por este motor.');
+    }
+    const result = await adapter.beginTransaction(request.connectionId, request.tabId, {
+      ...(request.database?.trim() ? { database: request.database.trim() } : {}),
+      ...(request.schema?.trim() ? { schema: request.schema.trim() } : {}),
+      ...(request.isolationLevel ? { isolationLevel: request.isolationLevel } : {}),
+    });
+    if (result.inTransaction) {
+      this.openTabTransactions.add(buildTabTransactionKey(request.connectionId, request.tabId));
+    }
+    return result;
+  }
+
+  async commitTransaction(request: TransactionTabRequest): Promise<TransactionActionResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de confirmar uma transação.');
+    }
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.commitTransaction !== 'function') {
+      throw new Error('Controle explícito de transações não é suportado por este motor.');
+    }
+    const key = buildTabTransactionKey(request.connectionId, request.tabId);
+    try {
+      return await adapter.commitTransaction(request.connectionId, request.tabId);
+    } finally {
+      this.openTabTransactions.delete(key);
+    }
+  }
+
+  async rollbackTransaction(request: TransactionTabRequest): Promise<TransactionActionResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de reverter uma transação.');
+    }
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.rollbackTransaction !== 'function') {
+      throw new Error('Controle explícito de transações não é suportado por este motor.');
+    }
+    const key = buildTabTransactionKey(request.connectionId, request.tabId);
+    try {
+      return await adapter.rollbackTransaction(request.connectionId, request.tabId);
+    } finally {
+      this.openTabTransactions.delete(key);
+    }
+  }
+
+  async setTransactionIsolation(
+    request: TransactionIsolationRequest,
+  ): Promise<TransactionActionResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de configurar o nível de isolamento.');
+    }
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.setTransactionIsolation !== 'function') {
+      throw new Error('Configuração de nível de isolamento não é suportada por este motor.');
+    }
+    return adapter.setTransactionIsolation(
+      request.connectionId,
+      request.tabId,
+      request.isolationLevel,
+    );
+  }
+
+  async releaseTabSession(connectionId: string, tabId: string): Promise<void> {
+    this.openTabTransactions.delete(buildTabTransactionKey(connectionId, tabId));
+    const session = this.activeSessions.get(connectionId);
+    if (!session) return;
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.releaseTabSession === 'function') {
+      await adapter.releaseTabSession(connectionId, tabId).catch(() => undefined);
     }
   }
 

@@ -167,6 +167,45 @@ jobs:
       - name: Conferir artefatos baixados
         run: ls -la release
 
+      - name: Validar consistência dos manifestos latest*.yml
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const dir = "release";
+            const manifests = fs.readdirSync(dir).filter((f) => /^latest.*\.yml$/i.test(f));
+            if (manifests.length === 0) {
+              console.error("ERRO: Nenhum manifesto latest*.yml encontrado em release/.");
+              process.exit(1);
+            }
+            const errors = [];
+            for (const manifest of manifests) {
+              const content = fs.readFileSync(path.join(dir, manifest), "utf8");
+              const files = new Set();
+              for (const line of content.split(/\r?\n/)) {
+                const m = /^\s*(?:-\s*)?(?:url|path):\s*(.+?)\s*$/.exec(line);
+                if (!m) continue;
+                const value = m[1].replace(/^[\x27"]|[\x27"]$/g, "");
+                if (value) files.add(value);
+              }
+              for (const fileName of files) {
+                if (/\s/.test(fileName)) {
+                  errors.push(`${manifest}: nome contém espaços ("${fileName}")`);
+                }
+                const fullPath = path.join(dir, fileName);
+                if (!fs.existsSync(fullPath)) {
+                  errors.push(`${manifest}: arquivo referenciado não encontrado ("${fileName}")`);
+                }
+              }
+            }
+            if (errors.length > 0) {
+              console.error("ERRO: Divergências encontradas nos manifestos de atualização:");
+              for (const err of errors) console.error(` - ${err}`);
+              process.exit(1);
+            }
+            console.log(`OK: ${manifests.length} manifesto(s) validado(s): ${manifests.join(", ")}`);
+          '
+
       - name: Preparar notas da release
         id: notes
         env:
