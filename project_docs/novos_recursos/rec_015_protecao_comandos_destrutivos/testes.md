@@ -46,4 +46,4 @@ atualizado: 2026-12-18
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_015_protecao_comandos_destrutivos.md](../../recursos_implementados/rec_015_protecao_comandos_destrutivos.md)
 - **Ideia de Origem:** [IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa](../../novas_ideias/registro_ideias.md#ideia-011)
-- **Requisito Funcional:** [RF-020](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-020](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

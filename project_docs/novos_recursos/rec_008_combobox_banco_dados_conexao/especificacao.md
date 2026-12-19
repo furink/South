@@ -63,4 +63,4 @@ Substituir o campo de texto simples de **Banco de dados** no modal de cadastro/e
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_008_combobox_banco_dados_conexao.md](../../recursos_implementados/rec_008_combobox_banco_dados_conexao.md)
 - **Ideia de Origem:** [IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão](../../novas_ideias/registro_ideias.md#ideia-019)
-- **Requisito Funcional:** [RF-013](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-013](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

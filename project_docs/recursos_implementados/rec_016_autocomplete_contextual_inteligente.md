@@ -38,4 +38,4 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_016_autocomplete_contextual_inteligente/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_016_autocomplete_contextual_inteligente/testes.md)
 - **Ideia de Origem:** [IDEIA-020: Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor)](../novas_ideias/registro_ideias.md#ideia-020)
-- **Requisito Funcional:** [RF-021](../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-021](../especificacao_geral_sistema.md#6-requisitos-funcionais)

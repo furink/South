@@ -42,4 +42,4 @@ atualizado: 2026-12-17
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_001_tooltips_estilizadas.md](../../recursos_implementados/rec_001_tooltips_estilizadas.md)
 - **Ideia de Origem:** [IDEIA-007: Sistema Unificado de Tooltips Estilizadas (Clean/Dark)](../../novas_ideias/registro_ideias.md#ideia-007)
-- **Requisito Funcional:** [RF-006](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-006](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

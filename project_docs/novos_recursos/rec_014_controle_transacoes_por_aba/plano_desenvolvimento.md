@@ -43,4 +43,4 @@ atualizado: 2026-12-18
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_014_controle_transacoes_por_aba.md](../../recursos_implementados/rec_014_controle_transacoes_por_aba.md)
 - **Ideia de Origem:** [IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)](../../novas_ideias/registro_ideias.md#ideia-010)
-- **Requisito Funcional:** [RF-019](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-019](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

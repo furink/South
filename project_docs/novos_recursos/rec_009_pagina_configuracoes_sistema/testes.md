@@ -46,4 +46,4 @@ atualizado: 2026-12-17
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_009_pagina_configuracoes_sistema.md](../../recursos_implementados/rec_009_pagina_configuracoes_sistema.md)
 - **Ideia de Origem:** [IDEIA-026: Página de Configurações do Sistema (Layout GruppeDesktop, Geral, Editor/Formatador, Segurança e Backup)](../../novas_ideias/registro_ideias.md#ideia-026)
-- **Requisito Funcional:** [RF-014](../../especificacao_geral_sistema.md#6-matriz-de-rastreabilidade-de-requisitos-funcionais)
+- **Requisito Funcional:** [RF-014](../../especificacao_geral_sistema.md#6-requisitos-funcionais)
