@@ -35,6 +35,7 @@
 | REC-023 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md` |
 | REC-024 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md` |
 | REC-025 | Redimensionamento de Painéis da Interface por Arraste do Mouse | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_025_redimensionamento_paineis_arraste.md` |
+| REC-026 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -85,7 +86,7 @@
 | IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | 19-12-2026 | Salvar abas SQL em SQLite integrado com pastas, tags, favoritos, busca, reabertura automática e importação/exportação |
 | IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 🚀 Promovida | Média | 19-12-2026 | Ver `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` (REC-020) |
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | 19-12-2026 | Gerador visual de comandos CLI multi-motor (MySQL/PostgreSQL/MSSQL) preenchido pela conexão ativa, seguro e sem expor senha |
-| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 📋 Planejada | Baixa | 21-12-2026 | Remove o valor padrão `'postgres'` no modal Nova Conexão, evitando erros ao configurar outros motores |
+| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 🚀 Promovida | Baixa | 21-12-2026 | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` (REC-026) |
 | IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 📋 Planejada | Alta | 21-12-2026 | Pilha dedicada de histórico de edições por aba (incluindo autocomplete, formatação e indentação) com atalhos Ctrl+Z e Ctrl+Y |
 | IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 📋 Planejada | Alta | 21-12-2026 | Detecta aliases definidos em FROM/JOIN na instrução ativa e sugere na lista do autocomplete em cláusulas de expressão |
 | IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | 21-12-2026 | Faixas suaves na sequência do arco-íris por nível de indentação (padrão 2 espaços, configurável e desativável nas Configurações, temas Clean/Dark) |
@@ -97,7 +98,7 @@
 
 | # | Bug | Status | Descrição |
 |---|---|---|---|
-| BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | 🧪 Em Testes | Posicionamento fixo na base do painel em vez de acompanhar o cursor |
+| BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | ✅ Corrigido | Posicionamento dinâmico via `caretPosition.ts` em `SqlEditorPane.tsx` e `global.css` (homologado em 21-12-2026) |
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (`REC-010`) | ✅ Corrigido | Definido `artifactName` sem espaços no NSIS e validação de `latest*.yml` no CI (18-12-2026) |
-| BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos (`RF-001`) | 🐛 Aberto | Ordem de checagem em `sanitizeDatabaseError` captura `ELOGIN`/`login failed` antes de `cannot open database` |
-| BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido (`REC-004`) | 🐛 Aberto | Modo recolhido itera sobre `connections` bruto em vez de seguir a ordenação de `groupConnections` usada no modo expandido |
+| BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos (`RF-001`) | ✅ Corrigido | Reordenação em `sanitizeDatabaseError` (`adapterRegistry.ts`) + sonda parametrizada em `sys.databases` em `resolveMssqlConnectionError` (`mssqlAdapter.ts`) para contornar sobrescrita do erro `4060` pelo `18456` no `tedious`; testes em `tests/pacoteV8Lote1.test.ts` (homologado em 21-12-2026) |
+| BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido (`REC-004`) | ✅ Corrigido | Rail recolhido usa `groupConnections(connections).flatMap` em `ConnectionsSidebar.tsx`; testes em `tests/pacoteV8Lote1.test.ts` (homologado em 21-12-2026) |

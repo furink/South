@@ -231,7 +231,7 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
 
       {isCollapsed ? (
         <div className="south-conn-rail" aria-label="Conexões cadastradas">
-          {connections.map((conn) => {
+          {groupConnections(connections).flatMap(({ items }) => items).map((conn) => {
             const status = statuses[conn.id] ?? 'disconnected';
             const isSelected = conn.id === selectedConnectionId;
             const monogram = buildConnectionMonogram(conn.name, conn.group);
