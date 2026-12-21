@@ -1,4 +1,3 @@
-import { safeStorage } from 'electron';
 import fs from 'fs';
 import path from 'path';
 
@@ -8,13 +7,21 @@ export interface CipherBackend {
   decrypt(cipherText: string): string;
 }
 
-const electronCipherBackend: CipherBackend = {
-  isAvailable: (): boolean => safeStorage.isEncryptionAvailable(),
-  encrypt: (plainText: string): string =>
-    safeStorage.encryptString(plainText).toString('base64'),
-  decrypt: (cipherText: string): string =>
-    safeStorage.decryptString(Buffer.from(cipherText, 'base64')),
-};
+export interface SafeStorageLike {
+  isEncryptionAvailable(): boolean;
+  encryptString(plainText: string): Buffer;
+  decryptString(encrypted: Buffer): string;
+}
+
+export function createElectronCipherBackend(storage: SafeStorageLike): CipherBackend {
+  return {
+    isAvailable: (): boolean => storage.isEncryptionAvailable(),
+    encrypt: (plainText: string): string =>
+      storage.encryptString(plainText).toString('base64'),
+    decrypt: (cipherText: string): string =>
+      storage.decryptString(Buffer.from(cipherText, 'base64')),
+  };
+}
 
 type SecretsMap = Record<string, string>;
 
@@ -33,7 +40,7 @@ export class SecretStore {
   private readonly filePath: string;
   private readonly cipher: CipherBackend;
 
-  constructor(storageDir: string, cipher: CipherBackend = electronCipherBackend) {
+  constructor(storageDir: string, cipher: CipherBackend) {
     this.filePath = path.join(storageDir, 'south-secrets.json');
     this.cipher = cipher;
   }

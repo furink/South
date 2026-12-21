@@ -31,7 +31,7 @@ import { MysqlAdapter } from './adapters/mysqlAdapter';
 import { PostgresAdapter } from './adapters/postgresAdapter';
 import { ConnectionManager } from './connections/connectionManager';
 import { ConnectionRepository } from './connections/connectionRepository';
-import { SecretStore } from './security/secretStore';
+import { createElectronCipherBackend, SecretStore } from './security/secretStore';
 import { restoreAndFocusWindow, setupSingleInstanceGuard } from './singleInstance';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
 import {
@@ -174,7 +174,7 @@ function getSenderWindow(event: Electron.IpcMainInvokeEvent): BrowserWindow | nu
 function getConnectionManager(): ConnectionManager {
   if (!connectionManager) {
     const storageDir = path.join(app.getPath('userData'), 'storage');
-    const secretStore = new SecretStore(storageDir);
+    const secretStore = new SecretStore(storageDir, createElectronCipherBackend(safeStorage));
     const repository = new ConnectionRepository(storageDir, secretStore);
     const registry = new AdapterRegistry([
       new PostgresAdapter(),

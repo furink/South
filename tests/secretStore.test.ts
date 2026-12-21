@@ -2,7 +2,12 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SecretStore, type CipherBackend } from '../src/main/security/secretStore';
+import {
+  createElectronCipherBackend,
+  SecretStore,
+  type CipherBackend,
+  type SafeStorageLike,
+} from '../src/main/security/secretStore';
 
 function createMockCipher(available = true): CipherBackend {
   return {
@@ -57,5 +62,22 @@ describe('SecretStore', () => {
       /cofre seguro do sistema operacional/i,
     );
     expect(fs.existsSync(path.join(tempDir, 'south-secrets.json'))).toBe(false);
+  });
+
+  it('delega corretamente para SafeStorageLike via createElectronCipherBackend com base64', () => {
+    const fakeStorage: SafeStorageLike = {
+      isEncryptionAvailable: () => true,
+      encryptString: (plainText: string) => Buffer.from(`safe:${plainText}`, 'utf8'),
+      decryptString: (encrypted: Buffer) => {
+        const raw = encrypted.toString('utf8');
+        return raw.startsWith('safe:') ? raw.slice(5) : raw;
+      },
+    };
+    const backend = createElectronCipherBackend(fakeStorage);
+
+    expect(backend.isAvailable()).toBe(true);
+    const cipherText = backend.encrypt('segredo-electron');
+    expect(cipherText).toBe(Buffer.from('safe:segredo-electron', 'utf8').toString('base64'));
+    expect(backend.decrypt(cipherText)).toBe('segredo-electron');
   });
 });
