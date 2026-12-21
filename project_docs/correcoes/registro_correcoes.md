@@ -5,6 +5,7 @@
 | BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🧪 Em Testes | Média | 17-12-2026 |
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (espaços vs. hífens/pontos) | ✅ Corrigido | Alta | 18-12-2026 |
 | BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos | 🐛 Aberto | Média | 21-12-2026 |
+| BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido | 🐛 Aberto | Média | 21-12-2026 |
 
 ## Registro Detalhado de Correções
 
@@ -82,3 +83,26 @@ Em `src/main/adapters/adapterRegistry.ts` (`sanitizeDatabaseError`), a verifica�
 **Direcionamento da Correção:**
 1. Inverter a ordem de avaliação em `sanitizeDatabaseError` (`src/main/adapters/adapterRegistry.ts`), verificando os padrões de banco inexistente (`3D000`, `ER_BAD_DB_ERROR`, `cannot open database`, `does not exist`, `unknown database`) **antes** de `ELOGIN` / `login failed`.
 2. Adicionar testes unitários em `tests/` cobrindo a sanitização do erro MSSQL de banco inexistente com `code: 'ELOGIN'` e mensagem `Cannot open database ... The login failed.`.
+
+### BUG-004: Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido
+
+- **Status:** 🐛 Aberto
+- **Severidade:** Média
+- **Recurso Afetado:** `REC-004` (Menu Lateral de Conexões Colapsável — Modo Compacto)
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Quando há conexões distribuídas em grupos distintos (ex.: `Gruppe` e `Poly`), a ordem de exibição dos itens na barra lateral muda ao alternar entre o modo expandido e o modo recolhido (`south-conn-rail`). No modo expandido, os itens aparecem agrupados e ordenados alfabeticamente por grupo (ex.: `Gruppe / Portal`, `Poly / Dev`, `Poly / Prod`), enquanto no modo recolhido aparecem na ordem bruta de armazenamento (ex.: `Poly / Dev`, `Gruppe / Portal`, `Poly / Prod`), quebrando a previsibilidade visual e a memória muscular do usuário ao alternar o estado do menu.
+
+**Passos para Reproduzir:**
+1. Cadastrar conexões pertencentes a grupos diferentes cuja ordem de criação/armazenamento difira da ordem alfabética dos grupos (ex.: criar primeiro `Dev` no grupo `Poly`, depois `Portal` no grupo `Gruppe` e `Prod` no grupo `Poly`).
+2. Observar a ordem exibida com o menu lateral expandido (`Portal`, `Dev`, `Prod`).
+3. Recolher o menu lateral (`Recolher` ou `Ctrl+B`) e passar o cursor sobre os itens compactos para inspecionar as tooltips.
+4. Observar que a ordem dos itens mudou (`Dev`, `Portal`, `Prod`).
+
+**Causa Raiz Técnica:**
+Em `src/renderer/components/ConnectionsSidebar.tsx`, o modo expandido renderiza as conexões a partir de `grouped = groupConnections(filtered)` (definido em `src/renderer/stores/useConnectionsStore.ts`), que agrupa por `group` (`Geral` primeiro, seguido de ordenação alfabética `pt-BR`). Já o modo recolhido (`.south-conn-rail`, linha 234) itera diretamente sobre o array bruto `connections.map(...)`, ignorando o ordenamento de `groupConnections`.
+
+**Direcionamento da Correção:**
+1. Derivar a lista ordenada do modo recolhido em `src/renderer/components/ConnectionsSidebar.tsx` achatando `groupConnections(connections)` (ex.: `const railConnections = groupConnections(connections).flatMap(({ items }) => items);`), garantindo paridade exata de ordem com o modo expandido (e avaliar opcionalmente se `searchQuery` também deve ser respeitado ou se o modo recolhido deve sempre exibir todas as conexões ordenadas por grupo).
+2. Adicionar teste unitário em `tests/` validando que a ordenação dos itens no modo recolhido corresponde à ordem dos grupos no modo expandido.

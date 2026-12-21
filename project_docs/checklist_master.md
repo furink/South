@@ -100,3 +100,4 @@
 | BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | 🧪 Em Testes | Posicionamento fixo na base do painel em vez de acompanhar o cursor |
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (`REC-010`) | ✅ Corrigido | Definido `artifactName` sem espaços no NSIS e validação de `latest*.yml` no CI (18-12-2026) |
 | BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos (`RF-001`) | 🐛 Aberto | Ordem de checagem em `sanitizeDatabaseError` captura `ELOGIN`/`login failed` antes de `cannot open database` |
+| BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido (`REC-004`) | 🐛 Aberto | Modo recolhido itera sobre `connections` bruto em vez de seguir a ordenação de `groupConnections` usada no modo expandido |
