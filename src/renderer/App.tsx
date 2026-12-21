@@ -33,9 +33,10 @@ import {
   stepZoomFactor,
 } from '../shared/zoom';
 import { ConnectionModal } from './components/ConnectionModal';
-import { ConnectionsSidebar } from './components/ConnectionsSidebar';
+import { ConnectionsSidebar, readInitialSidebarCollapsed } from './components/ConnectionsSidebar';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
+import { PanelResizer } from './components/PanelResizer';
 import {
   PendingTransactionModal,
   type PendingTransactionDialogState,
@@ -69,6 +70,20 @@ import {
   readInitialExplorerCollapsed,
   writeExplorerCollapsed,
 } from './utils/explorerLayout';
+import {
+  DEFAULT_EDITOR_RATIO,
+  DEFAULT_EXPLORER_WIDTH,
+  DEFAULT_SIDEBAR_WIDTH,
+  applyLayoutPreset,
+  clampEditorRatio,
+  clampExplorerWidth,
+  clampSidebarWidth,
+  readPanelLayout,
+  toggleMaximizeResults,
+  writePanelLayout,
+  type LayoutPresetKey,
+  type PanelLayoutState,
+} from './utils/panelLayout';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
 import { readSplashEnabled } from './utils/splashUtils';
 import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
@@ -142,6 +157,12 @@ export function App() {
   const [isExplorerCollapsed, setIsExplorerCollapsed] = useState<boolean>(
     readInitialExplorerCollapsed,
   );
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(
+    readInitialSidebarCollapsed,
+  );
+  const [panelLayout, setPanelLayout] = useState<PanelLayoutState>(readPanelLayout);
+  const workspaceRef = useRef<HTMLDivElement | null>(null);
+  const sqlWorkspaceRef = useRef<HTMLDivElement | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
   const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
@@ -432,6 +453,111 @@ export function App() {
       return next;
     });
   }, []);
+
+  const updatePanelLayout = useCallback((updater: (prev: PanelLayoutState) => PanelLayoutState) => {
+    setPanelLayout((prev) => {
+      const next = updater(prev);
+      writePanelLayout(next);
+      return next;
+    });
+  }, []);
+
+  const handleSidebarResizeDelta = useCallback(
+    (delta: number) => {
+      const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
+      updatePanelLayout((prev) => ({
+        ...prev,
+        sidebarWidth: clampSidebarWidth(prev.sidebarWidth + delta, containerWidth),
+      }));
+    },
+    [updatePanelLayout],
+  );
+
+  const handleSidebarResizeReset = useCallback(() => {
+    const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
+    updatePanelLayout((prev) => ({
+      ...prev,
+      sidebarWidth: clampSidebarWidth(DEFAULT_SIDEBAR_WIDTH, containerWidth),
+    }));
+  }, [updatePanelLayout]);
+
+  const handleExplorerResizeDelta = useCallback(
+    (delta: number) => {
+      const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
+      updatePanelLayout((prev) => ({
+        ...prev,
+        explorerWidth: clampExplorerWidth(prev.explorerWidth - delta, containerWidth),
+      }));
+    },
+    [updatePanelLayout],
+  );
+
+  const handleExplorerResizeReset = useCallback(() => {
+    const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
+    updatePanelLayout((prev) => ({
+      ...prev,
+      explorerWidth: clampExplorerWidth(DEFAULT_EXPLORER_WIDTH, containerWidth),
+    }));
+  }, [updatePanelLayout]);
+
+  const handleSqlSplitDelta = useCallback(
+    (delta: number) => {
+      const containerHeight = sqlWorkspaceRef.current?.clientHeight ?? 0;
+      if (containerHeight <= 0) return;
+      const ratioDelta = delta / containerHeight;
+      updatePanelLayout((prev) => ({
+        ...prev,
+        editorRatio: clampEditorRatio(prev.editorRatio + ratioDelta),
+        resultsMaximized: false,
+        previousEditorRatio: null,
+      }));
+    },
+    [updatePanelLayout],
+  );
+
+  const handleSqlSplitReset = useCallback(() => {
+    updatePanelLayout((prev) => ({
+      ...prev,
+      editorRatio: clampEditorRatio(DEFAULT_EDITOR_RATIO),
+      resultsMaximized: false,
+      previousEditorRatio: null,
+    }));
+  }, [updatePanelLayout]);
+
+  const handleApplyLayoutPreset = useCallback(
+    (preset: LayoutPresetKey) => {
+      updatePanelLayout((prev) => applyLayoutPreset(prev, preset));
+    },
+    [updatePanelLayout],
+  );
+
+  const handleToggleMaximizeResults = useCallback(() => {
+    updatePanelLayout((prev) => toggleMaximizeResults(prev));
+  }, [updatePanelLayout]);
+
+  useEffect(() => {
+    const handleWindowResize = () => {
+      const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
+      setPanelLayout((prev) => {
+        const nextSidebar = clampSidebarWidth(prev.sidebarWidth, containerWidth);
+        const nextExplorer = clampExplorerWidth(prev.explorerWidth, containerWidth);
+        if (nextSidebar === prev.sidebarWidth && nextExplorer === prev.explorerWidth) {
+          return prev;
+        }
+        return { ...prev, sidebarWidth: nextSidebar, explorerWidth: nextExplorer };
+      });
+    };
+
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
+
+  const activeLayoutPreset: LayoutPresetKey | null = useMemo(() => {
+    if (Math.abs(panelLayout.editorRatio - 0.8) < 0.015) return 'editor-focus';
+    if (Math.abs(panelLayout.editorRatio - 0.5) < 0.015) return 'balanced';
+    if (Math.abs(panelLayout.editorRatio - 0.2) < 0.015) return 'results-focus';
+    return null;
+  }, [panelLayout.editorRatio]);
 
   useEffect(() => {
     setConfirmDisconnectId(null);
@@ -855,13 +981,16 @@ export function App() {
     <div className="south-shell">
       <TitleBar isDev={appInfo?.isDev ?? false} />
 
-      <div className="south-workspace">
+      <div className="south-workspace" ref={workspaceRef}>
         <ConnectionsSidebar
           connections={connections}
           statuses={statuses}
           selectedConnectionId={selectedConnectionId}
           searchQuery={searchQuery}
           appVersion={appInfo?.version ?? '1.0.0'}
+          isCollapsed={isSidebarCollapsed}
+          onCollapsedChange={setIsSidebarCollapsed}
+          width={panelLayout.sidebarWidth}
           onSearchChange={setSearchQuery}
           onSelect={selectConnection}
           onNewConnection={openNewModal}
@@ -873,6 +1002,14 @@ export function App() {
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
         />
+        {!isSidebarCollapsed && (
+          <PanelResizer
+            orientation="vertical"
+            ariaLabel="Redimensionar menu lateral de conexões"
+            onDragDelta={handleSidebarResizeDelta}
+            onDoubleClickReset={handleSidebarResizeReset}
+          />
+        )}
 
         <main className={`south-main ${selectedConnection && selectedStatus === 'connected' ? 'south-main-explorer' : ''}`}>
           {selectedConnection && selectedStatus === 'connected' && activeExplorer ? (
@@ -986,7 +1123,14 @@ export function App() {
 
               <div className="south-explorer-body">
                 {rightViewMode === 'sql' ? (
-                  <div className="south-sql-workspace">
+                  <div
+                    className="south-sql-workspace"
+                    ref={sqlWorkspaceRef}
+                    style={{
+                      ['--south-editor-ratio' as string]: `${Math.round(panelLayout.editorRatio * 1000) / 10}%`,
+                      ['--south-results-ratio' as string]: `${Math.round((1 - panelLayout.editorRatio) * 1000) / 10}%`,
+                    }}
+                  >
                     <SqlEditorPane
                       tabs={connectionTabs}
                       activeTab={activeQueryTab}
@@ -1066,10 +1210,21 @@ export function App() {
                       onEditorFontSizeZoom={handleEditorFontSizeZoom}
                     />
 
+                    <PanelResizer
+                      orientation="horizontal"
+                      ariaLabel="Redimensionar editor SQL e grade de resultados"
+                      onDragDelta={handleSqlSplitDelta}
+                      onDoubleClickReset={handleSqlSplitReset}
+                    />
+
                     <ResultsGrid
                       result={activeQueryTab?.result ?? null}
                       isRunning={activeQueryTab?.isRunning ?? false}
                       error={activeQueryTab?.error ?? null}
+                      activePreset={activeLayoutPreset}
+                      isMaximized={panelLayout.resultsMaximized}
+                      onApplyPreset={handleApplyLayoutPreset}
+                      onToggleMaximize={handleToggleMaximizeResults}
                     />
                   </div>
                 ) : (
@@ -1081,9 +1236,19 @@ export function App() {
                   />
                 )}
 
+                {!isExplorerCollapsed && (
+                  <PanelResizer
+                    orientation="vertical"
+                    ariaLabel="Redimensionar explorador de objetos"
+                    onDragDelta={handleExplorerResizeDelta}
+                    onDoubleClickReset={handleExplorerResizeReset}
+                  />
+                )}
+
                 <ObjectExplorer
                   explorer={activeExplorer}
                   isCollapsed={isExplorerCollapsed}
+                  width={panelLayout.explorerWidth}
                   onRefresh={handleRefreshExplorer}
                   onSearchChange={handleExplorerSearch}
                   onToggleNode={handleToggleNode}

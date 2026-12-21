@@ -34,9 +34,9 @@
 | IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | Média | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` (REC-012) |
 | IDEIA-031 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 🚀 Promovida | Média | Baixa | 19-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_018_preferencias_comportamento_janela.md` (REC-018) |
 | IDEIA-032 | Instância Única do Aplicativo com Foco na Janela Principal | 🚀 Promovida | Média | Baixa | 19-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_019_instancia_unica_foco_janela.md` (REC-019) |
-| IDEIA-033 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v6` | Exibir indicador visual de ambiente (Dev/Homolog/Prod) nos botões compactos e enriquecer a tooltip (grupo, banco, status, motor e host) |
+| IDEIA-033 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | 🚀 Promovida | Média | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md` (REC-024) |
 | IDEIA-034 | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | 🚀 Promovida | Média | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_021_autocomplete_caixa_palavras_chave_south.md` (REC-021) |
-| IDEIA-035 | Redimensionamento de Painéis da Interface por Arraste do Mouse | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v6` | Divisores arrastáveis (splitters) entre conexões, editor SQL, grade de resultados e explorador de objetos com limites e persistência |
+| IDEIA-035 | Redimensionamento de Painéis da Interface por Arraste do Mouse | 🚀 Promovida | Alta | Média | 21-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_025_redimensionamento_paineis_arraste.md` (REC-025) |
 | IDEIA-036 | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | 🚀 Promovida | Alta | Média | 21-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_022_autocomplete_fuzzy_matching.md` (REC-022) |
 | IDEIA-037 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | 🚀 Promovida | Média | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md` (REC-023) |
 | IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v5` | Salvar abas SQL em banco integrado (SQLite), gerenciador com pastas/tags/favoritos/busca, reabertura automática de abas salvas e importação/exportação (.sql, .txt, .md) |
@@ -48,6 +48,7 @@
 | IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Faixas suaves nas cores do arco-íris por nível de indentação a partir da coluna 0, com tamanho de passo configurável (padrão 2 espaços), suporte aos temas Clean/Dark e opção para ativar/desativar nas Configurações |
 | IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Seletor de estilo de cursor nas Configurações (Linha, Bloco, Sublinhado, Linha fina, Contorno de bloco e Sublinhado fino) com cor dinâmica conforme o ambiente da conexão ativa (Dev: verde, Homolog: âmbar, Prod: vermelho) |
 | IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v8` | Colorir cada elemento SQL conforme seu papel contextual na instrução (palavras-chave, tabelas, aliases em itálico, colunas, funções, operadores, strings, números e delimitadores), inspirado no DBeaver e adaptado aos temas Clean e Dark |
+| IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Permite alternar entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com inversão da ordem dos painéis no modo horizontal (Editor > Grade ou Grade > Editor) |
 
 ## Registro Detalhado de Ideias
 
@@ -1470,3 +1471,43 @@ Salto perceptível na legibilidade, estética e profissionalismo do Editor SQL n
 **Próximos Passos:**
 - Avaliar inclusão da `IDEIA-046` no pacote `feature/pacote-atualizacoes-v8` ou em pacote futuro no `.alerta.yaml` (via `/planejar-pacote`).
 - Ao promover para recurso, projetar o tokenizador contextual unificado (cobrindo `SELECT`, `FROM`, `JOIN`, `WHERE`, `ON`, `GROUP BY`, `ORDER BY`, `UPDATE`, `INSERT`, `DELETE` e blocos `with`), definir os tokens CSS para Clean e Dark e cobrir a classificação de tokens com testes unitários no Vitest.
+
+### IDEIA-047: Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Adicionar uma opção de layout para a área de trabalho de consultas do South permitindo ao usuário selecionar como o **Editor SQL** e a **Grade de Resultados** são exibidos:
+1. **Clássico Vertical (Cima e Baixo):** Editor SQL na parte superior e Grade de Resultados na parte inferior (comportamento padrão atual).
+2. **Horizontal (Lado a Lado):** Editor SQL e Grade de Resultados dispostos lateralmente, com opção dedicada para definir qual painel fica em cada lado:
+   - **Padrão Horizontal:** Editor SQL à esquerda → Grade de Resultados à direita;
+   - **Horizontal Invertido:** Grade de Resultados à esquerda → Editor SQL à direita.
+
+**Motivação:**
+Aproveitar melhor monitores widescreen e ultrawide e cenários de análise de consultas extensas ou tabelas com muitas linhas, nos quais a disposição lado a lado oferece maior altura útil simultânea tanto para o script SQL quanto para a grade de resultados. Além disso, permitir a inversão dos painéis no modo horizontal acomoda a preferência ergonômica de cada usuário quanto ao lado principal de leitura e escrita.
+
+**Impacto Esperado:**
+Ganho de produtividade e conforto visual em diferentes proporções de tela, mantendo a fluidez da interface e total aderência ao Design System nos modos **Clean** e **Dark**.
+
+**Notas da Discussão:**
+- **Modos de exibição previstos:**
+  - `Vertical` (padrão): Editor SQL em cima e Grade de Resultados embaixo;
+  - `Horizontal (Editor | Grade)`: Editor SQL à esquerda e Grade de Resultados à direita;
+  - `Horizontal Invertido (Grade | Editor)`: Grade de Resultados à esquerda e Editor SQL à direita.
+- **Alternância em 1 clique + botão contextual de inversão (⇄):** adicionar toggle **Vertical ⇄ Horizontal** no cabeçalho da Grade de Resultados (ao lado dos presets `80/20`, `50/50`, `20/80` e do botão de expandir/maximizar), exibindo o botão **Inverter lados (⇄)** apenas quando o modo Horizontal estiver ativo. Todos os controles devem usar exclusivamente tooltips estilizadas do Design System (sem atributo nativo `title`).
+- **Proporções independentes por orientação (`verticalRatio` e `horizontalRatio`):** salvar separadamente a proporção do divisor para o modo Vertical e para o modo Horizontal (integrado ao `REC-025`), evitando que o usuário precise reajustar o divisor toda vez que alterna a orientação.
+- **Compactação responsiva da barra de ferramentas do Editor no modo Horizontal:** adotar modo compacto automático (ícones acompanhados de tooltips estilizadas para ações secundárias ou agrupamento limpo) quando a largura útil do painel do Editor cair abaixo de um limiar, evitando estouro ou quebra visual da toolbar com múltiplos controles.
+- **Fallback automático em janela estreita (*Auto-Stack*) sem sobrescrever preferência:** quando a área útil ficar abaixo de uma largura mínima segura (por exemplo, janela dividida na tela ou Explorador de Objetos `REC-007` + barra lateral `REC-004` expandidos), empilhar temporariamente em Vertical e restaurar automaticamente o modo Horizontal assim que houver espaço suficiente, mantendo intacta a preferência salva pelo usuário.
+- **Override opcional por aba (herdando o padrão global):** novas abas herdam o layout configurado como padrão nas Configurações do Sistema (`REC-009`), mas cada aba pode alternar seu layout independentemente na sessão (por exemplo, manter uma aba em Horizontal para script longo e outra em Vertical para inspeção de tabela com muitas colunas).
+- **Atalho de teclado + duplo clique no divisor:** disponibilizar atalho rápido para alternar orientação (ex.: `Ctrl+Alt+L`, integrável à Paleta de Comandos `IDEIA-016` e aos Atalhos Customizáveis `IDEIA-028`) e duplo clique no divisor para restaurar a proporção `50/50`.
+- **Integração com redimensionamento e presets (`REC-025`):** adaptar automaticamente a direção do divisor arrastável (horizontal no modo vertical; vertical no modo horizontal), os presets de proporção (`80/20`, `50/50`, `20/80`) e o botão de maximizar/restaurar painel para funcionarem de forma consistente em ambos os eixos.
+- **Responsividade:** garantir larguras mínimas seguras para o Editor SQL e a Grade de Resultados no modo horizontal, contemplando a convivência com o Explorador de Objetos à direita (`REC-007`) e a barra lateral esquerda (`REC-004`).
+- **Persistência:** salvar a preferência global de orientação, ordem dos painéis e proporções independentes entre sessões do aplicativo.
+
+**Próximos Passos:**
+- Avaliar priorização e inclusão da `IDEIA-047` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
+- Ao promover para recurso, definir o estado persistido na store do editor e nas Configurações (padrão global + override por aba + `verticalRatio`/`horizontalRatio`), especificar o controle visual de alternância e inversão (com tooltips do Design System), validar a compactação responsiva da toolbar, o *Auto-Stack*, o comportamento do divisor de redimensionamento (`REC-025`) e dos presets de proporção, e cobrir a lógica com testes unitários no Vitest.
