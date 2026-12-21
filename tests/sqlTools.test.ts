@@ -1,13 +1,27 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  analyzeSqlAtCursor,
+  analyzeSqlStatements,
+  applyCursorOccurrenceHighlight,
   buildAffectedRowsEstimateSql,
   buildSelectPreviewSql,
+  buildTableColumnsCacheKey,
+  collectUndeclaredAliases,
+  computeAutocompleteInsertion,
   computeEnterIndent,
   detectDestructiveSql,
+  extractAliasesFromTables,
   extractStatementAtCursor,
   formatSql,
+  getAutocompleteResult,
   getAutocompleteSuggestions,
   tokenizeSql,
+  tokenizeSqlByMode,
+  tokenizeSqlSemantic,
+  type AutocompleteContextFilter,
+  type AutocompleteItem,
 } from '../src/renderer/utils/sqlTools';
 
 describe('sqlTools', () => {
@@ -406,6 +420,634 @@ describe('sqlTools', () => {
       expect(computeEnterIndent('select * from usuarios')).toBe('');
       expect(computeEnterIndent('select * from usuarios;')).toBe('');
       expect(computeEnterIndent('')).toBe('');
+    });
+  });
+
+  describe('REC-027 — Sugestão Contextual de Aliases e Analisador Compartilhado (IDEIA-043)', () => {
+    const parseCursor = (sqlWithMarker: string): { sql: string; cursorPos: number } => {
+      const cursorPos = sqlWithMarker.indexOf('|');
+      if (cursorPos === -1) {
+        throw new Error('Fixture de cursor deve conter |.');
+      }
+      return {
+        sql: `${sqlWithMarker.slice(0, cursorPos)}${sqlWithMarker.slice(cursorPos + 1)}`,
+        cursorPos,
+      };
+    };
+
+    const ZC3_KEY = buildTableColumnsCacheKey({
+      connectionId: 'conn-erp',
+      database: 'erp_db',
+      schema: 'dbo',
+      table: 'zc3010',
+    });
+    const CLIENTES_KEY = buildTableColumnsCacheKey({
+      connectionId: 'conn-erp',
+      database: 'erp_db',
+      schema: 'dbo',
+      table: 'clientes',
+    });
+    const PEDIDOS_KEY = buildTableColumnsCacheKey({
+      connectionId: 'conn-erp',
+      database: 'erp_db',
+      schema: 'dbo',
+      table: 'pedidos',
+    });
+
+    const CTX: AutocompleteContextFilter = {
+      connectionId: 'conn-erp',
+      activeDatabase: 'erp_db',
+      activeSchema: 'dbo',
+      columnsByTableKey: {
+        [ZC3_KEY]: [
+          { name: 'ZC3_FILIAL', dataType: 'varchar(4)', nullable: false, defaultValue: null, isPrimaryKey: true, isForeignKey: false },
+          { name: 'ZC3_PROTOC', dataType: 'varchar(20)', nullable: true, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+          { name: 'processo_codigo', dataType: 'varchar(12)', nullable: true, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        ],
+        [CLIENTES_KEY]: [
+          { name: 'id', dataType: 'integer', nullable: false, defaultValue: null, isPrimaryKey: true, isForeignKey: false },
+          { name: 'nome', dataType: 'varchar(120)', nullable: false, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        ],
+        [PEDIDOS_KEY]: [
+          { name: 'id', dataType: 'integer', nullable: false, defaultValue: null, isPrimaryKey: true, isForeignKey: false },
+          {
+            name: 'cliente_id',
+            dataType: 'integer',
+            nullable: false,
+            defaultValue: null,
+            isPrimaryKey: false,
+            isForeignKey: true,
+            foreignKeyTarget: 'dbo.clientes.id',
+          },
+          { name: 'valor_total', dataType: 'numeric(12,2)', nullable: false, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        ],
+      },
+    };
+
+    const OBJECTS: AutocompleteItem[] = [
+      { label: 'zc3010', kind: 'table', detail: 'dbo', database: 'erp_db', schema: 'dbo' },
+      { label: 'clientes', kind: 'table', detail: 'dbo', database: 'erp_db', schema: 'dbo' },
+      { label: 'pedidos', kind: 'table', detail: 'dbo', database: 'erp_db', schema: 'dbo' },
+    ];
+
+    it('consolida instruções, CTEs, tabelas, aliases, subconsultas e offsets em analyzeSqlStatements', () => {
+      const script = [
+        'WITH resumo AS (SELECT c.id, c.nome FROM clientes c)',
+        'SELECT r.id, p.valor_total',
+        'FROM resumo r',
+        'INNER JOIN pedidos p ON p.cliente_id = r.id',
+        'WHERE EXISTS (SELECT 1 FROM zc3010 processo WHERE processo.ZC3_FILIAL = r.id);',
+        'SELECT cli.nome FROM clientes AS cli, pedidos ped;',
+      ].join('\n');
+
+      const statements = analyzeSqlStatements(script, OBJECTS, CTX);
+      expect(statements).toHaveLength(2);
+
+      const first = statements[0];
+      expect(first.endedWithSemicolon).toBe(true);
+      expect(first.ctes).toHaveLength(1);
+      expect(first.ctes[0].name).toBe('resumo');
+      expect(first.ctes[0].nameStart).toBeDefined();
+      expect(script.slice(first.ctes[0].nameStart!, first.ctes[0].nameEnd!)).toBe('resumo');
+
+      expect(first.aliases.map((a) => ({ alias: a.alias, origin: a.origin, viaJoin: a.viaJoin }))).toEqual([
+        { alias: 'r', origin: 'cte', viaJoin: false },
+        { alias: 'p', origin: 'table', viaJoin: true },
+      ]);
+
+      // Valida offsets exatos das declarações de tabela e alias para reuso por INB-008
+      const pedidoRef = first.tables.find((t) => t.table === 'pedidos');
+      expect(pedidoRef).toBeDefined();
+      expect(script.slice(pedidoRef!.tableStart!, pedidoRef!.tableEnd!)).toBe('pedidos');
+      expect(script.slice(pedidoRef!.aliasStart!, pedidoRef!.aliasEnd!)).toBe('p');
+
+      // Escopo da subconsulta correlacionada referencia parentIndex e herda aliases do pai
+      const correlatedScope = first.scopes.find((s) =>
+        s.tables.some((t) => t.alias === 'processo'),
+      );
+      expect(correlatedScope).toBeDefined();
+      expect(correlatedScope!.parentIndex).not.toBeNull();
+      expect(correlatedScope!.aliases.map((a) => a.alias)).toEqual(['processo', 'r', 'p']);
+      expect(correlatedScope!.aliases.find((a) => a.alias === 'r')?.isParentScope).toBe(true);
+
+      const second = statements[1];
+      expect(second.aliases.map((a) => a.alias)).toEqual(['cli', 'ped']);
+      expect(second.aliases.some((a) => a.alias === 'processo' || a.alias === 'r')).toBe(false);
+    });
+
+    it('bloqueia NOLOCK e palavras reservadas como alias e aplica sombreamento em extractAliasesFromTables', () => {
+      const noAlias = analyzeSqlAtCursor('SELECT * FROM zc3010 WITH (NOLOCK) WHERE |', 41, OBJECTS, CTX);
+      expect(noAlias.aliasesInScope).toEqual([]);
+
+      const shadowed = extractAliasesFromTables(
+        [{ table: 'pedidos', alias: 'x', rawName: 'pedidos', viaJoin: false }],
+        [
+          { table: 'clientes', alias: 'x', rawName: 'clientes', viaJoin: false },
+          { table: 'zc3010', alias: 'zc3', rawName: 'zc3010', viaJoin: true },
+          { table: 'sem_alias', rawName: 'sem_alias', viaJoin: false },
+        ],
+      );
+      expect(shadowed.map((a) => ({ alias: a.alias, targetTable: a.targetTable, isParentScope: a.isParentScope }))).toEqual([
+        { alias: 'x', targetTable: 'pedidos', isParentScope: false },
+        { alias: 'zc3', targetTable: 'zc3010', isParentScope: true },
+      ]);
+    });
+
+    it('prioriza prefixo exato de alias sobre coluna prefixo e correspondência difusa (REC-022)', () => {
+      const fix = parseCursor('SELECT * FROM zc3010 processo WHERE proc|');
+      const items = getAutocompleteSuggestions(fix.sql, fix.cursorPos, OBJECTS, CTX);
+
+      expect(items[0]).toEqual(
+        expect.objectContaining({
+          label: 'processo',
+          kind: 'alias',
+          detail: 'zc3010',
+          matchedIndices: [0, 1, 2, 3],
+          aliasMeta: expect.objectContaining({
+            alias: 'processo',
+            targetTable: 'zc3010',
+            origin: 'table',
+            viaJoin: false,
+            columnCount: 3,
+          }),
+        }),
+      );
+
+      const procColIdx = items.findIndex((i) => i.label === 'processo_codigo');
+      const protocIdx = items.findIndex((i) => i.label === 'ZC3_PROTOC');
+      expect(procColIdx).toBeGreaterThan(0);
+      if (protocIdx !== -1) {
+        expect(protocIdx).toBeGreaterThan(procColIdx);
+      }
+    });
+
+    it('sugere aliases em todas as cláusulas de expressão e omite após FROM, JOIN, UPDATE e INSERT', () => {
+      const expressionFixtures = [
+        'SELECT | FROM zc3010 processo',
+        'SELECT * FROM zc3010 processo WHERE |',
+        'SELECT * FROM clientes c INNER JOIN pedidos p ON |',
+        'SELECT * FROM zc3010 processo GROUP BY |',
+        'SELECT * FROM zc3010 processo HAVING |',
+        'SELECT * FROM zc3010 processo ORDER BY |',
+        'UPDATE clientes cli SET |',
+        'SELECT * FROM clientes cli WHERE EXISTS (SELECT 1 FROM pedidos ped WHERE |)',
+      ];
+
+      for (const raw of expressionFixtures) {
+        const { sql, cursorPos } = parseCursor(raw);
+        const items = getAutocompleteSuggestions(sql, cursorPos, OBJECTS, CTX);
+        expect(
+          items.some((i) => i.kind === 'alias'),
+          `Esperava alias em: ${raw}`,
+        ).toBe(true);
+      }
+
+      // Em ON | a sugestão automática de FK continua no topo, antes dos aliases
+      const onFix = parseCursor('SELECT * FROM clientes c INNER JOIN pedidos p ON |');
+      const onItems = getAutocompleteSuggestions(onFix.sql, onFix.cursorPos, OBJECTS, CTX);
+      expect(onItems[0]?.kind).toBe('join_condition');
+      expect(onItems[1]?.kind).toBe('alias');
+
+      const forbiddenFixtures = [
+        'SELECT * FROM |',
+        'SELECT * FROM clientes c INNER JOIN |',
+        'SELECT * FROM clientes c |',
+        'SELECT * FROM clientes c INNER JOIN pedidos p |',
+        'UPDATE |',
+        'INSERT INTO |',
+        'SELECT * FROM clientes c LIMIT |',
+        "SELECT 'c|' FROM clientes c",
+        'SELECT * FROM clientes c -- c|',
+      ];
+
+      for (const raw of forbiddenFixtures) {
+        const { sql, cursorPos } = parseCursor(raw);
+        const items = getAutocompleteSuggestions(sql, cursorPos, OBJECTS, CTX);
+        expect(
+          items.some((i) => i.kind === 'alias'),
+          `Não esperava alias em: ${raw}`,
+        ).toBe(false);
+      }
+    });
+
+    it('suporta aliases de blocos WITH, subconsultas derivadas e isola múltiplas instruções por ;', () => {
+      const cteSelf = parseCursor(
+        'WITH resumo AS (SELECT c.id, c.nome FROM clientes c) SELECT * FROM resumo WHERE res|',
+      );
+      const cteSelfItems = getAutocompleteSuggestions(cteSelf.sql, cteSelf.cursorPos, OBJECTS, CTX);
+      expect(cteSelfItems[0]).toEqual(
+        expect.objectContaining({
+          label: 'resumo',
+          kind: 'alias',
+          detail: 'CTE',
+          aliasMeta: expect.objectContaining({ origin: 'cte', targetTable: 'resumo' }),
+        }),
+      );
+
+      const cteAliased = parseCursor(
+        'WITH resumo AS (SELECT c.id, c.nome FROM clientes c) SELECT * FROM resumo r WHERE r|',
+      );
+      const cteAliasedItems = getAutocompleteSuggestions(
+        cteAliased.sql,
+        cteAliased.cursorPos,
+        OBJECTS,
+        CTX,
+      );
+      expect(cteAliasedItems[0]).toEqual(
+        expect.objectContaining({
+          label: 'r',
+          kind: 'alias',
+          detail: 'CTE • resumo',
+          aliasMeta: expect.objectContaining({ origin: 'cte', targetTable: 'resumo' }),
+        }),
+      );
+
+      const derived = parseCursor(
+        'SELECT * FROM (SELECT c.id, c.nome FROM clientes c) sub WHERE su|',
+      );
+      const derivedItems = getAutocompleteSuggestions(derived.sql, derived.cursorPos, OBJECTS, CTX);
+      expect(derivedItems[0]).toEqual(
+        expect.objectContaining({
+          label: 'sub',
+          kind: 'alias',
+          detail: 'Subconsulta',
+          aliasMeta: expect.objectContaining({ origin: 'subquery', targetTable: 'subconsulta' }),
+        }),
+      );
+
+      // Isolamento entre instruções delimitadas por ';'
+      const multiStmt = parseCursor(
+        'SELECT * FROM zc3010 processo; SELECT * FROM clientes cli WHERE proc|',
+      );
+      const multiItems = getAutocompleteSuggestions(
+        multiStmt.sql,
+        multiStmt.cursorPos,
+        OBJECTS,
+        CTX,
+      );
+      expect(multiItems.some((i) => i.kind === 'alias' && i.label === 'processo')).toBe(false);
+    });
+
+    it('aplica fluxo acelerado ao confirmar alias (insere ponto sem duplicar e abre colunas)', () => {
+      const fix = parseCursor('SELECT * FROM zc3010 processo WHERE proc|');
+      const res = getAutocompleteResult(fix.sql, fix.cursorPos, OBJECTS, CTX);
+      const aliasItem = res.items[0];
+      expect(aliasItem?.kind).toBe('alias');
+
+      const inserted = computeAutocompleteInsertion({
+        sql: fix.sql,
+        cursorPos: fix.cursorPos,
+        replaceStart: res.analysis.replaceStart,
+        openDelimiter: res.analysis.openDelimiter,
+        item: aliasItem,
+      });
+      expect(inserted).toEqual({
+        nextSql: 'SELECT * FROM zc3010 processo WHERE processo.',
+        nextCursorPos: 'SELECT * FROM zc3010 processo WHERE processo.'.length,
+        reopenAutocomplete: true,
+      });
+
+      // Na sequência imediata após o ponto, lista as colunas da tabela zc3010
+      const colsAfterAccept = getAutocompleteSuggestions(
+        inserted.nextSql,
+        inserted.nextCursorPos,
+        OBJECTS,
+        CTX,
+      );
+      expect(colsAfterAccept.every((i) => i.kind === 'column')).toBe(true);
+      expect(colsAfterAccept.map((i) => i.label)).toContain('ZC3_FILIAL');
+
+      // Não duplica '.' quando já existe ponto logo após o cursor
+      const beforeDot = parseCursor('SELECT * FROM zc3010 processo WHERE proc|.ZC3_FILIAL');
+      const resDot = getAutocompleteResult(beforeDot.sql, beforeDot.cursorPos, OBJECTS, CTX);
+      const insertedDot = computeAutocompleteInsertion({
+        sql: beforeDot.sql,
+        cursorPos: beforeDot.cursorPos,
+        replaceStart: resDot.analysis.replaceStart,
+        openDelimiter: resDot.analysis.openDelimiter,
+        item: resDot.items[0],
+      });
+      expect(insertedDot.nextSql).toBe('SELECT * FROM zc3010 processo WHERE processo.ZC3_FILIAL');
+      expect(insertedDot.nextCursorPos).toBe(
+        'SELECT * FROM zc3010 processo WHERE processo.'.length,
+      );
+      expect(insertedDot.reopenAutocomplete).toBe(true);
+
+      // Mantém delimitador aberto ao confirmar alias
+      const bracketed = parseCursor('SELECT * FROM zc3010 processo WHERE [proc|');
+      const resBracket = getAutocompleteResult(bracketed.sql, bracketed.cursorPos, OBJECTS, CTX);
+      const insertedBracket = computeAutocompleteInsertion({
+        sql: bracketed.sql,
+        cursorPos: bracketed.cursorPos,
+        replaceStart: resBracket.analysis.replaceStart,
+        openDelimiter: resBracket.analysis.openDelimiter,
+        item: resBracket.items[0],
+      });
+      expect(insertedBracket.nextSql).toBe('SELECT * FROM zc3010 processo WHERE [processo].');
+      expect(insertedBracket.reopenAutocomplete).toBe(true);
+
+      // Demais categorias não reabrem autocomplete automaticamente
+      const colFix = parseCursor('SELECT ZC3_| FROM zc3010 processo');
+      const colInserted = computeAutocompleteInsertion({
+        sql: colFix.sql,
+        cursorPos: colFix.cursorPos,
+        replaceStart: 7,
+        openDelimiter: null,
+        item: { label: 'ZC3_FILIAL', kind: 'column' },
+      });
+      expect(colInserted.nextSql).toBe('SELECT ZC3_FILIAL FROM zc3010 processo');
+      expect(colInserted.reopenAutocomplete).toBe(false);
+    });
+
+    it('garante tokens CSS (Clean/Dark), ausência de cores hardcoded e uso de Tooltip oficial na UI', () => {
+      const tokensCss = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/styles/tokens.css'),
+        'utf-8',
+      );
+      expect(tokensCss.match(/--sql-alias:/g)).toHaveLength(2);
+      expect(tokensCss.match(/--sql-alias-bg:/g)).toHaveLength(2);
+
+      const globalCss = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/styles/global.css'),
+        'utf-8',
+      );
+      const acStart = globalCss.indexOf('.south-autocomplete-menu {');
+      const acEnd = globalCss.indexOf('/* Grade de Resultados */');
+      const acCss = globalCss.slice(acStart, acEnd);
+      expect(acCss).toContain('var(--sql-alias)');
+      expect(acCss).toContain('var(--sql-alias-bg)');
+      expect(acCss).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
+      expect(acCss).not.toMatch(/\brgba?\s*\(/i);
+      expect(acCss).not.toMatch(/\bhsla?\s*\(/i);
+
+      const editorSource = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/components/SqlEditorPane.tsx'),
+        'utf-8',
+      );
+      expect(editorSource).not.toMatch(/\btitle=/);
+      expect(editorSource).toContain('computeAutocompleteInsertion');
+      expect(editorSource).toContain('south-ac-badge is-alias');
+      expect(editorSource).toContain('<Tooltip');
+    });
+  });
+
+  describe('Destaque de Sintaxe Semântico e Contextual (REC-028 / RF-033)', () => {
+    it('classifica todas as categorias semânticas e preserva integralmente o texto original', () => {
+      const sql = [
+        '-- Consulta de faturamento',
+        'select',
+        '  zc3.zc3_filial,',
+        '  zc3.D_E_L_E_T_,',
+        '  count(*) as total,',
+        "  coalesce(zc3.obs, 'N/A') as resumo",
+        'from dbo.zc3010 zc3',
+        'inner join perfis p on p.id = zc3.perfil_id',
+        "where zc3.zc3_filial = ''",
+        "  and zc3.D_E_L_E_T_ != '*'",
+        '  and zc3.codigo = :cod',
+        '  and zc3.filial = @filial',
+        '  and zc3.seq = $1',
+        '  and zc3.valor::numeric >= 10.5;',
+      ].join('\n');
+
+      const tokens = tokenizeSqlSemantic(sql);
+
+      // Invariante absoluta: concatenação dos tokens reconstrói exatamente o texto original
+      expect(tokens.map((t) => t.value).join('')).toBe(sql);
+
+      expect(tokens.some((t) => t.type === 'comment' && t.value === '-- Consulta de faturamento')).toBe(true);
+      expect(tokens.some((t) => t.type === 'keyword' && t.value === 'select')).toBe(true);
+      expect(tokens.some((t) => t.type === 'keyword' && t.value === 'from')).toBe(true);
+      expect(tokens.some((t) => t.type === 'keyword' && t.value === 'where')).toBe(true);
+      expect(tokens.some((t) => t.type === 'table' && t.value === 'dbo')).toBe(true);
+      expect(tokens.some((t) => t.type === 'table' && t.value === 'zc3010')).toBe(true);
+      expect(tokens.some((t) => t.type === 'table' && t.value === 'perfis')).toBe(true);
+
+      // Aliases declarados e usados como qualificador recebem tipo 'alias' sem aviso
+      const zc3Tokens = tokens.filter((t) => t.value === 'zc3');
+      expect(zc3Tokens.length).toBe(11);
+      expect(zc3Tokens.every((t) => t.type === 'alias' && !t.warning)).toBe(true);
+
+      const pTokens = tokens.filter((t) => t.value === 'p');
+      expect(pTokens.length).toBe(2);
+      expect(pTokens.every((t) => t.type === 'alias' && !t.warning)).toBe(true);
+
+      // Colunas, funções, parâmetros, operadores, delimitadores, strings e números
+      expect(tokens.some((t) => t.type === 'column' && t.value === 'zc3_filial')).toBe(true);
+      expect(tokens.some((t) => t.type === 'column' && t.value === 'D_E_L_E_T_')).toBe(true);
+      expect(tokens.some((t) => t.type === 'function' && t.value === 'count')).toBe(true);
+      expect(tokens.some((t) => t.type === 'function' && t.value === 'coalesce')).toBe(true);
+      expect(tokens.some((t) => t.type === 'parameter' && t.value === ':cod')).toBe(true);
+      expect(tokens.some((t) => t.type === 'parameter' && t.value === '@filial')).toBe(true);
+      expect(tokens.some((t) => t.type === 'parameter' && t.value === '$1')).toBe(true);
+      expect(tokens.some((t) => t.type === 'operator' && t.value === '!=')).toBe(true);
+      expect(tokens.some((t) => t.type === 'operator' && t.value === '*')).toBe(true);
+      expect(tokens.some((t) => t.type === 'operator' && t.value === '::')).toBe(true);
+      expect(tokens.some((t) => t.type === 'operator' && t.value === '>=')).toBe(true);
+      expect(tokens.some((t) => t.type === 'keyword' && t.value === 'numeric')).toBe(true);
+      expect(tokens.some((t) => t.type === 'delimiter' && t.value === ';')).toBe(true);
+      expect(tokens.some((t) => t.type === 'delimiter' && t.value === '.')).toBe(true);
+      expect(tokens.some((t) => t.type === 'delimiter' && t.value === '(')).toBe(true);
+      expect(tokens.some((t) => t.type === 'string' && t.value === "'*'")).toBe(true);
+      expect(tokens.some((t) => t.type === 'number' && t.value === '10.5')).toBe(true);
+      expect(collectUndeclaredAliases(tokens)).toEqual([]);
+    });
+
+    it('reaproveita o analisador compartilhado para CTEs, subconsultas correlacionadas, DML, DDL e table hints', () => {
+      const sql = [
+        'WITH ativos AS (',
+        '  SELECT c.id FROM dbo.clientes c WITH (NOLOCK) WHERE c.ativo = 1',
+        ')',
+        'SELECT a.id, dbo.fn_desconto(a.id), (SELECT MAX(p.valor) FROM pedidos p WHERE p.cliente_id = a.id) AS maior, u.key',
+        'FROM ativos a',
+        'LEFT JOIN usuarios u ON u.id = a.id;',
+        "INSERT INTO logs (mensagem, criado_em) VALUES ('ok', CURRENT_TIMESTAMP);",
+        'DROP TABLE IF EXISTS dbo.temp_relatorio;',
+      ].join('\n');
+
+      const statements = analyzeSqlStatements(sql);
+      const tokens = tokenizeSqlSemantic(sql, { statements });
+
+      expect(tokens.map((t) => t.value).join('')).toBe(sql);
+
+      // CTE declarada e referenciada como tabela; alias 'a' válido inclusive na subconsulta correlacionada
+      const ativosTokens = tokens.filter((t) => t.value === 'ativos');
+      expect(ativosTokens).toHaveLength(2);
+      expect(ativosTokens.every((t) => t.type === 'table')).toBe(true);
+
+      const aliasATokens = tokens.filter((t) => t.value === 'a');
+      expect(aliasATokens.length).toBe(5);
+      expect(aliasATokens.every((t) => t.type === 'alias' && !t.warning)).toBe(true);
+
+      // WITH (NOLOCK) permanece keyword e nunca vira alias
+      expect(tokens.some((t) => t.type === 'keyword' && t.value === 'NOLOCK')).toBe(true);
+
+      // Schema antes de chamada de função (`dbo.fn_desconto(...)`) é tabela/schema sem aviso
+      const fnTok = tokens.find((t) => t.value === 'fn_desconto');
+      expect(fnTok?.type).toBe('function');
+
+      // `LEFT JOIN` mantém LEFT como keyword; `MAX(...)` é function; `CURRENT_TIMESTAMP` é function
+      expect(tokens.some((t) => t.type === 'keyword' && t.value === 'LEFT')).toBe(true);
+      expect(tokens.some((t) => t.type === 'function' && t.value === 'MAX')).toBe(true);
+      expect(tokens.some((t) => t.type === 'function' && t.value === 'CURRENT_TIMESTAMP')).toBe(true);
+
+      // Coluna após ponto com nome de keyword (`u.key`) permanece column
+      expect(tokens.some((t) => t.type === 'column' && t.value === 'key')).toBe(true);
+
+      // `INSERT INTO logs (mensagem, ...)` mantém `logs` como table (não function)
+      expect(tokens.some((t) => t.type === 'table' && t.value === 'logs')).toBe(true);
+
+      // `DROP TABLE IF EXISTS dbo.temp_relatorio` marca schema e tabela sem aviso
+      expect(tokens.some((t) => t.type === 'table' && t.value === 'temp_relatorio')).toBe(true);
+      expect(collectUndeclaredAliases(tokens)).toEqual([]);
+    });
+
+    it('destaca suavemente ocorrências do símbolo sob o cursor restrito à instrução ativa', () => {
+      const sql = [
+        'SELECT zc3.zc3_filial, zc3.D_E_L_E_T_ FROM zc3010 zc3 WHERE zc3.zc3_filial = \'\';',
+        'SELECT zc3.zc3_filial FROM outra_tabela zc3;',
+      ].join('\n');
+
+      // Cursor sobre o primeiro `zc3` na instrução 0
+      const aliasCursor = sql.indexOf('zc3') + 1;
+      const baseTokens = tokenizeSqlSemantic(sql);
+      const highlightedAlias = applyCursorOccurrenceHighlight(baseTokens, aliasCursor);
+
+      const stmt0Zc3 = highlightedAlias.filter((t) => t.statementIndex === 0 && t.value === 'zc3');
+      const stmt1Zc3 = highlightedAlias.filter((t) => t.statementIndex === 1 && t.value === 'zc3');
+      expect(stmt0Zc3).toHaveLength(4);
+      expect(stmt0Zc3.every((t) => t.isOccurrenceHighlight === true)).toBe(true);
+      expect(stmt1Zc3).toHaveLength(2);
+      expect(stmt1Zc3.every((t) => !t.isOccurrenceHighlight)).toBe(true);
+
+      // Cursor sobre coluna `zc3_filial` na instrução 0 destaca apenas as 2 ocorrências da instrução 0
+      const colCursor = sql.indexOf('zc3_filial') + 2;
+      const highlightedCol = tokenizeSqlSemantic(sql, { cursorPos: colCursor });
+      const stmt0Cols = highlightedCol.filter(
+        (t) => t.statementIndex === 0 && t.value === 'zc3_filial',
+      );
+      const stmt1Cols = highlightedCol.filter(
+        (t) => t.statementIndex === 1 && t.value === 'zc3_filial',
+      );
+      expect(stmt0Cols).toHaveLength(2);
+      expect(stmt0Cols.every((t) => t.isOccurrenceHighlight === true)).toBe(true);
+      expect(stmt1Cols).toHaveLength(1);
+      expect(stmt1Cols[0]?.isOccurrenceHighlight).toBeFalsy();
+
+      // Símbolo único na instrução não gera realce desnecessário
+      const singleColCursor = sql.indexOf('D_E_L_E_T_') + 2;
+      const highlightedSingle = applyCursorOccurrenceHighlight(baseTokens, singleColCursor);
+      expect(highlightedSingle.some((t) => t.isOccurrenceHighlight)).toBe(false);
+    });
+
+    it('sinaliza aviso sutil para alias não declarado isolado por instrução sem bloquear execução', () => {
+      const sql = [
+        'SELECT u.id FROM usuarios u;',
+        'SELECT u.id, xyz.nome FROM pedidos p WHERE p.id = 1;',
+      ].join('\n');
+
+      const tokens = tokenizeSqlSemantic(sql);
+
+      // Na instrução 0, `u` está declarado -> sem aviso
+      const stmt0U = tokens.filter((t) => t.statementIndex === 0 && t.value === 'u');
+      expect(stmt0U).toHaveLength(2);
+      expect(stmt0U.every((t) => !t.warning)).toBe(true);
+
+      // Na instrução 1, `u` e `xyz` não foram declarados -> aviso `undeclared-alias`
+      const stmt1U = tokens.find((t) => t.statementIndex === 1 && t.value === 'u');
+      const stmt1Xyz = tokens.find((t) => t.statementIndex === 1 && t.value === 'xyz');
+      const stmt1P = tokens.filter((t) => t.statementIndex === 1 && t.value === 'p');
+
+      expect(stmt1U?.warning).toBe('undeclared-alias');
+      expect(stmt1Xyz?.warning).toBe('undeclared-alias');
+      expect(stmt1P.every((t) => !t.warning)).toBe(true);
+      expect(collectUndeclaredAliases(tokens)).toEqual(['u', 'xyz']);
+    });
+
+    it('alterna corretamente entre os modos Semântico e Clássico via tokenizeSqlByMode', () => {
+      const sql = 'SELECT u.id, COUNT(*) FROM usuarios u WHERE u.id = :id;';
+      const semantic = tokenizeSqlByMode(sql, 'semantic');
+      const classic = tokenizeSqlByMode(sql, 'classic');
+
+      expect(semantic.some((t) => t.type === 'alias' && t.value === 'u')).toBe(true);
+      expect(semantic.some((t) => t.type === 'table' && t.value === 'usuarios')).toBe(true);
+      expect(semantic.some((t) => t.type === 'function' && t.value === 'COUNT')).toBe(true);
+      expect(semantic.some((t) => t.type === 'parameter' && t.value === ':id')).toBe(true);
+
+      expect(classic.some((t) => t.type === 'alias')).toBe(false);
+      expect(classic.some((t) => t.type === 'table')).toBe(false);
+      expect(classic.some((t) => t.type === 'parameter')).toBe(false);
+      expect(classic.some((t) => t.type === 'keyword' && t.value === 'SELECT')).toBe(true);
+      expect(classic.map((t) => t.value).join('')).toBe(sql);
+    });
+
+    it('garante tokens CSS semânticos (Clean/Dark), itálico em aliases, zero cores hardcoded e conformidade de UI', () => {
+      const tokensCss = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/styles/tokens.css'),
+        'utf-8',
+      );
+      const expectedTokens = [
+        '--sql-keyword:',
+        '--sql-table:',
+        '--sql-alias:',
+        '--sql-alias-bg:',
+        '--sql-column:',
+        '--sql-function:',
+        '--sql-parameter:',
+        '--sql-operator:',
+        '--sql-delimiter:',
+        '--sql-string:',
+        '--sql-number:',
+        '--sql-comment:',
+        '--sql-identifier:',
+        '--sql-occurrence-bg:',
+        '--sql-occurrence-border:',
+        '--sql-warning-underline:',
+        '--sql-warning-bg:',
+      ];
+
+      for (const token of expectedTokens) {
+        const matches = tokensCss.match(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'));
+        expect(matches, `Token ${token} deve existir nos modos Clean e Dark`).toHaveLength(2);
+      }
+
+      const globalCss = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/styles/global.css'),
+        'utf-8',
+      );
+      const tokStart = globalCss.indexOf('.south-tok-keyword {');
+      const tokEnd = globalCss.indexOf('.south-autocomplete-menu {');
+      const tokCss = globalCss.slice(tokStart, tokEnd);
+
+      expect(tokCss).toContain('.south-tok-table');
+      expect(tokCss).toContain('.south-tok-alias');
+      expect(tokCss).toContain('font-style: italic');
+      expect(tokCss).toContain('.south-tok-column');
+      expect(tokCss).toContain('.south-tok-function');
+      expect(tokCss).toContain('.south-tok-parameter');
+      expect(tokCss).toContain('.south-tok-operator');
+      expect(tokCss).toContain('.south-tok-delimiter');
+      expect(tokCss).toContain('.south-tok-occurrence');
+      expect(tokCss).toContain('.south-tok-warning-undeclared-alias');
+      expect(tokCss).not.toMatch(/#[0-9A-Fa-f]{3,8}\b/);
+      expect(tokCss).not.toMatch(/\brgba?\s*\(/i);
+      expect(tokCss).not.toMatch(/\bhsla?\s*\(/i);
+
+      const editorSource = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/components/SqlEditorPane.tsx'),
+        'utf-8',
+      );
+      const settingsSource = fs.readFileSync(
+        path.resolve(__dirname, '../src/renderer/components/SettingsModal.tsx'),
+        'utf-8',
+      );
+
+      expect(editorSource).not.toMatch(/\btitle=/);
+      expect(editorSource).not.toMatch(/<select[\s>]/);
+      expect(settingsSource).not.toMatch(/\btitle=/);
+      expect(settingsSource).not.toMatch(/<select[\s>]/);
+      expect(settingsSource).toContain('Semântico');
+      expect(settingsSource).toContain('syntaxHighlightMode');
     });
   });
 });

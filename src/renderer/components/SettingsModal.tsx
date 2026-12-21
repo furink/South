@@ -59,8 +59,9 @@ import {
 import {
   SAMPLE_PREVIEW_SQL,
   formatSql,
-  tokenizeSql,
+  tokenizeSqlByMode,
   type SqlFormatterStyle,
+  type SqlSyntaxHighlightMode,
 } from '../utils/sqlTools';
 import {
   TRANSACTION_ISOLATION_OPTIONS,
@@ -121,6 +122,24 @@ const FORMATTER_OPTIONS: ReadonlyArray<{
 }> = [
   { value: 'classic', label: 'Clássico' },
   { value: 'south', label: 'South' },
+];
+
+const SYNTAX_HIGHLIGHT_OPTIONS: ReadonlyArray<{
+  value: SqlSyntaxHighlightMode;
+  label: string;
+  tooltip: string;
+}> = [
+  {
+    value: 'semantic',
+    label: 'Semântico',
+    tooltip:
+      'Diferencia tabelas, aliases em itálico, colunas, funções, parâmetros, operadores e delimitadores conforme o contexto da instrução',
+  },
+  {
+    value: 'classic',
+    label: 'Clássico',
+    tooltip: 'Realce simplificado para palavras-chave, literais de texto, números e comentários',
+  },
 ];
 
 const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
@@ -293,7 +312,10 @@ export function SettingsModal({
     () => formatSql(SAMPLE_PREVIEW_SQL, settings.editor.formatterStyle),
     [settings.editor.formatterStyle],
   );
-  const previewTokens = useMemo(() => tokenizeSql(formattedPreview), [formattedPreview]);
+  const previewTokens = useMemo(
+    () => tokenizeSqlByMode(formattedPreview, settings.editor.syntaxHighlightMode),
+    [formattedPreview, settings.editor.syntaxHighlightMode],
+  );
 
   const showCard = useCallback(
     (cardId: string) => !hasSearch || searchResult.matchedCardIds.has(cardId),
@@ -1069,16 +1091,54 @@ export function SettingsModal({
                         <div className="south-settings-card-head">
                           <h4>
                             <HighlightedText
-                              text="Formatador SQL e Pré-visualização"
+                              text="Formatador SQL, Destaque de Sintaxe e Pré-visualização"
                               query={searchQuery}
                             />
                           </h4>
                           <p>
                             <HighlightedText
-                              text="Escolha o estilo de organização das consultas SQL com pré-visualização em tempo real."
+                              text="Escolha o estilo de organização e o destaque de sintaxe (Semântico ou Clássico) das consultas SQL com pré-visualização em tempo real."
                               query={searchQuery}
                             />
                           </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Destaque de sintaxe</strong>
+                            <span>
+                              No modo Semântico (padrão), tabelas, aliases em itálico, colunas,
+                              funções, parâmetros, operadores e delimitadores recebem cores
+                              contextuais, com realce de ocorrências sob o cursor e aviso sutil
+                              para aliases não declarados.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <div
+                              className="south-settings-segmented"
+                              role="group"
+                              aria-label="Modo de destaque de sintaxe SQL"
+                            >
+                              {SYNTAX_HIGHLIGHT_OPTIONS.map((option) => {
+                                const isActive =
+                                  settings.editor.syntaxHighlightMode === option.value;
+                                return (
+                                  <Tooltip key={option.value} content={option.tooltip} placement="top">
+                                    <button
+                                      type="button"
+                                      className={`south-settings-seg-btn ${isActive ? 'is-active' : ''}`}
+                                      onClick={() =>
+                                        updateEditor({ syntaxHighlightMode: option.value })
+                                      }
+                                      aria-pressed={isActive}
+                                    >
+                                      <span>{option.label}</span>
+                                    </button>
+                                  </Tooltip>
+                                );
+                              })}
+                            </div>
+                          </div>
                         </div>
 
                         <div className="south-settings-row">

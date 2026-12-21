@@ -173,6 +173,13 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(sanitizeSettings({ editor: { autoIndentContextual: 'sim' } }).editor.autoIndentContextual).toBe(
       true,
     );
+    expect(sanitizeSettings({ editor: {} }).editor.syntaxHighlightMode).toBe('semantic');
+    expect(sanitizeSettings({ editor: { syntaxHighlightMode: 'classic' } }).editor.syntaxHighlightMode).toBe(
+      'classic',
+    );
+    expect(sanitizeSettings({ editor: { syntaxHighlightMode: 'invalido' } }).editor.syntaxHighlightMode).toBe(
+      'semantic',
+    );
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SYSTEM_SETTINGS);
   });
 
@@ -199,6 +206,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     const { settings, lastSavedAt } = useSettingsStore.getState();
     expect(settings.editor).toEqual({
       formatterStyle: 'south',
+      syntaxHighlightMode: 'semantic',
       defaultMaxRows: 1000,
       fontFamily: 'fira',
       fontSize: 16,
@@ -209,8 +217,12 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(styleProps.get('--editor-font-size')).toBe('16px');
     expect(styleProps.get('--grid-font-size')).toBe('15px');
 
+    useSettingsStore.getState().updateEditor({ syntaxHighlightMode: 'classic' });
+    expect(useSettingsStore.getState().settings.editor.syntaxHighlightMode).toBe('classic');
+
     const persisted = JSON.parse(storage.get(SETTINGS_STORAGE_KEY) ?? '{}');
     expect(persisted.settings.editor.defaultMaxRows).toBe(1000);
+    expect(persisted.settings.editor.syntaxHighlightMode).toBe('classic');
   });
 
   it('aplica resetSection isoladamente e resetAll globalmente sincronizando tema e splash', () => {
@@ -282,6 +294,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     const { styleProps } = setupMockEnvironment();
     applyEditorTypographyToDocument({
       formatterStyle: 'classic',
+      syntaxHighlightMode: 'semantic',
       defaultMaxRows: 500,
       fontFamily: 'system',
       fontSize: 11,
@@ -299,6 +312,10 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(result.matchedSectionIds.has('security')).toBe(true);
     expect(result.matchedCardIds.has('security-destructive')).toBe(true);
     expect(result.matchedCardIds.has('security-environment')).toBe(true);
+
+    const syntaxResult = filterSettingsCatalog('semantico');
+    expect(syntaxResult.matchedSectionIds.has('editor')).toBe(true);
+    expect(syntaxResult.matchedCardIds.has('editor-formatter')).toBe(true);
 
     const emptyResult = filterSettingsCatalog('termo-inexistente-xyz');
     expect(emptyResult.totalMatches).toBe(0);

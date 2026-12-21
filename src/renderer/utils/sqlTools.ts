@@ -95,22 +95,44 @@ export interface SqlToken {
 }
 
 export {
+  applyCursorOccurrenceHighlight,
+  collectUndeclaredAliases,
+  tokenizeSqlByMode,
+  tokenizeSqlClassicWithOffsets,
+  tokenizeSqlSemantic,
+  type SqlSemanticHighlightOptions,
+  type SqlSemanticToken,
+  type SqlSemanticTokenType,
+  type SqlSyntaxHighlightMode,
+  type SqlTokenWarning,
+} from './sqlSemanticHighlight';
+
+export {
   analyzeSqlAtCursor,
+  analyzeSqlStatements,
   buildTableColumnsCacheKey,
+  computeAutocompleteInsertion,
+  extractAliasesFromTables,
   extractReferencedTablesForAutocomplete,
   fuzzyScore,
   getAutocompleteResult,
   getAutocompleteSuggestions,
   NON_ALIAS_KEYWORDS,
+  type AutocompleteAliasDetail,
   type AutocompleteClause,
   type AutocompleteColumnDetail,
   type AutocompleteContextFilter,
+  type AutocompleteInsertionResult,
   type AutocompleteItem,
   type AutocompleteItemKind,
   type AutocompleteResult,
   type CteDefinition,
   type FuzzyScoreResult,
+  type SqlAliasBinding,
+  type SqlAliasOrigin,
   type SqlCursorAnalysis,
+  type SqlScopeContext,
+  type SqlStatementContext,
   type TableReference,
 } from './sqlAutocomplete';
 

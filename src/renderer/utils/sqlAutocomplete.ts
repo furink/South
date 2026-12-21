@@ -7,8 +7,60 @@ export type AutocompleteItemKind =
   | 'table'
   | 'view'
   | 'cte'
+  | 'alias'
   | 'column'
   | 'join_condition';
+
+export type SqlAliasOrigin = 'table' | 'cte' | 'subquery';
+
+export interface SqlAliasBinding {
+  alias: string;
+  targetTable: string;
+  targetSchema?: string;
+  targetDatabase?: string;
+  targetRawName: string;
+  origin: SqlAliasOrigin;
+  viaJoin: boolean;
+  isParentScope?: boolean;
+  declarationStart?: number;
+  declarationEnd?: number;
+}
+
+export interface SqlScopeContext {
+  start: number;
+  end: number;
+  parentIndex: number | null;
+  tables: TableReference[];
+  aliases: SqlAliasBinding[];
+}
+
+export interface SqlStatementContext {
+  index: number;
+  start: number;
+  end: number;
+  endedWithSemicolon: boolean;
+  ctes: CteDefinition[];
+  tables: TableReference[];
+  aliases: SqlAliasBinding[];
+  scopes: SqlScopeContext[];
+}
+
+export interface AutocompleteAliasDetail {
+  alias: string;
+  targetTable: string;
+  targetSchema?: string;
+  targetDatabase?: string;
+  origin: SqlAliasOrigin;
+  viaJoin?: boolean;
+  isParentScope?: boolean;
+  columnCount?: number;
+}
+
+export interface AutocompleteInsertionResult {
+  nextSql: string;
+  nextCursorPos: number;
+  reopenAutocomplete: boolean;
+}
 
 export interface AutocompleteColumnDetail {
   dataType: string;
@@ -32,6 +84,7 @@ export interface AutocompleteItem {
   schema?: string;
   table?: string;
   columnMeta?: AutocompleteColumnDetail;
+  aliasMeta?: AutocompleteAliasDetail;
   /** Índices (0-based) em `label` que corresponderam à busca atual (usado para destaque visual). */
   matchedIndices?: number[];
 }
@@ -67,11 +120,22 @@ export interface TableReference {
   cteColumns?: ColumnMetadata[];
   /** Indica se a referência foi escrita em uma cláusula JOIN */
   viaJoin?: boolean;
+  /** Offsets absolutos da declaração da tabela/schema/banco/alias (reuso semântico) */
+  databaseStart?: number;
+  databaseEnd?: number;
+  schemaStart?: number;
+  schemaEnd?: number;
+  tableStart?: number;
+  tableEnd?: number;
+  aliasStart?: number;
+  aliasEnd?: number;
 }
 
 export interface CteDefinition {
   name: string;
   columns: ColumnMetadata[];
+  nameStart?: number;
+  nameEnd?: number;
 }
 
 export interface AutocompleteContextFilter {
@@ -94,6 +158,7 @@ export interface SqlCursorAnalysis {
   qualifiers: string[];
   tablesInScope: TableReference[];
   parentTablesInScope: TableReference[];
+  aliasesInScope: SqlAliasBinding[];
   ctesInScope: CteDefinition[];
   hasFromClause: boolean;
   /** Posição absoluta do início da instrução isolada */
@@ -943,7 +1008,12 @@ function isParenthesizedTableHint(tokens: LexToken[], lparenIdx: number, rparenI
 function readQualifiedIdentifier(
   tokens: LexToken[],
   startIndex: number,
-): { parts: string[]; rawParts: string[]; endIndex: number } | null {
+): {
+  parts: string[];
+  rawParts: string[];
+  partSpans: Array<{ start: number; end: number }>;
+  endIndex: number;
+} | null {
   const first = tokens[startIndex];
   if (!isIdentLike(first)) return null;
   if (first.kind === 'word' && NON_ALIAS_KEYWORDS.has(first.upper)) {
@@ -952,16 +1022,20 @@ function readQualifiedIdentifier(
 
   const parts: string[] = [first.value];
   const rawParts: string[] = [first.raw];
+  const partSpans: Array<{ start: number; end: number }> = [
+    { start: first.start, end: first.end },
+  ];
   let idx = startIndex;
 
   while (idx + 2 < tokens.length && tokens[idx + 1].kind === 'dot' && isIdentLike(tokens[idx + 2])) {
     const nextPart = tokens[idx + 2];
     parts.push(nextPart.value);
     rawParts.push(nextPart.raw);
+    partSpans.push({ start: nextPart.start, end: nextPart.end });
     idx += 2;
   }
 
-  return { parts, rawParts, endIndex: idx };
+  return { parts, rawParts, partSpans, endIndex: idx };
 }
 
 function skipTableHints(tokens: LexToken[], startIndex: number): number {
@@ -1008,9 +1082,11 @@ function skipTableHints(tokens: LexToken[], startIndex: number): number {
 function readOptionalAlias(
   tokens: LexToken[],
   startIndex: number,
-): { alias?: string; nextIndex: number } {
+): { alias?: string; aliasStart?: number; aliasEnd?: number; nextIndex: number } {
   let idx = skipTableHints(tokens, startIndex);
   let alias: string | undefined;
+  let aliasStart: number | undefined;
+  let aliasEnd: number | undefined;
 
   if (isWord(tokens[idx], 'AS')) {
     const candidate = tokens[idx + 1];
@@ -1019,6 +1095,8 @@ function readOptionalAlias(
       !(candidate.kind === 'word' && NON_ALIAS_KEYWORDS.has(candidate.upper))
     ) {
       alias = candidate.value;
+      aliasStart = candidate.start;
+      aliasEnd = candidate.end;
       idx += 2;
     } else {
       idx += 1;
@@ -1030,12 +1108,14 @@ function readOptionalAlias(
       !(candidate.kind === 'word' && NON_ALIAS_KEYWORDS.has(candidate.upper))
     ) {
       alias = candidate.value;
+      aliasStart = candidate.start;
+      aliasEnd = candidate.end;
       idx += 1;
     }
   }
 
   idx = skipTableHints(tokens, idx);
-  return { alias, nextIndex: idx };
+  return { alias, aliasStart, aliasEnd, nextIndex: idx };
 }
 
 /**
@@ -1225,18 +1305,26 @@ function inferSelectProjectedColumns(
   return projected;
 }
 
+interface ParsedCteBody {
+  tokens: LexToken[];
+  startOffset: number;
+  endOffset: number;
+}
+
 /**
- * Extrai definições de CTEs (`WITH [RECURSIVE] nome [(col1, col2)] AS ( ... )`) no nível raiz da instrução.
+ * Extrai definições de CTEs (`WITH [RECURSIVE] nome [(col1, col2)] AS ( ... )`) no nível raiz da instrução,
+ * preservando também os corpos para análise de escopos internos.
  */
-function parseCteDefinitions(
+function parseCteDefinitionsWithBodies(
   stmtTokens: LexToken[],
   columnLookup: (ref: TableReference) => readonly ColumnMetadata[],
-): { ctes: CteDefinition[]; mainQueryStartIndex: number } {
+): { ctes: CteDefinition[]; mainQueryStartIndex: number; bodies: ParsedCteBody[] } {
   if (!isWord(stmtTokens[0], 'WITH')) {
-    return { ctes: [], mainQueryStartIndex: 0 };
+    return { ctes: [], mainQueryStartIndex: 0, bodies: [] };
   }
 
   const ctes: CteDefinition[] = [];
+  const bodies: ParsedCteBody[] = [];
   let idx = 1;
   if (isWord(stmtTokens[idx], 'RECURSIVE')) {
     idx += 1;
@@ -1285,6 +1373,11 @@ function parseCteDefinitions(
       bodyClose === -1
         ? stmtTokens.slice(bodyOpen + 1)
         : stmtTokens.slice(bodyOpen + 1, bodyClose);
+    const startOffset = stmtTokens[bodyOpen].end;
+    const endOffset =
+      bodyClose === -1
+        ? bodyTokens[bodyTokens.length - 1]?.end ?? startOffset
+        : stmtTokens[bodyClose].start;
 
     const inferred = inferSelectProjectedColumns(bodyTokens, columnLookup, ctes);
 
@@ -1302,10 +1395,16 @@ function parseCteDefinitions(
       columns = inferred;
     }
 
-    ctes.push({ name: cteName, columns });
+    ctes.push({
+      name: cteName,
+      columns,
+      nameStart: nameTok.start,
+      nameEnd: nameTok.end,
+    });
+    bodies.push({ tokens: bodyTokens, startOffset, endOffset });
 
     if (bodyClose === -1) {
-      return { ctes, mainQueryStartIndex: stmtTokens.length };
+      return { ctes, mainQueryStartIndex: stmtTokens.length, bodies };
     }
 
     idx = bodyClose + 1;
@@ -1316,7 +1415,18 @@ function parseCteDefinitions(
     break;
   }
 
-  return { ctes, mainQueryStartIndex: idx };
+  return { ctes, mainQueryStartIndex: idx, bodies };
+}
+
+/**
+ * Extrai definições de CTEs (`WITH [RECURSIVE] nome [(col1, col2)] AS ( ... )`) no nível raiz da instrução.
+ */
+function parseCteDefinitions(
+  stmtTokens: LexToken[],
+  columnLookup: (ref: TableReference) => readonly ColumnMetadata[],
+): { ctes: CteDefinition[]; mainQueryStartIndex: number } {
+  const { ctes, mainQueryStartIndex } = parseCteDefinitionsWithBodies(stmtTokens, columnLookup);
+  return { ctes, mainQueryStartIndex };
 }
 
 /**
@@ -1361,7 +1471,7 @@ function extractTablesFromScopeTokens(
       const inner =
         closeIdx === -1 ? scopeTokens.slice(cur + 1) : scopeTokens.slice(cur + 1, closeIdx);
       const afterParen = closeIdx === -1 ? scopeTokens.length : closeIdx + 1;
-      const { alias, nextIndex } = readOptionalAlias(scopeTokens, afterParen);
+      const { alias, aliasStart, aliasEnd, nextIndex } = readOptionalAlias(scopeTokens, afterParen);
       if (alias) {
         const derivedCols = inferSelectProjectedColumns(inner, columnLookup, ctesInScope);
         tables.push({
@@ -1371,6 +1481,7 @@ function extractTablesFromScopeTokens(
           isDerived: true,
           cteColumns: derivedCols,
           viaJoin,
+          ...(aliasStart !== undefined ? { aliasStart, aliasEnd } : {}),
         });
       }
       return nextIndex;
@@ -1379,23 +1490,36 @@ function extractTablesFromScopeTokens(
     const qualified = readQualifiedIdentifier(scopeTokens, cur);
     if (!qualified) return cur;
 
-    const { parts, rawParts, endIndex } = qualified;
+    const { parts, rawParts, partSpans, endIndex } = qualified;
+    const tableSpan = partSpans[partSpans.length - 1];
+    const tableStart = tableSpan?.start;
+    const tableEnd = tableSpan?.end;
     let database: string | undefined;
+    let databaseStart: number | undefined;
+    let databaseEnd: number | undefined;
     let schema: string | undefined;
+    let schemaStart: number | undefined;
+    let schemaEnd: number | undefined;
     let table: string;
 
     if (parts.length >= 3) {
       database = parts[parts.length - 3];
+      databaseStart = partSpans[partSpans.length - 3]?.start;
+      databaseEnd = partSpans[partSpans.length - 3]?.end;
       schema = parts[parts.length - 2];
+      schemaStart = partSpans[partSpans.length - 2]?.start;
+      schemaEnd = partSpans[partSpans.length - 2]?.end;
       table = parts[parts.length - 1];
     } else if (parts.length === 2) {
       schema = parts[0];
+      schemaStart = partSpans[0]?.start;
+      schemaEnd = partSpans[0]?.end;
       table = parts[1];
     } else {
       table = parts[0];
     }
 
-    const { alias, nextIndex } = readOptionalAlias(scopeTokens, endIndex + 1);
+    const { alias, aliasStart, aliasEnd, nextIndex } = readOptionalAlias(scopeTokens, endIndex + 1);
     pushTable({
       ...(database ? { database } : {}),
       ...(schema ? { schema } : {}),
@@ -1403,6 +1527,10 @@ function extractTablesFromScopeTokens(
       ...(alias ? { alias } : {}),
       rawName: rawParts.join('.'),
       viaJoin,
+      ...(databaseStart !== undefined ? { databaseStart, databaseEnd } : {}),
+      ...(schemaStart !== undefined ? { schemaStart, schemaEnd } : {}),
+      ...(tableStart !== undefined ? { tableStart, tableEnd } : {}),
+      ...(aliasStart !== undefined ? { aliasStart, aliasEnd } : {}),
     });
 
     return nextIndex;
@@ -1956,7 +2084,206 @@ function lookupCachedColumnsForTable(
 }
 
 /**
- * Analisa a consulta SQL no cursor, devolvendo cláusula, prefixo, qualificadores, CTEs e tabelas em escopo.
+ * Extrai bindings de aliases declarados a partir das tabelas no escopo interno e nos escopos pais,
+ * aplicando deduplicação case-insensitive e sombreamento (escopo interno prevalece sobre pai).
+ * Tabelas físicas sem alias não são emitidas como alias; CTEs sem alias explícito são emitidas
+ * como referência nomeada do bloco `WITH`.
+ */
+export function extractAliasesFromTables(
+  tablesInScope: readonly TableReference[],
+  parentTablesInScope: readonly TableReference[] = [],
+): SqlAliasBinding[] {
+  const bindings: SqlAliasBinding[] = [];
+  const seen = new Set<string>();
+
+  const registerFromList = (refs: readonly TableReference[], isParentScope: boolean) => {
+    for (const ref of refs) {
+      const hasExplicitAlias = Boolean(ref.alias);
+      if (!hasExplicitAlias && !ref.isCte) {
+        continue;
+      }
+
+      const alias = ref.alias ?? ref.table;
+      const key = alias.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const origin: SqlAliasOrigin = ref.isDerived ? 'subquery' : ref.isCte ? 'cte' : 'table';
+      const declarationStart = hasExplicitAlias ? ref.aliasStart : ref.tableStart;
+      const declarationEnd = hasExplicitAlias ? ref.aliasEnd : ref.tableEnd;
+
+      bindings.push({
+        alias,
+        targetTable: ref.isDerived ? 'subconsulta' : ref.table,
+        ...(ref.schema ? { targetSchema: ref.schema } : {}),
+        ...(ref.database ? { targetDatabase: ref.database } : {}),
+        targetRawName: ref.rawName,
+        origin,
+        viaJoin: Boolean(ref.viaJoin),
+        isParentScope,
+        ...(declarationStart !== undefined ? { declarationStart } : {}),
+        ...(declarationEnd !== undefined ? { declarationEnd } : {}),
+      });
+    }
+  };
+
+  registerFromList(tablesInScope, false);
+  registerFromList(parentTablesInScope, true);
+
+  return bindings;
+}
+
+/**
+ * Analisador contextual leve e compartilhado de todas as instruções SQL de um script.
+ * Isola instruções por `;` (ou início de nova instrução), extrai CTEs, tabelas, aliases
+ * e a árvore plana de escopos de subconsultas com offsets absolutos — reutilizável pelo
+ * autocomplete (`REC-027`) e pelo destaque semântico (`IDEIA-046` / `INB-008`).
+ */
+export function analyzeSqlStatements(
+  sql: string,
+  contextItems: readonly AutocompleteItem[] = [],
+  activeContext?: AutocompleteContextFilter,
+): SqlStatementContext[] {
+  const allTokens = lexSqlWithOffsets(sql);
+  const statements = splitStatementsWithBounds(allTokens, sql.length);
+  const columnLookup = (ref: TableReference) =>
+    lookupCachedColumnsForTable(ref, contextItems, activeContext);
+
+  return statements.map((stmt, index) => {
+    const { ctes, mainQueryStartIndex, bodies } = parseCteDefinitionsWithBodies(
+      stmt.tokens,
+      columnLookup,
+    );
+    const mainTokens =
+      ctes.length > 0 && mainQueryStartIndex < stmt.tokens.length
+        ? stmt.tokens.slice(mainQueryStartIndex)
+        : stmt.tokens;
+
+    const scopes: SqlScopeContext[] = [];
+
+    const registerScopeTree = (
+      branchTokens: LexToken[],
+      scopeStart: number,
+      scopeEnd: number,
+      parentIndex: number | null,
+      ancestorTables: readonly TableReference[],
+      knownCtes: readonly CteDefinition[],
+    ) => {
+      const tables = extractTablesFromScopeTokens(branchTokens, knownCtes, columnLookup);
+      const aliases = extractAliasesFromTables(tables, ancestorTables);
+      const currentScopeIndex = scopes.length;
+      scopes.push({
+        start: scopeStart,
+        end: scopeEnd,
+        parentIndex,
+        tables,
+        aliases,
+      });
+
+      const nextAncestors = [...tables, ...ancestorTables];
+
+      const scanSubqueries = (tokens: LexToken[]) => {
+        for (let i = 0; i < tokens.length; i += 1) {
+          if (tokens[i].kind !== 'lparen') continue;
+          const openTok = tokens[i];
+          const closeIdx = findMatchingParenIndex(tokens, i);
+          const closeOffset = closeIdx === -1 ? scopeEnd : tokens[closeIdx].start;
+          const inner =
+            closeIdx === -1 ? tokens.slice(i + 1) : tokens.slice(i + 1, closeIdx);
+          const firstInner = inner[0];
+
+          if (isWord(firstInner, 'SELECT') || isWord(firstInner, 'WITH')) {
+            const subCtes = isWord(firstInner, 'WITH')
+              ? [...knownCtes, ...parseCteDefinitions(inner, columnLookup).ctes]
+              : knownCtes;
+            const subBranches = splitSetOperationBranches(inner);
+            for (let b = 0; b < subBranches.length; b += 1) {
+              const subBranch = subBranches[b];
+              const subStart = b === 0 ? openTok.end : subBranch[0]?.start ?? openTok.end;
+              const nextSubBranch = subBranches[b + 1];
+              const subEnd = nextSubBranch ? nextSubBranch[0].start : closeOffset;
+              registerScopeTree(
+                subBranch,
+                subStart,
+                subEnd,
+                currentScopeIndex,
+                nextAncestors,
+                subCtes,
+              );
+            }
+          } else {
+            // Parêntese de função ou agrupamento: continua buscando subconsultas internas
+            scanSubqueries(inner);
+          }
+
+          if (closeIdx !== -1) {
+            i = closeIdx;
+          }
+        }
+      };
+
+      scanSubqueries(branchTokens);
+    };
+
+    // Registra corpos das CTEs (cada CTE enxerga apenas as CTEs declaradas antes dela)
+    for (let c = 0; c < bodies.length; c += 1) {
+      const body = bodies[c];
+      const priorCtes = ctes.slice(0, c);
+      const cteBranches = splitSetOperationBranches(body.tokens);
+      for (let b = 0; b < cteBranches.length; b += 1) {
+        const branch = cteBranches[b];
+        const bStart = b === 0 ? body.startOffset : branch[0]?.start ?? body.startOffset;
+        const nextBranch = cteBranches[b + 1];
+        const bEnd = nextBranch ? nextBranch[0].start : body.endOffset;
+        registerScopeTree(branch, bStart, bEnd, null, [], priorCtes);
+      }
+    }
+
+    // Registra ramos da consulta principal
+    const rootTables: TableReference[] = [];
+    const seenRootTables = new Set<string>();
+    const mainStartOffset =
+      ctes.length > 0 && mainQueryStartIndex < stmt.tokens.length
+        ? stmt.tokens[mainQueryStartIndex].start
+        : stmt.start;
+    const branches = splitSetOperationBranches(mainTokens);
+
+    for (let b = 0; b < branches.length; b += 1) {
+      const branch = branches[b];
+      if (branch.length === 0) continue;
+      const bStart = b === 0 ? mainStartOffset : branch[0].start;
+      const nextBranch = branches[b + 1];
+      const bEnd = nextBranch ? nextBranch[0].start : stmt.end;
+      const scopeIdxBefore = scopes.length;
+      registerScopeTree(branch, bStart, bEnd, null, [], ctes);
+
+      const branchRootScope = scopes[scopeIdxBefore];
+      if (branchRootScope) {
+        for (const ref of branchRootScope.tables) {
+          const dedupeKey = `${(ref.database ?? '').toLowerCase()}::${(ref.schema ?? '').toLowerCase()}::${ref.table.toLowerCase()}::${(ref.alias ?? '').toLowerCase()}::${ref.aliasStart ?? ref.tableStart ?? ''}`;
+          if (!seenRootTables.has(dedupeKey)) {
+            seenRootTables.add(dedupeKey);
+            rootTables.push(ref);
+          }
+        }
+      }
+    }
+
+    return {
+      index,
+      start: stmt.start,
+      end: stmt.end,
+      endedWithSemicolon: stmt.endedWithSemicolon,
+      ctes,
+      tables: rootTables,
+      aliases: extractAliasesFromTables(rootTables),
+      scopes,
+    };
+  });
+}
+
+/**
+ * Analisa a consulta SQL no cursor, devolvendo cláusula, prefixo, qualificadores, CTEs, tabelas e aliases em escopo.
  */
 export function analyzeSqlAtCursor(
   sql: string,
@@ -1977,6 +2304,7 @@ export function analyzeSqlAtCursor(
       qualifiers: [],
       tablesInScope: [],
       parentTablesInScope: [],
+      aliasesInScope: [],
       ctesInScope: [],
       hasFromClause: false,
       statementStart: clampedCursor,
@@ -2034,6 +2362,7 @@ export function analyzeSqlAtCursor(
   for (const parent of parentScopes) {
     parentTablesInScope.push(...extractTablesFromScopeTokens(parent.tokens, ctes, columnLookup));
   }
+  const aliasesInScope = extractAliasesFromTables(tablesInScope, parentTablesInScope);
 
   const hasFromClause =
     tablesInScope.length > 0 ||
@@ -2051,6 +2380,7 @@ export function analyzeSqlAtCursor(
     qualifiers: prefixInfo.qualifiers,
     tablesInScope,
     parentTablesInScope,
+    aliasesInScope,
     ctesInScope: ctes,
     hasFromClause,
     statementStart: activeStmt.start,
@@ -2396,6 +2726,111 @@ function buildColumnAutocompleteItems(
   return items;
 }
 
+function buildAliasAutocompleteItems(
+  aliasesInScope: readonly SqlAliasBinding[],
+  tablesInScope: readonly TableReference[],
+  parentTablesInScope: readonly TableReference[],
+  contextItems: readonly AutocompleteItem[],
+  activeContext: AutocompleteContextFilter | undefined,
+): AutocompleteItem[] {
+  const items: AutocompleteItem[] = [];
+
+  for (const binding of aliasesInScope) {
+    const candidateRefs = binding.isParentScope ? parentTablesInScope : tablesInScope;
+    const lowerAlias = binding.alias.toLowerCase();
+    const matchingRef =
+      candidateRefs.find((r) => (r.alias ?? r.table).toLowerCase() === lowerAlias) ??
+      candidateRefs.find((r) => r.table.toLowerCase() === binding.targetTable.toLowerCase());
+
+    const colsCount = matchingRef
+      ? lookupCachedColumnsForTable(matchingRef, contextItems, activeContext).length
+      : 0;
+
+    let detail: string;
+    if (binding.origin === 'table') {
+      detail = binding.targetSchema
+        ? `${binding.targetSchema}.${binding.targetTable}`
+        : binding.targetTable;
+    } else if (binding.origin === 'cte') {
+      detail =
+        binding.alias.toLowerCase() === binding.targetTable.toLowerCase()
+          ? 'CTE'
+          : `CTE • ${binding.targetTable}`;
+    } else {
+      detail = 'Subconsulta';
+    }
+
+    items.push({
+      label: binding.alias,
+      kind: 'alias',
+      detail,
+      database: binding.targetDatabase ?? activeContext?.activeDatabase,
+      schema: binding.targetSchema ?? activeContext?.activeSchema,
+      table: binding.origin === 'subquery' ? undefined : binding.targetTable,
+      aliasMeta: {
+        alias: binding.alias,
+        targetTable: binding.targetTable,
+        targetSchema: binding.targetSchema,
+        targetDatabase: binding.targetDatabase,
+        origin: binding.origin,
+        viaJoin: binding.viaJoin,
+        isParentScope: binding.isParentScope,
+        columnCount: colsCount > 0 ? colsCount : undefined,
+      },
+    });
+  }
+
+  return items;
+}
+
+/**
+ * Calcula o texto final, posição do cursor e se o autocomplete deve reabrir imediatamente
+ * após a confirmação de uma sugestão (fluxo acelerado para aliases: insere `<alias>.` sem duplicar ponto).
+ */
+export function computeAutocompleteInsertion(params: {
+  sql: string;
+  cursorPos: number;
+  replaceStart: number;
+  openDelimiter: '[' | '"' | '`' | null;
+  item: AutocompleteItem;
+}): AutocompleteInsertionResult {
+  const { sql, cursorPos, replaceStart, openDelimiter, item } = params;
+  const after = sql.slice(cursorPos);
+
+  let baseInsertion = item.insertText ?? item.label;
+  if (
+    openDelimiter &&
+    item.kind !== 'keyword' &&
+    item.kind !== 'join_condition' &&
+    item.kind !== 'function'
+  ) {
+    const closeDelimiter = openDelimiter === '[' ? ']' : openDelimiter;
+    baseInsertion = `${openDelimiter}${baseInsertion}${closeDelimiter}`;
+  }
+
+  if (item.kind === 'alias') {
+    if (after.startsWith('.')) {
+      return {
+        nextSql: `${sql.slice(0, replaceStart)}${baseInsertion}${after}`,
+        nextCursorPos: replaceStart + baseInsertion.length + 1,
+        reopenAutocomplete: true,
+      };
+    }
+    const insertion = `${baseInsertion}.`;
+    return {
+      nextSql: `${sql.slice(0, replaceStart)}${insertion}${after}`,
+      nextCursorPos: replaceStart + insertion.length,
+      reopenAutocomplete: true,
+    };
+  }
+
+  return {
+    nextSql: `${sql.slice(0, replaceStart)}${baseInsertion}${after}`,
+    nextCursorPos: replaceStart + baseInsertion.length,
+    reopenAutocomplete: false,
+  };
+}
+
 function isTableExpectingClause(clause: AutocompleteClause): boolean {
   return (
     clause === 'from' ||
@@ -2424,7 +2859,15 @@ export function getAutocompleteResult(
 
   const activeDb = activeContext?.activeDatabase?.trim().toLowerCase() ?? '';
   const activeSchema = activeContext?.activeSchema?.trim().toLowerCase() ?? '';
-  const { clause, prefix, qualifiers, tablesInScope, parentTablesInScope, ctesInScope } = analysis;
+  const {
+    clause,
+    prefix,
+    qualifiers,
+    tablesInScope,
+    parentTablesInScope,
+    aliasesInScope,
+    ctesInScope,
+  } = analysis;
 
   const getContextPriority = (item: AutocompleteItem): number => {
     if (item.kind === 'keyword' || item.kind === 'function') return 2;
@@ -2524,10 +2967,8 @@ export function getAutocompleteResult(
     }
 
     scored.sort((a, b) => {
-      // Correspondência exata / prefixo vem antes de início de segmento, contains ou difusa
-      const matchGroupA = a.matchRank <= 1 ? 0 : 1;
-      const matchGroupB = b.matchRank <= 1 ? 0 : 1;
-      if (matchGroupA !== matchGroupB) return matchGroupA - matchGroupB;
+      // Nível de correspondência primeiro: prefixo/exata de alias sempre supera início de segmento/contains/fuzzy de coluna
+      if (a.matchRank !== b.matchRank) return a.matchRank - b.matchRank;
 
       // Prioridade por categoria na cláusula atual
       const weightA = kindOrder[a.item.kind] ?? 10;
@@ -2543,7 +2984,14 @@ export function getAutocompleteResult(
       }
 
       if (weightA !== weightB) return weightA - weightB;
-      if (a.matchRank !== b.matchRank) return a.matchRank - b.matchRank;
+
+      // Entre aliases, escopo interno prevalece sobre escopo pai (correlacionado)
+      if (a.item.kind === 'alias' && b.item.kind === 'alias') {
+        const scopeDiff =
+          (a.item.aliasMeta?.isParentScope ? 1 : 0) - (b.item.aliasMeta?.isParentScope ? 1 : 0);
+        if (scopeDiff !== 0) return scopeDiff;
+      }
+
       if (a.matchScore !== b.matchScore) return b.matchScore - a.matchScore;
 
       // Colunas PK/FK têm ligeira prioridade em ON/WHERE
@@ -2696,6 +3144,13 @@ export function getAutocompleteResult(
     parentTablesInScope.length > 0
       ? buildColumnAutocompleteItems(parentTablesInScope, contextItems, activeContext, true)
       : [];
+  const scopedAliases = buildAliasAutocompleteItems(
+    aliasesInScope,
+    tablesInScope,
+    parentTablesInScope,
+    contextItems,
+    activeContext,
+  );
 
   switch (clause) {
     case 'statement_start': {
@@ -2718,13 +3173,14 @@ export function getAutocompleteResult(
       }
 
       const candidates = [
+        ...scopedAliases,
         ...scopedColumns,
         ...parentColumns,
         ...makeFunctions(SQL_FUNCTIONS),
         ...makeKeywords(SELECT_MODIFIER_KEYWORDS),
       ];
       return {
-        items: rankAndTrim(candidates, { column: 0, function: 1, keyword: 2 }),
+        items: rankAndTrim(candidates, { alias: 0, column: 1, function: 2, keyword: 3 }),
         analysis,
       };
     }
@@ -2780,22 +3236,29 @@ export function getAutocompleteResult(
 
     case 'on': {
       const fkJoins = buildForeignKeyJoinSuggestions(tablesInScope, contextItems, activeContext);
-      const candidates = [...fkJoins, ...scopedColumns, ...parentColumns, ...makeKeywords(ON_KEYWORDS)];
+      const candidates = [
+        ...fkJoins,
+        ...scopedAliases,
+        ...scopedColumns,
+        ...parentColumns,
+        ...makeKeywords(ON_KEYWORDS),
+      ];
       return {
-        items: rankAndTrim(candidates, { join_condition: 0, column: 1, keyword: 2 }),
+        items: rankAndTrim(candidates, { join_condition: 0, alias: 1, column: 2, keyword: 3 }),
         analysis,
       };
     }
 
     case 'where': {
       const candidates = [
+        ...scopedAliases,
         ...scopedColumns,
         ...parentColumns,
         ...makeFunctions(SQL_FUNCTIONS),
         ...makeKeywords(WHERE_KEYWORDS),
       ];
       return {
-        items: rankAndTrim(candidates, { column: 0, function: 1, keyword: 2 }),
+        items: rankAndTrim(candidates, { alias: 0, column: 1, function: 2, keyword: 3 }),
         analysis,
       };
     }
@@ -2804,41 +3267,51 @@ export function getAutocompleteResult(
       const aggFuncs = makeFunctions(SQL_FUNCTIONS.filter((fn) => AGGREGATE_FUNCTIONS.has(fn)));
       const otherFuncs = makeFunctions(SQL_FUNCTIONS.filter((fn) => !AGGREGATE_FUNCTIONS.has(fn)));
       const candidates = [
+        ...scopedAliases,
         ...scopedColumns,
         ...aggFuncs,
         ...otherFuncs,
         ...makeKeywords(WHERE_KEYWORDS),
       ];
       return {
-        items: rankAndTrim(candidates, { column: 0, function: 1, keyword: 2 }),
+        items: rankAndTrim(candidates, { alias: 0, column: 1, function: 2, keyword: 3 }),
         analysis,
       };
     }
 
     case 'group_by': {
-      const candidates = [...scopedColumns, ...makeKeywords(GROUP_BY_KEYWORDS)];
+      const candidates = [
+        ...scopedAliases,
+        ...scopedColumns,
+        ...makeKeywords(GROUP_BY_KEYWORDS),
+      ];
       return {
-        items: rankAndTrim(candidates, { column: 0, keyword: 1 }),
+        items: rankAndTrim(candidates, { alias: 0, column: 1, keyword: 2 }),
         analysis,
       };
     }
 
     case 'order_by': {
-      const candidates = [...scopedColumns, ...makeKeywords(ORDER_BY_KEYWORDS)];
+      const candidates = [
+        ...scopedAliases,
+        ...scopedColumns,
+        ...makeKeywords(ORDER_BY_KEYWORDS),
+      ];
       return {
-        items: rankAndTrim(candidates, { column: 0, keyword: 1 }),
+        items: rankAndTrim(candidates, { alias: 0, column: 1, keyword: 2 }),
         analysis,
       };
     }
 
     case 'set': {
       const candidates = [
+        ...scopedAliases,
         ...scopedColumns,
         ...makeFunctions(SQL_FUNCTIONS),
         ...makeKeywords(SET_KEYWORDS),
       ];
       return {
-        items: rankAndTrim(candidates, { column: 0, function: 1, keyword: 2 }),
+        items: rankAndTrim(candidates, { alias: 0, column: 1, function: 2, keyword: 3 }),
         analysis,
       };
     }

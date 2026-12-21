@@ -115,10 +115,22 @@
 
   /* Extensões SGBD — Editor SQL e Grade */
   --sql-keyword: #0047BB;
+  --sql-table: #0F766E;
+  --sql-alias: #7C3AED;
+  --sql-alias-bg: rgba(124, 58, 237, 0.12);
+  --sql-column: #0369A1;
+  --sql-function: #BE185D;
+  --sql-parameter: #C2410C;
+  --sql-operator: #475569;
+  --sql-delimiter: #64748B;
   --sql-string: #15803D;
   --sql-number: #B45309;
   --sql-comment: #64748B;
   --sql-identifier: #0F172A;
+  --sql-occurrence-bg: rgba(0, 71, 187, 0.14);
+  --sql-occurrence-border: rgba(0, 71, 187, 0.34);
+  --sql-warning-underline: #D97706;
+  --sql-warning-bg: rgba(217, 119, 6, 0.1);
   --grid-header-bg: #F8FAFC;
   --grid-row-stripe: #FAFBFD;
   --grid-null-text: #94A3B8;
@@ -190,10 +202,22 @@
 
   /* Extensões SGBD — Editor SQL e Grade (Dark) */
   --sql-keyword: #6BA3FF;
+  --sql-table: #2DD4BF;
+  --sql-alias: #C084FC;
+  --sql-alias-bg: rgba(192, 132, 252, 0.16);
+  --sql-column: #7DD3FC;
+  --sql-function: #F472B6;
+  --sql-parameter: #FB923C;
+  --sql-operator: #CBD5E1;
+  --sql-delimiter: #94A3B8;
   --sql-string: #4ADE80;
   --sql-number: #FBBF24;
   --sql-comment: #64748B;
   --sql-identifier: #F1F5F9;
+  --sql-occurrence-bg: rgba(77, 142, 255, 0.22);
+  --sql-occurrence-border: rgba(107, 163, 255, 0.45);
+  --sql-warning-underline: #FBBF24;
+  --sql-warning-bg: rgba(251, 191, 36, 0.12);
   --grid-header-bg: #141721;
   --grid-row-stripe: #181B26;
   --grid-null-text: #64748B;

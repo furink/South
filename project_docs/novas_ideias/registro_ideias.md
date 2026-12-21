@@ -44,11 +44,12 @@
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v7` | Painel gerador de comandos CLI preenchido pela conexão ativa (MySQL, PostgreSQL e MSSQL), modos shell/interativo/SSH, receitas seguras sem expor senha e suporte a Bash/PowerShell |
 | IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 🚀 Promovida | Baixa | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` (REC-026) |
 | IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Pilha dedicada de histórico de edições por aba (incluindo autocomplete, formatação e indentação automática) com atalhos Ctrl+Z / Ctrl+Y (e Ctrl+Shift+Z / Cmd+Z) |
-| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 📋 Planejada | Alta | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Detectar aliases de tabelas/subconsultas definidos em FROM/JOIN e sugeri-los diretamente na lista do autocomplete em cláusulas de expressão (SELECT, WHERE, ON, GROUP BY, ORDER BY, HAVING, SET) |
+| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 🚀 Promovida | Alta | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_027_autocomplete_aliases_contextuais.md` (REC-027) |
 | IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Faixas suaves nas cores do arco-íris por nível de indentação a partir da coluna 0, com tamanho de passo configurável (padrão 2 espaços), suporte aos temas Clean/Dark e opção para ativar/desativar nas Configurações |
 | IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Seletor de estilo de cursor nas Configurações (Linha, Bloco, Sublinhado, Linha fina, Contorno de bloco e Sublinhado fino) com cor dinâmica conforme o ambiente da conexão ativa (Dev: verde, Homolog: âmbar, Prod: vermelho) |
-| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v8` | Colorir cada elemento SQL conforme seu papel contextual na instrução (palavras-chave, tabelas, aliases em itálico, colunas, funções, operadores, strings, números e delimitadores), inspirado no DBeaver e adaptado aos temas Clean e Dark |
+| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | Média | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
 | IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Permite alternar entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com inversão da ordem dos painéis no modo horizontal (Editor > Grade ou Grade > Editor) |
+| IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Aviso orientativo com seleção inline da base e recarga automática do autocomplete, rótulo "Selecionar base" na toolbar, sugestão cross-db (`<banco>.`), gatilho não-intrusivo e cobertura de estados vazios orientativos |
 
 ## Registro Detalhado de Ideias
 
@@ -1511,3 +1512,40 @@ Ganho de produtividade e conforto visual em diferentes proporções de tela, man
 **Próximos Passos:**
 - Avaliar priorização e inclusão da `IDEIA-047` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
 - Ao promover para recurso, definir o estado persistido na store do editor e nas Configurações (padrão global + override por aba + `verticalRatio`/`horizontalRatio`), especificar o controle visual de alternância e inversão (com tooltips do Design System), validar a compactação responsiva da toolbar, o *Auto-Stack*, o comportamento do divisor de redimensionamento (`REC-025`) e dos presets de proporção, e cobrir a lógica com testes unitários no Vitest.
+
+### IDEIA-048: Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Quando o usuário acionar o autocomplete contextual em uma aba sem base de dados ativa definida e sem base padrão configurada na conexão, exibir no próprio popup de sugestões uma experiência orientativa e acionável — permitindo selecionar a base sem tirar as mãos do teclado — acompanhada de prevenção visual na toolbar, suporte a consultas *cross-database* e reaproveitamento do estado vazio para outros bloqueios reais do editor.
+
+Escopo aprovado para elevação de ROI:
+1. **Seleção inline da base + recarga automática do autocomplete:** exibir no próprio popup do autocomplete o aviso curto seguido da lista de bases disponíveis (`availableDatabases`), navegável por `↑`/`↓` + `Enter` ou clique (com opção para abrir o seletor completo da aba quando necessário). Ao selecionar uma base, atualizar o contexto da aba (`onDatabaseContextChange`), preservar o foco e a posição do cursor no editor e reabrir/recarregar imediatamente o autocomplete já com as tabelas e colunas da base escolhida.
+2. **Sinalização preventiva na toolbar (`"Selecionar base"`):** corrigir `formatActiveDatabaseTriggerLabel` em `src/renderer/components/SqlEditorPane.tsx` para exibir `"Selecionar base"` com destaque visual sutil via tokens CSS (modos **Clean** e **Dark**) quando `effectiveActiveDatabase` estiver vazio (cenário comum em MySQL/MSSQL sem base padrão ou ativa), substituindo o rótulo ambíguo `"Base padrão"`.
+3. **Sugestão de bases como qualificador em `FROM` / `JOIN` (*cross-database*):** quando não houver base ativa em cláusulas `FROM` / `JOIN`, além do banner para fixar a base da aba, sugerir os nomes das bases disponíveis inserindo `<banco>.` e reabrindo o autocomplete automaticamente (`reopenAutocomplete: true`) para listar as tabelas daquele banco. Caso a consulta já contenha qualificador explícito (`banco.tabela`) ou `USE <banco>;` acima do cursor, não exibir o aviso.
+4. **Reaproveitamento do estado vazio orientativo para outros bloqueios reais:** reutilizar o mesmo componente de estado vazio no popup (em `Ctrl+Espaço` ou após `.`) para informar de forma clara quando a tabela/alias referenciado não for localizado na base ativa (ex.: erro de digitação) ou quando a aba estiver sem conexão ativa.
+5. **Gatilho não-intrusivo:** exibir o aviso automaticamente apenas em contextos que dependem de metadados do banco (`FROM`, `JOIN`, `UPDATE`, `INTO` ou após `alias.` / `tabela.`) ou sob acionamento explícito (`Ctrl+Espaço`), evitando interromper a digitação de palavras-chave iniciais (`SELECT`, `WITH`, etc.).
+
+**Motivação:**
+Com a entrega do `REC-026` (campo **Banco de dados** em branco por padrão ao criar novas conexões), passou a ser mais comum abrir uma aba sem base definida. Hoje, quando isso acontece e o editor tenta sugerir colunas (ex.: após `alias.` ou `tabela.`), nenhuma sugestão é carregada e o menu simplesmente não abre — além de o seletor da toolbar exibir `"Base padrão"`, levando o usuário a acreditar que há uma base selecionada ou que o autocomplete está quebrado.
+
+**Impacto Esperado:**
+- Eliminação de confusão durante o uso do editor SQL e prevenção visual antes mesmo do acionamento do autocomplete.
+- Redução de 4–5 interações manuais (fechar menu, clicar na toolbar, buscar base, retornar ao editor e pressionar `Ctrl+Espaço`) para uma única confirmação por teclado (`Enter`), com recarga imediata das sugestões.
+- Suporte fluido a consultas *cross-database* sem obrigar a fixar uma base na aba.
+- Feedback claro e acionável em outros bloqueios reais (tabela/alias não localizado ou aba sem conexão ativa), mantendo o fluxo de digitação livre de ruído.
+
+**Notas da Discussão:**
+- Verificar se a condição de aviso de ausência de base ocorre apenas quando `effectiveActiveDatabase` está vazio e não há qualificador explícito de banco (`banco.tabela`) nem `USE <banco>;` acima do cursor.
+- Garantir que o aviso, a lista inline, os estados vazios e o destaque sutil de `"Selecionar base"` respeitem rigorosamente o Design System (tokens CSS nos modos **Clean** e **Dark**) e utilizem exclusivamente linguagem amigável, sem expor termos técnicos internos na UI.
+- Manter compatibilidade com o fluxo de abertura do seletor completo da aba (`onOpenDatabaseSelector`) como alternativa acessível quando o usuário quiser alternar também o esquema ou filtrar listas extensas.
+- Sugestão de encaixe natural: avaliar inclusão na branch ativa `feature/pacote-atualizacoes-v8` (que introduziu o `REC-026` e o `REC-027`).
+
+**Próximos Passos:**
+- Ideia planejada na branch `feature/pacote-atualizacoes-v8` e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+- Ao promover para recurso, implementar os ajustes em `SqlEditorPane.tsx`, `sqlAutocomplete.ts` e tokens CSS correspondentes, cobrindo com testes unitários no Vitest.

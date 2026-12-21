@@ -2284,6 +2284,39 @@ body,
   font-weight: 600;
 }
 
+.south-tok-table {
+  color: var(--sql-table);
+  font-weight: 500;
+}
+
+.south-tok-alias {
+  color: var(--sql-alias);
+  font-style: italic;
+}
+
+.south-tok-column {
+  color: var(--sql-column);
+}
+
+.south-tok-function {
+  color: var(--sql-function);
+  font-weight: 500;
+}
+
+.south-tok-parameter {
+  color: var(--sql-parameter);
+  font-weight: 500;
+}
+
+.south-tok-operator {
+  color: var(--sql-operator);
+  font-weight: 500;
+}
+
+.south-tok-delimiter {
+  color: var(--sql-delimiter);
+}
+
 .south-tok-string {
   color: var(--sql-string);
 }
@@ -2299,6 +2332,38 @@ body,
 
 .south-tok-plain {
   color: var(--sql-identifier);
+}
+
+.south-tok-occurrence {
+  background: var(--sql-occurrence-bg);
+  box-shadow: inset 0 0 0 1px var(--sql-occurrence-border);
+  border-radius: 2px;
+}
+
+.south-tok-warning-undeclared-alias {
+  background: var(--sql-warning-bg);
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--sql-warning-underline);
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1.5px;
+  border-radius: 2px;
+}
+
+.south-sql-semantic-warning-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sql-warning-underline);
+  background: var(--sql-warning-bg);
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
 }
 
 .south-autocomplete-menu {
@@ -2422,11 +2487,29 @@ body,
   color: var(--sql-keyword);
 }
 
+.south-ac-icon.is-alias {
+  color: var(--sql-alias);
+}
+
 .south-autocomplete-meta {
   font-size: 10px;
   color: var(--color-text-muted);
   flex-shrink: 0;
-  max-width: 120px;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.south-autocomplete-alias-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.south-autocomplete-alias-origin {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2487,6 +2570,26 @@ body,
 .south-ac-badge.is-fk {
   background: var(--color-brand-bg);
   color: var(--color-brand);
+}
+
+.south-ac-badge.is-alias {
+  background: var(--sql-alias-bg);
+  color: var(--sql-alias);
+}
+
+.south-ac-badge.is-cte,
+.south-ac-badge.is-subquery {
+  background: var(--color-brand-bg);
+  color: var(--color-brand);
+}
+
+.south-autocomplete-detail-hint {
+  margin: var(--space-1) 0 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: 10px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
 }
 
 .south-autocomplete-detail-grid {

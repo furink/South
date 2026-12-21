@@ -10,7 +10,7 @@ import {
 import type { ConnectionEnvironment, ThemePreference } from '../../shared/ipc';
 import type { SettingsSectionId } from '../utils/settingsSearch';
 import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
-import type { SqlFormatterStyle } from '../utils/sqlTools';
+import type { SqlFormatterStyle, SqlSyntaxHighlightMode } from '../utils/sqlTools';
 import { useThemeStore } from './useThemeStore';
 
 export const SETTINGS_STORAGE_KEY = 'south.settings.v1';
@@ -41,6 +41,7 @@ export interface GeneralSettings {
 
 export interface EditorSettings {
   formatterStyle: SqlFormatterStyle;
+  syntaxHighlightMode: SqlSyntaxHighlightMode;
   defaultMaxRows: RowLimitOption;
   fontFamily: EditorFontFamilyId;
   fontSize: number;
@@ -111,6 +112,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   },
   editor: {
     formatterStyle: 'classic',
+    syntaxHighlightMode: 'semantic',
     defaultMaxRows: 500,
     fontFamily: 'jetbrains',
     fontSize: 13,
@@ -149,6 +151,12 @@ function readFormatterStyle(value: unknown): SqlFormatterStyle {
   return value === 'south' || value === 'classic'
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.formatterStyle;
+}
+
+function readSyntaxHighlightMode(value: unknown): SqlSyntaxHighlightMode {
+  return value === 'classic' || value === 'semantic'
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.syntaxHighlightMode;
 }
 
 function readRowLimit(value: unknown): RowLimitOption {
@@ -288,6 +296,7 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
     },
     editor: {
       formatterStyle: readFormatterStyle(editor.formatterStyle),
+      syntaxHighlightMode: readSyntaxHighlightMode(editor.syntaxHighlightMode),
       defaultMaxRows: readRowLimit(editor.defaultMaxRows),
       fontFamily: readFontFamily(editor.fontFamily),
       fontSize: readFontSize(editor.fontSize),

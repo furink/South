@@ -24,6 +24,7 @@ import {
   Sparkles,
   Square,
   Table2,
+  Tag,
   Wand2,
   X,
 } from 'lucide-react';
@@ -55,13 +56,16 @@ import {
 } from '../utils/caretPosition';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
+  applyCursorOccurrenceHighlight,
   buildTableColumnsCacheKey,
+  collectUndeclaredAliases,
+  computeAutocompleteInsertion,
   computeEnterIndent,
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
   getAutocompleteResult,
   resolveSqlFormatterOptions,
-  tokenizeSql,
+  tokenizeSqlByMode,
   type AutocompleteItem,
   type SqlFormatterStyle,
 } from '../utils/sqlTools';
@@ -185,6 +189,7 @@ const KIND_LABELS: Record<AutocompleteItem['kind'], string> = {
   keyword: 'SQL',
   function: 'Função',
   cte: 'CTE',
+  alias: 'Alias',
   join_condition: 'Relacionamento',
 };
 
@@ -203,6 +208,8 @@ function renderAutocompleteIcon(item: AutocompleteItem) {
       return <FolderTree size={12} className="south-ac-icon is-schema" />;
     case 'cte':
       return <Braces size={12} className="south-ac-icon is-cte" />;
+    case 'alias':
+      return <Tag size={12} className="south-ac-icon is-alias" />;
     case 'function':
       return <Sparkles size={12} className="south-ac-icon is-function" />;
     case 'join_condition':
@@ -340,7 +347,22 @@ export function SqlEditorPane({
   const [isTxMenuOpen, setIsTxMenuOpen] = useState(false);
   const [isTxLogOpen, setIsTxLogOpen] = useState(false);
 
-  const tokens = useMemo(() => tokenizeSql(activeTab?.sql ?? ''), [activeTab?.sql]);
+  const syntaxHighlightMode = useSettingsStore((s) => s.settings.editor.syntaxHighlightMode);
+  const baseTokens = useMemo(
+    () => tokenizeSqlByMode(activeTab?.sql ?? '', syntaxHighlightMode),
+    [activeTab?.sql, syntaxHighlightMode],
+  );
+  const tokens = useMemo(
+    () =>
+      syntaxHighlightMode === 'semantic'
+        ? applyCursorOccurrenceHighlight(baseTokens, cursorPos)
+        : baseTokens,
+    [baseTokens, cursorPos, syntaxHighlightMode],
+  );
+  const undeclaredAliases = useMemo(
+    () => (syntaxHighlightMode === 'semantic' ? collectUndeclaredAliases(baseTokens) : []),
+    [baseTokens, syntaxHighlightMode],
+  );
   const lineCount = useMemo(() => {
     const text = activeTab?.sql ?? '';
     return Math.max(1, text.split('\n').length);
@@ -537,7 +559,7 @@ export function SqlEditorPane({
   const clampedSuggestionIdx =
     suggestions.length === 0 ? 0 : Math.min(selectedSuggestionIdx, suggestions.length - 1);
   const activeSuggestion = suggestions[clampedSuggestionIdx] ?? null;
-  const hasColumnDetailPanel = Boolean(activeSuggestion?.columnMeta);
+  const hasDetailPanel = Boolean(activeSuggestion?.columnMeta || activeSuggestion?.aliasMeta);
 
   const referencedTables = useMemo(() => {
     if (!showAutocomplete || !activeTab) return [];
@@ -642,7 +664,7 @@ export function SqlEditorPane({
       if (!textarea) return;
       const pos = overridePos ?? textarea.selectionStart;
       const caret = measureTextareaCaretViewport(textarea, pos);
-      const popupWidth = hasColumnDetailPanel ? 532 : 312;
+      const popupWidth = hasDetailPanel ? 532 : 312;
       const popupHeight = 256;
       const layout = computeAutocompletePopupPosition({
         caret,
@@ -651,7 +673,7 @@ export function SqlEditorPane({
       });
       setAutocompletePos(layout);
     },
-    [hasColumnDetailPanel],
+    [hasDetailPanel],
   );
 
   useEffect(() => {
@@ -808,34 +830,31 @@ export function SqlEditorPane({
     if (!textarea || !activeTab) return;
 
     const pos = textarea.selectionStart;
-    const after = activeTab.sql.slice(pos);
     const analysis = autocompleteResult?.analysis;
     const replaceStart = analysis ? analysis.replaceStart : pos;
     const openDelimiter = analysis?.openDelimiter ?? null;
 
-    let insertion = item.insertText ?? item.label;
-    if (
-      openDelimiter &&
-      item.kind !== 'keyword' &&
-      item.kind !== 'join_condition' &&
-      item.kind !== 'function'
-    ) {
-      const closeDelimiter = openDelimiter === '[' ? ']' : openDelimiter;
-      insertion = `${openDelimiter}${insertion}${closeDelimiter}`;
-    }
-
-    const nextSql = `${activeTab.sql.slice(0, replaceStart)}${insertion}${after}`;
-    const nextCursorPos = replaceStart + insertion.length;
+    const { nextSql, nextCursorPos, reopenAutocomplete } = computeAutocompleteInsertion({
+      sql: activeTab.sql,
+      cursorPos: pos,
+      replaceStart,
+      openDelimiter,
+      item,
+    });
 
     onSqlChange(activeTab.id, nextSql);
-    setShowAutocomplete(false);
+    setCursorPos(nextCursorPos);
     setSelectedSuggestionIdx(0);
+    setShowAutocomplete(reopenAutocomplete);
 
     window.requestAnimationFrame(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
         textareaRef.current.setSelectionRange(nextCursorPos, nextCursorPos);
         setCursorPos(nextCursorPos);
+        if (reopenAutocomplete) {
+          updateAutocompleteCoordinates(nextCursorPos);
+        }
       }
     });
   };
@@ -1566,6 +1585,29 @@ export function SqlEditorPane({
             </div>
 
             <div className="south-limit-select">
+              {undeclaredAliases.length > 0 && (
+                <Tooltip
+                  content={
+                    undeclaredAliases.length === 1
+                      ? `Alias "${undeclaredAliases[0]}" não declarado na instrução atual. Aviso visual apenas — não impede a execução.`
+                      : `Aliases não declarados na instrução atual: ${undeclaredAliases.join(', ')}. Aviso visual apenas — não impede a execução.`
+                  }
+                  placement="left"
+                >
+                  <span
+                    className="south-sql-semantic-warning-pill"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <AlertCircle size={12} aria-hidden="true" />
+                    <span>
+                      {undeclaredAliases.length === 1
+                        ? `Alias não declarado: ${undeclaredAliases[0]}`
+                        : `${undeclaredAliases.length} aliases não declarados`}
+                    </span>
+                  </span>
+                </Tooltip>
+              )}
               <span>Limite:</span>
               <SearchableSelect
                 variant="compact"
@@ -1615,11 +1657,22 @@ export function SqlEditorPane({
 
             <div className="south-sql-code-area" ref={codeAreaRef}>
               <pre className="south-sql-highlight" ref={highlightRef} aria-hidden="true">
-                {tokens.map((token, idx) => (
-                  <span key={idx} className={`south-tok-${token.type}`}>
-                    {token.value}
-                  </span>
-                ))}
+                {tokens.map((token, idx) => {
+                  const className = [
+                    `south-tok-${token.type}`,
+                    token.isOccurrenceHighlight ? 'south-tok-occurrence' : '',
+                    token.warning === 'undeclared-alias'
+                      ? 'south-tok-warning-undeclared-alias'
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <span key={idx} className={className}>
+                      {token.value}
+                    </span>
+                  );
+                })}
                 {activeTab.sql.endsWith('\n') ? ' ' : ''}
               </pre>
 
@@ -1659,7 +1712,7 @@ export function SqlEditorPane({
                 <div
                   ref={autocompleteMenuRef}
                   className={`south-autocomplete-menu ${
-                    hasColumnDetailPanel ? 'has-detail-panel' : ''
+                    hasDetailPanel ? 'has-detail-panel' : ''
                   } ${autocompletePos?.placement === 'top' ? 'is-above' : 'is-below'}`}
                   style={
                     autocompletePos
@@ -1689,7 +1742,7 @@ export function SqlEditorPane({
                       >
                         {suggestions.map((item, idx) => {
                           const isSelected = idx === clampedSuggestionIdx;
-                          const itemKey = `${item.kind}:${item.columnMeta?.tableAlias ?? item.columnMeta?.tableName ?? item.schema ?? ''}:${item.label}`;
+                          const itemKey = `${item.kind}:${item.columnMeta?.tableAlias ?? item.columnMeta?.tableName ?? item.aliasMeta?.targetTable ?? item.schema ?? ''}:${item.label}`;
                           return (
                             <button
                               key={itemKey}
@@ -1711,7 +1764,18 @@ export function SqlEditorPane({
                                 </span>
                               </span>
                               <span className="south-autocomplete-meta">
-                                {item.detail || KIND_LABELS[item.kind]}
+                                {item.kind === 'alias' ? (
+                                  <span className="south-autocomplete-alias-meta">
+                                    <span className="south-ac-badge is-alias">Alias</span>
+                                    {item.detail && (
+                                      <span className="south-autocomplete-alias-origin">
+                                        {item.detail}
+                                      </span>
+                                    )}
+                                  </span>
+                                ) : (
+                                  item.detail || KIND_LABELS[item.kind]
+                                )}
                               </span>
                             </button>
                           );
@@ -1792,6 +1856,83 @@ export function SqlEditorPane({
                           </div>
                         )}
                       </dl>
+                    </aside>
+                  )}
+
+                  {!activeSuggestion?.columnMeta && activeSuggestion?.aliasMeta && (
+                    <aside
+                      className="south-autocomplete-detail-panel"
+                      aria-label="Detalhes do alias selecionado"
+                    >
+                      <div className="south-autocomplete-detail-header">
+                        <span className="south-mono south-autocomplete-detail-name">
+                          {activeSuggestion.aliasMeta.alias}
+                        </span>
+                        <div className="south-autocomplete-detail-badges">
+                          <Tooltip content="Ao confirmar, insere o alias com ponto e abre as colunas">
+                            <span className="south-ac-badge is-alias">Alias</span>
+                          </Tooltip>
+                          {activeSuggestion.aliasMeta.origin === 'cte' && (
+                            <span className="south-ac-badge is-cte">CTE</span>
+                          )}
+                          {activeSuggestion.aliasMeta.origin === 'subquery' && (
+                            <span className="south-ac-badge is-subquery">Subconsulta</span>
+                          )}
+                        </div>
+                      </div>
+
+                      <dl className="south-autocomplete-detail-grid">
+                        <div className="south-autocomplete-detail-row">
+                          <dt>Origem</dt>
+                          <dd className="south-mono">
+                            {activeSuggestion.aliasMeta.origin === 'subquery'
+                              ? 'Subconsulta derivada'
+                              : activeSuggestion.aliasMeta.origin === 'cte'
+                                ? `CTE (${activeSuggestion.aliasMeta.targetTable})`
+                                : activeSuggestion.aliasMeta.targetSchema
+                                  ? `${activeSuggestion.aliasMeta.targetSchema}.${activeSuggestion.aliasMeta.targetTable}`
+                                  : activeSuggestion.aliasMeta.targetTable}
+                          </dd>
+                        </div>
+
+                        <div className="south-autocomplete-detail-row">
+                          <dt>Declaração</dt>
+                          <dd>
+                            {activeSuggestion.aliasMeta.viaJoin
+                              ? 'Cláusula JOIN'
+                              : activeSuggestion.aliasMeta.origin === 'cte' &&
+                                  activeSuggestion.aliasMeta.alias.toLowerCase() ===
+                                    activeSuggestion.aliasMeta.targetTable.toLowerCase()
+                                ? 'Bloco WITH'
+                                : 'Cláusula FROM'}
+                          </dd>
+                        </div>
+
+                        {activeSuggestion.aliasMeta.isParentScope && (
+                          <div className="south-autocomplete-detail-row">
+                            <dt>Escopo</dt>
+                            <dd>Consulta externa (correlacionada)</dd>
+                          </div>
+                        )}
+
+                        {activeSuggestion.aliasMeta.columnCount !== undefined && (
+                          <div className="south-autocomplete-detail-row">
+                            <dt>Colunas</dt>
+                            <dd>
+                              {activeSuggestion.aliasMeta.columnCount}{' '}
+                              {activeSuggestion.aliasMeta.columnCount === 1
+                                ? 'coluna em cache'
+                                : 'colunas em cache'}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+
+                      <p className="south-autocomplete-detail-hint">
+                        Confirme com Enter ou Tab para inserir{' '}
+                        <span className="south-mono">{activeSuggestion.aliasMeta.alias}.</span> e
+                        listar colunas.
+                      </p>
                     </aside>
                   )}
                 </div>

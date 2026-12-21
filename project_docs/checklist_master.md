@@ -36,6 +36,8 @@
 | REC-024 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md` |
 | REC-025 | Redimensionamento de Painéis da Interface por Arraste do Mouse | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_025_redimensionamento_paineis_arraste.md` |
 | REC-026 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` |
+| REC-027 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_027_autocomplete_aliases_contextuais.md` |
+| REC-028 | Destaque de Sintaxe Semântico e Contextual no Editor SQL | ✅ | 🧠 High | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -88,11 +90,12 @@
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | 19-12-2026 | Gerador visual de comandos CLI multi-motor (MySQL/PostgreSQL/MSSQL) preenchido pela conexão ativa, seguro e sem expor senha |
 | IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 🚀 Promovida | Baixa | 21-12-2026 | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` (REC-026) |
 | IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 📋 Planejada | Alta | 21-12-2026 | Pilha dedicada de histórico de edições por aba (incluindo autocomplete, formatação e indentação) com atalhos Ctrl+Z e Ctrl+Y |
-| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 📋 Planejada | Alta | 21-12-2026 | Detecta aliases definidos em FROM/JOIN na instrução ativa e sugere na lista do autocomplete em cláusulas de expressão |
+| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_027_autocomplete_aliases_contextuais.md` (REC-027) |
 | IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | 21-12-2026 | Faixas suaves na sequência do arco-íris por nível de indentação (padrão 2 espaços, configurável e desativável nas Configurações, temas Clean/Dark) |
 | IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 📋 Planejada | Média | 21-12-2026 | 6 estilos de cursor configuráveis (Linha, Bloco, Sublinhado, Linha fina, Contorno de bloco, Sublinhado fino) com cor dinâmica por ambiente (Dev verde, Homolog âmbar, Prod vermelho) |
-| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 📋 Planejada | Alta | 21-12-2026 | Coloração contextual inspirada no DBeaver diferenciando palavras-chave, tabelas, aliases (itálico), colunas, funções, operadores, strings e delimitadores (Clean/Dark) |
+| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
 | IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | 21-12-2026 | Alternância entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com opção de inverter painéis (Editor > Grade ou Grade > Editor) |
+| IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 📋 Planejada | Média | 21-12-2026 | Aviso com seleção inline da base e recarga automática, rótulo "Selecionar base" na toolbar, sugestão cross-db (`<banco>.`), gatilho não-intrusivo e estados vazios orientativos |
 
 ## Correções e Melhorias (Bugs)
 
