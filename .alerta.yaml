@@ -15,3 +15,14 @@ branches:
     - IDEIA-017
     - IDEIA-027
     - IDEIA-028
+    - IDEIA-038
+  feature/pacote-atualizacoes-v7:
+    - IDEIA-040
+  feature/pacote-atualizacoes-v8:
+    - IDEIA-041
+    - IDEIA-042
+    - IDEIA-043
+    - IDEIA-044
+    - IDEIA-045
+    - IDEIA-046
+    - IDEIA-047

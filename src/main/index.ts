@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, shell, Tray } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, screen, shell, Tray } from 'electron';
 import fs from 'fs';
 import path from 'path';
 import type {
@@ -11,7 +11,13 @@ import type {
   TransactionIsolationRequest,
   TransactionTabRequest,
 } from '../shared/database';
-import { IPC_CHANNELS, type AppInfo, type UpdateStatusSnapshot } from '../shared/ipc';
+import {
+  IPC_CHANNELS,
+  type AppInfo,
+  type UpdateStatusSnapshot,
+  type WindowPreferences,
+  type WindowPreferencesPatch,
+} from '../shared/ipc';
 import {
   detectIsDev,
   formatAppTitle,
@@ -26,7 +32,19 @@ import { PostgresAdapter } from './adapters/postgresAdapter';
 import { ConnectionManager } from './connections/connectionManager';
 import { ConnectionRepository } from './connections/connectionRepository';
 import { SecretStore } from './security/secretStore';
+import { restoreAndFocusWindow, setupSingleInstanceGuard } from './singleInstance';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
+import {
+  buildTrayMenuTemplate,
+  DEFAULT_WINDOW_PREFERENCES,
+  loadWindowPreferences,
+  mergeWindowPreferences,
+  MIN_WINDOW_HEIGHT,
+  MIN_WINDOW_WIDTH,
+  resolveRestoredWindowBounds,
+  saveWindowPreferences,
+  shouldMinimizeToTrayOnClose,
+} from './windowPreferences';
 
 const isDev = detectIsDev(app.isPackaged, process.env.NODE_ENV);
 const DEV_SERVER_URL = 'http://localhost:5174';
@@ -43,6 +61,102 @@ let appTray: Tray | null = null;
 let allowWindowClose = false;
 let isShutdownCleanupDone = false;
 let quitRequested = false;
+let windowPreferences: WindowPreferences = { ...DEFAULT_WINDOW_PREFERENCES };
+let persistBoundsTimer: NodeJS.Timeout | null = null;
+
+function getWindowPreferencesPath(): string {
+  return path.join(app.getPath('userData'), 'storage', 'window-preferences.json');
+}
+
+function loadCurrentWindowPreferences(): WindowPreferences {
+  windowPreferences = loadWindowPreferences(getWindowPreferencesPath());
+  return windowPreferences;
+}
+
+function persistCurrentWindowPreferences(): void {
+  try {
+    saveWindowPreferences(getWindowPreferencesPath(), windowPreferences);
+  } catch {
+    // Falha de persistência não deve impedir o funcionamento da janela.
+  }
+}
+
+function applyZoomFactorToAllWindows(zoomFactor: number): void {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.setZoomFactor(zoomFactor);
+    }
+  }
+}
+
+function captureAndSaveWindowBounds(win: BrowserWindow, immediate = false): void {
+  if (win.isDestroyed() || win.isMaximized() || win.isMinimized()) {
+    return;
+  }
+  const writeBounds = (): void => {
+    if (win.isDestroyed() || win.isMaximized() || win.isMinimized()) {
+      return;
+    }
+    const nextBounds = win.getBounds();
+    windowPreferences = mergeWindowPreferences(windowPreferences, { bounds: nextBounds });
+    persistCurrentWindowPreferences();
+  };
+
+  if (persistBoundsTimer) {
+    clearTimeout(persistBoundsTimer);
+    persistBoundsTimer = null;
+  }
+
+  if (immediate) {
+    writeBounds();
+    return;
+  }
+
+  persistBoundsTimer = setTimeout(() => {
+    persistBoundsTimer = null;
+    writeBounds();
+  }, 250);
+}
+
+function getActiveTrayConnections() {
+  if (!connectionManager) return [];
+  return connectionManager
+    .listConnections()
+    .filter((conn) => connectionManager?.isConnected(conn.id))
+    .map((conn) => ({
+      id: conn.id,
+      name: conn.name,
+      environment: conn.environment,
+    }));
+}
+
+function refreshTrayMenu(): void {
+  if (!appTray) return;
+  const template = buildTrayMenuTemplate({
+    activeConnections: getActiveTrayConnections(),
+    onFocus: () => focusMainWindow(),
+    onDisconnectAll: () => {
+      if (!connectionManager) return;
+      if (connectionManager.hasOpenTransactions()) {
+        focusMainWindow();
+        return;
+      }
+      void connectionManager.disconnectAll().finally(() => {
+        refreshTrayMenu();
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) {
+            win.webContents.send(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED);
+          }
+        }
+      });
+    },
+    onQuit: () => {
+      quitRequested = true;
+      app.quit();
+    },
+  });
+  appTray.setContextMenu(Menu.buildFromTemplate(template));
+}
 
 function resolveAppIcon(filename: string): string {
   return resolveIconAssetPath({
@@ -115,6 +229,7 @@ function registerIpcHandlers(): void {
     allowWindowClose = true;
     if (connectionManager) {
       await connectionManager.disconnectAll().catch(() => undefined);
+      refreshTrayMenu();
     }
     const win = getSenderWindow(event);
     if (quitRequested) {
@@ -151,16 +266,39 @@ function registerIpcHandlers(): void {
     return getSenderWindow(event)?.isMaximized() ?? false;
   });
 
+  ipcMain.handle(IPC_CHANNELS.WINDOW_GET_PREFERENCES, (): WindowPreferences => {
+    return { ...windowPreferences };
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.WINDOW_UPDATE_PREFERENCES,
+    (_event, patch: WindowPreferencesPatch): WindowPreferences => {
+      const previousZoom = windowPreferences.zoomFactor;
+      windowPreferences = mergeWindowPreferences(windowPreferences, patch ?? {});
+      persistCurrentWindowPreferences();
+      if (windowPreferences.zoomFactor !== previousZoom || patch?.zoomFactor !== undefined) {
+        applyZoomFactorToAllWindows(windowPreferences.zoomFactor);
+      }
+      if (windowPreferences.minimizeToTrayOnClose && !appTray) {
+        createAppTray();
+      }
+      return { ...windowPreferences };
+    },
+  );
+
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_LIST, () => {
     return manager.listConnections();
   });
 
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_SAVE, (_event, payload: ConnectionSavePayload) => {
-    return manager.saveConnection(payload);
+    const saved = manager.saveConnection(payload);
+    refreshTrayMenu();
+    return saved;
   });
 
-  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DELETE, (_event, id: string) => {
-    return manager.deleteConnection(id);
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DELETE, async (_event, id: string) => {
+    await manager.deleteConnection(id);
+    refreshTrayMenu();
   });
 
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DUPLICATE, (_event, id: string) => {
@@ -185,12 +323,16 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, (_event, id: string) => {
-    return manager.connect(id);
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, async (_event, id: string) => {
+    const result = await manager.connect(id);
+    refreshTrayMenu();
+    return result;
   });
 
-  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DISCONNECT, (_event, id: string) => {
-    return manager.disconnect(id);
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DISCONNECT, async (_event, id: string) => {
+    const result = await manager.disconnect(id);
+    refreshTrayMenu();
+    return result;
   });
 
   ipcMain.handle(IPC_CHANNELS.OBJECTS_LIST, (_event, request: ListObjectsRequest) => {
@@ -260,12 +402,19 @@ function createMainWindow(): BrowserWindow {
   const windowIconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
   const windowIconPath = resolveAppIcon(windowIconFilename);
   const windowTitle = formatAppTitle(APP_BASE_TITLE, isDev);
+  const resolvedBounds = resolveRestoredWindowBounds(
+    windowPreferences.bounds,
+    screen.getAllDisplays(),
+  );
 
   const mainWindow = new BrowserWindow({
-    width: 1360,
-    height: 860,
-    minWidth: 1024,
-    minHeight: 680,
+    width: resolvedBounds.width,
+    height: resolvedBounds.height,
+    ...(resolvedBounds.x !== undefined && resolvedBounds.y !== undefined
+      ? { x: resolvedBounds.x, y: resolvedBounds.y }
+      : {}),
+    minWidth: MIN_WINDOW_WIDTH,
+    minHeight: MIN_WINDOW_HEIGHT,
     title: windowTitle,
     icon: fs.existsSync(windowIconPath) ? windowIconPath : undefined,
     frame: false,
@@ -279,6 +428,25 @@ function createMainWindow(): BrowserWindow {
     },
   });
 
+  mainWindow.webContents.setZoomFactor(windowPreferences.zoomFactor);
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.setZoomFactor(windowPreferences.zoomFactor);
+    }
+  });
+
+  if (windowPreferences.startMaximized) {
+    mainWindow.maximize();
+  }
+
+  mainWindow.on('resize', () => {
+    captureAndSaveWindowBounds(mainWindow);
+  });
+
+  mainWindow.on('move', () => {
+    captureAndSaveWindowBounds(mainWindow);
+  });
+
   mainWindow.on('maximize', () => {
     mainWindow.webContents.send(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, true);
   });
@@ -288,6 +456,21 @@ function createMainWindow(): BrowserWindow {
   });
 
   mainWindow.on('close', (event) => {
+    captureAndSaveWindowBounds(mainWindow, true);
+
+    if (
+      shouldMinimizeToTrayOnClose({
+        minimizeToTrayOnClose: windowPreferences.minimizeToTrayOnClose,
+        quitRequested,
+        allowWindowClose,
+        hasTray: appTray !== null,
+      })
+    ) {
+      event.preventDefault();
+      mainWindow.hide();
+      return;
+    }
+
     if (!allowWindowClose && connectionManager?.hasOpenTransactions()) {
       event.preventDefault();
       if (!mainWindow.isDestroyed()) {
@@ -307,12 +490,12 @@ function createMainWindow(): BrowserWindow {
 
 function focusMainWindow(): void {
   const existing = BrowserWindow.getAllWindows()[0];
-  const win = existing ?? createMainWindow();
-  if (win.isMinimized()) {
-    win.restore();
+  if (restoreAndFocusWindow(existing)) {
+    return;
   }
-  win.show();
-  win.focus();
+  if (app.isReady()) {
+    createMainWindow();
+  }
 }
 
 function createAppTray(): void {
@@ -327,85 +510,99 @@ function createAppTray(): void {
 
   const tray = new Tray(image);
   tray.setToolTip(formatAppTitle(APP_BASE_TITLE, isDev));
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      {
-        label: 'Abrir South',
-        click: () => focusMainWindow(),
-      },
-      { type: 'separator' },
-      {
-        label: 'Sair',
-        click: () => app.quit(),
-      },
-    ]),
-  );
   tray.on('click', () => focusMainWindow());
   appTray = tray;
+  refreshTrayMenu();
 }
 
-app.whenReady().then(() => {
-  registerIpcHandlers();
-  createMainWindow();
-  createAppTray();
-  getAutoUpdaterService().start();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createMainWindow();
-    }
-  });
+const hasSingleInstanceLock = setupSingleInstanceGuard({
+  requestLock: () => app.requestSingleInstanceLock(),
+  registerSecondInstanceListener: (listener) => {
+    app.on('second-instance', () => {
+      listener();
+    });
+  },
+  onSecondInstance: () => {
+    focusMainWindow();
+  },
+  onLockFailed: () => {
+    app.quit();
+  },
 });
 
-app.on('before-quit', (event) => {
-  if (!allowWindowClose && connectionManager?.hasOpenTransactions()) {
+if (hasSingleInstanceLock) {
+  app.whenReady().then(() => {
+    loadCurrentWindowPreferences();
+    registerIpcHandlers();
+    createMainWindow();
+    createAppTray();
+    getAutoUpdaterService().start();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createMainWindow();
+      }
+    });
+  });
+
+  app.on('before-quit', (event) => {
+    quitRequested = true;
     const activeWindow = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
     if (activeWindow) {
-      quitRequested = true;
-      event.preventDefault();
-      if (activeWindow.isMinimized()) {
-        activeWindow.restore();
+      captureAndSaveWindowBounds(activeWindow, true);
+    }
+    if (persistBoundsTimer) {
+      clearTimeout(persistBoundsTimer);
+      persistBoundsTimer = null;
+    }
+
+    if (!allowWindowClose && connectionManager?.hasOpenTransactions()) {
+      if (activeWindow) {
+        event.preventDefault();
+        if (activeWindow.isMinimized()) {
+          activeWindow.restore();
+        }
+        activeWindow.show();
+        activeWindow.focus();
+        activeWindow.webContents.send(IPC_CHANNELS.APP_BEFORE_CLOSE);
+        return;
       }
-      activeWindow.show();
-      activeWindow.focus();
-      activeWindow.webContents.send(IPC_CHANNELS.APP_BEFORE_CLOSE);
+    }
+
+    if (!isShutdownCleanupDone && connectionManager?.hasOpenTransactions()) {
+      event.preventDefault();
+      isShutdownCleanupDone = true;
+      allowWindowClose = true;
+      const managerToClose = connectionManager;
+      void Promise.race([
+        managerToClose.disconnectAll().catch(() => undefined),
+        new Promise<void>((resolve) => setTimeout(resolve, 3000)),
+      ]).finally(() => {
+        app.quit();
+      });
       return;
     }
-  }
 
-  if (!isShutdownCleanupDone && connectionManager?.hasOpenTransactions()) {
-    event.preventDefault();
     isShutdownCleanupDone = true;
-    allowWindowClose = true;
-    const managerToClose = connectionManager;
-    void Promise.race([
-      managerToClose.disconnectAll().catch(() => undefined),
-      new Promise<void>((resolve) => setTimeout(resolve, 3000)),
-    ]).finally(() => {
+    if (unsubscribeAutoUpdater) {
+      unsubscribeAutoUpdater();
+      unsubscribeAutoUpdater = null;
+    }
+    if (autoUpdaterService) {
+      autoUpdaterService.dispose();
+    }
+    if (appTray) {
+      appTray.destroy();
+      appTray = null;
+    }
+    if (connectionManager) {
+      void connectionManager.disconnectAll();
+    }
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
       app.quit();
-    });
-    return;
-  }
-
-  isShutdownCleanupDone = true;
-  if (unsubscribeAutoUpdater) {
-    unsubscribeAutoUpdater();
-    unsubscribeAutoUpdater = null;
-  }
-  if (autoUpdaterService) {
-    autoUpdaterService.dispose();
-  }
-  if (appTray) {
-    appTray.destroy();
-    appTray = null;
-  }
-  if (connectionManager) {
-    void connectionManager.disconnectAll();
-  }
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+    }
+  });
+}

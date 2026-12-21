@@ -20,6 +20,9 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.WINDOW_CLOSE).toBe('south:window:close');
     expect(IPC_CHANNELS.WINDOW_IS_MAXIMIZED).toBe('south:window:is-maximized');
     expect(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED).toBe('south:window:maximized-changed');
+    expect(IPC_CHANNELS.WINDOW_GET_PREFERENCES).toBe('south:window:get-preferences');
+    expect(IPC_CHANNELS.WINDOW_UPDATE_PREFERENCES).toBe('south:window:update-preferences');
+    expect(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED).toBe('south:connections:all-disconnected');
   });
 
   it('expõe os canais IPC de gerenciamento de conexões e navegador de objetos', () => {

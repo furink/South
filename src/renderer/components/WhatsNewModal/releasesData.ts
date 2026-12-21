@@ -1,8 +1,65 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.2.1';
+export const VERSAO_ATUAL = '1.3.0';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.3.0',
+    data: '21-12-2026',
+    titulo: 'Janela, Zoom, Autocomplete Inteligente e Painéis Redimensionáveis',
+    destaque:
+      'A versão 1.3.0 do South entrega o pacote completo de melhorias de produtividade e usabilidade: preferências de comportamento da janela (iniciar maximizado e bandeja do sistema), instância única com foco automático, controle de zoom geral persistente, redimensionamento de painéis por arraste, indicador de ambiente com tooltip enriquecida na barra lateral recolhida e um salto na inteligência do editor SQL com busca difusa (fuzzy matching), adaptação de caixa no padrão South e indentação automática contextual.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Preferências de Comportamento da Janela (REC-018)',
+        descricao:
+          'Opções em Configurações → Geral para iniciar o aplicativo maximizado e minimizar para a bandeja do sistema, preservando a preferência entre sessões.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Instância Única com Foco na Janela Principal (REC-019)',
+        descricao:
+          'Impede múltiplas instâncias simultâneas do aplicativo; ao tentar abrir novamente, a janela principal existente é restaurada e trazida para o primeiro plano.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Controle de Zoom Geral da Aplicação (REC-020)',
+        descricao:
+          'Ajuste de escala de toda a interface por atalhos de teclado e pela tela de Configurações, com limites seguros e persistência automática.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Adaptação da Caixa de Palavras-Chave no Autocomplete (REC-021)',
+        descricao:
+          'As sugestões de palavras-chave do autocomplete SQL passam a seguir automaticamente o padrão de formatação configurado (Clássico ou South).',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Busca Parcial e Difusa no Autocomplete SQL (REC-022)',
+        descricao:
+          'Novo mecanismo de fuzzy matching nas sugestões do editor, permitindo encontrar tabelas, colunas e comandos mesmo digitando apenas parte do nome.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Indentação Automática Contextual no Editor SQL (REC-023)',
+        descricao:
+          'Ao pressionar Enter, o editor mantém ou ajusta automaticamente a indentação conforme o contexto da instrução, com opção de ativar/desativar nas Configurações.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Indicador de Ambiente e Tooltip Enriquecida na Barra Recolhida (REC-024)',
+        descricao:
+          'No modo compacto da barra lateral, cada conexão exibe indicador visual de ambiente (Desenvolvimento, Homologação ou Produção) e tooltip completa com grupo, banco, status, motor e servidor.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Redimensionamento de Painéis por Arraste (REC-025)',
+        descricao:
+          'Divisores arrastáveis entre conexões, editor SQL, grade de resultados e explorador de objetos, com limites mínimos/máximos e persistência das proporções.',
+      },
+    ],
+  },
   {
     versao: '1.2.1',
     data: '19-12-2026',

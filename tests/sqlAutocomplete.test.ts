@@ -17,6 +17,7 @@ import {
   analyzeSqlAtCursor,
   buildTableColumnsCacheKey,
   extractReferencedTablesForAutocomplete,
+  fuzzyScore,
   getAutocompleteResult,
   getAutocompleteSuggestions,
   type AutocompleteContextFilter,
@@ -882,6 +883,133 @@ describe('REC-016 — Autocomplete Contextual Inteligente no Editor SQL', () => 
       // Garante ausência da duplicação de south-tx-controls dentro da área de código
       const txControlMatches = editorSource.match(/className="south-tx-controls"/g) ?? [];
       expect(txControlMatches).toHaveLength(1);
+    });
+  });
+
+  describe('REC-021 — Adaptação da caixa de palavras-chave e funções ao padrão de formatação', () => {
+    it('sugere palavras-chave e funções nativas em minúsculas no modo South e em maiúsculas no modo Clássico', () => {
+      const { sql, cursorPos } = parseCursorFixture('SELECT c| FROM clientes');
+      const items: AutocompleteItem[] = [
+        { label: 'clientes', kind: 'table', schema: 'public', database: 'app' },
+      ];
+      const columnsByTableKey = {
+        [buildTableColumnsCacheKey({ database: 'app', schema: 'public', table: 'clientes' })]: [
+          {
+            name: 'CodigoCliente',
+            dataType: 'integer',
+            nullable: false,
+            defaultValue: null,
+            isPrimaryKey: true,
+            isForeignKey: false,
+          },
+        ],
+      };
+
+      const southResult = getAutocompleteSuggestions(sql, cursorPos, items, {
+        activeDatabase: 'app',
+        activeSchema: 'public',
+        columnsByTableKey,
+        keywordCase: 'lower',
+      });
+      const southCount = southResult.find((i) => i.kind === 'function' && i.label.toLowerCase() === 'count');
+      const southCast = southResult.find((i) => i.kind === 'function' && i.label.toLowerCase() === 'cast');
+      const southCol = southResult.find((i) => i.kind === 'column');
+      expect(southCount?.label).toBe('count');
+      expect(southCast?.label).toBe('cast');
+      // Identificador preserva grafia original
+      expect(southCol?.label).toBe('CodigoCliente');
+
+      const classicResult = getAutocompleteSuggestions(sql, cursorPos, items, {
+        activeDatabase: 'app',
+        activeSchema: 'public',
+        columnsByTableKey,
+        keywordCase: 'upper',
+      });
+      const classicCount = classicResult.find((i) => i.kind === 'function' && i.label.toLowerCase() === 'count');
+      const classicCol = classicResult.find((i) => i.kind === 'column');
+      expect(classicCount?.label).toBe('COUNT');
+      expect(classicCol?.label).toBe('CodigoCliente');
+    });
+
+    it('mantém busca case-insensitive e não cria exceção quando o usuário digita em caixa alta no modo South', () => {
+      const { sql, cursorPos } = parseCursorFixture('SEL|');
+      const southItems = getAutocompleteSuggestions(sql, cursorPos, [], { keywordCase: 'lower' });
+      expect(southItems.some((i) => i.kind === 'keyword' && i.label === 'select')).toBe(true);
+      expect(southItems.some((i) => i.kind === 'keyword' && i.label === 'SELECT')).toBe(false);
+
+      const classicItems = getAutocompleteSuggestions('sel', 3, [], { keywordCase: 'upper' });
+      expect(classicItems.some((i) => i.kind === 'keyword' && i.label === 'SELECT')).toBe(true);
+    });
+  });
+
+  describe('REC-022 — Busca parcial e difusa (fuzzyScore) no autocomplete SQL', () => {
+    it('classifica corretamente os 5 níveis de pontuação (exata > prefixo > segmento > contains > difusa)', () => {
+      const exact = fuzzyScore('filial', 'filial');
+      const prefix = fuzzyScore('filial', 'filial_id');
+      const segment = fuzzyScore('filial', 'zc3_filial');
+      const contains = fuzzyScore('filial', 'myfilialcode');
+      const fuzzy = fuzzyScore('dele', 'D_E_L_E_T_');
+      const miss = fuzzyScore('xyz', 'zc3_filial');
+
+      expect(exact?.rank).toBe(0);
+      expect(prefix?.rank).toBe(1);
+      expect(segment?.rank).toBe(2);
+      expect(contains?.rank).toBe(3);
+      expect(fuzzy?.rank).toBe(4);
+      expect(miss).toBeNull();
+
+      expect(exact!.score).toBeGreaterThan(prefix!.score);
+      expect(prefix!.score).toBeGreaterThan(segment!.score);
+      expect(segment!.score).toBeGreaterThan(contains!.score);
+      expect(contains!.score).toBeGreaterThan(fuzzy!.score);
+    });
+
+    it('reconhece transição camelCase como início de segmento e prioriza subsequência mais compacta', () => {
+      const camel = fuzzyScore('nome', 'clienteNomeCompleto');
+      expect(camel?.rank).toBe(2);
+      expect(camel?.matches).toEqual([7, 8, 9, 10]);
+
+      const compact = fuzzyScore('cd', 'zc3_acomde');
+      expect(compact?.rank).toBe(4);
+      // Prefere `c` em `acom` (índice 5) em vez de `c` em `zc3` (índice 1) por menor distância até `d` (índice 8)
+      expect(compact?.matches).toEqual([5, 8]);
+    });
+
+    it('encontra D_E_L_E_T_, zc3_filial e zc3_cd_* / zc3_acomde com destaque dos caracteres casados', () => {
+      const cols: ColumnMetadata[] = [
+        { name: 'D_E_L_E_T_', dataType: 'char(1)', nullable: false, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        { name: 'zc3_filial', dataType: 'varchar(4)', nullable: false, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        { name: 'zc3_cd_2f', dataType: 'varchar(10)', nullable: true, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        { name: 'zc3_cd_3a', dataType: 'varchar(10)', nullable: true, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+        { name: 'zc3_acomde', dataType: 'varchar(20)', nullable: true, defaultValue: null, isPrimaryKey: false, isForeignKey: false },
+      ];
+      const ctx: AutocompleteContextFilter = {
+        activeDatabase: 'erp',
+        activeSchema: 'dbo',
+        columnsByTableKey: {
+          [buildTableColumnsCacheKey({ database: 'erp', schema: 'dbo', table: 'zc3010' })]: cols,
+        },
+      };
+
+      const deleFix = parseCursorFixture('SELECT z.dele| FROM zc3010 z');
+      const deleRes = getAutocompleteSuggestions(deleFix.sql, deleFix.cursorPos, [], ctx);
+      expect(deleRes.map((i) => i.label)).toEqual(['D_E_L_E_T_']);
+      expect(deleRes[0].matchedIndices).toEqual([0, 2, 4, 6]);
+
+      const filialFix = parseCursorFixture('SELECT z.filial| FROM zc3010 z');
+      const filialRes = getAutocompleteSuggestions(filialFix.sql, filialFix.cursorPos, [], ctx);
+      expect(filialRes[0].label).toBe('zc3_filial');
+      expect(filialRes[0].matchedIndices).toEqual([4, 5, 6, 7, 8, 9]);
+
+      const cdFix = parseCursorFixture('SELECT z.cd| FROM zc3010 z');
+      const cdRes = getAutocompleteSuggestions(cdFix.sql, cdFix.cursorPos, [], ctx);
+      expect(cdRes.map((i) => i.label)).toEqual(['zc3_cd_2f', 'zc3_cd_3a', 'zc3_acomde']);
+    });
+
+    it('mantém correspondência estrita (prefixo/contíguo) para palavras-chave SQL sem difusa', () => {
+      const { sql, cursorPos } = parseCursorFixture('slc|');
+      const items = getAutocompleteSuggestions(sql, cursorPos, []);
+      expect(items.some((i) => i.kind === 'keyword' && i.label === 'SELECT')).toBe(false);
     });
   });
 });

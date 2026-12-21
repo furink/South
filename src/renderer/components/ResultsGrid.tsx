@@ -1,13 +1,33 @@
 import { memo } from 'react';
-import { AlertTriangle, CheckCircle2, Clock, Info, Loader2, Table2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Info,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Table2,
+} from 'lucide-react';
 import type { QueryExecutionResult } from '../../shared/database';
+import type { LayoutPresetKey } from '../utils/panelLayout';
 import { Tooltip } from './Tooltip';
 
 interface ResultsGridProps {
   result: QueryExecutionResult | null;
   isRunning: boolean;
   error: string | null;
+  activePreset?: LayoutPresetKey | null;
+  isMaximized?: boolean;
+  onApplyPreset?: (preset: LayoutPresetKey) => void;
+  onToggleMaximize?: () => void;
 }
+
+const PRESET_OPTIONS: ReadonlyArray<{ key: LayoutPresetKey; label: string; tip: string }> = [
+  { key: 'editor-focus', label: '80/20', tip: 'Foco Editor (80% editor / 20% resultados)' },
+  { key: 'balanced', label: '50/50', tip: 'Equilibrado (50% editor / 50% resultados)' },
+  { key: 'results-focus', label: '20/80', tip: 'Foco Resultados (20% editor / 80% resultados)' },
+];
 
 function formatCellValue(value: unknown): { text: string; isEmpty: boolean } {
   if (value === null || value === undefined) {
@@ -23,10 +43,68 @@ export const ResultsGrid = memo(function ResultsGrid({
   result,
   isRunning,
   error,
+  activePreset = null,
+  isMaximized = false,
+  onApplyPreset,
+  onToggleMaximize,
 }: ResultsGridProps) {
+  const layoutControls =
+    onApplyPreset || onToggleMaximize ? (
+      <div className="south-results-layout-controls" role="group" aria-label="Proporção do painel">
+        {onApplyPreset &&
+          PRESET_OPTIONS.map((opt) => (
+            <Tooltip key={opt.key} content={opt.tip} placement="top">
+              <button
+                type="button"
+                className={`south-layout-preset-btn ${activePreset === opt.key ? 'is-active' : ''}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onApplyPreset(opt.key);
+                }}
+                aria-pressed={activePreset === opt.key}
+                aria-label={opt.tip}
+              >
+                {opt.label}
+              </button>
+            </Tooltip>
+          ))}
+        {onToggleMaximize && (
+          <Tooltip
+            content={
+              isMaximized
+                ? 'Restaurar altura anterior dos resultados (duplo clique na barra)'
+                : 'Maximizar grade de resultados (duplo clique na barra)'
+            }
+            placement="top"
+          >
+            <button
+              type="button"
+              className={`south-icon-btn south-icon-btn-sm ${isMaximized ? 'is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleMaximize();
+              }}
+              aria-label={isMaximized ? 'Restaurar grade de resultados' : 'Maximizar grade de resultados'}
+            >
+              {isMaximized ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+            </button>
+          </Tooltip>
+        )}
+      </div>
+    ) : null;
+
+  const statusBarDoubleClick = onToggleMaximize ? () => onToggleMaximize() : undefined;
+
   if (isRunning) {
     return (
       <section className="south-results-pane" aria-label="Resultados da consulta">
+        <div
+          className="south-results-statusbar south-results-statusbar-compact"
+          onDoubleClick={statusBarDoubleClick}
+        >
+          <span className="south-results-time">Resultados</span>
+          {layoutControls}
+        </div>
         <div className="south-results-empty">
           <Loader2 size={20} className="south-spin" />
           <strong>Executando consulta...</strong>
@@ -39,6 +117,13 @@ export const ResultsGrid = memo(function ResultsGrid({
   if (error) {
     return (
       <section className="south-results-pane" aria-label="Resultados da consulta">
+        <div
+          className="south-results-statusbar south-results-statusbar-compact"
+          onDoubleClick={statusBarDoubleClick}
+        >
+          <span className="south-results-time">Resultados</span>
+          {layoutControls}
+        </div>
         <div className="south-feedback south-feedback-error" role="alert">
           <AlertTriangle size={16} />
           <span>{error}</span>
@@ -50,6 +135,13 @@ export const ResultsGrid = memo(function ResultsGrid({
   if (!result) {
     return (
       <section className="south-results-pane" aria-label="Resultados da consulta">
+        <div
+          className="south-results-statusbar south-results-statusbar-compact"
+          onDoubleClick={statusBarDoubleClick}
+        >
+          <span className="south-results-time">Resultados</span>
+          {layoutControls}
+        </div>
         <div className="south-results-empty">
           <Table2 size={22} />
           <strong>Nenhum resultado exibido ainda</strong>
@@ -63,7 +155,7 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   return (
     <section className="south-results-pane" aria-label="Resultados da consulta">
-      <div className="south-results-statusbar">
+      <div className="south-results-statusbar" onDoubleClick={statusBarDoubleClick}>
         <div className="south-results-metrics">
           <span className="south-badge south-badge-success">
             <CheckCircle2 size={12} />
@@ -78,12 +170,15 @@ export const ResultsGrid = memo(function ResultsGrid({
           </span>
         </div>
 
-        {result.truncated && (
-          <span className="south-results-truncated">
-            <Info size={12} />
-            <span>Exibição limitada ao teto configurado para manter a fluidez da interface.</span>
-          </span>
-        )}
+        <div className="south-results-statusbar-right">
+          {result.truncated && (
+            <span className="south-results-truncated">
+              <Info size={12} />
+              <span>Exibição limitada ao teto configurado para manter a fluidez da interface.</span>
+            </span>
+          )}
+          {layoutControls}
+        </div>
       </div>
 
       {hasTabularData ? (

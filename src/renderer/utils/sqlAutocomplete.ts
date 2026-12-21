@@ -32,6 +32,8 @@ export interface AutocompleteItem {
   schema?: string;
   table?: string;
   columnMeta?: AutocompleteColumnDetail;
+  /** Índices (0-based) em `label` que corresponderam à busca atual (usado para destaque visual). */
+  matchedIndices?: number[];
 }
 
 export type AutocompleteClause =
@@ -78,6 +80,8 @@ export interface AutocompleteContextFilter {
   connectionId?: string;
   /** Mapa de colunas cacheadas por chave (connectionId::db::schema::table) ou (schema.table / table) */
   columnsByTableKey?: Readonly<Record<string, readonly ColumnMetadata[]>>;
+  /** Padrão de caixa para palavras-chave e funções SQL nativas (Clássico = upper, South = lower) */
+  keywordCase?: 'upper' | 'lower';
   maxResults?: number;
 }
 
@@ -2161,16 +2165,188 @@ function buildForeignKeyJoinSuggestions(
   return suggestions;
 }
 
-function computeMatchRank(label: string, prefix: string): number {
-  if (!prefix) return 0;
-  const lower = label.toLowerCase();
-  if (lower === prefix) return 0;
-  if (lower.startsWith(prefix)) return 1;
-  // Correspondência em início de segmento (ex.: `id` em `cliente_id` ou `p.cliente_id`)
-  const boundaryIdx = lower.search(new RegExp(`[_.\\s]${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-  if (boundaryIdx !== -1) return 2;
-  if (lower.includes(prefix)) return 3;
-  return -1;
+export interface FuzzyScoreResult {
+  /** Nível de correspondência: 0 exata, 1 prefixo, 2 início de segmento, 3 contains, 4 subsequência difusa */
+  rank: 0 | 1 | 2 | 3 | 4;
+  /** Pontuação composta (maior = melhor) para ordenação fina dentro do mesmo nível */
+  score: number;
+  /** Índices (0-based) dos caracteres casados em `candidate` */
+  matches: number[];
+}
+
+function isSegmentBoundaryAt(candidate: string, index: number): boolean {
+  if (index <= 0) return true;
+  const prev = candidate[index - 1];
+  const curr = candidate[index];
+  if (prev === '_' || prev === '.' || prev === '-' || prev === ' ' || prev === '\t') {
+    return true;
+  }
+  // Transição de caixa camelCase (ex.: `firstName` -> `N`)
+  return /[a-z0-9]/.test(prev) && /[A-Z]/.test(curr);
+}
+
+function buildRangeIndices(start: number, length: number): number[] {
+  const indices: number[] = [];
+  for (let i = 0; i < length; i += 1) {
+    indices.push(start + i);
+  }
+  return indices;
+}
+
+/**
+ * Avalia correspondência estrita (níveis 0–3: exata, prefixo, início de segmento ou contígua),
+ * sem subsequência difusa. Utilizada para palavras-chave e funções SQL nativas.
+ */
+function strictMatchScore(query: string, candidate: string): FuzzyScoreResult | null {
+  if (!query) {
+    return { rank: 0, score: 0, matches: [] };
+  }
+  const qLower = query.toLowerCase();
+  const cLower = candidate.toLowerCase();
+
+  // 0. Exata
+  if (cLower === qLower) {
+    return { rank: 0, score: 10000, matches: buildRangeIndices(0, qLower.length) };
+  }
+
+  // 1. Prefixo
+  if (cLower.startsWith(qLower)) {
+    return {
+      rank: 1,
+      score: 8000 - Math.min(500, candidate.length - query.length),
+      matches: buildRangeIndices(0, qLower.length),
+    };
+  }
+
+  // 2. Início de segmento (após _, ., -, espaço ou mudança de caixa)
+  let searchFrom = 0;
+  let firstContiguousIdx = -1;
+  while (searchFrom <= cLower.length - qLower.length) {
+    const idx = cLower.indexOf(qLower, searchFrom);
+    if (idx === -1) break;
+    if (firstContiguousIdx === -1) firstContiguousIdx = idx;
+    if (isSegmentBoundaryAt(candidate, idx)) {
+      return {
+        rank: 2,
+        score: 6000 - idx * 5 - Math.min(500, candidate.length - query.length),
+        matches: buildRangeIndices(idx, qLower.length),
+      };
+    }
+    searchFrom = idx + 1;
+  }
+
+  // 3. Contígua em qualquer posição (contains)
+  if (firstContiguousIdx !== -1) {
+    return {
+      rank: 3,
+      score: 4000 - firstContiguousIdx * 5 - Math.min(500, candidate.length - query.length),
+      matches: buildRangeIndices(firstContiguousIdx, qLower.length),
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Calcula correspondência e pontuação difusa (5 níveis):
+ * 0 exata > 1 prefixo > 2 início de segmento > 3 contígua > 4 subsequência ordenada por proximidade.
+ */
+export function fuzzyScore(query: string, candidate: string): FuzzyScoreResult | null {
+  const strict = strictMatchScore(query, candidate);
+  if (strict !== null) return strict;
+
+  const qLower = query.toLowerCase();
+  const cLower = candidate.toLowerCase();
+  const qLen = qLower.length;
+  const cLen = cLower.length;
+
+  if (qLen > cLen) return null;
+
+  // Coleta posições possíveis de cada caractere da consulta para achar a subsequência mais compacta
+  const positionsByChar: number[][] = [];
+  let minPossible = 0;
+  for (let qi = 0; qi < qLen; qi += 1) {
+    const ch = qLower[qi];
+    const positions: number[] = [];
+    for (let ci = minPossible; ci < cLen; ci += 1) {
+      if (cLower[ci] === ch) {
+        positions.push(ci);
+      }
+    }
+    if (positions.length === 0) return null;
+    positionsByChar.push(positions);
+    minPossible = positions[0] + 1;
+  }
+
+  // DP sobre as posições: maximiza proximidade (bônus consecutivo / início de segmento, penaliza gaps)
+  const NEG_INF = -1e9;
+  const dpScores: number[][] = positionsByChar.map((p) => new Array<number>(p.length).fill(NEG_INF));
+  const dpPrev: number[][] = positionsByChar.map((p) => new Array<number>(p.length).fill(-1));
+
+  for (let j = 0; j < positionsByChar[0].length; j += 1) {
+    const pos = positionsByChar[0][j];
+    const boundaryBonus = isSegmentBoundaryAt(candidate, pos) ? 20 : 0;
+    dpScores[0][j] = boundaryBonus - pos * 2;
+  }
+
+  for (let qi = 1; qi < qLen; qi += 1) {
+    const prevPositions = positionsByChar[qi - 1];
+    const currPositions = positionsByChar[qi];
+    for (let j = 0; j < currPositions.length; j += 1) {
+      const currPos = currPositions[j];
+      const boundaryBonus = isSegmentBoundaryAt(candidate, currPos) ? 20 : 0;
+      let bestScore = NEG_INF;
+      let bestPrevIdx = -1;
+
+      for (let k = 0; k < prevPositions.length; k += 1) {
+        const prevPos = prevPositions[k];
+        if (prevPos >= currPos) break;
+        const gap = currPos - prevPos - 1;
+        const consecutiveBonus = gap === 0 ? 18 : 0;
+        const stepScore = dpScores[qi - 1][k] + consecutiveBonus + boundaryBonus - gap * 6;
+        if (stepScore > bestScore) {
+          bestScore = stepScore;
+          bestPrevIdx = k;
+        }
+      }
+
+      dpScores[qi][j] = bestScore;
+      dpPrev[qi][j] = bestPrevIdx;
+    }
+  }
+
+  // Seleciona o melhor término
+  const lastRow = dpScores[qLen - 1];
+  let bestEndIdx = -1;
+  let bestTotal = NEG_INF;
+  for (let j = 0; j < lastRow.length; j += 1) {
+    if (lastRow[j] > bestTotal) {
+      bestTotal = lastRow[j];
+      bestEndIdx = j;
+    }
+  }
+  if (bestEndIdx === -1) return null;
+
+  const matches = new Array<number>(qLen);
+  let cursor = bestEndIdx;
+  for (let qi = qLen - 1; qi >= 0; qi -= 1) {
+    matches[qi] = positionsByChar[qi][cursor];
+    cursor = dpPrev[qi][cursor];
+  }
+
+  const span = matches[qLen - 1] - matches[0] + 1;
+  const totalGap = span - qLen;
+  const lengthPenalty = Math.min(200, cLen - qLen);
+  const score = Math.max(
+    1,
+    2000 + bestTotal - totalGap * 10 - matches[0] - lengthPenalty,
+  );
+
+  return { rank: 4, score, matches };
+}
+
+function applyKeywordCase(text: string, keywordCase: 'upper' | 'lower'): string {
+  return keywordCase === 'lower' ? text.toLowerCase() : text.toUpperCase();
 }
 
 function buildColumnAutocompleteItems(
@@ -2295,11 +2471,21 @@ export function getAutocompleteResult(
     return Array.from(deduped.values());
   };
 
+  const effectiveKeywordCase: 'upper' | 'lower' = activeContext?.keywordCase ?? 'upper';
+
   const makeKeywords = (words: readonly string[]): AutocompleteItem[] =>
-    words.map((kw) => ({ label: kw, kind: 'keyword', detail: 'Palavra-chave' }));
+    words.map((kw) => ({
+      label: applyKeywordCase(kw, effectiveKeywordCase),
+      kind: 'keyword',
+      detail: 'Palavra-chave',
+    }));
 
   const makeFunctions = (funcs: readonly string[]): AutocompleteItem[] =>
-    funcs.map((fn) => ({ label: fn, kind: 'function', detail: 'Função SQL' }));
+    funcs.map((fn) => ({
+      label: applyKeywordCase(fn, effectiveKeywordCase),
+      kind: 'function',
+      detail: 'Função SQL',
+    }));
 
   const rankAndTrim = (
     candidates: AutocompleteItem[],
@@ -2317,15 +2503,28 @@ export function getAutocompleteResult(
       }
     }
 
-    const scored: Array<{ item: AutocompleteItem; matchRank: number }> = [];
+    const scored: Array<{
+      item: AutocompleteItem;
+      matchRank: number;
+      matchScore: number;
+      matches: number[];
+    }> = [];
     for (const item of deduped.values()) {
-      const rank = computeMatchRank(item.label, prefix);
-      if (rank === -1) continue;
-      scored.push({ item, matchRank: rank });
+      const isStrictKind = item.kind === 'keyword' || item.kind === 'function';
+      const result = isStrictKind
+        ? strictMatchScore(prefix, item.label)
+        : fuzzyScore(prefix, item.label);
+      if (!result) continue;
+      scored.push({
+        item,
+        matchRank: result.rank,
+        matchScore: result.score,
+        matches: result.matches,
+      });
     }
 
     scored.sort((a, b) => {
-      // Correspondência exata / prefixo vem antes de substring
+      // Correspondência exata / prefixo vem antes de início de segmento, contains ou difusa
       const matchGroupA = a.matchRank <= 1 ? 0 : 1;
       const matchGroupB = b.matchRank <= 1 ? 0 : 1;
       if (matchGroupA !== matchGroupB) return matchGroupA - matchGroupB;
@@ -2345,6 +2544,7 @@ export function getAutocompleteResult(
 
       if (weightA !== weightB) return weightA - weightB;
       if (a.matchRank !== b.matchRank) return a.matchRank - b.matchRank;
+      if (a.matchScore !== b.matchScore) return b.matchScore - a.matchScore;
 
       // Colunas PK/FK têm ligeira prioridade em ON/WHERE
       if (a.item.kind === 'column' && b.item.kind === 'column') {
@@ -2359,7 +2559,9 @@ export function getAutocompleteResult(
       return a.item.label.localeCompare(b.item.label, 'pt-BR');
     });
 
-    return scored.slice(0, maxResults).map((s) => s.item);
+    return scored.slice(0, maxResults).map((s) =>
+      s.matches.length > 0 ? { ...s.item, matchedIndices: s.matches } : s.item,
+    );
   };
 
   // ── 1. Qualificado após ponto (`<alias>.`, `<schema>.`, `<schema>.<table>.`) ──

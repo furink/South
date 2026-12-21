@@ -9,7 +9,9 @@ import {
   Download,
   HardDrive,
   Info,
+  Minus,
   Moon,
+  Plus,
   RefreshCw,
   RotateCcw,
   Search,
@@ -27,7 +29,16 @@ import type {
   ThemePreference,
   UpdateState,
   UpdateStatusSnapshot,
+  WindowPreferences,
+  WindowPreferencesPatch,
 } from '../../shared/ipc';
+import {
+  ZOOM_FACTOR_DEFAULT,
+  ZOOM_FACTOR_MAX,
+  ZOOM_FACTOR_MIN,
+  formatZoomPercent,
+  stepZoomFactor,
+} from '../../shared/zoom';
 import {
   EDITOR_FONT_SIZE_MAX,
   EDITOR_FONT_SIZE_MIN,
@@ -68,6 +79,8 @@ interface SettingsModalProps {
   onCheckForUpdates?: () => void;
   onDownloadUpdate?: () => void;
   onInstallUpdate?: () => void;
+  windowPreferences?: WindowPreferences;
+  onUpdateWindowPreferences?: (patch: WindowPreferencesPatch) => void;
 }
 
 const UPDATE_STATE_BADGE: Record<
@@ -192,6 +205,8 @@ export function SettingsModal({
   onCheckForUpdates,
   onDownloadUpdate,
   onInstallUpdate,
+  windowPreferences,
+  onUpdateWindowPreferences,
 }: SettingsModalProps) {
   const { preference, setThemePreference } = useThemeStore();
   const {
@@ -520,6 +535,13 @@ export function SettingsModal({
                       className="south-btn south-btn-compact"
                       onClick={() => {
                         resetSection(activeSection);
+                        if (activeSection === 'general') {
+                          onUpdateWindowPreferences?.({
+                            startMaximized: false,
+                            minimizeToTrayOnClose: false,
+                            zoomFactor: ZOOM_FACTOR_DEFAULT,
+                          });
+                        }
                         setBackupFeedback(null);
                       }}
                     >
@@ -622,6 +644,158 @@ export function SettingsModal({
                               label="Abrir novidades automaticamente após atualizar"
                               onChange={(checked) => updateGeneral({ autoOpenWhatsNew: checked })}
                             />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('general-window') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Comportamento da Janela" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Configure a abertura maximizada, memória de posição e o envio para a bandeja do sistema ao fechar."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Iniciar com janela maximizada</strong>
+                            <span>
+                              Abre a janela principal ocupando toda a tela ao iniciar o aplicativo.
+                              Quando desativado, o South restaura a última posição e tamanho
+                              utilizados.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={windowPreferences?.startMaximized ?? false}
+                              label="Iniciar com janela maximizada"
+                              onChange={(checked) =>
+                                onUpdateWindowPreferences?.({ startMaximized: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Minimizar para a bandeja ao fechar</strong>
+                            <span>
+                              Ao fechar a janela, o aplicativo continua em execução na bandeja do
+                              sistema para preservar conexões e abas abertas.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={windowPreferences?.minimizeToTrayOnClose ?? false}
+                              label="Minimizar para a bandeja ao fechar"
+                              onChange={(checked) =>
+                                onUpdateWindowPreferences?.({ minimizeToTrayOnClose: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('general-zoom') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText text="Zoom da Interface" query={searchQuery} />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Ajuste a escala geral de leitura do aplicativo entre 75% e 150%."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Escala de exibição</strong>
+                            <span>
+                              Use Ctrl + e Ctrl − para ajustar em passos de 10% ou Ctrl + 0 para
+                              voltar a 100%.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <div className="south-settings-zoom-control">
+                              <Tooltip content="Diminuir zoom (Ctrl -)" placement="top">
+                                <button
+                                  type="button"
+                                  className="south-icon-btn south-icon-btn-sm"
+                                  aria-label="Diminuir zoom da interface"
+                                  disabled={
+                                    (windowPreferences?.zoomFactor ?? ZOOM_FACTOR_DEFAULT) <=
+                                    ZOOM_FACTOR_MIN
+                                  }
+                                  onClick={() =>
+                                    onUpdateWindowPreferences?.({
+                                      zoomFactor: stepZoomFactor(
+                                        windowPreferences?.zoomFactor ?? ZOOM_FACTOR_DEFAULT,
+                                        'out',
+                                      ),
+                                    })
+                                  }
+                                >
+                                  <Minus size={13} />
+                                </button>
+                              </Tooltip>
+                              <span
+                                className="south-settings-zoom-value"
+                                aria-live="polite"
+                              >
+                                {formatZoomPercent(
+                                  windowPreferences?.zoomFactor ?? ZOOM_FACTOR_DEFAULT,
+                                )}
+                              </span>
+                              <Tooltip content="Aumentar zoom (Ctrl +)" placement="top">
+                                <button
+                                  type="button"
+                                  className="south-icon-btn south-icon-btn-sm"
+                                  aria-label="Aumentar zoom da interface"
+                                  disabled={
+                                    (windowPreferences?.zoomFactor ?? ZOOM_FACTOR_DEFAULT) >=
+                                    ZOOM_FACTOR_MAX
+                                  }
+                                  onClick={() =>
+                                    onUpdateWindowPreferences?.({
+                                      zoomFactor: stepZoomFactor(
+                                        windowPreferences?.zoomFactor ?? ZOOM_FACTOR_DEFAULT,
+                                        'in',
+                                      ),
+                                    })
+                                  }
+                                >
+                                  <Plus size={13} />
+                                </button>
+                              </Tooltip>
+                              <Tooltip content="Restaurar escala padrão (Ctrl 0)" placement="top">
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-compact"
+                                  disabled={
+                                    (windowPreferences?.zoomFactor ?? ZOOM_FACTOR_DEFAULT) ===
+                                    ZOOM_FACTOR_DEFAULT
+                                  }
+                                  onClick={() =>
+                                    onUpdateWindowPreferences?.({
+                                      zoomFactor: ZOOM_FACTOR_DEFAULT,
+                                    })
+                                  }
+                                >
+                                  Restaurar 100%
+                                </button>
+                              </Tooltip>
+                            </div>
                           </div>
                         </div>
                       </section>
@@ -811,7 +985,8 @@ export function SettingsModal({
                             <strong>Tamanho da fonte</strong>
                             <span>
                               Ajusta o tamanho de leitura entre {EDITOR_FONT_SIZE_MIN} e{' '}
-                              {EDITOR_FONT_SIZE_MAX} pontos.
+                              {EDITOR_FONT_SIZE_MAX} pontos. Dica: Ctrl + rolagem no editor altera
+                              apenas a fonte do código.
                             </span>
                           </div>
                           <div className="south-settings-control">
@@ -831,6 +1006,16 @@ export function SettingsModal({
                               <span className="south-settings-range-value">
                                 {settings.editor.fontSize} px
                               </span>
+                              <Tooltip content="Restaurar tamanho padrão (13 px)" placement="top">
+                                <button
+                                  type="button"
+                                  className="south-btn south-btn-compact"
+                                  disabled={settings.editor.fontSize === 13}
+                                  onClick={() => updateEditor({ fontSize: 13 })}
+                                >
+                                  13 px
+                                </button>
+                              </Tooltip>
                             </div>
                           </div>
                         </div>
@@ -926,6 +1111,36 @@ export function SettingsModal({
                                 );
                               })}
                             </div>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Manter indentação automática ao quebrar linha</strong>
+                            <span>
+                              Preserva os espaços ou tabulações da linha anterior ao pressionar
+                              Enter e retorna ao início da linha após ponto e vírgula.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoIndentContextual
+                                  ? 'Desativar indentação automática ao quebrar linha'
+                                  : 'Ativar indentação automática ao quebrar linha'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoIndentContextual}
+                                  label="Manter indentação automática ao quebrar linha"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoIndentContextual: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
                           </div>
                         </div>
 

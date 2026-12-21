@@ -26,6 +26,10 @@ import type {
 } from '../../shared/ipc';
 import { filterConnections, groupConnections } from '../stores/useConnectionsStore';
 import { useThemeStore } from '../stores/useThemeStore';
+import {
+  buildConnectionMonogram,
+  buildConnectionTooltipData,
+} from '../utils/connectionRail';
 import { SouthLogo } from './SouthLogo';
 import { Tooltip } from './Tooltip';
 
@@ -47,6 +51,9 @@ interface ConnectionsSidebarProps {
   onDisconnect: (id: string) => void;
   onOpenSettings?: () => void;
   onOpenWhatsNew?: () => void;
+  isCollapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
+  width?: number;
 }
 
 const ENGINE_BADGES: Record<DatabaseEngine, string> = {
@@ -55,22 +62,10 @@ const ENGINE_BADGES: Record<DatabaseEngine, string> = {
   mssql: 'MSSQL',
 };
 
-const ENGINE_FULL_NAMES: Record<DatabaseEngine, string> = {
-  postgresql: 'PostgreSQL',
-  mysql: 'MySQL / MariaDB',
-  mssql: 'MSSQL',
-};
-
 const ENVIRONMENT_LABELS: Record<ConnectionEnvironment, string> = {
   development: 'Dev',
   staging: 'Homol',
   production: 'Prod',
-};
-
-const ENVIRONMENT_FULL_NAMES: Record<ConnectionEnvironment, string> = {
-  development: 'Desenvolvimento',
-  staging: 'Homologação',
-  production: 'Produção',
 };
 
 const THEME_OPTIONS: ReadonlyArray<{
@@ -128,23 +123,28 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
   onDisconnect,
   onOpenSettings,
   onOpenWhatsNew,
+  isCollapsed: controlledCollapsed,
+  onCollapsedChange,
+  width,
 }: ConnectionsSidebarProps) {
   const { preference, theme, setThemePreference } = useThemeStore();
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [isCollapsed, setIsCollapsed] = useState<boolean>(readInitialSidebarCollapsed);
+  const [internalCollapsed, setInternalCollapsed] = useState<boolean>(readInitialSidebarCollapsed);
   const [isSystemMenuOpen, setIsSystemMenuOpen] = useState(false);
 
+  const isCollapsed = controlledCollapsed ?? internalCollapsed;
   const systemMenuRef = useRef<HTMLDivElement | null>(null);
 
   const toggleCollapsed = useCallback(() => {
-    setIsCollapsed((prev) => {
-      const next = !prev;
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
-      }
-      return next;
-    });
-  }, []);
+    const next = !isCollapsed;
+    if (controlledCollapsed === undefined) {
+      setInternalCollapsed(next);
+    }
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+    }
+    onCollapsedChange?.(next);
+  }, [isCollapsed, controlledCollapsed, onCollapsedChange]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -197,6 +197,7 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
   return (
     <aside
       className={`south-sidebar ${isCollapsed ? 'is-collapsed' : ''}`}
+      style={!isCollapsed && width ? { width: `${width}px` } : undefined}
       aria-label="Navegador de conexões"
     >
       <div className="south-sidebar-header">
@@ -233,15 +234,30 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
           {connections.map((conn) => {
             const status = statuses[conn.id] ?? 'disconnected';
             const isSelected = conn.id === selectedConnectionId;
+            const monogram = buildConnectionMonogram(conn.name, conn.group);
+            const tip = buildConnectionTooltipData(conn, status);
             const tooltipContent = (
               <div className="south-tooltip-conn">
-                <strong>{conn.name}</strong>
-                <span>
-                  {ENVIRONMENT_FULL_NAMES[conn.environment]} • {ENGINE_FULL_NAMES[conn.engine]}
+                {tip.group && <span className="south-tooltip-conn-group">{tip.group}</span>}
+                <div className="south-tooltip-conn-header">
+                  <strong>{tip.name}</strong>
+                  <span className={`south-env-tag south-env-${tip.environment}`}>
+                    {tip.environmentLabel}
+                  </span>
+                </div>
+                <span className="south-tooltip-conn-status">
+                  <span className={`south-status-dot south-status-${tip.status}`} />
+                  {tip.statusLabel}
                 </span>
                 <span>
-                  {conn.host}:{conn.port}
+                  {tip.engineLabel} • {tip.hostPort}
                 </span>
+                {tip.database && <span>Banco: {tip.database}</span>}
+                {tip.securityFlags.length > 0 && (
+                  <span className="south-tooltip-conn-security">
+                    {tip.securityFlags.join(' • ')}
+                  </span>
+                )}
               </div>
             );
 
@@ -249,16 +265,18 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
               <Tooltip key={conn.id} content={tooltipContent} placement="right">
                 <button
                   type="button"
-                  className={`south-conn-rail-item ${isSelected ? 'is-selected' : ''}`}
+                  className={`south-conn-rail-item south-conn-rail-env-${conn.environment} ${isSelected ? 'is-selected' : ''}`}
                   onClick={() => onSelect(conn.id)}
                   onDoubleClick={() => {
                     if (status === 'disconnected' || status === 'error') {
                       onConnect(conn.id);
                     }
                   }}
-                  aria-label={`Selecionar conexão ${conn.name}`}
+                  aria-label={`Selecionar conexão ${conn.name} (${tip.environmentLabel})`}
                 >
-                  <Database size={16} />
+                  <span className="south-conn-rail-monogram" aria-hidden="true">
+                    {monogram}
+                  </span>
                   <span className={`south-status-dot south-status-${status} south-conn-rail-dot`} />
                 </button>
               </Tooltip>

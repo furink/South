@@ -5,6 +5,18 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] - 2026-12-21
+
+### Adicionado
+- **Preferências de Comportamento da Janela (`REC-018`):** Opções para iniciar o aplicativo maximizado e minimizar para a bandeja do sistema com persistência.
+- **Instância Única com Foco na Janela Principal (`REC-019`):** Garante apenas uma instância em execução, restaurando e focando a janela ativa em novas aberturas.
+- **Controle de Zoom Geral da Aplicação (`REC-020`):** Ajuste de zoom por atalhos e pelas Configurações com limites seguros e persistência automática.
+- **Adaptação da Caixa de Palavras-Chave no Autocomplete (`REC-021`):** Sugestões de palavras-chave alinhadas ao padrão de formatação SQL configurado (Clássico ou South).
+- **Busca Parcial e Difusa no Autocomplete SQL (`REC-022`):** Suporte a *fuzzy matching* nas sugestões do editor SQL para localizar objetos e comandos com menos digitação.
+- **Indentação Automática Contextual no Editor SQL (`REC-023`):** Indentação inteligente ao quebrar linhas no editor SQL, configurável nas preferências.
+- **Indicador de Ambiente e Tooltip Enriquecida na Barra Recolhida (`REC-024`):** Sinalização visual do ambiente e tooltip completa nas conexões do modo compacto.
+- **Redimensionamento de Painéis por Arraste (`REC-025`):** Divisores arrastáveis entre os principais painéis da interface com limites e persistência.
+
 ## [1.2.1] - 2026-12-19
 
 ### Modificado
@@ -62,6 +74,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.3.0]: https://github.com/furink/South/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/furink/South/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/furink/South/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/furink/South/compare/v1.0.0...v1.1.0
