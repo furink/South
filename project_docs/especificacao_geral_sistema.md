@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
-**Versão do Documento:** 1.1  
-**Última atualização:** 19-12-2026  
+**Versão do Documento:** 1.2  
+**Última atualização:** 21-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -128,6 +128,9 @@ project_docs/       # Documentação canônica do projeto
 | RF-023 | Preferências de comportamento da janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor (`REC-018`) | Alta | 🧪 Em Testes | Interface & UX |
 | RF-024 | Instância única do aplicativo por ambiente (`userData`) com restauração e foco da janela principal existente (`REC-019`) | Alta | 🧪 Em Testes | Infraestrutura |
 | RF-025 | Controle de zoom global da aplicação (75%–150%, passo 10%) via `webContents.setZoomFactor()` com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL (`REC-020`) | Alta | 🧪 Em Testes | Interface & UX |
+| RF-026 | Adaptação da caixa de palavras-chave e funções SQL nativas no autocomplete ao padrão de formatação ativo (**South** = minúsculas; **Clássico** = maiúsculas), preservando identificadores (`REC-021`) | Média | 🧪 Em Testes | Editor SQL |
+| RF-027 | Busca parcial e difusa (*fuzzy matching*) com 5 níveis de pontuação em identificadores, busca estrita para palavras-chave/funções SQL e destaque visual dos caracteres casados (`REC-022`) | Alta | 🧪 Em Testes | Editor SQL |
+| RF-028 | Indentação automática contextual ao pressionar `Enter` no Editor SQL (3 cenários canônicos) com opção persistida nas Configurações (`REC-023`) | Média | 🧪 Em Testes | Editor SQL |
 
 ---
 
@@ -154,6 +157,9 @@ project_docs/       # Documentação canônica do projeto
 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | Implementação de Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja). | 19-12-2026 | `recursos_implementados/rec_018_preferencias_comportamento_janela.md` |
 | Instância Única do Aplicativo com Foco na Janela Principal | Implementação de Instância Única do Aplicativo com Foco na Janela Principal. | 19-12-2026 | `recursos_implementados/rec_019_instancia_unica_foco_janela.md` |
 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | Implementação de Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência). | 19-12-2026 | `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` |
+| Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | Implementação de Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South). | 21-12-2026 | `recursos_implementados/rec_021_autocomplete_caixa_palavras_chave_south.md` |
+| Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | Implementação de Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL. | 21-12-2026 | `recursos_implementados/rec_022_autocomplete_fuzzy_matching.md` |
+| Indentação Automática Contextual no Editor SQL com Opção nas Configurações | Implementação de Indentação Automática Contextual no Editor SQL com Opção nas Configurações. | 21-12-2026 | `recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -179,6 +185,9 @@ project_docs/       # Documentação canônica do projeto
 | REC-018 (`RF-023`) | Preferências de Comportamento da Janela: iniciar maximizado, minimizar para a bandeja com menu inteligente de conexões ativas + "Desconectar todas" e memória de geometria/monitor | 19-12-2026 | [rec_018_preferencias_comportamento_janela.md](recursos_implementados/rec_018_preferencias_comportamento_janela.md) |
 | REC-019 (`RF-024`) | Instância Única do Aplicativo com Foco na Janela Principal (sem abertura de `.sql` via CLI) | 19-12-2026 | [rec_019_instancia_unica_foco_janela.md](recursos_implementados/rec_019_instancia_unica_foco_janela.md) |
 | REC-020 (`RF-025`) | Controle de Zoom Geral da Aplicação (75%–150%, passo 10%) com atalhos, Configurações, persistência e `Ctrl + Scroll` independente na fonte do Editor SQL | 19-12-2026 | [rec_020_controle_zoom_geral_aplicacao.md](recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md) |
+| REC-021 (`RF-026`) | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | 21-12-2026 | [rec_021_autocomplete_caixa_palavras_chave_south.md](recursos_implementados/rec_021_autocomplete_caixa_palavras_chave_south.md) |
+| REC-022 (`RF-027`) | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | 21-12-2026 | [rec_022_autocomplete_fuzzy_matching.md](recursos_implementados/rec_022_autocomplete_fuzzy_matching.md) |
+| REC-023 (`RF-028`) | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | 21-12-2026 | [rec_023_editor_indentacao_automatica_contextual.md](recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md) |
 
 ### 8.2 Recursos em Desenvolvimento
 
@@ -195,5 +204,6 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028, IDEIA-038 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Gerenciador de Scripts SQLite, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
-| `feature/pacote-atualizacoes-v6` | IDEIA-033, IDEIA-034, IDEIA-035, IDEIA-036, IDEIA-037 | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | 📋 Planejada |
+| `feature/pacote-atualizacoes-v6` | `REC-021` a `REC-023` (`IDEIA-034`, `IDEIA-036`, `IDEIA-037` em testes); `IDEIA-033`, `IDEIA-035` planejadas | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
+| `feature/pacote-atualizacoes-v8` | IDEIA-041, IDEIA-042, IDEIA-043, IDEIA-044, IDEIA-045, IDEIA-046 | Experiência Avançada do Editor SQL e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente e Banco em Branco) | 📋 Planejada |

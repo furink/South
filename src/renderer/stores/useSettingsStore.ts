@@ -44,6 +44,7 @@ export interface EditorSettings {
   defaultMaxRows: RowLimitOption;
   fontFamily: EditorFontFamilyId;
   fontSize: number;
+  autoIndentContextual: boolean;
 }
 
 export interface SecuritySettings {
@@ -113,6 +114,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     defaultMaxRows: 500,
     fontFamily: 'jetbrains',
     fontSize: 13,
+    autoIndentContextual: true,
   },
   security: {
     destructivePolicies: {
@@ -289,6 +291,10 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
       defaultMaxRows: readRowLimit(editor.defaultMaxRows),
       fontFamily: readFontFamily(editor.fontFamily),
       fontSize: readFontSize(editor.fontSize),
+      autoIndentContextual: readBoolean(
+        editor.autoIndentContextual,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoIndentContextual,
+      ),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),

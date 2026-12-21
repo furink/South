@@ -1114,6 +1114,36 @@ export function SettingsModal({
                           </div>
                         </div>
 
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Manter indentação automática ao quebrar linha</strong>
+                            <span>
+                              Preserva os espaços ou tabulações da linha anterior ao pressionar
+                              Enter e retorna ao início da linha após ponto e vírgula.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoIndentContextual
+                                  ? 'Desativar indentação automática ao quebrar linha'
+                                  : 'Ativar indentação automática ao quebrar linha'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoIndentContextual}
+                                  label="Manter indentação automática ao quebrar linha"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoIndentContextual: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
                         <div className="south-settings-preview-box">
                           <span className="south-settings-preview-label">
                             Pré-visualização ao vivo

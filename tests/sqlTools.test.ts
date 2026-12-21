@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildAffectedRowsEstimateSql,
   buildSelectPreviewSql,
+  computeEnterIndent,
   detectDestructiveSql,
   extractStatementAtCursor,
   formatSql,
@@ -385,6 +386,26 @@ describe('sqlTools', () => {
       expect(
         buildAffectedRowsEstimateSql('DELETE FROM a; DELETE FROM b;').ok,
       ).toBe(false);
+    });
+  });
+
+  describe('computeEnterIndent (REC-023)', () => {
+    it('mantém a indentação da linha superior (espaços ou tabs) quando não termina com ponto e vírgula', () => {
+      expect(computeEnterIndent('    and u.ativo = 1')).toBe('    ');
+      expect(computeEnterIndent('\t\twhere u.id > 0')).toBe('\t\t');
+      expect(computeEnterIndent('  \tselect u.id')).toBe('  \t');
+    });
+
+    it('retorna coluna 0 quando a linha termina com ponto e vírgula (ignorando espaços finais)', () => {
+      expect(computeEnterIndent('    limit 100;')).toBe('');
+      expect(computeEnterIndent('    limit 100;   ')).toBe('');
+      expect(computeEnterIndent('\torder by id;\t  ')).toBe('');
+    });
+
+    it('retorna coluna 0 quando a linha superior não possui indentação (com ou sem ;)', () => {
+      expect(computeEnterIndent('select * from usuarios')).toBe('');
+      expect(computeEnterIndent('select * from usuarios;')).toBe('');
+      expect(computeEnterIndent('')).toBe('');
     });
   });
 });

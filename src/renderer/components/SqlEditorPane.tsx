@@ -56,9 +56,11 @@ import {
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
   buildTableColumnsCacheKey,
+  computeEnterIndent,
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
   getAutocompleteResult,
+  resolveSqlFormatterOptions,
   tokenizeSql,
   type AutocompleteItem,
   type SqlFormatterStyle,
@@ -209,6 +211,32 @@ function renderAutocompleteIcon(item: AutocompleteItem) {
     default:
       return <Code2 size={12} className="south-ac-icon is-keyword" />;
   }
+}
+
+function renderAutocompleteLabel(label: string, matchedIndices?: readonly number[]) {
+  if (!matchedIndices || matchedIndices.length === 0) {
+    return label;
+  }
+  const matchedSet = new Set(matchedIndices);
+  const parts: Array<{ text: string; isMatch: boolean }> = [];
+  for (let i = 0; i < label.length; i += 1) {
+    const isMatch = matchedSet.has(i);
+    const last = parts[parts.length - 1];
+    if (last && last.isMatch === isMatch) {
+      last.text += label[i];
+    } else {
+      parts.push({ text: label[i], isMatch });
+    }
+  }
+  return parts.map((part, idx) =>
+    part.isMatch ? (
+      <span key={idx} className="south-ac-match">
+        {part.text}
+      </span>
+    ) : (
+      <span key={idx}>{part.text}</span>
+    ),
+  );
 }
 
 function shouldAutoOpenAutocomplete(beforeCursor: string): boolean {
@@ -474,6 +502,12 @@ export function SqlEditorPane({
     effectiveActiveSchema,
   ]);
 
+  const autoIndentContextual = useSettingsStore((s) => s.settings.editor.autoIndentContextual);
+  const keywordCase = useMemo(
+    () => resolveSqlFormatterOptions(formatterStyle).keywordCase,
+    [formatterStyle],
+  );
+
   const autocompleteResult = useMemo(() => {
     if (!showAutocomplete || !activeTab) return null;
     return getAutocompleteResult(activeTab.sql, cursorPos, autocompleteItems, {
@@ -481,6 +515,7 @@ export function SqlEditorPane({
       activeSchema: effectiveActiveSchema || undefined,
       connectionId,
       columnsByTableKey,
+      keywordCase,
     });
   }, [
     showAutocomplete,
@@ -491,6 +526,7 @@ export function SqlEditorPane({
     effectiveActiveSchema,
     connectionId,
     columnsByTableKey,
+    keywordCase,
   ]);
 
   const suggestions = useMemo(
@@ -855,6 +891,49 @@ export function SqlEditorPane({
           if (chosen) applySuggestion(chosen);
           return;
         }
+      }
+    }
+
+    if (
+      e.key === 'Enter' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      autoIndentContextual
+    ) {
+      const textarea = e.currentTarget;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const value = textarea.value;
+      const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+      const prevLine = value.slice(lineStart, start);
+      const indent = computeEnterIndent(prevLine);
+
+      if (indent.length > 0) {
+        e.preventDefault();
+        const insertion = `\n${indent}`;
+        // Preserva histórico nativo de desfazer/refazer quando disponível
+        const insertedViaExec =
+          typeof document !== 'undefined' &&
+          typeof document.execCommand === 'function' &&
+          document.execCommand('insertText', false, insertion);
+
+        if (!insertedViaExec) {
+          const nextSql = `${value.slice(0, start)}${insertion}${value.slice(end)}`;
+          const nextPos = start + insertion.length;
+          onSqlChange(activeTab.id, nextSql);
+          setCursorPos(nextPos);
+          window.requestAnimationFrame(() => {
+            if (textareaRef.current) {
+              textareaRef.current.setSelectionRange(nextPos, nextPos);
+            }
+          });
+        } else {
+          setCursorPos(textarea.selectionStart);
+          setShowAutocomplete(false);
+        }
+        return;
       }
     }
 
@@ -1628,7 +1707,7 @@ export function SqlEditorPane({
                               <span className="south-autocomplete-label-wrap">
                                 {renderAutocompleteIcon(item)}
                                 <span className="south-mono south-autocomplete-label">
-                                  {item.label}
+                                  {renderAutocompleteLabel(item.label, item.matchedIndices)}
                                 </span>
                               </span>
                               <span className="south-autocomplete-meta">

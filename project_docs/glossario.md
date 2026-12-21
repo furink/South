@@ -12,6 +12,7 @@
 | ERD | *Entity-Relationship Diagram* — diagrama visual de entidades e relacionamentos de um banco de dados | Recurso planejado para evolução pós-MVP para visualização gráfica de schemas |
 | ESLint | Ferramenta de análise estática de código JavaScript e TypeScript | Validação de qualidade e padronização de código via `npm run lint` |
 | FK | *Foreign Key* — chave estrangeira que define relacionamento referencial entre tabelas | Metadado utilizado na inspeção de tabelas e na sugestão futura de condições de junção (JOIN) no Editor SQL |
+| Fuzzy Matching | Técnica de busca parcial e aproximada por subsequência ordenada de caracteres, priorizando menor distância entre os trechos encontrados | Filtragem e ranqueamento de identificadores (colunas, tabelas, *views*, schemas e CTEs) no autocomplete contextual do Editor SQL (`REC-022`) |
 | ICNS | *Apple Icon Image* — formato de ícone multi-resolução nativo do macOS | Artefato de empacotamento gerado em `build/` pelo `electron-builder` para os pacotes `.dmg` e `.zip` do South |
 | ICO | *Windows Icon* — formato de ícone multi-resolução nativo do Microsoft Windows | Artefato de empacotamento gerado em `build/` para janela, barra de tarefas e instalador NSIS do South |
 | IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |

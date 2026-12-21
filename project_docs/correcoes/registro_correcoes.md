@@ -4,6 +4,7 @@
 |---|---|---|---|---|
 | BUG-001 | Dropdown de sugestões SQL aparece fixo na base do editor, distante do cursor | 🧪 Em Testes | Média | 17-12-2026 |
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (espaços vs. hífens/pontos) | ✅ Corrigido | Alta | 18-12-2026 |
+| BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos | 🐛 Aberto | Média | 21-12-2026 |
 
 ## Registro Detalhado de Correções
 
@@ -58,3 +59,26 @@ O bloco `build.nsis` em `package.json` não definia `artifactName`, fazendo o `e
 **Arquivos Alterados:**
 - `package.json`
 - `.github/workflows/release.yml`
+
+### BUG-003: Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos
+
+- **Status:** 🐛 Aberto
+- **Severidade:** Média
+- **Recurso Afetado:** `RF-001` (Gerenciamento de Conexões / Sanitização de Erros)
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Ao configurar ou testar uma conexão com servidor SQL Server (MSSQL) usando host, porta, usuário e senha corretos, porém com um nome de banco de dados inexistente ou inválido (ex.: `postgres`), o modal **Nova Conexão** exibe a mensagem enganosa `"Usuário ou senha inválidos para o servidor de banco de dados."`, induzindo o usuário a revisar credenciais que estão corretas.
+
+**Passos para Reproduzir:**
+1. Abrir o modal **Nova Conexão** e selecionar o motor **SQL Server (MSSQL)**.
+2. Preencher servidor, porta (`1433`), usuário e senha válidos.
+3. Informar no campo **Banco de dados** um nome inexistente (ex.: `postgres`).
+4. Clicar em **Testar Conexão** e observar a mensagem de usuário ou senha inválidos.
+
+**Causa Raiz Técnica:**
+Em `src/main/adapters/adapterRegistry.ts` (`sanitizeDatabaseError`), a verificação de falha de autenticação (`code === 'ELOGIN'` ou `message.includes('login failed')`) é executada **antes** da verificação de banco de dados inexistente (`code === '3D000'`, `code === 'ER_BAD_DB_ERROR'`, `message.includes('cannot open database')`). No MSSQL (`tedious` / `mssql`), quando o banco não existe, o servidor retorna o código `ELOGIN` acompanhado da mensagem `Cannot open database "<db>" requested by the login. The login failed.`, fazendo o erro cair no bloco de credenciais inválidas antes de atingir o bloco de banco não encontrado.
+
+**Direcionamento da Correção:**
+1. Inverter a ordem de avaliação em `sanitizeDatabaseError` (`src/main/adapters/adapterRegistry.ts`), verificando os padrões de banco inexistente (`3D000`, `ER_BAD_DB_ERROR`, `cannot open database`, `does not exist`, `unknown database`) **antes** de `ELOGIN` / `login failed`.
+2. Adicionar testes unitários em `tests/` cobrindo a sanitização do erro MSSQL de banco inexistente com `code: 'ELOGIN'` e mensagem `Cannot open database ... The login failed.`.

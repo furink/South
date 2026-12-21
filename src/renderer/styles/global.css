@@ -2319,6 +2319,15 @@ body,
   white-space: nowrap;
 }
 
+.south-ac-match {
+  font-weight: 700;
+  color: var(--color-brand);
+}
+
+.south-autocomplete-item.is-active .south-ac-match {
+  color: var(--color-active-text);
+}
+
 .south-ac-icon {
   flex-shrink: 0;
   color: var(--color-text-secondary);
