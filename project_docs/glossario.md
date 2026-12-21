@@ -12,6 +12,7 @@
 | ERD | *Entity-Relationship Diagram* — diagrama visual de entidades e relacionamentos de um banco de dados | Recurso planejado para evolução pós-MVP para visualização gráfica de schemas |
 | ESLint | Ferramenta de análise estática de código JavaScript e TypeScript | Validação de qualidade e padronização de código via `npm run lint` |
 | FK | *Foreign Key* — chave estrangeira que define relacionamento referencial entre tabelas | Metadado utilizado na inspeção de tabelas e na sugestão futura de condições de junção (JOIN) no Editor SQL |
+| Fuzzy Matching | Técnica de busca parcial e aproximada por subsequência ordenada de caracteres, priorizando menor distância entre os trechos encontrados | Filtragem e ranqueamento de identificadores (colunas, tabelas, *views*, schemas e CTEs) no autocomplete contextual do Editor SQL (`REC-022`) |
 | ICNS | *Apple Icon Image* — formato de ícone multi-resolução nativo do macOS | Artefato de empacotamento gerado em `build/` pelo `electron-builder` para os pacotes `.dmg` e `.zip` do South |
 | ICO | *Windows Icon* — formato de ícone multi-resolução nativo do Microsoft Windows | Artefato de empacotamento gerado em `build/` para janela, barra de tarefas e instalador NSIS do South |
 | IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |
@@ -28,11 +29,13 @@
 | SSH | *Secure Shell* — protocolo criptográfico para comunicação segura e tunelamento de rede | Suporte a túneis SSH no Gerenciador de Conexões para acesso a bancos em redes privadas |
 | SSL | *Secure Sockets Layer* (e seu sucessor TLS) — protocolo de criptografia de transporte | Criptografia de conexões entre o South e servidores de banco de dados |
 | SVG | *Scalable Vector Graphics* — formato vetorial escalável baseado em XML | Vetor mestre da identidade visual do South (`build/`) e componente de marca `SouthLogo` na interface |
+| System Tray | Bandeja do sistema operacional (área de notificação) onde aplicativos permanecem ativos em segundo plano | Hospeda o ícone do South com menu dinâmico de conexões ativas, **Desconectar todas**, **Abrir South** e **Sair** (`REC-018`) |
 | UI | *User Interface* — interface gráfica com o usuário | Telas, componentes, árvore de objetos, editor e grade de resultados em `src/renderer/` |
 | UX | *User Experience* — experiência de uso do aplicativo | Ergonomia, fluidez, atalhos de teclado e clareza visual no uso diário do South |
 | Vite | Ferramenta de build e servidor de desenvolvimento rápido para aplicações web | Empacotamento e hot-reload da camada `renderer` do Electron |
 | Vitest | Framework de testes unitários e de integração compatível com Vite e TypeScript | Execução da suíte de testes automatizados do South (`npm test`) |
 | WCAG | *Web Content Accessibility Guidelines* — diretrizes de acessibilidade para conteúdo web | Referência de contraste mínimo AA adotada nos tokens visuais dos modos Clean, Dark e Modo Dev (`REC-003`) |
+| Zoom Factor | Fator nativo de escala do Chromium/Electron (`webContents.setZoomFactor()`) aplicado de forma vetorial à janela | Controle de zoom global da interface entre `75%` e `150%` em passos de `10%` (`REC-020`) |
 | Zustand | Biblioteca leve de gerenciamento de estado para React | Gerenciamento de estado de conexões ativas, abas do editor SQL e preferências de tema |
 
 ## Siglas Dispensadas

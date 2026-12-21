@@ -27,6 +27,7 @@ import { Tooltip } from './Tooltip';
 interface ObjectExplorerProps {
   explorer: ConnectionExplorerState;
   isCollapsed?: boolean;
+  width?: number;
   onRefresh: () => void;
   onSearchChange: (query: string) => void;
   onToggleNode: (node: DatabaseObjectNode) => void;
@@ -216,6 +217,7 @@ function TreeBranch({
 export const ObjectExplorer = memo(function ObjectExplorer({
   explorer,
   isCollapsed = false,
+  width,
   onRefresh,
   onSearchChange,
   onToggleNode,
@@ -240,6 +242,7 @@ export const ObjectExplorer = memo(function ObjectExplorer({
   return (
     <section
       className={`south-explorer-panel ${isCollapsed ? 'is-collapsed' : ''}`}
+      style={!isCollapsed && width ? { width: `${width}px` } : undefined}
       aria-label="Navegador de objetos do banco"
       aria-hidden={isCollapsed || undefined}
     >

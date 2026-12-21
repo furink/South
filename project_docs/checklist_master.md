@@ -27,6 +27,14 @@
 | REC-015 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | ✅ | ⚡ Low | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` |
 | REC-016 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | ✅ | 🧠 High | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` |
 | REC-017 | Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema | ✅ | ⚡ Low | 17-12-2026 | 18-12-2026 | Ver `recursos_implementados/rec_017_padroes_formatacao_sql_south.md` |
+| REC-018 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | ✅ | ⚡ Low | 19-12-2026 | 19-12-2026 | Ver `recursos_implementados/rec_018_preferencias_comportamento_janela.md` |
+| REC-019 | Instância Única do Aplicativo com Foco na Janela Principal | ✅ | ⚡ Low | 19-12-2026 | 19-12-2026 | Ver `recursos_implementados/rec_019_instancia_unica_foco_janela.md` |
+| REC-020 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | ✅ | ⚡ Low | 19-12-2026 | 19-12-2026 | Ver `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` |
+| REC-021 | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_021_autocomplete_caixa_palavras_chave_south.md` |
+| REC-022 | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_022_autocomplete_fuzzy_matching.md` |
+| REC-023 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md` |
+| REC-024 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md` |
+| REC-025 | Redimensionamento de Painéis da Interface por Arraste do Mouse | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_025_redimensionamento_paineis_arraste.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -67,16 +75,23 @@
 | IDEIA-028 | Atalhos de Teclado Customizáveis com Detecção de Conflitos | 📋 Planejada | Baixa | 17-12-2026 | Remapeamento pesquisável de atalhos com detecção de conflitos e integração com IDEIA-016/IDEIA-026 |
 | IDEIA-029 | Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_011_modal_novidades_versao.md` (REC-011) |
 | IDEIA-030 | Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°") | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_012_animacao_abertura_sistema.md` (REC-012) |
-| IDEIA-031 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 📋 Planejada | Média | 19-12-2026 | Iniciar maximizado e minimizar para o System Tray ao fechar nas Configurações (padrão desativado) |
-| IDEIA-032 | Instância Única do Aplicativo com Foco na Janela Principal | 📋 Planejada | Média | 19-12-2026 | Impedir múltiplas instâncias via single-instance lock e restaurar/focar janela principal |
-| IDEIA-033 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | 📋 Planejada | Média | 19-12-2026 | Indicador visual de ambiente (Dev/Homolog/Prod) no botão compacto e tooltip com grupo, banco e status |
-| IDEIA-034 | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | 📋 Planejada | Média | 19-12-2026 | Sugerir e inserir palavras-chave SQL em caixa baixa no autocomplete quando o modo South estiver ativo |
-| IDEIA-035 | Redimensionamento de Painéis da Interface por Arraste do Mouse | 📋 Planejada | Alta | 19-12-2026 | Divisores arrastáveis entre conexões, editor SQL, grade de resultados e explorador de objetos com persistência |
-| IDEIA-036 | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | 📋 Planejada | Alta | 19-12-2026 | Filtragem por trecho parcial, segmento após underscore e subsequência difusa com ranqueamento por relevância |
-| IDEIA-037 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | 📋 Planejada | Média | 19-12-2026 | Manter indentação da linha superior ao dar Enter, resetar após `;` e opção nas Configurações (padrão ativado) |
+| IDEIA-031 | Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja) | 🚀 Promovida | Média | 19-12-2026 | Ver `recursos_implementados/rec_018_preferencias_comportamento_janela.md` (REC-018) |
+| IDEIA-032 | Instância Única do Aplicativo com Foco na Janela Principal | 🚀 Promovida | Média | 19-12-2026 | Ver `recursos_implementados/rec_019_instancia_unica_foco_janela.md` (REC-019) |
+| IDEIA-033 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | 🚀 Promovida | Média | 21-12-2026 | Ver `recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md` (REC-024) |
+| IDEIA-034 | Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South) | 🚀 Promovida | Média | 21-12-2026 | Ver `recursos_implementados/rec_021_autocomplete_caixa_palavras_chave_south.md` (REC-021) |
+| IDEIA-035 | Redimensionamento de Painéis da Interface por Arraste do Mouse | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_025_redimensionamento_paineis_arraste.md` (REC-025) |
+| IDEIA-036 | Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_022_autocomplete_fuzzy_matching.md` (REC-022) |
+| IDEIA-037 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | 🚀 Promovida | Média | 21-12-2026 | Ver `recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md` (REC-023) |
 | IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | 19-12-2026 | Salvar abas SQL em SQLite integrado com pastas, tags, favoritos, busca, reabertura automática e importação/exportação |
-| IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 📋 Planejada | Média | 19-12-2026 | Escala global 75%–150% via Electron, atalhos Ctrl++/-/0, controle nas Configurações e persistência |
+| IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 🚀 Promovida | Média | 19-12-2026 | Ver `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` (REC-020) |
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | 19-12-2026 | Gerador visual de comandos CLI multi-motor (MySQL/PostgreSQL/MSSQL) preenchido pela conexão ativa, seguro e sem expor senha |
+| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 📋 Planejada | Baixa | 21-12-2026 | Remove o valor padrão `'postgres'` no modal Nova Conexão, evitando erros ao configurar outros motores |
+| IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 📋 Planejada | Alta | 21-12-2026 | Pilha dedicada de histórico de edições por aba (incluindo autocomplete, formatação e indentação) com atalhos Ctrl+Z e Ctrl+Y |
+| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 📋 Planejada | Alta | 21-12-2026 | Detecta aliases definidos em FROM/JOIN na instrução ativa e sugere na lista do autocomplete em cláusulas de expressão |
+| IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | 21-12-2026 | Faixas suaves na sequência do arco-íris por nível de indentação (padrão 2 espaços, configurável e desativável nas Configurações, temas Clean/Dark) |
+| IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 📋 Planejada | Média | 21-12-2026 | 6 estilos de cursor configuráveis (Linha, Bloco, Sublinhado, Linha fina, Contorno de bloco, Sublinhado fino) com cor dinâmica por ambiente (Dev verde, Homolog âmbar, Prod vermelho) |
+| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 📋 Planejada | Alta | 21-12-2026 | Coloração contextual inspirada no DBeaver diferenciando palavras-chave, tabelas, aliases (itálico), colunas, funções, operadores, strings e delimitadores (Clean/Dark) |
+| IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | 21-12-2026 | Alternância entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com opção de inverter painéis (Editor > Grade ou Grade > Editor) |
 
 ## Correções e Melhorias (Bugs)
 
@@ -84,3 +99,4 @@
 |---|---|---|---|
 | BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | 🧪 Em Testes | Posicionamento fixo na base do painel em vez de acompanhar o cursor |
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (`REC-010`) | ✅ Corrigido | Definido `artifactName` sem espaços no NSIS e validação de `latest*.yml` no CI (18-12-2026) |
+| BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos (`RF-001`) | 🐛 Aberto | Ordem de checagem em `sanitizeDatabaseError` captura `ELOGIN`/`login failed` antes de `cannot open database` |

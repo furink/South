@@ -39,6 +39,7 @@ interface ConnectionsState {
   listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
   connect: (id: string) => Promise<void>;
   disconnect: (id: string) => Promise<void>;
+  markAllDisconnected: () => void;
   clearError: () => void;
 }
 
@@ -240,6 +241,18 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
       set({ error: msg });
     }
   },
+
+  markAllDisconnected: () =>
+    set((state) => {
+      const nextStatuses: Record<string, ConnectionStatus> = {};
+      for (const conn of state.connections) {
+        nextStatuses[conn.id] = 'disconnected';
+      }
+      return {
+        statuses: nextStatuses,
+        connectionErrors: {},
+      };
+    }),
 
   clearError: () => set({ error: null }),
 }));

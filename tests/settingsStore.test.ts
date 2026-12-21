@@ -166,6 +166,13 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(sanitizeSettings({ editor: { fontSize: 3 } }).editor.fontSize).toBe(
       EDITOR_FONT_SIZE_MIN,
     );
+    expect(sanitizeSettings({ editor: {} }).editor.autoIndentContextual).toBe(true);
+    expect(sanitizeSettings({ editor: { autoIndentContextual: false } }).editor.autoIndentContextual).toBe(
+      false,
+    );
+    expect(sanitizeSettings({ editor: { autoIndentContextual: 'sim' } }).editor.autoIndentContextual).toBe(
+      true,
+    );
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SYSTEM_SETTINGS);
   });
 
@@ -195,6 +202,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       defaultMaxRows: 1000,
       fontFamily: 'fira',
       fontSize: 16,
+      autoIndentContextual: true,
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);
@@ -277,6 +285,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       defaultMaxRows: 500,
       fontFamily: 'system',
       fontSize: 11,
+      autoIndentContextual: true,
     });
 
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.system.stack);

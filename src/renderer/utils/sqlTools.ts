@@ -98,6 +98,7 @@ export {
   analyzeSqlAtCursor,
   buildTableColumnsCacheKey,
   extractReferencedTablesForAutocomplete,
+  fuzzyScore,
   getAutocompleteResult,
   getAutocompleteSuggestions,
   NON_ALIAS_KEYWORDS,
@@ -108,6 +109,7 @@ export {
   type AutocompleteItemKind,
   type AutocompleteResult,
   type CteDefinition,
+  type FuzzyScoreResult,
   type SqlCursorAnalysis,
   type TableReference,
 } from './sqlAutocomplete';
@@ -633,6 +635,20 @@ function matchClauseAt(
 
 function formatKeywordText(word: string, keywordCase: SqlKeywordCase): string {
   return keywordCase === 'lower' ? word.toLowerCase() : word.toUpperCase();
+}
+
+/**
+ * Calcula a indentação da nova linha ao pressionar Enter no Editor SQL.
+ * - Linha anterior encerrada com `;` (ignorando espaços finais): retorna `''` (coluna 0).
+ * - Linha anterior sem indentação: retorna `''` (coluna 0).
+ * - Linha anterior indentada sem `;`: preserva exatamente os espaços ou tabs iniciais.
+ */
+export function computeEnterIndent(prevLine: string): string {
+  if (prevLine.trimEnd().endsWith(';')) {
+    return '';
+  }
+  const match = prevLine.match(/^[ \t]+/);
+  return match ? match[0] : '';
 }
 
 function buildIndentUnit(options: ResolvedSqlFormatterOptions): string {
