@@ -96,6 +96,8 @@
 | IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
 | IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | 21-12-2026 | Alternância entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com opção de inverter painéis (Editor > Grade ou Grade > Editor) |
 | IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 📋 Planejada | Média | 21-12-2026 | Aviso com seleção inline da base e recarga automática, rótulo "Selecionar base" na toolbar, sugestão cross-db (`<banco>.`), gatilho não-intrusivo e estados vazios orientativos |
+| IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 📋 Planejada | Média | 21-12-2026 | Toggle de comentário via Ctrl+/ (menor indentação comum, pula vazias, fallback Ctrl+; ABNT2) + Ctrl+Shift+/ (`/* ... */`) + sinergia com IDEIA-042 |
+| IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 📋 Planejada | Média | 21-12-2026 | Auto-close sincronizado com Clássico/South (REC-017), crase condicional MySQL/MariaDB, Enter inteligente, wrap de seleção, overtype consciente de espaço e Backspace pareado |
 
 ## Correções e Melhorias (Bugs)
 

@@ -50,6 +50,8 @@
 | IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | Média | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
 | IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Permite alternar entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com inversão da ordem dos painéis no modo horizontal (Editor > Grade ou Grade > Editor) |
 | IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Aviso orientativo com seleção inline da base e recarga automática do autocomplete, rótulo "Selecionar base" na toolbar, sugestão cross-db (`<banco>.`), gatilho não-intrusivo e cobertura de estados vazios orientativos |
+| IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Toggle de comentário de linha (`-- `) via Ctrl+/ (e fallback Ctrl+; em ABNT2) alinhado à menor indentação comum pulando linhas vazias + comentário de bloco (`/* ... */`) via Ctrl+Shift+/ com integração ao Ctrl+Z (IDEIA-042) |
+| IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Auto-close de aspas (`''`, `""`, crase em MySQL/MariaDB) e agrupadores (`(  )`, `[  ]`, `{  }`) respeitando o padrão ativo da toolbar (South com espaço interno vs. Clássico sem espaço), Enter inteligente em bloco, wrap de seleção, overtype consciente de espaço e Backspace pareado |
 
 ## Registro Detalhado de Ideias
 
@@ -1549,3 +1551,73 @@ Com a entrega do `REC-026` (campo **Banco de dados** em branco por padrão ao cr
 **Próximos Passos:**
 - Ideia planejada na branch `feature/pacote-atualizacoes-v8` e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
 - Ao promover para recurso, implementar os ajustes em `SqlEditorPane.tsx`, `sqlAutocomplete.ts` e tokens CSS correspondentes, cobrindo com testes unitários no Vitest.
+
+### IDEIA-049: Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Permitir que o usuário pressione `Ctrl + /` (Windows/Linux) ou `Cmd + /` (macOS) no Editor SQL para comentar ou descomentar (comportamento de alternância/*toggle*) todas as linhas abrangidas pela seleção atual — ou a linha onde o cursor está posicionado, caso não haja seleção — utilizando a sintaxe padrão de comentário de linha SQL (`-- `), além de comentário de bloco inline para trechos selecionados.
+
+Escopo aprovado para elevação de retorno sobre o esforço:
+1. **Alternância de comentário de linha (`Ctrl+/` / `Cmd+/`):** se alguma linha não vazia da seleção não estiver comentada, prefixar as linhas não vazias com `-- ` alinhado à **menor indentação comum** do bloco, **pulando linhas puramente vazias** (preservando a hierarquia visual e a compatibilidade com o futuro destaque de indentação da `IDEIA-044`); se todas as linhas não vazias já estiverem comentadas com `--`, remover o prefixo `-- ` (ou `--`) de cada linha.
+2. **Comentário de bloco na seleção (`Ctrl+Shift+/` / `Cmd+Shift+/`):** alternar comentário de bloco `/* ... */` exatamente no trecho selecionado, permitindo isolar condições inline (ex.: parte de um `WHERE` ou coluna específica) sem quebrar a linha.
+3. **Compatibilidade nativa com teclado ABNT2:** suportar `e.key === '/'`, `e.code === 'Slash'`, `e.code === 'NumpadDivide'` e oferecer `Ctrl+;` como atalho alternativo para teclados ABNT2 no Windows.
+4. **Preservação de seleção e atomicidade com Undo/Redo:** manter o intervalo selecionado após a operação para permitir alternar repetidamente com facilidade, destacar corretamente as linhas comentadas via destaque de sintaxe SQL (`REC-028`), evitar disparo do autocomplete durante o atalho e registrar cada alternância como um único passo atômico na pilha de `Ctrl+Z` / `Ctrl+Y` (`IDEIA-042`), mantendo aderência a futuros atalhos customizáveis (`IDEIA-028`).
+
+**Motivação:**
+Em fluxos de trabalho no Editor SQL, é frequente manter múltiplas consultas ou comandos (ex.: um `SELECT` de conferência seguido de um `UPDATE` ou `DELETE`) na mesma aba. Atualmente, comentar um bloco exige editar linha a linha manualmente ou envolver manualmente com `/* ... */`, reduzindo a produtividade e aumentando o risco de executar acidentalmente instruções não comentadas.
+
+**Impacto Esperado:**
+Ganho imediato de agilidade na edição de scripts SQL, alinhamento com o padrão de mercado de IDEs e clientes de banco de dados (editores modernos, DataGrip, DBeaver) e maior segurança ao isolar trechos de consultas ou comandos de modificação em uma mesma aba.
+
+**Notas da Discussão:**
+- Referência visual enviada pelo usuário: seleção de bloco multi-linha (`update ordens_de_servico set ... where ... ;`) no Editor SQL para ser comentado rapidamente via `Ctrl + /`.
+- Linhas puramente vazias são ignoradas tanto na decisão de comentar/descomentar quanto na inserção do prefixo `-- `.
+- Compatibilidade reforçada para layouts ABNT2 no Windows por meio de `e.key`, `e.code` (`Slash` e `NumpadDivide`) e fallback `Ctrl+;`.
+- Sinergia direta com `IDEIA-042` (Desfazer/Refazer no Editor SQL), `IDEIA-044` (Indent-Rainbow), `IDEIA-050` (Auto-Close) e `IDEIA-028` (Atalhos de Teclado Customizáveis).
+
+**Próximos Passos:**
+- Ideia planejada na branch `feature/pacote-atualizacoes-v8` (em sinergia com `IDEIA-042` e `IDEIA-050`) e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+- Ao promover para recurso, implementar utilitário puro de alternância de comentários SQL de linha e de bloco (testável isoladamente com Vitest) e integrá-lo ao manipulador de teclado em `src/renderer/components/SqlEditorPane.tsx`.
+
+### IDEIA-050: Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Aprimorar o motor de digitação do Editor SQL para fechar automaticamente pares de caracteres delimitadores e aspas ao digitar o símbolo de abertura, posicionando o cursor no centro do par para digitação imediata e respeitando o padrão de formatação ativo no sistema.
+
+Escopo aprovado para elevação de retorno sobre o esforço:
+1. **Sincronização com o padrão de formatação ativo na toolbar (`Clássico` contra `South` — `REC-017`):**
+   - No modo **South**: ao digitar `(`, `[` ou `{`, inserir `(  )`, `[  ]` ou `{  }` e posicionar o cursor no centro (`( | )`, `[ | ]`, `{ | }`), reproduzindo o espaçamento interno adotado pelo formatador SQL South.
+   - No modo **Clássico**: ao digitar `(`, `[` ou `{`, inserir `()`, `[]` ou `{}` e posicionar o cursor no centro (`(|)`, `[|]`, `{|}`), sem espaço interno extra.
+2. **Aspas e crase condicional ao dialeto:** `'` e `"` fecham automaticamente sem espaço (`'|'`, `"|"`); crase (`` `` ``) fecha automaticamente apenas quando a aba estiver conectada a um motor **MySQL/MariaDB**, sem interferir em PostgreSQL ou MSSQL.
+3. **`Enter` inteligente dentro de agrupadores vazios:** ao pressionar `Enter` com o cursor no centro de `( | )`, `[ | ]`, `{ | }` (ou `(|)`, `[|]`, `{|}`), expandir automaticamente para 3 linhas com indentação contextual integrada à `REC-023` (ex.: `in (\n  |\n)`), agilizando subconsultas, expressões de tabela comum e listas.
+4. **Envolvimento de seleção (*wrap selection*):** digitar qualquer caractere de abertura com texto selecionado envolve o trecho respeitando o padrão ativo (South com espaços internos nos agrupadores, Clássico sem espaços).
+5. **Sobrescrita inteligente consciente do espaço (*overtype*):** estando em `( 'valor' | )`, digitar `)` pula o espaço interno e o `)` existente (posicionando o cursor após `)`), evitando fechamentos duplicados como `( 'valor' ) )`. O mesmo comportamento vale para `]`, `}`, `'`, `"` e crase.
+6. **Remoção pareada com `Backspace` e atomicidade no `Ctrl+Z`:** apagar um par vazio (`'|'`, `"|"`, `( | )`, `[ | ]`, `{ | }`, `(|)`, `[|]`, `{|}`) remove abertura, espaços internos e fechamento em um único passo, integrando-se atomicamente ao histórico de `IDEIA-042`.
+
+**Motivação:**
+Durante a escrita de consultas SQL (cláusulas `IN ( ... )`, subconsultas, filtros de texto com `'...'` e identificadores entre `"..."` ou `[...]`), digitar manualmente o fechamento e os espaços internos do padrão South interrompe o ritmo de escrita e aumenta a chance de erros de sintaxe por parênteses ou aspas não fechados.
+
+**Impacto Esperado:**
+Maior fluidez e velocidade na digitação de instruções SQL, redução de erros de sintaxe por delimitadores desbalanceados e consistência visual imediata com o padrão de formatação ativo antes mesmo de acionar o botão **Formatar**.
+
+**Notas da Discussão:**
+- Reaproveita o seletor de padrão de formatação já existente na toolbar (`Clássico` / `South` — `REC-017`), evitando criar configuração duplicada.
+- Avaliar na promoção eventual chave de ativação/desativação do Auto-Close na seção **Editor** das Configurações.
+- Tratar casos de borda para evitar fechamento indesejado: não duplicar aspas quando o cursor estiver dentro de uma string/comentário ou imediatamente antes de caracteres alfanuméricos.
+- Sinergia direta com `IDEIA-042` (Desfazer/Refazer atômico), `IDEIA-049` (Comentário por atalho no mesmo `onKeyDown` de `SqlEditorPane.tsx`) e `REC-023` (Indentação automática contextual).
+
+**Próximos Passos:**
+- Ideia planejada na branch `feature/pacote-atualizacoes-v8` (em sinergia com `IDEIA-042` e `IDEIA-049`) e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+- Ao promover para recurso, implementar utilitário puro para o motor de fechamento automático (testável isoladamente com Vitest) e integrá-lo ao manipulador de teclado em `src/renderer/components/SqlEditorPane.tsx`.
