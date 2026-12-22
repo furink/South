@@ -47,6 +47,7 @@
     "harness:map": "node .agents/bin/harness_map.mjs",
     "harness:loop": "node .agents/bin/harness_loop.mjs",
     "harness:estrategia": "node .agents/bin/harness_estrategia.mjs",
+    "harness:lotes": "node .agents/bin/harness_lotes.mjs",
     "harness:guard": "node .agents/bin/blast_radius.mjs",
     "harness:safepoint": "node .agents/bin/safe_point.mjs",
     "nexus:ralph": "node .agents/bin/nexus_ralph.mjs",

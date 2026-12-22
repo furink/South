@@ -1367,6 +1367,7 @@ export function mesclarScriptsNpmPackageJson(
     'harness:map': `node ${scriptDir}/harness_map.mjs`,
     'harness:loop': `node ${scriptDir}/harness_loop.mjs`,
     'harness:estrategia': `node ${scriptDir}/harness_estrategia.mjs`,
+    'harness:lotes': `node ${scriptDir}/harness_lotes.mjs`,
     'harness:guard': `node ${scriptDir}/blast_radius.mjs`,
     'harness:safepoint': `node ${scriptDir}/safe_point.mjs`,
     'nexus:ralph': `node ${scriptDir}/nexus_ralph.mjs`,

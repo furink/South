@@ -1,7 +1,7 @@
 # Convenções do Projeto South
 
 > **Criado em:** 11-12-2026
-> **Última atualização:** 11-12-2026
+> **Última atualização:** 22-12-2026
 > **Versão:** 1.0
 
 ---
@@ -16,3 +16,4 @@
 
 - Raiz documental reservada aos documentos mestres (`convencoes.md`, `glossario.md`, `checklist_master.md`, `especificacao_geral_sistema.md` e `INDEX.md`).
 - Planos ativos residem em `planos/` e migram para `historico_harness/` após conclusão.
+- Planos de lotes do `/planejar-goal` residem em `planos/lotes/aaaa-mm-dd_<objetivo>.md`. O formato é definido no Passo 6 da skill e verificado por `npm run harness:lotes -- validar <arquivo>`. O status dos lotes é calculado e nunca registrado no documento; as datas são gravadas somente pelos comandos.

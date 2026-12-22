@@ -239,6 +239,9 @@
           <button id="btnQaTopbar" type="button" class="header-action-btn btn-qa-topbar hidden" title="Abrir Prancheta de Homologação QA (Atalho Q)">
             <span class="btn-ico">🧪</span><span class="btn-lbl">QA (<strong id="qaTopbarCount">0</strong>)</span>
           </button>
+          <button id="btnLotesTopbar" type="button" class="header-action-btn btn-qa-topbar btn-lotes-topbar hidden" title="Abrir Painel de Lotes (Atalho L)">
+            <span class="btn-ico">📦</span><span class="btn-lbl">Lotes (<strong id="lotesTopbarCount">0/0</strong>)</span>
+          </button>
           <button id="btnAbrirNexusPC" type="button" class="header-action-btn btn-nexus-pc-trigger" onclick="window.GruppeNexusUI?.abrirNexusPC()" title="Abrir Estação Nexus PC (Atalho P)">
             <span class="btn-ico">🖥️</span><span class="btn-lbl">Nexus PC</span>
           </button>
@@ -574,7 +577,7 @@
             <span class="key-name">🧪 Prancheta QA</span>
             <span id="qaPcBadgeCount" class="qa-pc-badge hidden">0</span>
           </button>
-          <div class="pc-keypad-hint">Atalhos: <strong>P</strong> abrir/fechar · <strong>Q</strong> Prancheta QA · <strong>Ctrl+`</strong> painel inferior · <strong>F</strong> modo foco</div>
+          <div class="pc-keypad-hint">Atalhos: <strong>P</strong> abrir/fechar · <strong>Q</strong> Prancheta QA · <strong>L</strong> Lotes · <strong>Ctrl+`</strong> painel inferior · <strong>F</strong> modo foco</div>
         </aside>
       </div>
     </div>
@@ -630,6 +633,23 @@
     </div>
   </div>
 
+  <!-- Painel de Lotes do /planejar-goal -->
+  <div id="lotesModal" class="qa-quest-backdrop hidden" role="dialog" aria-modal="true" aria-label="Painel de Lotes">
+    <div class="qa-quest-chassis">
+      <div class="qa-quest-header">
+        <div class="qa-quest-brand">
+          <span class="qa-quest-ico" aria-hidden="true">📦</span>
+          <div>
+            <div class="qa-quest-title">PAINEL DE LOTES</div>
+            <div class="qa-quest-sub">O que já foi executado, o que falta e o próximo lote</div>
+          </div>
+        </div>
+        <button id="btnLotesClose" type="button" class="pc-close-btn" title="Fechar Painel de Lotes (Esc)" aria-label="Fechar Painel de Lotes">✕</button>
+      </div>
+      <div id="lotesBody" class="qa-quest-body">Carregando lotes…</div>
+    </div>
+  </div>
+
   <script src="dormitorio_sono.js"></script>
   <script src="markdown_chat.js"></script>
   <script src="renderer_quadrinhos.js"></script>
@@ -637,6 +657,7 @@
   <script src="live_chat.js" defer></script>
   <script src="ralph_live.js" defer></script>
   <script src="qa_quest_log.js" defer></script>
+  <script src="lotes_painel.js" defer></script>
   <script src="harness_hud.js" defer></script>
   <script src="nexus_ui.js" defer></script>
 </body>

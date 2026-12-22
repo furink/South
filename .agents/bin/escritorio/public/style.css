@@ -5325,3 +5325,102 @@ body[data-theme="dark"] .btn-qa-topbar {
   background: rgba(245, 158, 11, 0.2);
   color: #fde68a;
 }
+
+/* ── Painel de Lotes (/planejar-goal) ────────────────────────────────────── */
+.lote-plano {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lote-plano + .lote-plano {
+  padding-top: 14px;
+  border-top: 1px solid #334155;
+}
+
+.lote-topo,
+.lote-itens,
+.lote-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lote-topo {
+  justify-content: space-between;
+}
+
+.lote-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #334155;
+  border-left: 4px solid #64748B;
+  border-radius: 8px;
+  background: #1E293B;
+  font-size: 13px;
+}
+
+.lote-card.lote-concluido { border-left-color: #22C55E; }
+.lote-card.lote-em_testes { border-left-color: #F59E0B; }
+.lote-card.lote-em_execucao { border-left-color: #38BDF8; }
+.lote-card.lote-proximo { box-shadow: 0 0 0 1px #34D399; }
+
+.lote-badge,
+.lote-item {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #0F172A;
+  color: #E2E8F0;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lote-data {
+  color: #94A3B8;
+  font-size: 11.5px;
+}
+
+.lote-aviso,
+.lote-confirma {
+  color: #FCD34D;
+  font-size: 12px;
+}
+
+.lote-card summary {
+  color: #94A3B8;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lote-prompt {
+  max-height: 260px;
+  margin: 6px 0 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: 6px;
+  background: #0B1220;
+  color: #CBD5E1;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lote-erros {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.lote-btn-alerta {
+  border-color: #F59E0B !important;
+  color: #FCD34D !important;
+}
+
+.lote-acoes button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

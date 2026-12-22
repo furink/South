@@ -2712,6 +2712,11 @@ function conectarSSE() {
       window.GruppeRalphLive?.receberStream?.(JSON.parse(event.data));
     } catch {}
   });
+  evtSource.addEventListener('lotes_update', (event) => {
+    try {
+      window.GruppeLotes?.receberEstado?.(JSON.parse(event.data));
+    } catch {}
+  });
   evtSource.addEventListener('qa_update', (event) => {
     try {
       window.GruppeQA?.receberEstado?.(JSON.parse(event.data));

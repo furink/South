@@ -33,6 +33,7 @@ Execute os passos abaixo para realizar a análise completa:
    - `{{docsDir}}/novos_recursos/rec_<xxx>_<nome_recurso>/especificacao.md` e `plano_desenvolvimento.md`
    - `{{docsDir}}/novas_ideias/` (leitura seletiva: tabela do roadmap em `registro_ideias.md` ou via `grep -rn "^### IDEIA-nnn" {{docsDir}}/novas_ideias`; nunca ler arquivos inteiros)
 2. Carregar o escopo, requisitos e arquivos-alvo de cada recurso candidato.
+3. Executar `{{cmd:lotes}} -- listar` e avisar o usuário se algum candidato já pertencer a um plano de lotes ativo ou se houver lote em execução. Nunca planejar o mesmo item em dois lotes.
 <!-- @else -->
 1. Identificar as entregas informadas pelo usuário no comando ou consultar o índice e os arquivos em aberto em:
    - `{{lifecycle.docsDir}}/README.md`
@@ -143,6 +144,7 @@ Formatar a resposta no padrão executivo abaixo:
 <!-- @if profile=enterprise -->
 ```text
 /goal Implementar o Lote 1 composto por REC-XXX (<Nome>) e REC-ZZZ (<Nome>):
+0. Executar `{{cmd:lotes}} -- iniciar <arquivo_do_plano> --lote 1`. Se o comando recusar, parar e informar o motivo ao usuário; nunca usar `--retomar` ou `--reexecutar` sem pedido ou confirmação explícita dele.
 1. Implementar as alterações nas camadas de backend, contratos, dados e interface conforme as especificações em {{docsDir}}/novos_recursos/.
 2. Validar a compilação/build com `{{cmd:build}}` (e testes com `{{cmd:test}}`).
 3. Executar o linter com `{{cmd:lint}}` e garantir 0 erros.
@@ -155,6 +157,7 @@ Formatar a resposta no padrão executivo abaixo:
    - Sincronizar o Trello (`node scripts/sync_trello.mjs`), movendo os cards para **Em Testes**.
 <!-- @endif -->
 5. NÃO marcar nenhum recurso como ✅ Concluído, NÃO criar arquivos em `{{docsDir}}/recursos_implementados/` e NÃO alterar o status das ideias de origem (permanecem 🚀 Promovida). Encerrar apresentando o roteiro de testes de cada recurso e aguardar a homologação do usuário.
+6. Executar `{{cmd:lotes}} -- listar` e informar o progresso do plano e o próximo lote liberado.
 ```
 <!-- @else -->
 ```text
@@ -168,6 +171,66 @@ Formatar a resposta no padrão executivo abaixo:
 ```
 <!-- @endif -->
 ```
+
+<!-- @if profile=enterprise -->
+---
+
+### Passo 6 — Registrar o Plano de Lotes
+
+O plano apresentado no chat só tem valor de controle depois de gravado. Este passo vale também para planos de um único lote.
+
+1. **Pedir confirmação** do particionamento ao usuário. Não gravar antes da resposta afirmativa.
+2. **Escolher o arquivo:** se já houver plano ativo para a mesma branch, acrescentar os novos lotes a ele, continuando a numeração e sem alterar os existentes. Caso contrário, criar `{{docsDir}}/planos/lotes/AAAA-MM-DD_<objetivo>.md` (`snake_case`).
+3. **Gravar todos os lotes, cada um com o próprio prompt completo**, no formato:
+
+````markdown
+---
+tipo: plano_lotes
+titulo: <Objetivo>
+branch: <branch planejada>
+criado: AAAA-MM-DD
+atualizado: AAAA-MM-DD
+---
+
+# <Objetivo>
+
+## Lote 1 — <Foco técnico>
+
+- **Itens:** REC-XXX, IDEIA-YYY, BUG-ZZZ
+- **Depende de:** —
+- **Iniciado em:** —
+- **Concluído em:** —
+
+### Prompt
+
+```text
+<prompt completo do lote, sem o prefixo /goal>
+```
+
+## Lote 2 — <Foco técnico>
+
+- **Itens:** REC-WWW
+- **Depende de:** Lote 1
+- **Iniciado em:** —
+- **Concluído em:** —
+
+### Prompt
+
+```text
+<prompt completo do lote>
+```
+````
+
+4. **Validar** com `{{cmd:lotes}} -- validar <arquivo>` e corrigir até a aprovação.
+5. Informar ao usuário o caminho do plano e o próximo lote.
+
+**Regras:**
+- O status **nunca é digitado**: `{{cmd:lotes}} -- listar` o calcula a partir do checklist, das ideias e das correções. As datas são gravadas somente pelos comandos.
+- Um lote dependente é liberado quando o anterior chega a `🧪 Em Testes`.
+- Lote sem itens (ex.: melhoria do harness) usa `—` em "Itens" e é encerrado com `{{cmd:lotes}} -- concluir <arquivo> --lote N`, após a aprovação explícita do usuário.
+- Ao retomar o trabalho em outra sessão, consultar `{{cmd:lotes}} -- listar` antes de executar qualquer lote.
+- Com todos os lotes encerrados e nenhum novo previsto, propor `{{cmd:lotes}} -- arquivar <arquivo>`.
+<!-- @endif -->
 
 ---
 

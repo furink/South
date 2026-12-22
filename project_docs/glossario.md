@@ -15,6 +15,7 @@
 | Fuzzy Matching | Técnica de busca parcial e aproximada por subsequência ordenada de caracteres, priorizando menor distância entre os trechos encontrados | Filtragem e ranqueamento de identificadores (colunas, tabelas, *views*, schemas e CTEs) no autocomplete contextual do Editor SQL (`REC-022`) |
 | ICNS | *Apple Icon Image* — formato de ícone multi-resolução nativo do macOS | Artefato de empacotamento gerado em `build/` pelo `electron-builder` para os pacotes `.dmg` e `.zip` do South |
 | ICO | *Windows Icon* — formato de ícone multi-resolução nativo do Microsoft Windows | Artefato de empacotamento gerado em `build/` para janela, barra de tarefas e instalador NSIS do South |
+| IDE | *Integrated Development Environment* — ambiente integrado de desenvolvimento | Editor conectado ao escritório virtual, que recebe no chat os prompts disparados pelo painel |
 | IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |
 | JVM | *Java Virtual Machine* — máquina virtual utilizada por aplicações Java | Referência comparativa de desempenho e leveza frente a ferramentas tradicionais como o DBeaver |
 | MSSQL | *Microsoft SQL Server* — sistema gerenciador de banco de dados relacional da Microsoft | Um dos três motores de banco de dados suportados no MVP do South |
@@ -43,6 +44,6 @@
 | Categoria | Siglas |
 |---|---|
 | Identificadores | `IDEIA`, `REC`, `BUG`, `RF`, `CT`, `ID` |
-| Formatos e Padrões Comuns | `CSV`, `HTML`, `JSON`, `XML`, `YAML`, `MD`, `API`, `URL`, `HTTP`, `INDEX`, `AA`, `TLS`, `DD`, `MM`, `YY`, `YYYY`, `HH`, `YYYYMMDD` |
+| Formatos e Padrões Comuns | `CSV`, `HTML`, `JSON`, `XML`, `YAML`, `MD`, `API`, `URL`, `HTTP`, `GET`, `POST`, `INDEX`, `AA`, `TLS`, `DD`, `MM`, `YY`, `YYYY`, `HH`, `YYYYMMDD` |
 | Cláusulas e Palavras-chave SQL | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `WHERE`, `SET`, `WITH`, `COUNT`, `IN`, `AND`, `AS`, `ASC`, `BEGIN`, `BY`, `CASCADE`, `CHECK`, `COLUMN`, `COMMIT`, `DATABASES`, `DESC`, `DISTINCT`, `EXISTS`, `FETCH`, `FROM`, `GROUP`, `HAVING`, `INNER`, `INTO`, `JOIN`, `LEFT`, `LIMIT`, `MODIFY`, `NOLOCK`, `NOT`, `NULL`, `OFFSET`, `ON`, `OR`, `ORDER`, `PROCEDURE`, `READUNCOMMITTED`, `RENAME`, `RESET`, `ROLLBACK`, `SCHEMATA`, `SHOW`, `TABLE`, `TYPE`, `UNION`, `UNIQUE`, `USE`, `VIEW` |
 | Web, Interface e Convenções | `APPDATA`, `BR`, `CD`, `CHANGELOG`, `CI`, `CONFIRMAR`, `DOM`, `INPUT`, `JSX`, `QA`, `README`, `SOUTH`, `TEXTAREA` |

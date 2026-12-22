@@ -82,6 +82,7 @@ export const HARNESS_CMDS_MAP = {
   guard: { npm: 'harness:guard', nexus: 'guard' },
   safepoint: { npm: 'harness:safepoint', nexus: 'safepoint' },
   estrategia: { npm: 'harness:estrategia', nexus: 'estrategia' },
+  lotes: { npm: 'harness:lotes', nexus: 'lotes' },
   ralph: { npm: 'nexus:ralph', nexus: 'ralph' },
   escritorio: { npm: 'nexus', nexus: 'escritorio' },
   evals: { npm: 'test:evals', nexus: 'evals' },

@@ -1,7 +1,7 @@
 # Índice da Documentação — South
 
 > **Criado em:** 11-12-2026
-> **Última atualização:** 18-12-2026
+> **Última atualização:** 22-12-2026
 > **Versão:** 1.0
 
 ---
@@ -17,6 +17,7 @@ Mapa de consulta rápida dos documentos do projeto (priorize busca por padrão a
 | [correcoes/registro_correcoes.md](correcoes/registro_correcoes.md) | Tabela geral e registro detalhado de correções |
 | [glossario.md](glossario.md) | Glossário de termos técnicos e siglas |
 | [planos/](planos/) | Planos técnicos e arquiteturais ativos |
+| [planos/lotes/](planos/lotes/) | Planos de lotes do `/planejar-goal` (consultar com `npm run harness:lotes -- listar`) |
 | [historico_harness/](historico_harness/) | Histórico de evolução e auditorias do ambiente de agentes |
 
 ## Planos Técnicos e de Harness Ativos
@@ -24,3 +25,9 @@ Mapa de consulta rápida dos documentos do projeto (priorize busca por padrão a
 | Documento | Escopo | Status |
 |---|---|---|
 | [quarto_tier_escalonamento_retry_ralph.md](planos/quarto_tier_escalonamento_retry_ralph.md) | 4º tier (`frontier`) para escalonamento de último retry no Ralph Loop | Proposta ativa (18-12-2026) |
+
+## Histórico de Evolução do Harness
+
+| Documento | Escopo | Status |
+|---|---|---|
+| [2026-12-22_registro_execucao_lotes.md](historico_harness/2026-12-22_registro_execucao_lotes.md) | Registro formal dos lotes do `/planejar-goal` e Painel de Lotes no escritório virtual | Concluído (22-12-2026) |

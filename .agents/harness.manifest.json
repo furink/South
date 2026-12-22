@@ -23,6 +23,7 @@
         "scripts/harness_loop.mjs",
         "scripts/harness_map.mjs",
         "scripts/harness_estrategia.mjs",
+        "scripts/harness_lotes.mjs",
         "scripts/blast_radius.mjs",
         "scripts/safe_point.mjs",
         "scripts/nexus_ralph.mjs",
@@ -46,6 +47,7 @@
         "scripts/lib/agent_runner.mjs",
         "scripts/lib/esforco_classificador.mjs",
         "scripts/lib/estrategia_classificador.mjs",
+        "scripts/lib/lotes.mjs",
         "scripts/lib/yaml_subset.mjs",
         "tests/evals/"
       ]
