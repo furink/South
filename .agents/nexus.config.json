@@ -11,7 +11,7 @@
     "retryEscalation": [
       "balanced",
       "deep",
-      "deep"
+      "frontier"
     ],
     "timeoutMs": 1800000,
     "providers": {
@@ -21,7 +21,8 @@
         "models": {
           "fast": "gemini-helium-medium",
           "balanced": "gemini-pro-orchestrator-neon",
-          "deep": "gemini-4-neon-high"
+          "deep": "gemini-4-neon-high",
+          "frontier": "gemini-4-carbon-high"
         }
       },
       "claude": {
@@ -30,7 +31,8 @@
         "models": {
           "fast": "haiku",
           "balanced": "sonnet",
-          "deep": "opus"
+          "deep": "opus",
+          "frontier": "opus"
         }
       },
       "cursor": {
@@ -39,7 +41,8 @@
         "models": {
           "fast": "fast",
           "balanced": "balanced",
-          "deep": "deep"
+          "deep": "deep",
+          "frontier": "deep"
         }
       }
     }

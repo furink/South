@@ -2,105 +2,143 @@
 name: elevar-roi
 description: >
   Analisa uma ou mais ideias (IDEIA-XXX) em registro_ideias.md ou recém-discutidas
-  no chat para elevar o ROI (Valor / Esforço): sugere quick wins de alto valor,
-  simplificações e reaproveitamento técnico, sinergias entre múltiplas ideias e
-  propostas diferenciadas no bloco obrigatório "Me Surpreenda!!". Acionada via
-  /elevar-roi ou quando o usuário pede sugestões para elevar o ROI ou potencializar ideias.
+  no chat para elevar o ROI (Valor / Esforço) antes do planejamento ou promoção.
+  Identifica Quick Wins, simplificações/reaproveitamento técnico, sinergias entre
+  múltiplas ideias e propostas fora da caixa no bloco obrigatório "✨ Me Surpreenda!!".
+  Acionada via /elevar-roi ou por pedidos naturais para refinar ou potencializar ideias.
 ---
 
-# Skill: Elevar ROI de Ideias
+# Skill: Elevação de ROI de Ideias (`/elevar-roi`)
 
-Esta skill é o passo opcional de **refinamento estratégico sob demanda** entre o registro de uma ideia (`ciclo-vida-recursos`, Fase 1) e o seu planejamento em pacote ou promoção para recurso (`REC-XXX`). Atua nos dois lados da equação **ROI = Valor / Esforço**, evitando *scope creep* enquanto identifica diferenciais reais dentro da arquitetura do projeto.
+Esta skill conduz uma análise crítica e estruturada sobre ideias candidatas do projeto **{{projectName}}**, buscando maximizar a relação **Valor / Esforço** (`ROI`) antes que o item seja alocado em pacote ou promovido a recurso em desenvolvimento.
 
-> **Personas Líderes:** Helena Spec (`AGT-003` — valor e produto), Marcus Arch (`AGT-004` — reaproveitamento técnico e esforço), Maya Design (`AGT-005` — percepção de valor na interface) e Nora Nexus (`AGT-006` — consultoria estratégica).
+- **Fonte do ciclo de vida:** skill `ciclo-vida-recursos` (Fase 1 para cadastro de novas ideias desdobradas).
+- **Legenda de status e formatos:** `{{docsDir}}/convencoes.md`.
+- **Trava de segurança:** esta skill **nunca** edita `{{docsDir}}/novas_ideias/registro_ideias.md` sem confirmação explícita do usuário.
 
 ---
 
-## Observabilidade no Escritório Virtual
+## Personas e Observabilidade
 
-Ao iniciar a análise, acione a persona adequada via `{{cmd:status}}` (ex.: `AGT-006 --status holograma --local mesa_reuniao` para sessões de brainstorm/viabilidade e alinhamento estratégico, ou `AGT-003` / `AGT-004` durante o refinamento estruturado). Ao concluir a resposta e caso nenhum outro agente esteja atuando, libere os colaboradores para `ocioso` em `area_lazer` conforme `.agents/rules/comportamento_escritorio_virtual.md`.
+A análise combina quatro perspectivas complementares do escritório virtual:
+
+- **`AGT-003 Helena Spec`:** proposta de valor, impacto no produto, aderência aos fluxos de negócio e prevenção de *scope creep*.
+- **`AGT-004 Marcus Arch`:** reaproveitamento de serviços, contratos, esquema de dados e redução do esforço técnico na stack ativa (`{{stack.nome}}`).
+- **`AGT-005 Maya Design`:** percepção de valor na interface do usuário (`UI`), ergonomia, feedback visual e blindagem de termos técnicos.
+- **`AGT-006 Nora Nexus`:** condução consultiva da sessão na Sala de Reunião com projeção holográfica.
+
+**Observabilidade obrigatória:**
+- Ao iniciar a análise, acione a `AGT-006 Nora Nexus`:
+  ```bash
+  {{cmd:status}} -- --id AGT-006 --status holograma --local mesa_reuniao --tarefa "Elevação de ROI"
+  ```
+- Ao finalizar a apresentação e/ou a persistência confirmada, libere os agentes imediatamente para `ocioso`:
+  ```bash
+  {{cmd:status}} -- --liberar
+  ```
 
 ---
 
 ## Modos de Entrada
 
-A skill aceita três formatos de entrada:
+A skill opera em três modos:
 
-1. **Uma ideia específica:** `/elevar-roi IDEIA-042`
-2. **Múltiplas ideias (habilita o eixo ⚡ Sinergias):** `/elevar-roi IDEIA-041 IDEIA-042 IDEIA-043`
-3. **Contexto imediato:** `/elevar-roi` sem ID — utiliza a ideia recém-discutida no chat ou, se não houver nenhuma em discussão, a última ideia registrada em `{{docsDir}}/novas_ideias/registro_ideias.md`.
+1. **Ideia única:** `/elevar-roi IDEIA-XXX`
+2. **Múltiplas ideias (análise combinada e sinergias):** `/elevar-roi IDEIA-XXX IDEIA-YYY [...]`
+3. **Contexto imediato:** `/elevar-roi` sem identificador explícito (ou pedido em linguagem natural) — utiliza a ideia recém-discutida no chat ou, caso não haja discussão ativa, consulta a última ideia registrada na tabela do roadmap.
 
 ---
 
-## Passos de Execução
+## Passo 1 — Leitura Enxuta (Zero Bloat)
 
-### Passo 1 — Leitura Enxuta (Zero Bloat)
+Para preservar a janela de contexto e garantir ancoragem em peças reais do repositório:
 
-1. **Nunca ler `{{docsDir}}/novas_ideias/registro_ideias.md` inteiro.**
-   - Quando houver IDs informados, localizar apenas as seções alvo com `grep -rn "^### IDEIA-nnn" {{docsDir}}/novas_ideias` e ler estritamente a faixa correspondente de cada ideia.
-   - Quando não houver ID informado e não houver ideia em discussão no chat, ler apenas o topo da tabela do roadmap para identificar a última entrada ativa.
-2. **Mapear peças reais reutilizáveis:** consultar `.agents/codebase_map.md` (e, apenas quando necessário, buscar pontos específicos em `{{docsDir}}/especificacao_geral_sistema.md`) para ancorar toda sugestão na arquitetura existente (ex.: `DatabaseAdapter`, stores Zustand, tokens CSS e componentes oficiais do Design System como `SearchableSelect`/`Tooltip`, atalhos e serviços já implementados).
+1. **Nunca** leia `{{docsDir}}/novas_ideias/registro_ideias.md` ou os arquivos de `{{docsDir}}/novas_ideias/arquivo/` por inteiro.
+2. Localize a seção exata de cada ideia solicitada por busca direcionada:
+   ```bash
+   grep -rn "^### IDEIA-nnn" {{docsDir}}/novas_ideias
+   ```
+   Leia apenas o intervalo de linhas correspondente a cada ideia encontrada. Caso o usuário não tenha informado ID e não exista rascunho ativo no chat, leia somente as últimas linhas da tabela do roadmap para identificar a ideia mais recente.
+3. Consulte `.agents/codebase_map.md` (ou trechos pontuais de `src/` quando necessário) para ancorar todas as recomendações em módulos, componentes, serviços e contratos realmente existentes na stack `{{stack.nome}}`.
 
-### Passo 2 — Análise nos 4 Eixos de ROI
+---
 
-Avaliar a(s) ideia(s) considerando sempre a relação **Valor / Esforço**:
+## Passo 2 — Análise nos 4 Eixos de ROI (`Valor / Esforço`)
 
-1. **↑ Valor (Quick Wins):**
-   - Incrementos pequenos no mesmo fluxo que geram alta percepção de valor ao usuário final (ex.: atalho de teclado, persistência de preferência, feedback visual imediato, tratamento de caso de borda relevante ou integração natural com recurso já existente).
-2. **↓ Esforço (Simplificação e Reaproveitamento):**
-   - Oportunidades concretas de reaproveitar abstrações, componentes, hooks ou contratos IPC já existentes no projeto.
-   - Corte ou postergação de complexidade com baixo retorno, sugerindo fatiamento saudável (`v1` enxuta + `v2` opcional) para evitar *scope creep*.
-3. **⚡ Sinergias (obrigatório quando houver 2+ ideias):**
-   - Código, contratos, estado ou fluxo de UX compartilhados entre as ideias analisadas.
-   - Ordem ótima de implementação, oportunidade de fusão ou redivisão de escopo para reduzir retrabalho.
-4. **✨ Me Surpreenda!! (Bloco obrigatório):**
-   - Propor **1 a 2 ideias fora da caixa (máximo 2)** que o usuário provavelmente não considerou.
-   - **Trava de realidade ("uau realizável"):** cada proposta deve ser 100% executável na stack e nos limites arquiteturais atuais do projeto (sem inventar dependências externas mirabolantes nem comprometer leveza, segurança ou isolamento de processos), entregando diferencial claro frente a ferramentas tradicionais de mercado (ex.: DBeaver, DataGrip, TablePlus).
-   - Sempre apresentada em bloco visual separado dos Quick Wins para decisão independente do usuário.
+Avalie cada ideia (e o conjunto, quando houver 2 ou mais) sob quatro eixos obrigatórios:
 
-> **Blindagem de interface:** ao sugerir rótulos, mensagens ou comportamentos visíveis ao usuário final, respeitar a regra de blindagem técnica (linguagem clara, funcional e sem vazamento de termos de código).
+### 1. ↑ Valor (Quick Wins)
+Incrementos pequenos dentro do mesmo fluxo que entregam alta percepção de valor com baixo custo adicional:
+- Atalhos de teclado, filtros rápidos ou pré-preenchimentos inteligentes.
+- Persistência de preferências/estado local para evitar retrabalho repetitivo.
+- Feedback visual imediato, microinterações úteis e tratamento elegante de estados vazios ou de erro.
+- Cobertura de casos de borda críticos que evitam frustração no uso diário.
+- Integração natural com recursos já implementados no projeto.
 
-### Passo 3 — Apresentação Estruturada
+### 2. ↓ Esforço (Simplificação e Reaproveitamento)
+Reduções objetivas de custo de implementação e manutenção:
+- Reuso de componentes de `UI`, serviços, hooks, utilitários ou contratos já existentes (citando os caminhos reais do mapa de código).
+- Eliminação de abstrações prematuras ou dependências desnecessárias.
+- Fatiamento estratégico em entrega mínima viável (`v1` enxuta de alto retorno) e evoluções opcionais (`v2`), prevenindo *scope creep*.
 
-Apresentar a análise exatamente na estrutura abaixo, ranqueando a tabela principal pelo maior ROI esperado:
+### 3. ⚡ Sinergias (obrigatório quando houver 2+ ideias)
+Quando duas ou mais ideias forem analisadas em conjunto, identifique explicitamente:
+- Componentes, contratos, migrações ou padrões de `UX` compartilhados.
+- Ordem ótima de implementação (qual ideia destrava ou barateia a seguinte).
+- Oportunidades de fusão ou redivisão de escopo para evitar retrabalho.
 
-```markdown
-### 🎯 Análise de Elevação de ROI — <IDEIA-XXX[, IDEIA-YYY]>
+### 4. ✨ Me Surpreenda!! (Bloco obrigatório)
+Proposta fora da caixa com potencial de diferenciar significativamente a experiência do usuário:
+- Apresentar **1 a 2 propostas (máximo de 2)** que o usuário provavelmente não considerou.
+- **Trava de realidade ("uau realizável"):** cada proposta deve ser 100% executável dentro da stack (`{{stack.nome}}`) e da arquitetura reais do projeto, sem dependências externas mirabolantes nem reescritas estruturais desproporcionais.
+- Manter este bloco visualmente separado da tabela de Quick Wins e simplificações para permitir decisão independente por parte do usuário.
 
-#### Tabela de Sugestões (Ranqueada por ROI)
+---
+
+## Passo 3 — Apresentação Estruturada
+
+Apresente o resultado de forma objetiva, respeitando a estrutura abaixo:
+
+### Tabela Ranqueada por ROI
+
+Ordene os itens do maior para o menor ROI estimado (`Valor / Esforço`):
 
 | # | Ideia | Tipo | Sugestão | Esforço | Impacto |
 |---|---|---|---|---|---|
-| 1 | IDEIA-XXX | ↑ Valor | <Descrição objetiva e acionável> | Baixo | Alto |
-| 2 | IDEIA-XXX | ↓ Esforço | <Reaproveitamento/simplificação concreta> | Baixo | Médio |
-| 3 | IDEIA-XXX + YYY | ⚡ Sinergia | <Ponto compartilhado / ordem recomendada> | Baixo | Alto |
-
----
+| 1 | `IDEIA-XXX` | `↑ Valor` / `↓ Esforço` / `⚡ Sinergia` | Descrição objetiva ancorada em peça real do projeto | Baixo / Médio / Alto | Alto / Médio / Baixo |
 
 ### ✨ Me Surpreenda!!
 
-1. **<Título curto e marcante>** *(Alvo: IDEIA-XXX | Diferencial vs. concorrentes)*
-   - **A sacada:** <Descrição clara da proposta e do ganho de experiência>
-   - **Como cabe no projeto:** <Ancoragem técnica real nas peças/stack existentes>
-   - **Esforço estimado:** <Baixo / Médio> | **Rota sugerida:** <Incorporar na IDEIA-XXX ou desdobrar em nova ideia>
+Para cada proposta (1 ou 2, no máximo):
+- **Título curto e claro** (`IDEIA-XXX` de origem)
+- **O que é:** conceito objetivo e benefício concreto na experiência do usuário.
+- **Por que é realizável agora:** peças reais da arquitetura (`{{stack.nome}}`) reutilizadas e estimativa honesta de esforço.
+- **Caminho sugerido:** incorporar na própria `IDEIA-XXX` ou desdobrar em nova `IDEIA-YYY`.
 
-2. *(Opcional — máximo 2 propostas)*
-```
+### Encerramento com Decisão Explícita
 
-Encerrar perguntando de forma direta:
-- Quais itens da tabela (por número `#`) o usuário deseja incorporar;
-- Para qualquer proposta de **✨ Me Surpreenda!!** aprovada, se prefere **incorporar** na ideia original ou **desdobrar** em uma nova `IDEIA-YYY`.
+Finalize sempre com uma pergunta direta ao usuário indicando:
+1. Quais itens da tabela (`#1`, `#2`, ...) deseja aprovar para incorporar nas respectivas ideias.
+2. Para cada item do bloco **✨ Me Surpreenda!!**, se deseja **descartar**, **incorporar** na própria `IDEIA-XXX` ou **desdobrar** em uma nova `IDEIA-YYY` vinculada à original.
 
-### Passo 4 — Persistência Mediante Confirmação Explícita
+---
 
-**Regra estrita:** nunca editar `{{docsDir}}/novas_ideias/registro_ideias.md` (nem outros documentos) antes de receber a confirmação explícita do usuário com os itens escolhidos.
+## Passo 4 — Persistência (Somente Após Confirmação Explícita)
+
+É estritamente proibido alterar arquivos de documentação antes de uma resposta afirmativa explícita do usuário na mesma sessão.
 
 Após a confirmação:
 
-1. **Itens aprovados da tabela (`↑ Valor`, `↓ Esforço`, `⚡ Sinergias`):**
-   - Atualizar a(s) seção(ões) correspondente(s) em `{{docsDir}}/novas_ideias/registro_ideias.md` (`Descrição`, `Impacto Esperado` e/ou `Notas da Discussão`), registrando a data no formato `DD-MM-YYYY`.
-   - Conferir se alguma nova sigla foi introduzida e, em caso afirmativo, atualizar `{{docsDir}}/glossario.md` em ordem alfabética.
-2. **Propostas aprovadas do bloco `✨ Me Surpreenda!!`:**
-   - **Se o usuário escolher "Incorporar":** integrar na própria seção da `IDEIA-XXX` em `{{docsDir}}/novas_ideias/registro_ideias.md` (com data `DD-MM-YYYY`).
-   - **Se o usuário escolher "Desdobrar":** criar uma nova `IDEIA-YYY` ligada à original seguindo integralmente a **Fase 1** da skill `ciclo-vida-recursos` (`npm run proximo-id -- --tipo ideia`, tabela do roadmap + entrada detalhada em `registro_ideias.md`, atualização de `checklist_master.md` e `glossario.md` se houver novas siglas).
-3. **Se houver ideia recém-discutida ainda não registrada:** registrar seguindo a Fase 1 de `ciclo-vida-recursos` já incorporando os itens aprovados.
+1. **Itens aprovados da tabela:**
+   - Localize a seção detalhada da `IDEIA-XXX` correspondente em `{{docsDir}}/novas_ideias/registro_ideias.md`.
+   - Incorpore as melhorias aprovadas (ex.: em **Notas da Discussão** ou subseção de refinamento), registrando a data no formato `DD-MM-YYYY`.
+   - Caso alguma melhoria introduza sigla ou termo técnico novo, atualize `{{docsDir}}/glossario.md` em ordem alfabética.
+2. **Propostas aprovadas de ✨ Me Surpreenda!!:**
+   - **Se o usuário escolher incorporar:** adicione a proposta à seção da própria `IDEIA-XXX` com a data `DD-MM-YYYY` e registre o ajuste de escopo/impacto.
+   - **Se o usuário escolher desdobrar em nova ideia:** siga integralmente a **Fase 1** da skill `ciclo-vida-recursos` para registrar uma nova `IDEIA-YYY` com referência explícita à `IDEIA-XXX` original (incluindo obtenção de ID sequencial, inclusão no roadmap, atualização de `{{docsDir}}/checklist_master.md` e `{{docsDir}}/glossario.md` se aplicável).
+<!-- @if integrations.trello -->
+3. **Sincronização com o Trello:**
+   - Sempre que houver nova `IDEIA-YYY` desdobrada ou alteração relevante de escopo em ideia já publicada, acione a skill `sincronizar-trello` ao final da persistência.
+<!-- @endif -->
+4. **Liberação de observabilidade:**
+   - Execute `{{cmd:status}} -- --liberar` para retornar os agentes ao estado `ocioso`.

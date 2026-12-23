@@ -1,8 +1,8 @@
 # Proposta de Melhoria do Harness: 4º Tier (`frontier`) para Escalonamento de Retry no Ralph Loop
 
 > **Criado em:** 18-12-2026
-> **Última atualização:** 18-12-2026
-> **Status:** Proposta ativa (Melhoria de Harness / Estrutura do Projeto)
+> **Última atualização:** 23-12-2026
+> **Status:** Concluído — implementado na camada Core do GruppeDesktop e propagado ao South via `nexus upgrade` (23-12-2026)
 > **Escopo:** Harness (`.agents/`) — melhoria interna de infraestrutura de agentes, fora do escopo funcional do sistema South (não registrar em `registro_ideias.md`, `checklist_master.md` ou `especificacao_geral_sistema.md`).
 
 ---

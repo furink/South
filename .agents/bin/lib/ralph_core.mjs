@@ -9,6 +9,7 @@ import { lerJson, escreverJsonAtomico, lerHandoff, gravarHandoff, adquirirLock, 
 import { resolverTierTentativa, resolverExecucaoRunner } from './agent_runner.mjs';
 import { resolverConfigProjeto, resolverStackAdapter, resolverComandosStack } from './stack_adapters.mjs';
 import { isPausaRalphSolicitada, cancelarPausaRalph } from './ralph_live.mjs';
+import { coletarSnapshot, formatarSnapshotTexto } from '../harness_snapshot.mjs';
 
 const INBOX = '.agents/inbox.json';
 const PITFALLS = '.agents/memory/pitfalls.md';
@@ -156,7 +157,7 @@ export function pitfallsPorEscopo(cwd, escopos) {
     .filter((l) => escopos.some((e) => { const m = l.match(/\[scope:\s*([^\]]+)\]/); return m && (e.startsWith(m[1].trim()) || m[1].trim().startsWith(e)); }));
 }
 
-export function montarPrompt(cwd, item, handoff, escopos, config = {}) {
+export function montarPrompt(cwd, item, handoff, escopos, config = {}, opcoes = {}) {
   const pit = pitfallsPorEscopo(cwd, escopos);
   const neg = instrucaoAntiRepeticao(handoff);
   const criteriosLista = Array.isArray(item.criterios_aceite)
@@ -181,6 +182,26 @@ export function montarPrompt(cwd, item, handoff, escopos, config = {}) {
       `Stack Adapter (${adapter.stack}): lint=\`${comandos.lint || '-'}\` | test=\`${comandos.test || '-'}\` | build=\`${comandos.build || '-'}\``,
     ].join('\n')
     : '';
+  let blocoSnapshot = '';
+  if (opcoes?.incluirSnapshot !== false) {
+    if (typeof opcoes?.snapshot === 'string' && opcoes.snapshot.trim()) {
+      blocoSnapshot = opcoes.snapshot.trim();
+    } else if (opcoes?.snapshot && typeof opcoes.snapshot === 'object') {
+      blocoSnapshot = formatarSnapshotTexto(opcoes.snapshot, { compacto: true });
+    } else if (opcoes?.incluirSnapshot === true || config?.ralph?.incluirSnapshot === true) {
+      try {
+        const snap = coletarSnapshot({
+          rootDir: cwd,
+          maxCommits: opcoes?.maxCommits ?? config?.ralph?.snapshotMaxCommits ?? 3,
+          maxStatus: opcoes?.maxStatus ?? config?.ralph?.snapshotMaxStatus ?? 15,
+          execFileSyncFn: opcoes?.execFileSyncFn,
+        });
+        blocoSnapshot = formatarSnapshotTexto(snap, { compacto: true });
+      } catch {
+        blocoSnapshot = '';
+      }
+    }
+  }
   const guardaExecucao = isLite
     ? 'Não faça push, não instale pacotes.'
     : 'Não faça push, não instale pacotes, não conclua recurso sem homologação (pare em `🧪 Em Testes`).';
@@ -191,6 +212,7 @@ export function montarPrompt(cwd, item, handoff, escopos, config = {}) {
     'Se encontrar bloqueio (ex.: Write Jail / arquivo fora do escopo, dependência externa ou decisão humana necessária), NÃO encerre em silêncio: grave `estado: "bloqueada"` ou `"aguardando_humano"` e o motivo em `proximo_passo_exato` no `.agents/handoff.json` antes de sair.',
     guardaExecucao,
     contextoProjeto ? `\n## Contexto do Projeto & Stack\n${contextoProjeto}` : '',
+    blocoSnapshot ? `\n## Snapshot do Repositório (Nível 0)\n${blocoSnapshot}` : '',
     `\n## Tarefa (${item.tipo || 'demanda'})\n${item.texto}`,
     criterios ? `\n## Critérios de aceite\n${criterios}` : '',
     handoff.proximo_passo_exato && handoff.proximo_passo_exato !== item.texto ? `\n## Próximo passo exato\n${handoff.proximo_passo_exato}` : '',
@@ -227,7 +249,7 @@ const exigeHumano = (it) => it.requer_humano === true || it.status === 'aguardan
  * @param {(prompt:string,item:object,ctx:object)=>Promise<{code:number}>} o.executarAgente
  * @param {(item:object,ctx:object)=>Promise<{ok:boolean,falhas?:any[]}>} o.verificar
  */
-export async function executarRalph({ cwd, config = {}, executarAgente, verificar, maxItens = Infinity, maxRetries = 3, permitirProtegida = false, escopos = null, itemId = null, dryRun = false, exigirEntrega = false, aoEvento = () => {} }) {
+export async function executarRalph({ cwd, config = {}, executarAgente, verificar, maxItens = Infinity, maxRetries = 3, permitirProtegida = false, escopos = null, itemId = null, dryRun = false, exigirEntrega = false, incluirSnapshot = undefined, aoEvento = () => {} }) {
   const politicaInicial = carregarPolitica(config, { rootDir: cwd });
   const lockBranch = verificarBranch(branchAtual(cwd), politicaInicial, { permitirProtegida });
   if (!lockBranch.ok) return { resultado: 'bloqueado', motivo: 'protected_branch', detalhe: lockBranch.motivo, processados: [] };
@@ -356,7 +378,11 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
         const ctxExec = { tentativa: tentativas, tier, model, stack: adapter.stack, stackAdapter: adapter, projeto };
         const alteradosAntes = new Set(arquivosAlterados(cwd));
         const subtarefasAntes = (h.subtarefas_concluidas || []).length;
-        const r = await executarAgente(montarPrompt(cwd, item, h, escopo, configItem), item, ctxExec);
+        const r = await executarAgente(
+          montarPrompt(cwd, item, h, escopo, configItem, incluirSnapshot !== undefined ? { incluirSnapshot } : {}),
+          item,
+          ctxExec,
+        );
         const hPos = lerHandoff(cwd);
         if (hPos.estado === 'aguardando_humano') {
           atualizarItem(cwd, item.id, 'aguardando_humano');

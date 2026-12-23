@@ -2,12 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import vm from 'vm';
 import { fileURLToPath } from 'url';
+import { carregarNexusConfig } from './lib/stack_adapters.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ROOT_DIR = fs.existsSync(path.resolve(__dirname, '..', 'package.json'))
-  ? path.resolve(__dirname, '..')
-  : path.resolve(__dirname, '..', '..');
+const ROOT_DIR = __dirname.replace(/\\/g, '/').endsWith('/.agents/bin')
+  ? path.resolve(__dirname, '..', '..')
+  : path.resolve(__dirname, '..');
 
 const PATHS = {
   packageJson: path.join(ROOT_DIR, 'package.json'),
@@ -67,9 +68,10 @@ function loadReleasesDataTs() {
 /**
  * Versão de corte a partir da qual a blindagem de escopo do usuário final
  * (exclusão de itens de Harness / Escritório Virtual GruppeNexus) é auditada.
- * No South, todas as releases a partir da v1.0.0 passam pela blindagem.
+ * Definida por projeto em `whatsNewScopeCutoff` (.agents/nexus.config.json): releases até essa
+ * versão são preservadas como histórico publicado. Sem a chave, todas são auditadas.
  */
-const USER_SCOPE_CUTOFF_VERSION = '0.0.0';
+const USER_SCOPE_CUTOFF_VERSION = carregarNexusConfig(ROOT_DIR)?.whatsNewScopeCutoff || '0.0.0';
 
 /**
  * Padrões de termos internos (Harness, Escritório Virtual GruppeNexus e governança)
@@ -187,7 +189,7 @@ export function auditReleases(options = {}) {
         });
       }
 
-      // 6.1. Blindagem de escopo do usuário final (vigente para releases posteriores à v1.26.0)
+      // 6.1. Blindagem de escopo do usuário final (vigente para releases posteriores à versão de corte)
       if (rel.versao && compareSemVer(rel.versao, USER_SCOPE_CUTOFF_VERSION) < 0) {
         const headerLeaks = [
           ...findInternalScopeMatches(rel.titulo),
@@ -195,7 +197,7 @@ export function auditReleases(options = {}) {
         ];
         if (headerLeaks.length > 0) {
           errors.push(
-            `${prefix} Vazamento de escopo interno (Harness/GruppeNexus) no título ou destaque: ${[...new Set(headerLeaks)].join(', ')}. O Modal de Novidades aceita apenas entregas voltadas ao usuário final do GruppeDesktop.`
+            `${prefix} Vazamento de escopo interno (Harness/GruppeNexus) no título ou destaque: ${[...new Set(headerLeaks)].join(', ')}. O Modal de Novidades aceita apenas entregas voltadas ao usuário final do sistema.`
           );
         }
 

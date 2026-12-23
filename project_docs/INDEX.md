@@ -24,11 +24,12 @@ Mapa de consulta rápida dos documentos do projeto (priorize busca por padrão a
 
 | Documento | Escopo | Status |
 |---|---|---|
-| [quarto_tier_escalonamento_retry_ralph.md](planos/quarto_tier_escalonamento_retry_ralph.md) | 4º tier (`frontier`) para escalonamento de último retry no Ralph Loop | Proposta ativa (18-12-2026) |
-| [aceleracao_harness_nivel_zero.md](planos/aceleracao_harness_nivel_zero.md) | Aceleração Nível 0 do harness: outline AST, busca em lote, snapshot dinâmico e evolução do loop | Proposta ativa (23-12-2026) |
+| *(Nenhum plano ativo no momento)* | — | — |
 
 ## Histórico de Evolução do Harness
 
 | Documento | Escopo | Status |
 |---|---|---|
+| [2026-12-23_aceleracao_harness_nivel_zero.md](historico_harness/2026-12-23_aceleracao_harness_nivel_zero.md) | Aceleração Nível 0 do harness: outline AST, busca em lote, snapshot dinâmico e evolução do loop | Concluído (23-12-2026) |
+| [2026-12-23_quarto_tier_escalonamento_retry_ralph.md](historico_harness/2026-12-23_quarto_tier_escalonamento_retry_ralph.md) | 4º tier (`frontier`) para escalonamento de último retry no Ralph Loop | Concluído (23-12-2026) |
 | [2026-12-22_registro_execucao_lotes.md](historico_harness/2026-12-22_registro_execucao_lotes.md) | Registro formal dos lotes do `/planejar-goal` e Painel de Lotes no escritório virtual | Concluído (22-12-2026) |

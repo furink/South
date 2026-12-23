@@ -45,6 +45,9 @@
     "nexus": "node .agents/bin/escritorio/nexus_control.mjs",
     "escritorio": "node .agents/bin/escritorio/server.mjs",
     "harness:map": "node .agents/bin/harness_map.mjs",
+    "harness:outline": "node .agents/bin/harness_outline.mjs",
+    "harness:search": "node .agents/bin/harness_search.mjs",
+    "harness:snapshot": "node .agents/bin/harness_snapshot.mjs",
     "harness:loop": "node .agents/bin/harness_loop.mjs",
     "harness:estrategia": "node .agents/bin/harness_estrategia.mjs",
     "harness:lotes": "node .agents/bin/harness_lotes.mjs",
@@ -56,7 +59,8 @@
     "pre-push": "node scripts/pre_push_check.mjs",
     "release:check": "node scripts/release_check.mjs",
     "pre:release": "node scripts/release_check.mjs",
-    "icons:generate": "node scripts/generate_icons.mjs"
+    "icons:generate": "node scripts/generate_icons.mjs",
+    "test:frontmatter": "node .agents/bin/audit_frontmatter.mjs --check"
   },
   "license": "MIT",
   "build": {

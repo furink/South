@@ -17,7 +17,7 @@ const RAIZ = process.env.NEXUS_ROOT_DIR?.trim()
   ? path.resolve(process.env.NEXUS_ROOT_DIR.trim())
   : DEFAULT_RAIZ;
 
-const IGNORAR = new Set([
+export const IGNORAR = new Set([
   'node_modules', 'vendor', '.git', 'dist', 'dist-electron', 'release', 'out', 'build', 'coverage',
   '.claude', '.cursor', 'target', '.venv', 'venv', '__pycache__', 'bin', 'obj', 'storage',
 ]);
