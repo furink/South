@@ -2253,18 +2253,22 @@ body,
   font-family: var(--editor-font-family);
   font-size: var(--editor-font-size);
   line-height: 1.6;
-  tab-size: 2;
+  tab-size: var(--editor-tab-size, 2);
   white-space: pre-wrap;
   word-wrap: break-word;
   overflow: auto;
 }
 
 .south-sql-highlight {
+  position: absolute;
+  z-index: 1;
   pointer-events: none;
   color: var(--sql-identifier);
 }
 
 .south-sql-textarea {
+  position: absolute;
+  z-index: 2;
   width: 100%;
   height: 100%;
   border: none;
@@ -2273,6 +2277,10 @@ body,
   background: transparent;
   color: transparent;
   caret-color: var(--color-text-primary);
+}
+
+.south-sql-textarea.has-custom-cursor {
+  caret-color: transparent;
 }
 
 .south-sql-textarea::placeholder {
@@ -4994,5 +5002,327 @@ body.south-is-resizing-row * {
   100% {
     opacity: 0;
     transform: translate(-50%, -4px);
+  }
+}
+
+/* ── REC-029: Indent-Rainbow ───────────────────────────────────────────────── */
+.south-indent-band {
+  border-radius: 0;
+  --indent-guide-width: 1.5px;
+}
+
+[data-indent-intensity='soft'] .south-indent-band {
+  --indent-guide-width: 1px;
+}
+[data-indent-intensity='normal'] .south-indent-band {
+  --indent-guide-width: 1.5px;
+}
+[data-indent-intensity='vibrant'] .south-indent-band {
+  --indent-guide-width: 2px;
+}
+
+.south-indent-band.is-level-0 {
+  --indent-guide-color: var(--indent-rainbow-guide-0);
+}
+.south-indent-band.is-level-1 {
+  --indent-guide-color: var(--indent-rainbow-guide-1);
+}
+.south-indent-band.is-level-2 {
+  --indent-guide-color: var(--indent-rainbow-guide-2);
+}
+.south-indent-band.is-level-3 {
+  --indent-guide-color: var(--indent-rainbow-guide-3);
+}
+.south-indent-band.is-level-4 {
+  --indent-guide-color: var(--indent-rainbow-guide-4);
+}
+.south-indent-band.is-level-5 {
+  --indent-guide-color: var(--indent-rainbow-guide-5);
+}
+.south-indent-band.is-level-6 {
+  --indent-guide-color: var(--indent-rainbow-guide-6);
+}
+
+[data-indent-intensity='soft'] .south-indent-band.is-level-0 {
+  background-color: var(--indent-rainbow-soft-0);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-1 {
+  background-color: var(--indent-rainbow-soft-1);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-2 {
+  background-color: var(--indent-rainbow-soft-2);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-3 {
+  background-color: var(--indent-rainbow-soft-3);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-4 {
+  background-color: var(--indent-rainbow-soft-4);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-5 {
+  background-color: var(--indent-rainbow-soft-5);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-6 {
+  background-color: var(--indent-rainbow-soft-6);
+}
+
+[data-indent-intensity='normal'] .south-indent-band.is-level-0 {
+  background-color: var(--indent-rainbow-normal-0);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-1 {
+  background-color: var(--indent-rainbow-normal-1);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-2 {
+  background-color: var(--indent-rainbow-normal-2);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-3 {
+  background-color: var(--indent-rainbow-normal-3);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-4 {
+  background-color: var(--indent-rainbow-normal-4);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-5 {
+  background-color: var(--indent-rainbow-normal-5);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-6 {
+  background-color: var(--indent-rainbow-normal-6);
+}
+
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-0 {
+  background-color: var(--indent-rainbow-vibrant-0);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-1 {
+  background-color: var(--indent-rainbow-vibrant-1);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-2 {
+  background-color: var(--indent-rainbow-vibrant-2);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-3 {
+  background-color: var(--indent-rainbow-vibrant-3);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-4 {
+  background-color: var(--indent-rainbow-vibrant-4);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-5 {
+  background-color: var(--indent-rainbow-vibrant-5);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-6 {
+  background-color: var(--indent-rainbow-vibrant-6);
+}
+
+/* Modo de exibição: Faixas + Guia (padrão) */
+[data-indent-display='bands-with-guide'] .south-indent-band,
+.south-indent-band {
+  box-shadow: inset var(--indent-guide-width, 1.5px) 0 0 var(--indent-guide-color, transparent);
+}
+
+/* Modo de exibição: Apenas faixas */
+[data-indent-display='bands'] .south-indent-band {
+  box-shadow: none;
+}
+
+/* Modo de exibição: Apenas linhas guia */
+[data-indent-display='guides'] .south-indent-band {
+  background-color: transparent !important;
+  box-shadow: inset var(--indent-guide-width, 1.5px) 0 0 var(--indent-guide-color, transparent);
+}
+
+.south-indent-misaligned {
+  background-color: var(--indent-rainbow-misaligned-bg);
+  box-shadow: inset 0 -1.5px 0 var(--indent-rainbow-misaligned-border);
+  border-radius: 1px;
+}
+
+/* ── REC-030: Cursor Customizado e Linha Ativa por Ambiente ────────────────── */
+.south-sql-gutter-line {
+  position: relative;
+  padding-right: 2px;
+  border-left: 2px solid transparent;
+  transition: color var(--transition-instant) ease, border-color var(--transition-instant) ease;
+}
+
+.south-sql-gutter-line.is-active-line {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-left-color: var(--active-line-border, var(--editor-active-line-border-neutral));
+  background: var(--active-line-bg, var(--editor-active-line-neutral));
+}
+
+.south-sql-active-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--active-line-bg, var(--editor-active-line-neutral));
+}
+
+.south-sql-custom-cursor {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  box-sizing: border-box;
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  line-height: 1.6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+
+.south-sql-custom-cursor.is-style-line,
+.south-sql-custom-cursor.is-style-line-thin,
+.south-sql-custom-cursor.is-style-underline,
+.south-sql-custom-cursor.is-style-underline-thin {
+  background-color: var(--cursor-color, var(--editor-cursor-neutral));
+  border-radius: 1px;
+}
+
+.south-sql-custom-cursor.is-style-block {
+  background-color: var(--cursor-color, var(--editor-cursor-neutral));
+  color: var(--cursor-block-text, var(--editor-cursor-block-text-neutral));
+  border-radius: 1px;
+}
+
+.south-sql-custom-cursor.is-style-block-outline {
+  background-color: transparent;
+  border: 1.5px solid var(--cursor-color, var(--editor-cursor-neutral));
+  border-radius: 1px;
+}
+
+.south-sql-custom-cursor.is-blink-blink {
+  animation: south-cursor-blink 1.05s step-end infinite;
+}
+
+.south-sql-custom-cursor.is-blink-smooth {
+  animation: south-cursor-smooth 1.2s ease-in-out infinite;
+}
+
+.south-sql-custom-cursor.is-blink-solid {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes south-cursor-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes south-cursor-smooth {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+
+/* Preview ao vivo do cursor nas Configurações */
+.south-cursor-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.south-cursor-preview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.south-cursor-preview-env {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.south-cursor-preview-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.south-cursor-preview-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 4px 8px;
+  border-radius: var(--radius-sm);
+  border-left: 2px solid transparent;
+  font-family: var(--editor-font-family);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  white-space: pre;
+  overflow: hidden;
+  color: var(--sql-identifier);
+}
+
+.south-cursor-preview-char-slot {
+  position: relative;
+  display: inline-block;
+  min-width: 1ch;
+  text-align: center;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor {
+  inset: auto;
+  top: 0;
+  left: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-line {
+  width: 2px;
+  height: 100%;
+  left: -1px;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-line-thin {
+  width: 1px;
+  height: 100%;
+  left: -1px;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-block,
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-block-outline {
+  width: 100%;
+  height: 100%;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-underline {
+  width: 100%;
+  height: 2px;
+  top: auto;
+  bottom: 0;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-underline-thin {
+  width: 100%;
+  height: 1px;
+  top: auto;
+  bottom: 0;
+}
+
+@media (max-width: 780px) {
+  .south-cursor-preview-grid {
+    grid-template-columns: 1fr;
   }
 }

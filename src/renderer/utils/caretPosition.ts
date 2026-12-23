@@ -173,3 +173,91 @@ export function measureTextareaCaretViewport(
     document.body.removeChild(mirror);
   }
 }
+
+export interface LocalCaretMetrics extends CaretCoordinates {
+  /** Largura estimada de um caractere monoespaçado no editor (em px) */
+  charWidth: number;
+}
+
+/**
+ * Mede coordenadas `(top, left, lineHeight, charWidth)` do cursor relativas ao container do `<textarea>`.
+ */
+export function measureTextareaCaretLocal(
+  textarea: HTMLTextAreaElement,
+  position: number,
+): LocalCaretMetrics {
+  const clampedPos = Math.max(0, Math.min(position, textarea.value.length));
+  const computed = window.getComputedStyle(textarea);
+
+  const parsedFontSize = Number.parseFloat(computed.fontSize) || 13;
+  const parsedLineHeight = Number.parseFloat(computed.lineHeight) || parsedFontSize * 1.6;
+  const fallbackCharWidth = parsedFontSize * 0.6;
+
+  if (typeof document === 'undefined' || !document.body) {
+    const before = textarea.value.slice(0, clampedPos);
+    const lines = before.split('\n');
+    const lineIdx = lines.length - 1;
+    const colIdx = lines[lineIdx]?.length ?? 0;
+    const padTop = Number.parseFloat(computed.paddingTop) || 12;
+    const padLeft = Number.parseFloat(computed.paddingLeft) || 12;
+    return {
+      top: padTop + lineIdx * parsedLineHeight - textarea.scrollTop,
+      left: padLeft + colIdx * fallbackCharWidth - textarea.scrollLeft,
+      lineHeight: parsedLineHeight,
+      charWidth: fallbackCharWidth,
+    };
+  }
+
+  const mirror = document.createElement('div');
+  mirror.setAttribute('aria-hidden', 'true');
+  const style = mirror.style;
+  style.position = 'fixed';
+  style.top = '-9999px';
+  style.left = '-9999px';
+  style.visibility = 'hidden';
+  style.pointerEvents = 'none';
+
+  for (const prop of MIRROR_STYLE_PROPS) {
+    const cssVal = computed.getPropertyValue(prop);
+    if (cssVal) {
+      style.setProperty(prop, cssVal);
+    }
+  }
+  style.width = `${textarea.clientWidth}px`;
+  style.whiteSpace = 'pre-wrap';
+  style.wordWrap = 'break-word';
+  style.overflowWrap = 'break-word';
+
+  const beforeText = textarea.value.slice(0, clampedPos);
+  mirror.textContent = beforeText;
+
+  const marker = document.createElement('span');
+  const charAtPos = textarea.value.slice(clampedPos, clampedPos + 1);
+  marker.textContent = charAtPos && charAtPos !== '\n' ? charAtPos : '\u200b';
+  mirror.appendChild(marker);
+
+  const measureProbe = document.createElement('span');
+  measureProbe.textContent = '0';
+  measureProbe.style.display = 'inline-block';
+  mirror.appendChild(measureProbe);
+
+  document.body.appendChild(mirror);
+  try {
+    const markerTop = marker.offsetTop;
+    const markerLeft = marker.offsetLeft;
+    const markerHeight = marker.offsetHeight || parsedLineHeight;
+    const probedWidth = measureProbe.getBoundingClientRect().width;
+    const markerWidth =
+      charAtPos && charAtPos !== '\n' ? marker.getBoundingClientRect().width : 0;
+    const charWidth = markerWidth > 0 ? markerWidth : probedWidth > 0 ? probedWidth : fallbackCharWidth;
+
+    return {
+      top: markerTop - textarea.scrollTop,
+      left: markerLeft - textarea.scrollLeft,
+      lineHeight: markerHeight,
+      charWidth,
+    };
+  } finally {
+    document.body.removeChild(mirror);
+  }
+}

@@ -4,6 +4,7 @@
 
 | Sigla / Termo | Descrição | Aplicação no Projeto |
 |---|---|---|
+| AST | *Abstract Syntax Tree* — árvore sintática abstrata gerada pela análise estrutural de código-fonte | Base do extrator de símbolos (`harness:outline`) proposto para mapear código TypeScript/JavaScript no harness do South |
 | CLI | *Command-Line Interface* — interface de linha de comando operada via terminal/shell | Ferramentas de terminal dos bancos suportados (`mysql`, `psql`, `sqlcmd`, utilitários de dump/restore) cobertas pelo Assistente de Comandos (`IDEIA-040`) |
 | CSS | *Cascading Style Sheets* — linguagem de folhas de estilo para estilização de interfaces web | Definição dos tokens visuais e temas (Clean e Dark) do Design System em `src/renderer/styles/` |
 | CTE | *Common Table Expression* — expressão de tabela comum definida com a cláusula WITH em consultas SQL | Suporte planejado para reconhecimento de escopo e colunas no autocomplete contextual do Editor SQL |
@@ -16,14 +17,18 @@
 | ICNS | *Apple Icon Image* — formato de ícone multi-resolução nativo do macOS | Artefato de empacotamento gerado em `build/` pelo `electron-builder` para os pacotes `.dmg` e `.zip` do South |
 | ICO | *Windows Icon* — formato de ícone multi-resolução nativo do Microsoft Windows | Artefato de empacotamento gerado em `build/` para janela, barra de tarefas e instalador NSIS do South |
 | IDE | *Integrated Development Environment* — ambiente integrado de desenvolvimento | Editor conectado ao escritório virtual, que recebe no chat os prompts disparados pelo painel |
+| IME | *Input Method Editor* — editor de método de entrada para composição de caracteres acentuados ou ideogramas | Estado tratado no cursor customizado do Editor SQL (`REC-030`) para exibir temporariamente o cursor nativo durante a composição |
 | IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |
 | JVM | *Java Virtual Machine* — máquina virtual utilizada por aplicações Java | Referência comparativa de desempenho e leveza frente a ferramentas tradicionais como o DBeaver |
+| LLM | *Large Language Model* — modelo de linguagem de grande porte | Agentes de inteligência artificial operados pelo harness do South e pelo Bounded Ralph Loop |
+| MCP | *Model Context Protocol* — protocolo padronizado para integração de ferramentas locais/remotas com agentes de IA | Protocolo avaliado em análises de extensões do Antigravity (como `agy-fast`) frente a scripts CLI Nível 0 |
 | MSSQL | *Microsoft SQL Server* — sistema gerenciador de banco de dados relacional da Microsoft | Um dos três motores de banco de dados suportados no MVP do South |
 | MVP | *Minimum Viable Product* — produto mínimo viável | Escopo inicial de entrega do South (conexões, navegador de objetos e editor SQL) |
 | NSIS | *Nullsoft Scriptable Install System* — sistema de criação de instaladores executáveis para Windows | Formato de instalador (`.exe`) gerado pelo `electron-builder` para distribuição e auto-update no Windows |
 | PK | *Primary Key* — chave primária que identifica unicamente cada registro de uma tabela | Metadado utilizado na inspeção de tabelas e na validação de editabilidade segura na Grade de Resultados |
 | PNG | *Portable Network Graphics* — formato de imagem raster com suporte a transparência alfa | Ícones de aplicação para Linux (`256px`/`512px`) e micro-ícones da System Tray em `build/` |
 | React | Biblioteca JavaScript/TypeScript para construção de interfaces declarativas | Camada de interface do usuário em `src/renderer/` |
+| ROI | *Return on Investment* — retorno sobre o investimento | Métrica utilizada na avaliação de propostas e otimizações do harness (economia de turnos, tokens e *retries*) |
 | SGBD | Sistema Gerenciador de Banco de Dados | Domínio central do aplicativo South (cliente desktop para bancos relacionais) |
 | SQL | *Structured Query Language* — linguagem padrão para consulta e manipulação de bancos relacionais | Linguagem principal editada, formatada e executada no Editor SQL do South |
 | SQLite | Sistema gerenciador de banco de dados relacional embarcado em arquivo único | Banco de dados local integrado planejado para persistência de scripts SQL salvos, abas persistentes e histórico (`IDEIA-038`) |

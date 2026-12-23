@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   Braces,
@@ -51,9 +51,19 @@ import {
 } from '../stores/useQueryTabsStore';
 import {
   computeAutocompletePopupPosition,
+  measureTextareaCaretLocal,
   measureTextareaCaretViewport,
   type AutocompletePopupPosition,
+  type LocalCaretMetrics,
 } from '../utils/caretPosition';
+import {
+  computeCustomCursorLayout,
+  getCursorLineAndColumn,
+  resolveCursorColorTokens,
+  resolveCursorEnvironmentTone,
+  shouldShowCustomCursor,
+} from '../utils/sqlEditorCursor';
+import { decorateTokensWithIndentRainbow } from '../utils/sqlIndentRainbow';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
   applyCursorOccurrenceHighlight,
@@ -337,6 +347,13 @@ export function SqlEditorPane({
 
   const [hasSelection, setHasSelection] = useState(false);
   const [cursorPos, setCursorPos] = useState(0);
+  const [selectionRange, setSelectionRange] = useState<{ start: number; end: number }>({
+    start: 0,
+    end: 0,
+  });
+  const [isEditorFocused, setIsEditorFocused] = useState(false);
+  const [isComposing, setIsComposing] = useState(false);
+  const [caretMetrics, setCaretMetrics] = useState<LocalCaretMetrics | null>(null);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(0);
   const [autocompletePos, setAutocompletePos] = useState<AutocompletePopupPosition | null>(null);
@@ -348,6 +365,26 @@ export function SqlEditorPane({
   const [isTxLogOpen, setIsTxLogOpen] = useState(false);
 
   const syntaxHighlightMode = useSettingsStore((s) => s.settings.editor.syntaxHighlightMode);
+  const editorFontFamily = useSettingsStore((s) => s.settings.editor.fontFamily);
+  const editorFontSize = useSettingsStore((s) => s.settings.editor.fontSize);
+  const indentRainbowEnabled = useSettingsStore((s) => s.settings.editor.indentRainbowEnabled);
+  const indentRainbowStep = useSettingsStore((s) => s.settings.editor.indentRainbowStep);
+  const indentRainbowIntensity = useSettingsStore((s) => s.settings.editor.indentRainbowIntensity);
+  const indentRainbowDisplayMode = useSettingsStore(
+    (s) => s.settings.editor.indentRainbowDisplayMode,
+  );
+  const indentRainbowHighlightMisaligned = useSettingsStore(
+    (s) => s.settings.editor.indentRainbowHighlightMisaligned,
+  );
+  const cursorStyle = useSettingsStore((s) => s.settings.editor.cursorStyle);
+  const cursorBlinkStyle = useSettingsStore((s) => s.settings.editor.cursorBlinkStyle);
+  const cursorColorByEnvironment = useSettingsStore(
+    (s) => s.settings.editor.cursorColorByEnvironment,
+  );
+  const highlightActiveLineByEnvironment = useSettingsStore(
+    (s) => s.settings.editor.highlightActiveLineByEnvironment,
+  );
+
   const baseTokens = useMemo(
     () => tokenizeSqlByMode(activeTab?.sql ?? '', syntaxHighlightMode),
     [activeTab?.sql, syntaxHighlightMode],
@@ -359,6 +396,15 @@ export function SqlEditorPane({
         : baseTokens,
     [baseTokens, cursorPos, syntaxHighlightMode],
   );
+  const decoratedTokens = useMemo(
+    () =>
+      decorateTokensWithIndentRainbow(tokens, {
+        enabled: indentRainbowEnabled,
+        step: indentRainbowStep,
+        highlightMisaligned: indentRainbowHighlightMisaligned,
+      }),
+    [tokens, indentRainbowEnabled, indentRainbowStep, indentRainbowHighlightMisaligned],
+  );
   const undeclaredAliases = useMemo(
     () => (syntaxHighlightMode === 'semantic' ? collectUndeclaredAliases(baseTokens) : []),
     [baseTokens, syntaxHighlightMode],
@@ -367,6 +413,84 @@ export function SqlEditorPane({
     const text = activeTab?.sql ?? '';
     return Math.max(1, text.split('\n').length);
   }, [activeTab?.sql]);
+
+  const cursorTone = useMemo(
+    () =>
+      resolveCursorEnvironmentTone({
+        environment: connectionEnvironment,
+        hasConnection: Boolean(connectionId),
+        colorByEnvironment: cursorColorByEnvironment,
+      }),
+    [connectionEnvironment, connectionId, cursorColorByEnvironment],
+  );
+  const cursorTokens = useMemo(() => resolveCursorColorTokens(cursorTone), [cursorTone]);
+  const cursorLineInfo = useMemo(
+    () => getCursorLineAndColumn(activeTab?.sql ?? '', cursorPos),
+    [activeTab?.sql, cursorPos],
+  );
+  const isCustomCursorVisible = shouldShowCustomCursor({
+    isFocused: isEditorFocused,
+    selectionStart: selectionRange.start,
+    selectionEnd: selectionRange.end,
+    isComposing,
+  });
+  const customCursorLayout = useMemo(() => {
+    if (!caretMetrics) return null;
+    return computeCustomCursorLayout({
+      caretTop: caretMetrics.top,
+      caretLeft: caretMetrics.left,
+      lineHeight: caretMetrics.lineHeight,
+      charWidth: caretMetrics.charWidth,
+      style: cursorStyle,
+    });
+  }, [caretMetrics, cursorStyle]);
+  const showActiveLineHighlight =
+    highlightActiveLineByEnvironment && isEditorFocused && Boolean(caretMetrics);
+  const shellThemeVars = useMemo(
+    () =>
+      ({
+        '--cursor-color': cursorTokens.cursorColor,
+        '--cursor-block-text': cursorTokens.blockTextColor,
+        '--active-line-bg': cursorTokens.activeLineBg,
+        '--active-line-border': cursorTokens.activeLineBorder,
+      }) as React.CSSProperties,
+    [cursorTokens],
+  );
+
+  const refreshCaretMetrics = useCallback((positionOverride?: number) => {
+    const textarea = textareaRef.current;
+    if (!textarea) {
+      setCaretMetrics(null);
+      return;
+    }
+    const targetPos = positionOverride ?? textarea.selectionStart;
+    setCaretMetrics(measureTextareaCaretLocal(textarea, targetPos));
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isEditorFocused || !activeTab) return;
+    refreshCaretMetrics(cursorPos);
+  }, [
+    isEditorFocused,
+    activeTab,
+    cursorPos,
+    editorFontFamily,
+    editorFontSize,
+    indentRainbowStep,
+    refreshCaretMetrics,
+  ]);
+
+  useEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (document.activeElement === textarea) {
+        refreshCaretMetrics(textarea.selectionStart);
+      }
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [activeTab?.id, refreshCaretMetrics]);
 
   const effectiveActiveDatabase = useMemo(() => {
     const tabDb = activeTab?.database?.trim();
@@ -802,6 +926,9 @@ export function SqlEditorPane({
     if (gutterRef.current) {
       gutterRef.current.scrollTop = textarea.scrollTop;
     }
+    if (isEditorFocused) {
+      refreshCaretMetrics(textarea.selectionStart);
+    }
     if (showAutocomplete) {
       updateAutocompleteCoordinates(textarea.selectionStart);
     }
@@ -810,8 +937,14 @@ export function SqlEditorPane({
   const updateSelectionState = () => {
     const textarea = textareaRef.current;
     if (!textarea) return;
-    setHasSelection(textarea.selectionStart !== textarea.selectionEnd);
-    setCursorPos(textarea.selectionStart);
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    setHasSelection(start !== end);
+    setSelectionRange({ start, end });
+    setCursorPos(start);
+    if (document.activeElement === textarea) {
+      refreshCaretMetrics(start);
+    }
   };
 
   const getSqlToExecute = (): string | undefined => {
@@ -1648,47 +1781,129 @@ export function SqlEditorPane({
             onClearHistory={(id) => onClearTransactionLog?.(id)}
           />
 
-          <div className="south-sql-editor-shell">
+          <div className="south-sql-editor-shell" style={shellThemeVars}>
             <div className="south-sql-gutter" ref={gutterRef} aria-hidden="true">
-              {Array.from({ length: lineCount }, (_, i) => (
-                <div key={i + 1}>{i + 1}</div>
-              ))}
+              {Array.from({ length: lineCount }, (_, i) => {
+                const lineNum = i + 1;
+                const isActiveLine =
+                  highlightActiveLineByEnvironment &&
+                  isEditorFocused &&
+                  cursorLineInfo.line === lineNum;
+                return (
+                  <div
+                    key={lineNum}
+                    className={`south-sql-gutter-line ${isActiveLine ? 'is-active-line' : ''}`}
+                  >
+                    {lineNum}
+                  </div>
+                );
+              })}
             </div>
 
             <div className="south-sql-code-area" ref={codeAreaRef}>
-              <pre className="south-sql-highlight" ref={highlightRef} aria-hidden="true">
-                {tokens.map((token, idx) => {
+              {showActiveLineHighlight && caretMetrics && (
+                <div
+                  className="south-sql-active-line"
+                  aria-hidden="true"
+                  style={{
+                    top: `${caretMetrics.top}px`,
+                    height: `${caretMetrics.lineHeight}px`,
+                  }}
+                />
+              )}
+
+              <pre
+                className="south-sql-highlight"
+                ref={highlightRef}
+                data-indent-intensity={indentRainbowIntensity}
+                data-indent-display={indentRainbowDisplayMode}
+                aria-hidden="true"
+              >
+                {decoratedTokens.map((piece, idx) => {
                   const className = [
-                    `south-tok-${token.type}`,
-                    token.isOccurrenceHighlight ? 'south-tok-occurrence' : '',
-                    token.warning === 'undeclared-alias'
+                    `south-tok-${piece.tokenType}`,
+                    piece.isOccurrenceHighlight ? 'south-tok-occurrence' : '',
+                    piece.warning === 'undeclared-alias'
                       ? 'south-tok-warning-undeclared-alias'
                       : '',
+                    piece.indentKind === 'indent' && piece.indentLevel !== undefined
+                      ? `south-indent-band is-level-${piece.indentLevel}`
+                      : '',
+                    piece.indentKind === 'misaligned' ? 'south-indent-misaligned' : '',
                   ]
                     .filter(Boolean)
                     .join(' ');
                   return (
                     <span key={idx} className={className}>
-                      {token.value}
+                      {piece.value}
                     </span>
                   );
                 })}
                 {activeTab.sql.endsWith('\n') ? ' ' : ''}
               </pre>
 
+              {isCustomCursorVisible && customCursorLayout && (
+                <span
+                  className={`south-sql-custom-cursor is-style-${cursorStyle} is-blink-${cursorBlinkStyle}`}
+                  aria-hidden="true"
+                  style={{
+                    top: `${customCursorLayout.top}px`,
+                    left: `${customCursorLayout.left}px`,
+                    width: `${customCursorLayout.width}px`,
+                    height: `${customCursorLayout.height}px`,
+                  }}
+                >
+                  {cursorStyle === 'block' ? cursorLineInfo.charUnderCursor : null}
+                </span>
+              )}
+
               <textarea
                 ref={textareaRef}
-                className="south-sql-textarea"
+                className={`south-sql-textarea ${
+                  isCustomCursorVisible && customCursorLayout ? 'has-custom-cursor' : ''
+                }`}
+                style={{
+                  caretColor:
+                    isCustomCursorVisible && customCursorLayout
+                      ? undefined
+                      : cursorTokens.cursorColor,
+                }}
                 value={activeTab.sql}
                 spellCheck={false}
                 placeholder="Digite sua consulta SQL aqui... (Ctrl+Enter para executar, Ctrl+Espaço para sugestões)"
                 aria-label="Editor de código SQL"
+                onFocus={(e) => {
+                  setIsEditorFocused(true);
+                  const start = e.currentTarget.selectionStart;
+                  const end = e.currentTarget.selectionEnd;
+                  setHasSelection(start !== end);
+                  setSelectionRange({ start, end });
+                  setCursorPos(start);
+                  refreshCaretMetrics(start);
+                }}
+                onBlur={() => {
+                  setIsEditorFocused(false);
+                }}
+                onCompositionStart={() => {
+                  setIsComposing(true);
+                }}
+                onCompositionEnd={(e) => {
+                  setIsComposing(false);
+                  const start = e.currentTarget.selectionStart;
+                  const end = e.currentTarget.selectionEnd;
+                  setSelectionRange({ start, end });
+                  setCursorPos(start);
+                  refreshCaretMetrics(start);
+                }}
                 onChange={(e) => {
                   const nextVal = e.target.value;
-                  const nextPos = e.target.selectionStart;
+                  const nextStart = e.target.selectionStart;
+                  const nextEnd = e.target.selectionEnd;
                   onSqlChange(activeTab.id, nextVal);
-                  setCursorPos(nextPos);
-                  const before = nextVal.slice(0, nextPos);
+                  setHasSelection(nextStart !== nextEnd);
+                  setSelectionRange({ start: nextStart, end: nextEnd });
+                  setCursorPos(nextStart);
+                  const before = nextVal.slice(0, nextStart);
                   if (shouldAutoOpenAutocomplete(before)) {
                     setSelectedSuggestionIdx(0);
                     setShowAutocomplete(true);

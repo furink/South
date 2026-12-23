@@ -211,6 +211,15 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       fontFamily: 'fira',
       fontSize: 16,
       autoIndentContextual: true,
+      indentRainbowEnabled: true,
+      indentRainbowStep: 2,
+      indentRainbowIntensity: 'soft',
+      indentRainbowDisplayMode: 'bands-with-guide',
+      indentRainbowHighlightMisaligned: true,
+      cursorStyle: 'line',
+      cursorBlinkStyle: 'blink',
+      cursorColorByEnvironment: true,
+      highlightActiveLineByEnvironment: true,
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);
@@ -293,6 +302,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
   it('aplica tipografia no documento diretamente via applyEditorTypographyToDocument', () => {
     const { styleProps } = setupMockEnvironment();
     applyEditorTypographyToDocument({
+      ...DEFAULT_SYSTEM_SETTINGS.editor,
       formatterStyle: 'classic',
       syntaxHighlightMode: 'semantic',
       defaultMaxRows: 500,
@@ -366,5 +376,57 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(editorSource).toContain('Clássico');
     expect(editorSource).toContain('South');
     expect(sidebarSource).not.toContain('Em breve: Configurações');
+  });
+
+  it('sanitiza e busca preferências de Indent-Rainbow (REC-029) e Cursor por Ambiente (REC-030)', () => {
+    const { styleProps } = setupMockEnvironment();
+    const sanitized = sanitizeSettings({
+      settings: {
+        editor: {
+          indentRainbowEnabled: 'sim',
+          indentRainbowStep: 7,
+          indentRainbowIntensity: 'neon',
+          indentRainbowDisplayMode: 'invalid-mode',
+          indentRainbowHighlightMisaligned: false,
+          cursorStyle: 'triangle',
+          cursorBlinkStyle: 'flash',
+          cursorColorByEnvironment: false,
+          highlightActiveLineByEnvironment: 'nao',
+        },
+      },
+    });
+
+    expect(sanitized.editor.indentRainbowEnabled).toBe(true);
+    expect(sanitized.editor.indentRainbowStep).toBe(2);
+    expect(sanitized.editor.indentRainbowIntensity).toBe('soft');
+    expect(sanitized.editor.indentRainbowDisplayMode).toBe('bands-with-guide');
+    expect(sanitized.editor.indentRainbowHighlightMisaligned).toBe(false);
+
+    const vibrant = sanitizeSettings({
+      settings: {
+        editor: {
+          indentRainbowIntensity: 'vibrant',
+          indentRainbowDisplayMode: 'guides',
+        },
+      },
+    });
+    expect(vibrant.editor.indentRainbowIntensity).toBe('vibrant');
+    expect(vibrant.editor.indentRainbowDisplayMode).toBe('guides');
+    expect(sanitized.editor.cursorStyle).toBe('line');
+    expect(sanitized.editor.cursorBlinkStyle).toBe('blink');
+    expect(sanitized.editor.cursorColorByEnvironment).toBe(false);
+    expect(sanitized.editor.highlightActiveLineByEnvironment).toBe(true);
+
+    applyEditorTypographyToDocument({ ...DEFAULT_SYSTEM_SETTINGS.editor, indentRainbowStep: 4 });
+    expect(styleProps.get('--editor-tab-size')).toBe('4');
+
+    const rainbowSearch = filterSettingsCatalog('arco-iris');
+    expect(rainbowSearch.matchedCardIds.has('editor-indent-rainbow')).toBe(true);
+
+    const cursorSearch = filterSettingsCatalog('cursor');
+    expect(cursorSearch.matchedCardIds.has('editor-cursor')).toBe(true);
+
+    const guidesSearch = filterSettingsCatalog('linhas guia');
+    expect(guidesSearch.matchedCardIds.has('editor-indent-rainbow')).toBe(true);
   });
 });

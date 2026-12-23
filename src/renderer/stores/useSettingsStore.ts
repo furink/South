@@ -11,6 +11,20 @@ import type { ConnectionEnvironment, ThemePreference } from '../../shared/ipc';
 import type { SettingsSectionId } from '../utils/settingsSearch';
 import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
 import type { SqlFormatterStyle, SqlSyntaxHighlightMode } from '../utils/sqlTools';
+import {
+  isEditorCursorBlinkStyle,
+  isEditorCursorStyle,
+  type EditorCursorBlinkStyle,
+  type EditorCursorStyle,
+} from '../utils/sqlEditorCursor';
+import {
+  VALID_INDENT_RAINBOW_STEPS,
+  isIndentRainbowDisplayMode,
+  isIndentRainbowIntensity,
+  type IndentRainbowDisplayMode,
+  type IndentRainbowIntensity,
+  type IndentRainbowStep,
+} from '../utils/sqlIndentRainbow';
 import { useThemeStore } from './useThemeStore';
 
 export const SETTINGS_STORAGE_KEY = 'south.settings.v1';
@@ -46,6 +60,15 @@ export interface EditorSettings {
   fontFamily: EditorFontFamilyId;
   fontSize: number;
   autoIndentContextual: boolean;
+  indentRainbowEnabled: boolean;
+  indentRainbowStep: IndentRainbowStep;
+  indentRainbowIntensity: IndentRainbowIntensity;
+  indentRainbowDisplayMode: IndentRainbowDisplayMode;
+  indentRainbowHighlightMisaligned: boolean;
+  cursorStyle: EditorCursorStyle;
+  cursorBlinkStyle: EditorCursorBlinkStyle;
+  cursorColorByEnvironment: boolean;
+  highlightActiveLineByEnvironment: boolean;
 }
 
 export interface SecuritySettings {
@@ -117,6 +140,15 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     fontFamily: 'jetbrains',
     fontSize: 13,
     autoIndentContextual: true,
+    indentRainbowEnabled: true,
+    indentRainbowStep: 2,
+    indentRainbowIntensity: 'soft',
+    indentRainbowDisplayMode: 'bands-with-guide',
+    indentRainbowHighlightMisaligned: true,
+    cursorStyle: 'line',
+    cursorBlinkStyle: 'blink',
+    cursorColorByEnvironment: true,
+    highlightActiveLineByEnvironment: true,
   },
   security: {
     destructivePolicies: {
@@ -157,6 +189,38 @@ function readSyntaxHighlightMode(value: unknown): SqlSyntaxHighlightMode {
   return value === 'classic' || value === 'semantic'
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.syntaxHighlightMode;
+}
+
+function readIndentRainbowStep(value: unknown): IndentRainbowStep {
+  if (
+    typeof value === 'number' &&
+    VALID_INDENT_RAINBOW_STEPS.includes(value as IndentRainbowStep)
+  ) {
+    return value as IndentRainbowStep;
+  }
+  return DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowStep;
+}
+
+function readIndentRainbowIntensity(value: unknown): IndentRainbowIntensity {
+  return isIndentRainbowIntensity(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowIntensity;
+}
+
+function readIndentRainbowDisplayMode(value: unknown): IndentRainbowDisplayMode {
+  return isIndentRainbowDisplayMode(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowDisplayMode;
+}
+
+function readCursorStyle(value: unknown): EditorCursorStyle {
+  return isEditorCursorStyle(value) ? value : DEFAULT_SYSTEM_SETTINGS.editor.cursorStyle;
+}
+
+function readCursorBlinkStyle(value: unknown): EditorCursorBlinkStyle {
+  return isEditorCursorBlinkStyle(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.cursorBlinkStyle;
 }
 
 function readRowLimit(value: unknown): RowLimitOption {
@@ -304,6 +368,27 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         editor.autoIndentContextual,
         DEFAULT_SYSTEM_SETTINGS.editor.autoIndentContextual,
       ),
+      indentRainbowEnabled: readBoolean(
+        editor.indentRainbowEnabled,
+        DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowEnabled,
+      ),
+      indentRainbowStep: readIndentRainbowStep(editor.indentRainbowStep),
+      indentRainbowIntensity: readIndentRainbowIntensity(editor.indentRainbowIntensity),
+      indentRainbowDisplayMode: readIndentRainbowDisplayMode(editor.indentRainbowDisplayMode),
+      indentRainbowHighlightMisaligned: readBoolean(
+        editor.indentRainbowHighlightMisaligned,
+        DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowHighlightMisaligned,
+      ),
+      cursorStyle: readCursorStyle(editor.cursorStyle),
+      cursorBlinkStyle: readCursorBlinkStyle(editor.cursorBlinkStyle),
+      cursorColorByEnvironment: readBoolean(
+        editor.cursorColorByEnvironment,
+        DEFAULT_SYSTEM_SETTINGS.editor.cursorColorByEnvironment,
+      ),
+      highlightActiveLineByEnvironment: readBoolean(
+        editor.highlightActiveLineByEnvironment,
+        DEFAULT_SYSTEM_SETTINGS.editor.highlightActiveLineByEnvironment,
+      ),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),
@@ -393,6 +478,7 @@ export function applyEditorTypographyToDocument(editor: EditorSettings): void {
   rootStyle.setProperty('--editor-font-family', fontStack);
   rootStyle.setProperty('--editor-font-size', `${editor.fontSize}px`);
   rootStyle.setProperty('--grid-font-size', `${gridSize}px`);
+  rootStyle.setProperty('--editor-tab-size', String(editor.indentRainbowStep));
 }
 
 /**

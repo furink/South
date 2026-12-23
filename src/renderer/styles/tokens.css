@@ -140,6 +140,63 @@
   --env-staging: #D97706;
   --env-prod: #DC2626;
 
+  /* Indent-Rainbow — Sequência literal do arco-íris (Clean) */
+  --indent-rainbow-soft-0: rgba(239, 68, 68, 0.14);
+  --indent-rainbow-soft-1: rgba(249, 115, 22, 0.14);
+  --indent-rainbow-soft-2: rgba(234, 179, 8, 0.15);
+  --indent-rainbow-soft-3: rgba(16, 185, 129, 0.14);
+  --indent-rainbow-soft-4: rgba(14, 165, 233, 0.14);
+  --indent-rainbow-soft-5: rgba(99, 102, 241, 0.14);
+  --indent-rainbow-soft-6: rgba(192, 38, 211, 0.14);
+
+  --indent-rainbow-normal-0: rgba(239, 68, 68, 0.24);
+  --indent-rainbow-normal-1: rgba(249, 115, 22, 0.24);
+  --indent-rainbow-normal-2: rgba(234, 179, 8, 0.26);
+  --indent-rainbow-normal-3: rgba(16, 185, 129, 0.24);
+  --indent-rainbow-normal-4: rgba(14, 165, 233, 0.24);
+  --indent-rainbow-normal-5: rgba(99, 102, 241, 0.24);
+  --indent-rainbow-normal-6: rgba(192, 38, 211, 0.24);
+
+  --indent-rainbow-vibrant-0: rgba(239, 68, 68, 0.35);
+  --indent-rainbow-vibrant-1: rgba(249, 115, 22, 0.35);
+  --indent-rainbow-vibrant-2: rgba(234, 179, 8, 0.37);
+  --indent-rainbow-vibrant-3: rgba(16, 185, 129, 0.34);
+  --indent-rainbow-vibrant-4: rgba(14, 165, 233, 0.35);
+  --indent-rainbow-vibrant-5: rgba(99, 102, 241, 0.35);
+  --indent-rainbow-vibrant-6: rgba(192, 38, 211, 0.34);
+
+  --indent-rainbow-guide-0: rgba(239, 68, 68, 0.65);
+  --indent-rainbow-guide-1: rgba(249, 115, 22, 0.65);
+  --indent-rainbow-guide-2: rgba(234, 179, 8, 0.68);
+  --indent-rainbow-guide-3: rgba(16, 185, 129, 0.65);
+  --indent-rainbow-guide-4: rgba(14, 165, 233, 0.65);
+  --indent-rainbow-guide-5: rgba(99, 102, 241, 0.65);
+  --indent-rainbow-guide-6: rgba(192, 38, 211, 0.65);
+
+  --indent-rainbow-misaligned-bg: rgba(239, 68, 68, 0.18);
+  --indent-rainbow-misaligned-border: rgba(220, 38, 38, 0.72);
+
+  /* Cursor customizado e linha ativa por ambiente (Clean) */
+  --editor-cursor-dev: #16A34A;
+  --editor-cursor-staging: #D97706;
+  --editor-cursor-prod: #DC2626;
+  --editor-cursor-neutral: #0047BB;
+
+  --editor-cursor-block-text-dev: #FFFFFF;
+  --editor-cursor-block-text-staging: #FFFFFF;
+  --editor-cursor-block-text-prod: #FFFFFF;
+  --editor-cursor-block-text-neutral: #FFFFFF;
+
+  --editor-active-line-dev: rgba(22, 163, 74, 0.07);
+  --editor-active-line-staging: rgba(217, 119, 6, 0.08);
+  --editor-active-line-prod: rgba(220, 38, 38, 0.08);
+  --editor-active-line-neutral: rgba(0, 71, 187, 0.06);
+
+  --editor-active-line-border-dev: rgba(22, 163, 74, 0.72);
+  --editor-active-line-border-staging: rgba(217, 119, 6, 0.75);
+  --editor-active-line-border-prod: rgba(220, 38, 38, 0.78);
+  --editor-active-line-border-neutral: rgba(0, 71, 187, 0.55);
+
   /* Modo Dev (instância local de desenvolvimento) */
   --color-dev-badge-bg: rgba(217, 119, 6, 0.14);
   --color-dev-badge-text: #92400E;
@@ -225,6 +282,63 @@
   --env-dev: #4ADE80;
   --env-staging: #FBBF24;
   --env-prod: #F87171;
+
+  /* Indent-Rainbow — Sequência literal do arco-íris (Dark) */
+  --indent-rainbow-soft-0: rgba(255, 82, 82, 0.16);
+  --indent-rainbow-soft-1: rgba(255, 145, 0, 0.16);
+  --indent-rainbow-soft-2: rgba(255, 214, 0, 0.16);
+  --indent-rainbow-soft-3: rgba(34, 211, 128, 0.16);
+  --indent-rainbow-soft-4: rgba(56, 189, 248, 0.16);
+  --indent-rainbow-soft-5: rgba(129, 140, 248, 0.17);
+  --indent-rainbow-soft-6: rgba(217, 70, 239, 0.16);
+
+  --indent-rainbow-normal-0: rgba(255, 82, 82, 0.28);
+  --indent-rainbow-normal-1: rgba(255, 145, 0, 0.28);
+  --indent-rainbow-normal-2: rgba(255, 214, 0, 0.28);
+  --indent-rainbow-normal-3: rgba(34, 211, 128, 0.27);
+  --indent-rainbow-normal-4: rgba(56, 189, 248, 0.28);
+  --indent-rainbow-normal-5: rgba(129, 140, 248, 0.29);
+  --indent-rainbow-normal-6: rgba(217, 70, 239, 0.28);
+
+  --indent-rainbow-vibrant-0: rgba(255, 82, 82, 0.42);
+  --indent-rainbow-vibrant-1: rgba(255, 145, 0, 0.42);
+  --indent-rainbow-vibrant-2: rgba(255, 214, 0, 0.42);
+  --indent-rainbow-vibrant-3: rgba(34, 211, 128, 0.4);
+  --indent-rainbow-vibrant-4: rgba(56, 189, 248, 0.42);
+  --indent-rainbow-vibrant-5: rgba(129, 140, 248, 0.44);
+  --indent-rainbow-vibrant-6: rgba(217, 70, 239, 0.42);
+
+  --indent-rainbow-guide-0: rgba(255, 82, 82, 0.72);
+  --indent-rainbow-guide-1: rgba(255, 145, 0, 0.72);
+  --indent-rainbow-guide-2: rgba(255, 214, 0, 0.72);
+  --indent-rainbow-guide-3: rgba(34, 211, 128, 0.72);
+  --indent-rainbow-guide-4: rgba(56, 189, 248, 0.72);
+  --indent-rainbow-guide-5: rgba(129, 140, 248, 0.74);
+  --indent-rainbow-guide-6: rgba(217, 70, 239, 0.72);
+
+  --indent-rainbow-misaligned-bg: rgba(255, 82, 82, 0.24);
+  --indent-rainbow-misaligned-border: rgba(255, 107, 107, 0.8);
+
+  /* Cursor customizado e linha ativa por ambiente (Dark) */
+  --editor-cursor-dev: #4ADE80;
+  --editor-cursor-staging: #FBBF24;
+  --editor-cursor-prod: #F87171;
+  --editor-cursor-neutral: #4D8EFF;
+
+  --editor-cursor-block-text-dev: #0F1117;
+  --editor-cursor-block-text-staging: #0F1117;
+  --editor-cursor-block-text-prod: #0F1117;
+  --editor-cursor-block-text-neutral: #0F1117;
+
+  --editor-active-line-dev: rgba(74, 222, 128, 0.09);
+  --editor-active-line-staging: rgba(251, 191, 36, 0.1);
+  --editor-active-line-prod: rgba(248, 113, 113, 0.11);
+  --editor-active-line-neutral: rgba(77, 142, 255, 0.09);
+
+  --editor-active-line-border-dev: rgba(74, 222, 128, 0.78);
+  --editor-active-line-border-staging: rgba(251, 191, 36, 0.8);
+  --editor-active-line-border-prod: rgba(248, 113, 113, 0.82);
+  --editor-active-line-border-neutral: rgba(77, 142, 255, 0.68);
 
   --color-dev-badge-bg: rgba(245, 158, 11, 0.16);
   --color-dev-badge-text: #FCD34D;

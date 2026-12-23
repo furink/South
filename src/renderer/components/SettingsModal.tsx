@@ -64,6 +64,19 @@ import {
   type SqlSyntaxHighlightMode,
 } from '../utils/sqlTools';
 import {
+  EDITOR_CURSOR_BLINK_OPTIONS,
+  EDITOR_CURSOR_STYLE_OPTIONS,
+  resolveCursorColorTokens,
+  resolveCursorEnvironmentTone,
+} from '../utils/sqlEditorCursor';
+import {
+  VALID_INDENT_RAINBOW_STEPS,
+  decorateTokensWithIndentRainbow,
+  type IndentRainbowDisplayMode,
+  type IndentRainbowIntensity,
+  type IndentRainbowStep,
+} from '../utils/sqlIndentRainbow';
+import {
   TRANSACTION_ISOLATION_OPTIONS,
   TRANSACTION_MODE_OPTIONS,
 } from '../utils/transactionLabels';
@@ -140,6 +153,59 @@ const SYNTAX_HIGHLIGHT_OPTIONS: ReadonlyArray<{
     label: 'Clássico',
     tooltip: 'Realce simplificado para palavras-chave, literais de texto, números e comentários',
   },
+];
+
+const INDENT_INTENSITY_OPTIONS: ReadonlyArray<{
+  value: IndentRainbowIntensity;
+  label: string;
+  tooltip: string;
+}> = [
+  {
+    value: 'soft',
+    label: 'Suave',
+    tooltip: 'Faixas discretas e guia fina para leitura prolongada sem competir com o código',
+  },
+  {
+    value: 'normal',
+    label: 'Normal',
+    tooltip: 'Equilíbrio ideal de nitidez e conforto visual entre níveis vizinhos',
+  },
+  {
+    value: 'vibrant',
+    label: 'Vibrante',
+    tooltip: 'Cores mais saturadas e guia mais espessa para máxima separação visual',
+  },
+];
+
+const INDENT_DISPLAY_MODE_OPTIONS: ReadonlyArray<{
+  value: IndentRainbowDisplayMode;
+  label: string;
+  description: string;
+}> = [
+  {
+    value: 'bands-with-guide',
+    label: 'Faixas + Guia (padrão)',
+    description: 'Combina faixas coloridas com linha guia vertical à esquerda de cada nível',
+  },
+  {
+    value: 'bands',
+    label: 'Apenas faixas',
+    description: 'Exibe somente o preenchimento colorido nos espaços iniciais',
+  },
+  {
+    value: 'guides',
+    label: 'Apenas linhas guia',
+    description: 'Exibe apenas trilhos verticais coloridos sem preencher o fundo',
+  },
+];
+
+const CURSOR_PREVIEW_ENVIRONMENTS: ReadonlyArray<{
+  env: ConnectionEnvironment;
+  label: string;
+}> = [
+  { env: 'development', label: 'Desenvolvimento' },
+  { env: 'staging', label: 'Homologação' },
+  { env: 'production', label: 'Produção' },
 ];
 
 const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
@@ -315,6 +381,20 @@ export function SettingsModal({
   const previewTokens = useMemo(
     () => tokenizeSqlByMode(formattedPreview, settings.editor.syntaxHighlightMode),
     [formattedPreview, settings.editor.syntaxHighlightMode],
+  );
+  const decoratedPreviewTokens = useMemo(
+    () =>
+      decorateTokensWithIndentRainbow(previewTokens, {
+        enabled: settings.editor.indentRainbowEnabled,
+        step: settings.editor.indentRainbowStep,
+        highlightMisaligned: settings.editor.indentRainbowHighlightMisaligned,
+      }),
+    [
+      previewTokens,
+      settings.editor.indentRainbowEnabled,
+      settings.editor.indentRainbowStep,
+      settings.editor.indentRainbowHighlightMisaligned,
+    ],
   );
 
   const showCard = useCallback(
@@ -1210,17 +1290,390 @@ export function SettingsModal({
                           </span>
                           <pre
                             className="south-settings-preview-code"
+                            data-indent-intensity={settings.editor.indentRainbowIntensity}
+                            data-indent-display={settings.editor.indentRainbowDisplayMode}
                             style={{
                               fontFamily: EDITOR_FONT_STACKS[settings.editor.fontFamily].stack,
                               fontSize: `${settings.editor.fontSize}px`,
                             }}
                           >
-                            {previewTokens.map((token, idx) => (
-                              <span key={idx} className={`south-tok-${token.type}`}>
-                                {token.value}
-                              </span>
-                            ))}
+                            {decoratedPreviewTokens.map((piece, idx) => {
+                              const className = [
+                                `south-tok-${piece.tokenType}`,
+                                piece.indentKind === 'indent' && piece.indentLevel !== undefined
+                                  ? `south-indent-band is-level-${piece.indentLevel}`
+                                  : '',
+                                piece.indentKind === 'misaligned' ? 'south-indent-misaligned' : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ');
+                              return (
+                                <span key={idx} className={className}>
+                                  {piece.value}
+                                </span>
+                              );
+                            })}
                           </pre>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-indent-rainbow') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Coloração de Indentação (Arco-íris)"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Destaca os níveis de indentação a partir da coluna 0 com faixas suaves em sequência de arco-íris e sinaliza desalinhamentos."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Colorir níveis de indentação (Arco-íris)</strong>
+                            <span>
+                              Exibe 7 faixas suaves em sequência (vermelho, laranja, amarelo, verde,
+                              azul, anil e violeta), repetindo o ciclo em níveis mais profundos.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.indentRainbowEnabled
+                                  ? 'Desativar coloração de níveis de indentação'
+                                  : 'Ativar coloração de níveis de indentação'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.indentRainbowEnabled}
+                                  label="Colorir níveis de indentação (Arco-íris)"
+                                  onChange={(checked) =>
+                                    updateEditor({ indentRainbowEnabled: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Espaços por nível</strong>
+                            <span>
+                              Define a largura de cada faixa de indentação e a equivalência visual
+                              das tabulações no editor.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Espaços por nível de indentação"
+                              value={String(settings.editor.indentRainbowStep)}
+                              options={VALID_INDENT_RAINBOW_STEPS.map((step) => ({
+                                value: String(step),
+                                label: step === 2 ? '2 espaços (padrão)' : `${step} espaços`,
+                              }))}
+                              onChange={(val) =>
+                                updateEditor({
+                                  indentRainbowStep: Number(val) as IndentRainbowStep,
+                                })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Modo de exibição</strong>
+                            <span>
+                              Escolha entre faixas com linha guia vertical, apenas preenchimento ou
+                              apenas linhas guia (estilo mais limpo).
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Modo de exibição das faixas de indentação"
+                              value={settings.editor.indentRainbowDisplayMode}
+                              options={INDENT_DISPLAY_MODE_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(indentRainbowDisplayMode) =>
+                                updateEditor({ indentRainbowDisplayMode })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Intensidade das faixas</strong>
+                            <span>
+                              Ajusta a presença visual das cores mantendo conforto de leitura nos
+                              modos claro e escuro.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <div
+                              className="south-settings-segmented"
+                              role="group"
+                              aria-label="Intensidade das faixas de indentação"
+                            >
+                              {INDENT_INTENSITY_OPTIONS.map((option) => {
+                                const isActive =
+                                  settings.editor.indentRainbowIntensity === option.value;
+                                return (
+                                  <Tooltip key={option.value} content={option.tooltip} placement="top">
+                                    <button
+                                      type="button"
+                                      className={`south-settings-seg-btn ${isActive ? 'is-active' : ''}`}
+                                      onClick={() =>
+                                        updateEditor({ indentRainbowIntensity: option.value })
+                                      }
+                                      aria-pressed={isActive}
+                                    >
+                                      <span>{option.label}</span>
+                                    </button>
+                                  </Tooltip>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Sinalizar indentação desalinhada</strong>
+                            <span>
+                              Destaca de forma sutil linhas cuja quantidade de espaços iniciais não
+                              seja múltipla do passo escolhido.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.indentRainbowHighlightMisaligned
+                                  ? 'Ocultar sinalização de indentação desalinhada'
+                                  : 'Sinalizar indentação desalinhada'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.indentRainbowHighlightMisaligned}
+                                  label="Sinalizar indentação desalinhada"
+                                  onChange={(checked) =>
+                                    updateEditor({ indentRainbowHighlightMisaligned: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-cursor') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Estilo e Cor do Cursor do Editor"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Personalize o formato e animação do cursor e identifique automaticamente o ambiente da conexão pela cor."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Estilo do cursor</strong>
+                            <span>
+                              Escolha o formato exibido no ponto de digitação dentro do Editor SQL.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Estilo do cursor do editor"
+                              value={settings.editor.cursorStyle}
+                              options={EDITOR_CURSOR_STYLE_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(cursorStyle) => updateEditor({ cursorStyle })}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Estilo de piscar</strong>
+                            <span>
+                              Define o comportamento visual de animação enquanto o editor está em
+                              foco.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Estilo de piscar do cursor"
+                              value={settings.editor.cursorBlinkStyle}
+                              options={EDITOR_CURSOR_BLINK_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(cursorBlinkStyle) => updateEditor({ cursorBlinkStyle })}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Colorir cursor conforme o ambiente da conexão</strong>
+                            <span>
+                              Verde em Desenvolvimento, âmbar em Homologação e vermelho em Produção.
+                              Sem conexão vinculada, usa a cor padrão do tema.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.cursorColorByEnvironment
+                                  ? 'Usar sempre a cor padrão do tema no cursor'
+                                  : 'Ativar coloração automática do cursor por ambiente'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.cursorColorByEnvironment}
+                                  label="Colorir cursor conforme o ambiente da conexão"
+                                  onChange={(checked) =>
+                                    updateEditor({ cursorColorByEnvironment: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Destacar linha ativa na cor do ambiente</strong>
+                            <span>
+                              Aplica fundo discreto na linha atual e borda sutil na numeração para
+                              reforçar o contexto da conexão.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.highlightActiveLineByEnvironment
+                                  ? 'Ocultar destaque sutil da linha ativa'
+                                  : 'Ativar destaque sutil da linha ativa'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.highlightActiveLineByEnvironment}
+                                  label="Destacar linha ativa na cor do ambiente"
+                                  onChange={(checked) =>
+                                    updateEditor({ highlightActiveLineByEnvironment: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-preview-box">
+                          <span className="south-settings-preview-label">
+                            Preview ao vivo por ambiente
+                          </span>
+                          <div className="south-cursor-preview-grid">
+                            {CURSOR_PREVIEW_ENVIRONMENTS.map(({ env, label }) => {
+                              const tone = resolveCursorEnvironmentTone({
+                                environment: env,
+                                hasConnection: true,
+                                colorByEnvironment: settings.editor.cursorColorByEnvironment,
+                              });
+                              const tokens = resolveCursorColorTokens(tone);
+                              return (
+                                <div
+                                  key={env}
+                                  className="south-cursor-preview-item"
+                                  style={
+                                    {
+                                      '--cursor-color': tokens.cursorColor,
+                                      '--cursor-block-text': tokens.blockTextColor,
+                                      '--active-line-bg': tokens.activeLineBg,
+                                      '--active-line-border': tokens.activeLineBorder,
+                                    } as React.CSSProperties
+                                  }
+                                >
+                                  <span className="south-cursor-preview-env">
+                                    <span
+                                      className="south-cursor-preview-dot"
+                                      style={{ backgroundColor: tokens.cursorColor }}
+                                      aria-hidden="true"
+                                    />
+                                    <span>{label}</span>
+                                  </span>
+                                  <div
+                                    className="south-cursor-preview-line"
+                                    style={{
+                                      backgroundColor: settings.editor
+                                        .highlightActiveLineByEnvironment
+                                        ? tokens.activeLineBg
+                                        : 'transparent',
+                                      borderLeftColor: settings.editor
+                                        .highlightActiveLineByEnvironment
+                                        ? tokens.activeLineBorder
+                                        : 'transparent',
+                                      fontFamily:
+                                        EDITOR_FONT_STACKS[settings.editor.fontFamily].stack,
+                                    }}
+                                  >
+                                    <span className="south-tok-keyword">select</span>
+                                    <span> </span>
+                                    <span className="south-cursor-preview-char-slot">
+                                      <span className="south-tok-column">u</span>
+                                      <span
+                                        className={`south-sql-custom-cursor is-style-${settings.editor.cursorStyle} is-blink-${settings.editor.cursorBlinkStyle}`}
+                                        aria-hidden="true"
+                                      >
+                                        {settings.editor.cursorStyle === 'block' ? 'u' : null}
+                                      </span>
+                                    </span>
+                                    <span className="south-tok-delimiter">.</span>
+                                    <span className="south-tok-column">id</span>
+                                    <span className="south-tok-keyword"> from</span>
+                                    <span className="south-tok-table"> users</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       </section>
                     )}

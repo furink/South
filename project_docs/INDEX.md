@@ -1,7 +1,7 @@
 # Índice da Documentação — South
 
 > **Criado em:** 11-12-2026
-> **Última atualização:** 22-12-2026
+> **Última atualização:** 23-12-2026
 > **Versão:** 1.0
 
 ---
@@ -25,6 +25,7 @@ Mapa de consulta rápida dos documentos do projeto (priorize busca por padrão a
 | Documento | Escopo | Status |
 |---|---|---|
 | [quarto_tier_escalonamento_retry_ralph.md](planos/quarto_tier_escalonamento_retry_ralph.md) | 4º tier (`frontier`) para escalonamento de último retry no Ralph Loop | Proposta ativa (18-12-2026) |
+| [aceleracao_harness_nivel_zero.md](planos/aceleracao_harness_nivel_zero.md) | Aceleração Nível 0 do harness: outline AST, busca em lote, snapshot dinâmico e evolução do loop | Proposta ativa (23-12-2026) |
 
 ## Histórico de Evolução do Harness
 
