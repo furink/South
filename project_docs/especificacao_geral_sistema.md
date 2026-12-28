@@ -205,7 +205,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
@@ -216,7 +216,7 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028, IDEIA-038 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Gerenciador de Scripts SQLite, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
-| `feature/pacote-atualizacoes-v6` | `REC-021` a `REC-023` (`IDEIA-034`, `IDEIA-036`, `IDEIA-037` em testes); `IDEIA-033`, `IDEIA-035` planejadas | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v6` | `REC-018` a `REC-025` (`IDEIA-031` a `IDEIA-037`, `IDEIA-039`) | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
-| `feature/pacote-atualizacoes-v8` | IDEIA-041, IDEIA-042, IDEIA-043, IDEIA-044, IDEIA-045, IDEIA-046, IDEIA-047, IDEIA-048, IDEIA-049, IDEIA-050 | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v8` | `REC-026` a `REC-035` (`IDEIA-041` a `IDEIA-050`) | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053 | Execução Sequencial de Instruções (Modo Script no Editor SQL) e Autocomplete Assistido de `JOIN` (Alias Automático de Tabela e Sugestão de Condição `ON`) | 📋 Planejada |
