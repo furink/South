@@ -52,6 +52,7 @@
 | IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` (REC-035) |
 | IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
 | IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
+| IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v9` | Execução sequencial em modo script (reaproveitando executeQuery/REC-014/REC-015), instrução sob cursor, destaque/salto para erro, modo tudo-ou-nada/prévia segura e retomada a partir de falha ou cursor |
 
 ## Registro Detalhado de Ideias
 
@@ -1621,3 +1622,50 @@ Maior fluidez e velocidade na digitação de instruções SQL, redução de erro
 **Próximos Passos:**
 - Ideia planejada na branch `feature/pacote-atualizacoes-v8` (em sinergia com `IDEIA-042` e `IDEIA-049`) e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
 - Ao promover para recurso, implementar utilitário puro para o motor de fechamento automático (testável isoladamente com Vitest) e integrá-lo ao manipulador de teclado em `src/renderer/components/SqlEditorPane.tsx`.
+
+### IDEIA-051: Execução Sequencial de Instruções (Modo Script no Editor SQL)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Implementar a execução sequencial de múltiplas instruções SQL em modo script no Editor SQL, complementando os modos já existentes de execução única e execução por seleção.
+
+Escopo aprovado para a entrega inicial (`v1`), priorizando alto retorno sobre o esforço (`ROI`):
+1. **Orquestração sequencial no store (`useQueryTabsStore.ts`):** iterar as instruções do script reutilizando `api.executeQuery` e `cancelTabQuery` sobre a sessão dedicada da aba, sem exigir novos canais IPC ou reescrita dos adaptadores (`postgresAdapter.ts`, `mysqlAdapter.ts`, `mssqlAdapter.ts`) na `v1`. Herda automaticamente cancelamento em andamento, controle transacional (`BEGIN`/`COMMIT`/`ROLLBACK` dentro do script — `REC-014`) e proteção contra comandos destrutivos (`REC-015`, via análise prévia em passada única com `detectDestructiveSql`).
+2. **Divisor puro unificado (`splitSqlScript(sql, engine)`):** reaproveitar `lexSqlForFormat` e `splitSignificantStatements` (`src/renderer/utils/sqlTools.ts`) junto com `analyzeSqlStatements` (`src/renderer/utils/sqlAutocomplete.ts`), que já segmentam instruções com offsets (`startOffset`/`endOffset`) ignorando strings e comentários. Adicionar apenas suporte a blocos delimitados por `$$` (PostgreSQL) e ao separador `GO` (MSSQL).
+3. **Botão split e atalhos dedicados:** `Ctrl+Enter` executa apenas a instrução atual sob o cursor (quando não há texto selecionado), enquanto `Ctrl+Shift+Enter` (ou o botão secundário **Executar Script**) dispara a execução sequencial completa — eliminando a necessidade de selecionar blocos manualmente.
+4. **Destaque visual e salto automático para erro:** aproveitar os offsets calculados para destacar no overlay do `SqlEditorPane.tsx` a instrução em execução em tempo real e, em caso de falha na etapa `N`, destacar o trecho com erro e permitir clicar no resumo para posicionar o cursor diretamente na linha problemática.
+5. **Sincronização automática de `USE <banco>` entre etapas:** reaproveitando a lógica de `detectUseDatabaseAboveCursor` (`src/renderer/utils/sqlAutocomplete.ts`), detectar instruções `USE <banco>` durante o loop e propagar a base de dados ativa para as etapas seguintes do script, evitando falhas silenciosas em scripts multi-banco.
+6. **Resumo consolidado clicável na grade (`ResultsGrid.tsx`):** exibir durante e após a execução o progresso e o resumo por instrução (etapa, comando, status, linhas afetadas, tempo e eventual mensagem de erro), com tratamento configurável de erro (interromper na primeira falha por padrão ou continuar) e seleção de qual resultado de `SELECT` visualizar na grade existente.
+7. **Modo Tudo-ou-Nada e Prévia Segura (*Dry-Run*):** opção no menu de execução de script para envolver toda a fila em uma transação automática reaproveitando `beginTabTransaction`, `commitTabTransaction` e `rollbackTabTransaction` (`REC-014`). No modo Tudo-ou-Nada, qualquer falha reverte automaticamente todas as etapas anteriores; no modo Prévia Segura, o script é executado exibindo linhas afetadas e resultados intermediários, mantendo a transação pendente (ou revertendo ao final) para conferência antes da confirmação.
+8. **Retomar a partir da etapa com falha ou do cursor:** ao falhar na etapa `N`, oferecer ação **Retomar da etapa N** diretamente no painel de resumo (além de **Executar a partir do cursor**), fatiando o array de instruções a partir dos offsets já mapeados sem reexecutar etapas anteriores já aplicadas.
+
+**Recorte para evolução futura (`v2`):**
+- Suporte a `DELIMITER` customizado do MySQL (procedures e triggers complexas).
+- Exportação de relatório consolidado da execução do script.
+
+**Motivação:**
+Atualmente o South permite apenas a execução única ou por seleção, exigindo que o usuário selecione e execute manualmente cada instrução quando trabalha com scripts compostos (migrações, cargas de dados, ajustes em lote ou rotinas operacionais).
+
+**Impacto Esperado:**
+Ganho expressivo de produtividade na execução de scripts SQL com múltiplas instruções, maior previsibilidade com acompanhamento etapa por etapa e paridade funcional com clientes SGBD completos, mantendo a leveza, responsividade e segurança do South.
+
+**Notas da Discussão:**
+- Contexto informado pelo usuário: hoje o South suporta execução única ou por seleção, mas ainda não oferece execução sequencial por script.
+- Sinergia direta com `REC-014` (controle de transações por aba), `REC-015` (proteção contra comandos destrutivos), `IDEIA-017` (histórico automático de consultas) e `IDEIA-038` (gerenciador interno de scripts SQL).
+- **Refinamento de ROI (28-12-2026):** todas as 6 recomendações da análise `/elevar-roi` e as 2 propostas do bloco **✨ Me Surpreenda!!** foram aprovadas e incorporadas diretamente na `IDEIA-051`:
+  - `#1` Orquestração sequencial no `useQueryTabsStore.ts` reutilizando `api.executeQuery`, `cancelTabQuery`, `REC-014` e `REC-015`.
+  - `#2` Divisor puro `splitSqlScript(sql, engine)` unificando `sqlTools.ts` e `sqlAutocomplete.ts` (com adição de `$$` e `GO`).
+  - `#3` Botão split com atalhos `Ctrl+Enter` (instrução sob o cursor) e `Ctrl+Shift+Enter` (script completo).
+  - `#4` Destaque em tempo real da instrução em execução no overlay do `SqlEditorPane.tsx` e salto para o erro ao clicar no resumo.
+  - `#5` Sincronização automática de `USE <banco>` entre etapas do script.
+  - `#6` Fatiamento enxuto `v1` (reuso da `ResultsGrid.tsx`) deixando `DELIMITER` customizado e exportação de relatório para `v2`.
+  - **✨ Me Surpreenda!! #1:** Modo Tudo-ou-Nada / Prévia Segura (*Dry-Run*) reaproveitando `beginTabTransaction` / `commitTabTransaction` / `rollbackTabTransaction` (`REC-014`).
+  - **✨ Me Surpreenda!! #2:** Retomar script a partir da etapa com falha (**Retomar da etapa N**) e **Executar a partir do cursor**.
+
+**Próximos Passos:**
+- Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).

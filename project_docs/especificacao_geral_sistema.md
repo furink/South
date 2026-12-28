@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
 **Versão do Documento:** 1.2  
-**Última atualização:** 21-12-2026  
+**Última atualização:** 28-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -219,3 +219,4 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v6` | `REC-021` a `REC-023` (`IDEIA-034`, `IDEIA-036`, `IDEIA-037` em testes); `IDEIA-033`, `IDEIA-035` planejadas | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v8` | IDEIA-041, IDEIA-042, IDEIA-043, IDEIA-044, IDEIA-045, IDEIA-046, IDEIA-047, IDEIA-048, IDEIA-049, IDEIA-050 | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v9` | IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL, instrução sob o cursor, destaque/salto para erro, modo tudo-ou-nada/prévia segura e retomada a partir de falha ou cursor) | 📋 Planejada |
