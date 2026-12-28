@@ -1,4 +1,4 @@
-# Codebase Map (gerado — não editar; `node .agents/bin/nexus.mjs map`)
+# Codebase Map (gerado — não editar; `npm run harness:map`)
 
 ## Comandos da Stack (`lint` / `test` / `build`)
 
@@ -20,30 +20,71 @@
 - **Pastas de UI / Layouts / Componentes:** `src/renderer/`, `src/renderer/components/`
 
 ### Inventário Estrutural
-- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 9 arquivo(s)
-- **Componentes React/Vue (`src/` / `resources/`):** 5 arquivo(s)
-- **Testes (`tests/`):** 6 arquivo(s)
+- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 16 arquivo(s)
+- **Componentes React/Vue (`src/` / `resources/`):** 20 arquivo(s)
+- **Testes (`tests/`):** 37 arquivo(s)
 
 ## Scripts npm
 
+- `agt:status`
+- `audit:docs`
+- `audit:frontmatter`
+- `audit:harness`
+- `audit:links`
+- `audit:whats-new`
 - `build`
 - `build:electron`
 - `build:renderer`
 - `dev`
+- `dist`
+- `escritorio`
+- `harness:estrategia`
+- `harness:guard`
+- `harness:loop`
+- `harness:lotes`
+- `harness:map`
+- `harness:safepoint`
+- `icons:generate`
 - `lint`
+- `migrar:titulo`
+- `nexus`
+- `nexus:ralph`
+- `pre-commit`
+- `pre-push`
+- `pre:release`
+- `prepare`
+- `proximo-id`
+- `ralph:progress`
+- `rec:concluir`
+- `rec:esforco`
+- `rec:promover`
+- `rec:testar`
+- `rec:testes`
+- `release:check`
+- `sync:correcoes`
+- `sync:harness`
+- `sync:ideias`
+- `sync:links-recursos`
+- `sync:links-releases`
+- `sync:status`
+- `sync:whats-new`
 - `test`
+- `test:frontmatter`
 - `test:watch`
 - `typecheck`
 
 ## Estrutura
 
-- `src/` (20 arq.)
-  - `main/` (9 arq.)
-    - `adapters/` (4 arq.)
+- `src/` (66 arq.)
+  - `main/` (16 arq.)
+    - `adapters/` (7 arq.)
       - adapterRegistry.ts
+      - ddlBuilder.ts
       - mssqlAdapter.ts
       - mysqlAdapter.ts
       - postgresAdapter.ts
+      - querySerializer.ts
+      - transactionUtils.ts
     - `connections/` (2 arq.)
       - connectionManager.ts
       - connectionRepository.ts
@@ -51,48 +92,56 @@
       - secretStore.ts
     - `ssh/` (1 arq.)
       - sshTunnelManager.ts
+    - appEnvironment.ts
+    - autoUpdater.ts
     - index.ts
+    - singleInstance.ts
+    - windowPreferences.ts
   - `preload/` (1 arq.)
     - index.ts
-  - `renderer/` (8 arq.)
-    - `components/` (3 arq.)
-      - ConnectionModal.tsx
-      - ConnectionsSidebar.tsx
-      - TitleBar.tsx
-    - `stores/` (2 arq.)
+  - `renderer/` (45 arq.)
+    - `components/` (19 arq.)
+      - `SplashScreen/` (1 arq.)
+      - `WhatsNewModal/` (2 arq.)
+      - (16 arquivos)
+    - `stores/` (5 arq.)
       - useConnectionsStore.ts
+      - useObjectExplorerStore.ts
+      - useQueryTabsStore.ts
+      - useSettingsStore.ts
       - useThemeStore.ts
     - `styles/` (0 arq.)
+    - `utils/` (18 arq.)
+      - (18 arquivos)
     - App.tsx
     - env.d.ts
     - main.tsx
-  - `shared/` (2 arq.)
+  - `shared/` (4 arq.)
     - database.ts
     - ipc.ts
-- `tests/` (6 arq.)
-  - connectionManager.test.ts
-  - connectionRepository.test.ts
-  - connectionsStore.test.ts
-  - ipcContracts.test.ts
-  - secretStore.test.ts
-  - themeStore.test.ts
-- `project_docs/` (7 arq.)
+    - releases.ts
+    - zoom.ts
+- `tests/` (37 arq.)
+  - (37 arquivos)
+- `project_docs/` (136 arq.)
   - `correcoes/` (1 arq.)
-  - `historico_harness/` (0 arq.)
+  - `historico_harness/` (1 arq.)
   - `novas_ideias/` (1 arq.)
-  - `novos_recursos/` (0 arq.)
-  - `planos/` (0 arq.)
-  - `recursos_implementados/` (0 arq.)
+  - `novos_recursos/` (90 arq.)
+  - `planos/` (3 arq.)
+  - `recursos_implementados/` (30 arq.)
+  - `releases/` (5 arq.)
   - checklist_master.md
   - convencoes.md
   - especificacao_geral_sistema.md
   - glossario.md
   - INDEX.md
-- `.agents/` (49 arq.)
+- `.agents/` (52 arq.)
   - `crachas/` (9 arq.)
+  - `logs/` (0 arq.)
   - `memory/` (2 arq.)
   - `rules/` (2 arq.)
-  - `skills/` (21 arq.)
+  - `skills/` (22 arq.)
   - `skills-custom/` (0 arq.)
   - `subagentes/` (5 arq.)
   - AGENTS.md
@@ -100,8 +149,10 @@
   - codebase_map.md
   - estado.example.json
   - estado.json
+  - handoff.json
   - harness.manifest.json
   - hooks.json
   - inbox.example.json
   - inbox.json
   - nexus.config.json
+  - ralph_prompt.md

@@ -3,7 +3,7 @@
 // Uso:
 //   nexus <comando> [opções]
 //   Gestão:   init | adopt | upgrade | uninstall | doctor | migrate-local
-//   Operação: status | sync | check | loop | map | guard | safepoint | estrategia | ralph | escritorio | evals
+//   Operação: status | sync | check | loop | map | outline | search | snapshot | guard | safepoint | estrategia | lotes | ralph | escritorio | evals
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,9 +30,13 @@ export const SUBCOMANDOS_OPERACIONAIS = [
   'check',
   'loop',
   'map',
+  'outline',
+  'search',
+  'snapshot',
   'guard',
   'safepoint',
   'estrategia',
+  'lotes',
   'ralph',
   'escritorio',
   'evals',
@@ -45,9 +49,13 @@ const DELEGADOS = {
   check: { script: 'sync_harness.mjs', argsPrefix: ['--check'] },
   loop: { script: 'harness_loop.mjs', argsPrefix: [] },
   map: { script: 'harness_map.mjs', argsPrefix: [] },
+  outline: { script: 'harness_outline.mjs', argsPrefix: [] },
+  search: { script: 'harness_search.mjs', argsPrefix: [] },
+  snapshot: { script: 'harness_snapshot.mjs', argsPrefix: [] },
   guard: { script: 'blast_radius.mjs', argsPrefix: [] },
   safepoint: { script: 'safe_point.mjs', argsPrefix: [] },
   estrategia: { script: 'harness_estrategia.mjs', argsPrefix: [] },
+  lotes: { script: 'harness_lotes.mjs', argsPrefix: [] },
   ralph: { script: 'nexus_ralph.mjs', argsPrefix: [] },
   escritorio: { script: 'escritorio/nexus_control.mjs', argsPrefix: [] },
 };
@@ -71,9 +79,13 @@ Comandos Operacionais Diários:
   check                 Audita sincronização e marcadores não resolvidos (audit:harness)
   loop                  Executa Verify-and-Heal Loop Nível 0 (harness_loop)
   map                   Regenera .agents/codebase_map.md (harness_map)
+  outline               Extrai símbolos e faixas de linhas L<inicio>-L<fim> (harness_outline)
+  search                Executa busca em lote deduplicada via rg/fallback Node (harness_search)
+  snapshot              Gera snapshot rápido do repo (Git read-only + inbox/handoff) (harness_snapshot)
   guard                 Valida Blast Radius, branch protegida e Write Jail
   safepoint             Gerencia checkpoints/rollback Git (create|commit|rollback|status)
   estrategia            Classifica estratégia de execução (Sessão Única vs. Ralph vs. Multi-Agente)
+  lotes                 Registra e controla os lotes do /planejar-goal (listar|validar|iniciar|concluir|arquivar)
   ralph                 Executa Bounded Ralph Loop sobre .agents/inbox.json
   escritorio            Controla servidor do Escritório Virtual (start|stop|status|toggle)
   evals                 Executa suíte determinística de evals (tests/evals/*.test.mjs)

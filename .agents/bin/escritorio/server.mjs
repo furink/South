@@ -9,6 +9,7 @@ import { criarGerenciadorLiveChat } from './live_chat.mjs';
 import { criarGerenciadorRalphStream } from './ralph_stream.mjs';
 import { destravarHandoff, obterContextoHandoff } from './ralph_handoff.mjs';
 import { criarGerenciadorQaHomologacao } from './qa_homologacao.mjs';
+import { criarGerenciadorLotes } from './lotes_painel.mjs';
 import { hojeISO } from '../lib/recursos.mjs';
 import { carregarNexusConfig, resolverOfficePortConfig } from '../lib/stack_adapters.mjs';
 import {
@@ -258,6 +259,14 @@ export function criarServidorEscritorio({
     }
   });
 
+  const lotesPainel = criarGerenciadorLotes({
+    rootDir,
+    enableWatchers,
+    onLotesUpdate: (estadoLotes) => {
+      broadcastSse(`event: lotes_update\ndata: ${JSON.stringify(estadoLotes)}\n\n`);
+    }
+  });
+
   const motor = criarMotorOperacoes({
     rootDir,
     cleanupDelayMs,
@@ -451,6 +460,34 @@ export function criarServidorEscritorio({
           liveChat.removerConexaoSseBridge(bridgeId);
         }
       });
+      return;
+    }
+
+    // API Painel de Lotes do /planejar-goal (enterprise only)
+    if (pathname === '/api/lotes' && req.method === 'GET') {
+      try {
+        responderJson(req, res, 200, { ok: true, ...lotesPainel.obterEstado({ forcar: true }) });
+      } catch (err) {
+        responderJson(req, res, 500, { ok: false, erro: err.message || 'Erro ao listar os lotes.' });
+      }
+      return;
+    }
+
+    if (pathname === '/api/lotes/executar' && req.method === 'POST') {
+      try {
+        const body = await lerCorpoJson(req);
+        const resultado = lotesPainel.executar(body, (prompt) => {
+          if (!liveChat.obterStatusIdeBridge().connected) return { enviado: false };
+          const chatRes = liveChat.enviarChatParaIde({ text: prompt, personaId: 'AGT-001', source: 'lotes_painel' });
+          return { enviado: true, message: chatRes.message };
+        });
+        responderJson(req, res, 200, { ok: true, ...resultado });
+      } catch (err) {
+        responderJson(req, res, err.statusHttp || 500, {
+          ok: false,
+          erro: err.erro || err.message || 'Erro ao executar o lote.'
+        });
+      }
       return;
     }
 
@@ -1067,6 +1104,7 @@ export function criarServidorEscritorio({
     liveChat.dispose();
     ralphStream.dispose();
     qaHomologacao.dispose();
+    lotesPainel.dispose();
     for (const client of sseClients) {
       try {
         client.end();
@@ -1132,6 +1170,7 @@ export function criarServidorEscritorio({
     liveChat,
     ralphStream,
     qaHomologacao,
+    lotesPainel,
     iniciar,
     fecharServidor,
     notificarClientes,

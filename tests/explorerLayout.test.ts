@@ -33,7 +33,7 @@ describe('Explorador de Objetos no Painel Direito Ocultável (REC-007)', () => {
 
   it('posiciona ObjectExplorer à direita após o Editor SQL e Inspetor no App.tsx', () => {
     const appSource = readFileSync(resolve(__dirname, '../src/renderer/App.tsx'), 'utf-8');
-    const sqlPos = appSource.indexOf('className="south-sql-workspace"');
+    const sqlPos = appSource.indexOf('south-sql-workspace');
     const inspectorPos = appSource.indexOf('<ObjectInspector');
     const explorerPos = appSource.indexOf('<ObjectExplorer');
 

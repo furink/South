@@ -173,6 +173,13 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(sanitizeSettings({ editor: { autoIndentContextual: 'sim' } }).editor.autoIndentContextual).toBe(
       true,
     );
+    expect(sanitizeSettings({ editor: {} }).editor.syntaxHighlightMode).toBe('semantic');
+    expect(sanitizeSettings({ editor: { syntaxHighlightMode: 'classic' } }).editor.syntaxHighlightMode).toBe(
+      'classic',
+    );
+    expect(sanitizeSettings({ editor: { syntaxHighlightMode: 'invalido' } }).editor.syntaxHighlightMode).toBe(
+      'semantic',
+    );
     expect(sanitizeSettings(null)).toEqual(DEFAULT_SYSTEM_SETTINGS);
   });
 
@@ -199,18 +206,34 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     const { settings, lastSavedAt } = useSettingsStore.getState();
     expect(settings.editor).toEqual({
       formatterStyle: 'south',
+      syntaxHighlightMode: 'semantic',
       defaultMaxRows: 1000,
       fontFamily: 'fira',
       fontSize: 16,
       autoIndentContextual: true,
+      autoCloseEnabled: true,
+      indentRainbowEnabled: true,
+      indentRainbowStep: 2,
+      indentRainbowIntensity: 'soft',
+      indentRainbowDisplayMode: 'bands-with-guide',
+      indentRainbowHighlightMisaligned: true,
+      cursorStyle: 'line',
+      cursorBlinkStyle: 'blink',
+      cursorColorByEnvironment: true,
+      highlightActiveLineByEnvironment: true,
+      workspaceLayoutMode: 'vertical',
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);
     expect(styleProps.get('--editor-font-size')).toBe('16px');
     expect(styleProps.get('--grid-font-size')).toBe('15px');
 
+    useSettingsStore.getState().updateEditor({ syntaxHighlightMode: 'classic' });
+    expect(useSettingsStore.getState().settings.editor.syntaxHighlightMode).toBe('classic');
+
     const persisted = JSON.parse(storage.get(SETTINGS_STORAGE_KEY) ?? '{}');
     expect(persisted.settings.editor.defaultMaxRows).toBe(1000);
+    expect(persisted.settings.editor.syntaxHighlightMode).toBe('classic');
   });
 
   it('aplica resetSection isoladamente e resetAll globalmente sincronizando tema e splash', () => {
@@ -281,7 +304,9 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
   it('aplica tipografia no documento diretamente via applyEditorTypographyToDocument', () => {
     const { styleProps } = setupMockEnvironment();
     applyEditorTypographyToDocument({
+      ...DEFAULT_SYSTEM_SETTINGS.editor,
       formatterStyle: 'classic',
+      syntaxHighlightMode: 'semantic',
       defaultMaxRows: 500,
       fontFamily: 'system',
       fontSize: 11,
@@ -299,6 +324,10 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(result.matchedSectionIds.has('security')).toBe(true);
     expect(result.matchedCardIds.has('security-destructive')).toBe(true);
     expect(result.matchedCardIds.has('security-environment')).toBe(true);
+
+    const syntaxResult = filterSettingsCatalog('semantico');
+    expect(syntaxResult.matchedSectionIds.has('editor')).toBe(true);
+    expect(syntaxResult.matchedCardIds.has('editor-formatter')).toBe(true);
 
     const emptyResult = filterSettingsCatalog('termo-inexistente-xyz');
     expect(emptyResult.totalMatches).toBe(0);
@@ -349,5 +378,62 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(editorSource).toContain('Clássico');
     expect(editorSource).toContain('South');
     expect(sidebarSource).not.toContain('Em breve: Configurações');
+  });
+
+  it('sanitiza e busca preferências de Indent-Rainbow (REC-029) e Cursor por Ambiente (REC-030)', () => {
+    const { styleProps } = setupMockEnvironment();
+    const sanitized = sanitizeSettings({
+      settings: {
+        editor: {
+          indentRainbowEnabled: 'sim',
+          indentRainbowStep: 7,
+          indentRainbowIntensity: 'neon',
+          indentRainbowDisplayMode: 'invalid-mode',
+          indentRainbowHighlightMisaligned: false,
+          cursorStyle: 'triangle',
+          cursorBlinkStyle: 'flash',
+          cursorColorByEnvironment: false,
+          highlightActiveLineByEnvironment: 'nao',
+        },
+      },
+    });
+
+    expect(sanitized.editor.indentRainbowEnabled).toBe(true);
+    expect(sanitized.editor.indentRainbowStep).toBe(2);
+    expect(sanitized.editor.indentRainbowIntensity).toBe('soft');
+    expect(sanitized.editor.indentRainbowDisplayMode).toBe('bands-with-guide');
+    expect(sanitized.editor.indentRainbowHighlightMisaligned).toBe(false);
+
+    const vibrant = sanitizeSettings({
+      settings: {
+        editor: {
+          indentRainbowIntensity: 'vibrant',
+          indentRainbowDisplayMode: 'guides',
+        },
+      },
+    });
+    expect(vibrant.editor.indentRainbowIntensity).toBe('vibrant');
+    expect(vibrant.editor.indentRainbowDisplayMode).toBe('guides');
+    expect(sanitized.editor.cursorStyle).toBe('line');
+    expect(sanitized.editor.cursorBlinkStyle).toBe('blink');
+    expect(sanitized.editor.cursorColorByEnvironment).toBe(false);
+    expect(sanitized.editor.highlightActiveLineByEnvironment).toBe(true);
+
+    applyEditorTypographyToDocument({ ...DEFAULT_SYSTEM_SETTINGS.editor, indentRainbowStep: 4 });
+    expect(styleProps.get('--editor-tab-size')).toBe('4');
+
+    const rainbowSearch = filterSettingsCatalog('arco-iris');
+    expect(rainbowSearch.matchedCardIds.has('editor-indent-rainbow')).toBe(true);
+
+    const cursorSearch = filterSettingsCatalog('cursor');
+    expect(cursorSearch.matchedCardIds.has('editor-cursor')).toBe(true);
+
+    const guidesSearch = filterSettingsCatalog('linhas guia');
+    expect(guidesSearch.matchedCardIds.has('editor-indent-rainbow')).toBe(true);
+
+    expect(sanitizeSettings({ settings: { editor: { workspaceLayoutMode: 'invalido' } } }).editor.workspaceLayoutMode).toBe('vertical');
+    expect(sanitizeSettings({ settings: { editor: { workspaceLayoutMode: 'horizontal-reversed' } } }).editor.workspaceLayoutMode).toBe('horizontal-reversed');
+    const layoutSearch = filterSettingsCatalog('lado a lado');
+    expect(layoutSearch.matchedCardIds.has('editor-workspace-layout')).toBe(true);
   });
 });

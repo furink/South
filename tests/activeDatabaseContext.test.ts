@@ -750,7 +750,7 @@ describe('REC-013 — Seletor de Base de Dados Ativa por Aba do Editor SQL', () 
           activeDatabase: undefined,
           defaultDatabase: '',
         }),
-      ).toEqual({ primary: 'Base padrão', isCustom: false });
+      ).toEqual({ primary: 'Selecionar base', isCustom: false, needsSelection: true });
     });
 
     it('usa exclusivamente tokens CSS no estilo do seletor (Clean/Dark/Modo Dev) sem cores hardcoded', () => {
