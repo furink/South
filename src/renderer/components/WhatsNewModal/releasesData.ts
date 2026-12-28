@@ -1,8 +1,89 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.3.0';
+export const VERSAO_ATUAL = '1.4.0';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.4.0',
+    data: '28-12-2026',
+    titulo: 'Editor SQL Avançado, Produtividade e Ergonomia de Conexões',
+    destaque:
+      'A versão 1.4.0 do South eleva a experiência no Editor SQL com histórico independente de Desfazer/Refazer por aba, layout configurável (vertical, horizontal e invertido), destaque semântico de sintaxe, coloração de níveis de indentação (Indent-Rainbow), cursor personalizado por ambiente, atalhos de comentário (Ctrl+/ e Ctrl+Shift+/), fechamento automático de delimitadores (Auto-Close) e autocomplete mais inteligente com suporte a aliases, sugestões cross-database e seleção inline da base ativa.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Campo Banco de Dados Vazio por Padrão (REC-026)',
+        descricao:
+          'Novas conexões passam a ser criadas sem exigir um banco fixo pré-definido, facilitando o trabalho em servidores com múltiplas bases.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Autocomplete Contextual de Aliases (REC-027)',
+        descricao:
+          'Reconhecimento de aliases declarados em FROM, JOIN, subconsultas e CTEs, inserindo <alias>. e reabrindo automaticamente as sugestões de colunas.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Destaque de Sintaxe Semântico no Editor SQL (REC-028)',
+        descricao:
+          'Realce visual diferenciado para palavras-chave, tabelas, aliases, colunas, ocorrências sob o cursor e alerta sutil para aliases não declarados.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Coloração de Níveis de Indentação — Indent-Rainbow (REC-029)',
+        descricao:
+          'Faixas suaves em sequência de arco-íris a partir da coluna 0, com passo configurável, controle de intensidade e sinalização de desalinhamento.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Customização do Estilo e Cor do Cursor por Ambiente (REC-030)',
+        descricao:
+          'Seis estilos de cursor, três modos de piscar, destaque da linha ativa e cor dinâmica por ambiente (Desenvolvimento, Homologação e Produção) com pré-visualização nas Configurações.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) por Aba (REC-031)',
+        descricao:
+          'Pilha de histórico independente por aba com coalescência de digitação, restauração do cursor/seleção e botões discretos na toolbar.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Layout Configurável do Editor SQL e Grade de Resultados (REC-032)',
+        descricao:
+          'Modos Vertical, Horizontal e Horizontal Invertido com proporções independentes, presets rápidos, compactação responsiva da toolbar, Auto-Stack em janelas estreitas e atalho Ctrl+Alt+L.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Atalho de Comentários no Editor SQL (REC-033)',
+        descricao:
+          'Ctrl+/ (Cmd+/) alterna comentários de linha (-- ) alinhados à menor indentação comum pulando linhas vazias (com suporte ABNT2 e fallback Ctrl+;); Ctrl+Shift+/ alterna comentários de bloco inline (/ ... /).',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Fechamento Automático de Delimitadores e Aspas — Auto-Close (REC-034)',
+        descricao:
+          'Fechamento automático sincronizado com os padrões South (com espaço interno) e Clássico (compacto), crase condicional apenas em MySQL/MariaDB, Enter inteligente em agrupadores vazios, envolvimento de seleção, overtype consciente de espaço e remoção pareada com Backspace.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Aviso Orientativo e Seleção Inline de Base no Autocomplete (REC-035)',
+        descricao:
+          'Sinalização preventiva "Selecionar base" na toolbar, seleção inline da base no popup com recarga automática, sugestões cross-database em FROM/JOIN com carregamento sob demanda de tabelas, supressão inteligente com USE <banco>; ou qualificador explícito e estados vazios orientativos para alias/tabela não localizado ou aba sem conexão.',
+      },
+      {
+        tipo: 'correcao',
+        titulo: 'Mensagens de Erro na Criação/Teste de Conexões (BUG-003)',
+        descricao:
+          'Exibição mais clara e amigável de falhas ao testar ou conectar em servidores de banco de dados.',
+      },
+      {
+        tipo: 'correcao',
+        titulo: 'Ordenação de Conexões no Menu Lateral (BUG-004)',
+        descricao:
+          'Correção da inconsistência na ordenação das conexões exibidas na barra lateral.',
+      },
+    ],
+  },
   {
     versao: '1.3.0',
     data: '21-12-2026',
