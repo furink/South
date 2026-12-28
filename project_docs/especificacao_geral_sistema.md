@@ -99,7 +99,7 @@ project_docs/       # Documentação canônica do projeto
 
 ---
 
-## 6. Matriz de Rastreabilidade de Requisitos Funcionais
+## 6. Requisitos Funcionais
 
 | ID | Requisito | Prioridade | Status | Módulo |
 |---|---|---|---|---|
