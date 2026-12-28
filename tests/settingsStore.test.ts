@@ -212,6 +212,8 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       fontSize: 16,
       autoIndentContextual: true,
       autoCloseEnabled: true,
+      autoTableAliasEnabled: true,
+      autoTableAliasStyle: 'initials',
       indentRainbowEnabled: true,
       indentRainbowStep: 2,
       indentRainbowIntensity: 'soft',

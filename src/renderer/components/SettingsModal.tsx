@@ -57,6 +57,7 @@ import {
   splitHighlightSegments,
   type SettingsSectionId,
 } from '../utils/settingsSearch';
+import type { SqlTableAliasStyle } from '../utils/sqlAutocomplete';
 import {
   SAMPLE_PREVIEW_SQL,
   formatSql,
@@ -153,6 +154,25 @@ const SYNTAX_HIGHLIGHT_OPTIONS: ReadonlyArray<{
     value: 'classic',
     label: 'Clássico',
     tooltip: 'Realce simplificado para palavras-chave, literais de texto, números e comentários',
+  },
+];
+
+const TABLE_ALIAS_STYLE_OPTIONS: ReadonlyArray<{
+  value: SqlTableAliasStyle;
+  label: string;
+  tooltip: string;
+}> = [
+  {
+    value: 'initials',
+    label: 'Iniciais',
+    tooltip:
+      'Usa a primeira letra de cada segmento do nome da tabela (ex.: ordens_de_servico → ods)',
+  },
+  {
+    value: 'prefix',
+    label: 'Prefixo curto',
+    tooltip:
+      'Usa até os três primeiros caracteres da tabela (ex.: ordens_de_servico → ord)',
   },
 ];
 
@@ -1315,6 +1335,79 @@ export function SettingsModal({
                             </Tooltip>
                           </div>
                         </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Gerar apelido automático ao selecionar tabela</strong>
+                            <span>
+                              Ao confirmar uma tabela em consultas, adiciona automaticamente um
+                              apelido curto já selecionado para confirmação rápida ou troca
+                              imediata.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoTableAliasEnabled
+                                  ? 'Desativar geração automática de apelido ao selecionar tabela'
+                                  : 'Ativar geração automática de apelido ao selecionar tabela'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoTableAliasEnabled}
+                                  label="Gerar apelido automático ao selecionar tabela"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoTableAliasEnabled: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        {settings.editor.autoTableAliasEnabled && (
+                          <div className="south-settings-row">
+                            <div className="south-settings-row-info">
+                              <strong>Formato do apelido automático</strong>
+                              <span>
+                                Define como o apelido sugerido é formado a partir do nome da tabela
+                                (com numeração automática em caso de repetição).
+                              </span>
+                            </div>
+                            <div className="south-settings-control">
+                              <div
+                                className="south-settings-segmented"
+                                role="group"
+                                aria-label="Formato do apelido automático"
+                              >
+                                {TABLE_ALIAS_STYLE_OPTIONS.map((option) => {
+                                  const isActive =
+                                    settings.editor.autoTableAliasStyle === option.value;
+                                  return (
+                                    <Tooltip
+                                      key={option.value}
+                                      content={option.tooltip}
+                                      placement="top"
+                                    >
+                                      <button
+                                        type="button"
+                                        className={`south-settings-seg-btn ${isActive ? 'is-active' : ''}`}
+                                        onClick={() =>
+                                          updateEditor({ autoTableAliasStyle: option.value })
+                                        }
+                                        aria-pressed={isActive}
+                                      >
+                                        <span>{option.label}</span>
+                                      </button>
+                                    </Tooltip>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                         <div className="south-settings-preview-box">
                           <span className="south-settings-preview-label">

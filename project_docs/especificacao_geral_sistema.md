@@ -131,6 +131,8 @@ project_docs/       # Documentação canônica do projeto
 | RF-026 | Adaptação da caixa de palavras-chave e funções SQL nativas no autocomplete ao padrão de formatação ativo (**South** = minúsculas; **Clássico** = maiúsculas), preservando identificadores (`REC-021`) | Média | 🧪 Em Testes | Editor SQL |
 | RF-027 | Busca parcial e difusa (*fuzzy matching*) com 5 níveis de pontuação em identificadores, busca estrita para palavras-chave/funções SQL e destaque visual dos caracteres casados (`REC-022`) | Alta | 🧪 Em Testes | Editor SQL |
 | RF-028 | Indentação automática contextual ao pressionar `Enter` no Editor SQL (3 cenários canônicos) com opção persistida nas Configurações (`REC-023`) | Média | 🧪 Em Testes | Editor SQL |
+| RF-041 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | Alta | Concluído | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL (REC-036) |
+| RF-042 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | Alta | Concluído | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL (REC-037) |
 
 ---
 
@@ -172,6 +174,8 @@ project_docs/       # Documentação canônica do projeto
 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | Implementação de Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL. | 28-12-2026 | `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` |
 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | Implementação de Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close). | 28-12-2026 | `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` |
 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | Implementação de Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada. | 28-12-2026 | `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` |
+| Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | Implementação de Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL. | 28-12-2026 | `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` |
+| Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | Implementação de Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL. | 28-12-2026 | `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -205,7 +209,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — |
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 

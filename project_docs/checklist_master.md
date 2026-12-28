@@ -45,6 +45,8 @@
 | REC-033 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` |
 | REC-034 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` |
 | REC-035 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` |
+| REC-036 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` |
+| REC-037 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -106,8 +108,8 @@
 | IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
 | IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
 | IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 📋 Planejada | Alta | 28-12-2026 | Execução sequencial em modo script (reaproveitando executeQuery/REC-014/REC-015), instrução sob cursor, destaque/salto para erro, modo tudo-ou-nada/prévia segura e retomada a partir de falha ou cursor |
-| IDEIA-052 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | 📋 Planejada | Média | 28-12-2026 | Gera alias pelas iniciais (`ordens_de_servico` → `ods`), desambigua `JOIN` repetido (`ods2`, `ods3`), deixa alias selecionado para troca instantânea, toggle/formato nas Configurações e reuso de `REC-027`/`REC-031` |
-| IDEIA-053 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | 📋 Planejada | Média | 28-12-2026 | Sugere cláusula `ON` com base em FKs/colunas correspondentes (`*_id`/`id_*`) usando os aliases já declarados na instrução (desdobrada de `IDEIA-052`) |
+| IDEIA-052 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` (REC-036) |
+| IDEIA-053 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` (REC-037) |
 
 ## Correções e Melhorias (Bugs)
 

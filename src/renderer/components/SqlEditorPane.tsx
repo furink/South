@@ -81,10 +81,12 @@ import {
   buildTableColumnsCacheKey,
   collectUndeclaredAliases,
   computeAutocompleteInsertion,
+  computePendingJoinOnInsertion,
   computeEnterIndent,
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
   getAutocompleteResult,
+  getPostJoinOnAutocompleteResult,
   isMetadataDependentContext,
   resolveAutocompleteEmptyState,
   resolveSqlFormatterOptions,
@@ -420,6 +422,7 @@ export function SqlEditorPane({
   const [caretMetrics, setCaretMetrics] = useState<LocalCaretMetrics | null>(null);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [autocompleteTrigger, setAutocompleteTrigger] = useState<'auto' | 'manual'>('auto');
+  const [pendingJoinOnInsertPos, setPendingJoinOnInsertPos] = useState<number | null>(null);
   const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(0);
   const [selectedInlineDbIdx, setSelectedInlineDbIdx] = useState(0);
   const [autocompletePos, setAutocompletePos] = useState<AutocompletePopupPosition | null>(null);
@@ -621,6 +624,7 @@ export function SqlEditorPane({
     setDbSelectorSection('database');
     setIsTxMenuOpen(false);
     setShowAutocomplete(false);
+    setPendingJoinOnInsertPos(null);
     setSelectedSuggestionIdx(0);
   }, [activeTab?.id]);
 
@@ -716,6 +720,8 @@ export function SqlEditorPane({
 
   const autoIndentContextual = useSettingsStore((s) => s.settings.editor.autoIndentContextual);
   const autoCloseEnabled = useSettingsStore((s) => s.settings.editor.autoCloseEnabled);
+  const autoTableAliasEnabled = useSettingsStore((s) => s.settings.editor.autoTableAliasEnabled);
+  const autoTableAliasStyle = useSettingsStore((s) => s.settings.editor.autoTableAliasStyle);
   const keywordCase = useMemo(
     () => resolveSqlFormatterOptions(formatterStyle).keywordCase,
     [formatterStyle],
@@ -723,17 +729,27 @@ export function SqlEditorPane({
 
   const autocompleteResult = useMemo(() => {
     if (!showAutocomplete || !activeTab) return null;
-    return getAutocompleteResult(activeTab.sql, cursorPos, autocompleteItems, {
+    const contextFilter = {
       activeDatabase: effectiveActiveDatabase || undefined,
       activeSchema: effectiveActiveSchema || undefined,
       connectionId,
       availableDatabases,
       columnsByTableKey,
       keywordCase,
-    });
+    };
+    if (pendingJoinOnInsertPos !== null && pendingJoinOnInsertPos <= activeTab.sql.length) {
+      return getPostJoinOnAutocompleteResult(
+        activeTab.sql,
+        pendingJoinOnInsertPos,
+        autocompleteItems,
+        contextFilter,
+      );
+    }
+    return getAutocompleteResult(activeTab.sql, cursorPos, autocompleteItems, contextFilter);
   }, [
     showAutocomplete,
     activeTab,
+    pendingJoinOnInsertPos,
     cursorPos,
     autocompleteItems,
     effectiveActiveDatabase,
@@ -988,6 +1004,7 @@ export function SqlEditorPane({
         return;
       }
       setShowAutocomplete(false);
+      setPendingJoinOnInsertPos(null);
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
@@ -1007,6 +1024,7 @@ export function SqlEditorPane({
   const openDbSelector = () => {
     if (!activeTab || activeTab.isRunning || activeTab.transaction.inTransaction) return;
     setShowAutocomplete(false);
+    setPendingJoinOnInsertPos(null);
     setDbFilterQuery('');
     setIsDbSelectorOpen(true);
     onOpenDatabaseSelector?.();
@@ -1145,36 +1163,62 @@ export function SqlEditorPane({
     const replaceStart = analysis ? analysis.replaceStart : pos;
     const openDelimiter = analysis?.openDelimiter ?? null;
 
-    const { nextSql, nextCursorPos, reopenAutocomplete } = computeAutocompleteInsertion({
-      sql: activeTab.sql,
-      cursorPos: pos,
-      replaceStart,
-      openDelimiter,
-      item,
-    });
+    const usePendingJoinOn =
+      pendingJoinOnInsertPos !== null && pendingJoinOnInsertPos <= activeTab.sql.length;
+
+    const {
+      nextSql,
+      nextCursorPos,
+      nextSelectionStart,
+      nextSelectionEnd,
+      reopenAutocomplete,
+      pendingJoinOn,
+    } = usePendingJoinOn
+      ? computePendingJoinOnInsertion({
+          sql: activeTab.sql,
+          insertPos: pendingJoinOnInsertPos,
+          item,
+        })
+      : computeAutocompleteInsertion({
+          sql: activeTab.sql,
+          cursorPos: pos,
+          replaceStart,
+          openDelimiter,
+          item,
+          analysis,
+          autoTableAliasEnabled,
+          autoTableAliasStyle,
+        });
+
+    const selStart = nextSelectionStart ?? nextCursorPos;
+    const selEnd = nextSelectionEnd ?? nextCursorPos;
 
     if (item.kind === 'database' && onRequestDatabaseObjects) {
       onRequestDatabaseObjects(item.label);
     }
 
     onSqlChange(activeTab.id, nextSql, {
-      selectionStart: nextCursorPos,
-      selectionEnd: nextCursorPos,
+      selectionStart: selStart,
+      selectionEnd: selEnd,
       kind: 'autocomplete',
       label: `sugestão ${item.label}`,
     });
-    setCursorPos(nextCursorPos);
+    setHasSelection(selStart !== selEnd);
+    setSelectionRange({ start: selStart, end: selEnd });
+    setCursorPos(selEnd);
     setSelectedSuggestionIdx(0);
     setAutocompleteTrigger('auto');
     setShowAutocomplete(reopenAutocomplete);
+    setPendingJoinOnInsertPos(reopenAutocomplete && pendingJoinOn ? selEnd : null);
 
     window.requestAnimationFrame(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
-        textareaRef.current.setSelectionRange(nextCursorPos, nextCursorPos);
-        setCursorPos(nextCursorPos);
+        textareaRef.current.setSelectionRange(selStart, selEnd);
+        setCursorPos(selEnd);
+        refreshCaretMetrics(selEnd);
         if (reopenAutocomplete) {
-          updateAutocompleteCoordinates(nextCursorPos);
+          updateAutocompleteCoordinates(selEnd);
         }
       }
     });
@@ -1215,6 +1259,7 @@ export function SqlEditorPane({
   const restoreHistorySelection = (entry: SqlHistoryEntry | null) => {
     if (!entry) return;
     setShowAutocomplete(false);
+    setPendingJoinOnInsertPos(null);
     setHasSelection(entry.selectionStart !== entry.selectionEnd);
     setSelectionRange({ start: entry.selectionStart, end: entry.selectionEnd });
     setCursorPos(entry.selectionStart);
@@ -1274,6 +1319,7 @@ export function SqlEditorPane({
         : toggleSqlLineComment(value, start, end);
 
       setShowAutocomplete(false);
+      setPendingJoinOnInsertPos(null);
       if (!result.changed) {
         return;
       }
@@ -1305,6 +1351,7 @@ export function SqlEditorPane({
 
     if ((e.ctrlKey || e.metaKey) && e.code === 'Space') {
       e.preventDefault();
+      setPendingJoinOnInsertPos(null);
       setCursorPos(e.currentTarget.selectionStart);
       setSelectedSuggestionIdx(0);
       setSelectedInlineDbIdx(0);
@@ -1317,7 +1364,15 @@ export function SqlEditorPane({
       if (e.key === 'Escape') {
         e.preventDefault();
         setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
         return;
+      }
+      if (
+        pendingJoinOnInsertPos !== null &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')
+      ) {
+        setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
       }
       if (showInlineDatabasePicker && availableDatabases.length > 0 && onDatabaseContextChange) {
         if (e.key === 'ArrowDown') {
@@ -1647,6 +1702,7 @@ export function SqlEditorPane({
                     setSelectedSuggestionIdx(0);
                     setSelectedInlineDbIdx(0);
                     setAutocompleteTrigger('manual');
+                    setPendingJoinOnInsertPos(null);
                     setShowAutocomplete((prev) => !prev);
                     textareaRef.current?.focus();
                   }}
@@ -2325,6 +2381,7 @@ export function SqlEditorPane({
                   setHasSelection(nextStart !== nextEnd);
                   setSelectionRange({ start: nextStart, end: nextEnd });
                   setCursorPos(nextStart);
+                  setPendingJoinOnInsertPos(null);
                   const before = nextVal.slice(0, nextStart);
                   if (shouldAutoOpenAutocomplete(before)) {
                     setSelectedSuggestionIdx(0);
@@ -2340,6 +2397,7 @@ export function SqlEditorPane({
                   updateSelectionState();
                   if (showAutocomplete) {
                     setShowAutocomplete(false);
+                    setPendingJoinOnInsertPos(null);
                   }
                 }}
                 onKeyUp={updateSelectionState}

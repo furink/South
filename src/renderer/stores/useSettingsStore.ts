@@ -10,6 +10,10 @@ import {
 import type { ConnectionEnvironment, ThemePreference } from '../../shared/ipc';
 import type { SettingsSectionId } from '../utils/settingsSearch';
 import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
+import {
+  isSqlTableAliasStyle,
+  type SqlTableAliasStyle,
+} from '../utils/sqlAutocomplete';
 import type { SqlFormatterStyle, SqlSyntaxHighlightMode } from '../utils/sqlTools';
 import {
   isEditorCursorBlinkStyle,
@@ -65,6 +69,8 @@ export interface EditorSettings {
   fontSize: number;
   autoIndentContextual: boolean;
   autoCloseEnabled: boolean;
+  autoTableAliasEnabled: boolean;
+  autoTableAliasStyle: SqlTableAliasStyle;
   indentRainbowEnabled: boolean;
   indentRainbowStep: IndentRainbowStep;
   indentRainbowIntensity: IndentRainbowIntensity;
@@ -147,6 +153,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     fontSize: 13,
     autoIndentContextual: true,
     autoCloseEnabled: true,
+    autoTableAliasEnabled: true,
+    autoTableAliasStyle: 'initials',
     indentRainbowEnabled: true,
     indentRainbowStep: 2,
     indentRainbowIntensity: 'soft',
@@ -197,6 +205,12 @@ function readSyntaxHighlightMode(value: unknown): SqlSyntaxHighlightMode {
   return value === 'classic' || value === 'semantic'
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.syntaxHighlightMode;
+}
+
+function readTableAliasStyle(value: unknown): SqlTableAliasStyle {
+  return isSqlTableAliasStyle(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.autoTableAliasStyle;
 }
 
 function readIndentRainbowStep(value: unknown): IndentRainbowStep {
@@ -386,6 +400,11 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         editor.autoCloseEnabled,
         DEFAULT_SYSTEM_SETTINGS.editor.autoCloseEnabled,
       ),
+      autoTableAliasEnabled: readBoolean(
+        editor.autoTableAliasEnabled,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoTableAliasEnabled,
+      ),
+      autoTableAliasStyle: readTableAliasStyle(editor.autoTableAliasStyle),
       indentRainbowEnabled: readBoolean(
         editor.indentRainbowEnabled,
         DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowEnabled,
