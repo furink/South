@@ -2032,13 +2032,91 @@ body,
   overflow: hidden;
 }
 
+.south-sql-workspace.is-layout-horizontal {
+  flex-direction: row;
+}
+
+.south-sql-workspace.is-layout-horizontal-reversed {
+  flex-direction: row-reverse;
+}
+
 .south-sql-pane {
   display: flex;
   flex-direction: column;
   flex: 1 1 var(--south-editor-ratio, 52%);
   min-height: 110px;
+  min-width: 0;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
+}
+
+.south-sql-workspace.is-layout-horizontal .south-sql-pane {
+  min-width: 240px;
+  min-height: 0;
+  border-bottom: none;
+  border-right: 1px solid var(--color-border);
+}
+
+.south-sql-workspace.is-layout-horizontal-reversed .south-sql-pane {
+  min-width: 240px;
+  min-height: 0;
+  border-bottom: none;
+  border-left: 1px solid var(--color-border);
+}
+
+.south-sql-workspace.is-layout-horizontal .south-results-pane,
+.south-sql-workspace.is-layout-horizontal-reversed .south-results-pane {
+  min-width: 240px;
+  min-height: 0;
+}
+
+.south-history-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: var(--space-1);
+  margin-right: var(--space-1);
+  border-right: 1px solid var(--color-border);
+}
+
+.south-sql-toolbar.is-compact {
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+.south-sql-toolbar.is-compact .south-sql-toolbar-left {
+  gap: var(--space-1);
+}
+
+.south-sql-toolbar.is-compact .south-format-style-switch,
+.south-sql-toolbar.is-compact .south-tx-isolation-control,
+.south-sql-toolbar.is-compact .south-limit-select > span:first-of-type {
+  display: none;
+}
+
+.south-sql-toolbar.is-compact .south-btn-compact > span:not(.south-tx-pending-badge) {
+  display: none;
+}
+
+.south-sql-toolbar.is-compact .south-db-selector-trigger .south-db-selector-value,
+.south-sql-toolbar.is-compact .south-tx-mode-trigger .south-tx-mode-label {
+  display: inline;
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.south-results-layout-controls .south-icon-btn.is-active {
+  color: var(--color-active-text);
+  background: var(--color-active-bg);
+  border-color: var(--color-brand);
+}
+
+.south-results-layout-controls .south-icon-btn.is-auto-stacked {
+  border-style: dashed;
+  border-color: var(--color-warning);
+  color: var(--color-warning);
 }
 
 .south-query-tabs-bar {

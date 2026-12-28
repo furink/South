@@ -1,16 +1,19 @@
 import { memo } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   CheckCircle2,
   Clock,
+  Columns2,
   Info,
   Loader2,
   Maximize2,
   Minimize2,
+  Rows2,
   Table2,
 } from 'lucide-react';
 import type { QueryExecutionResult } from '../../shared/database';
-import type { LayoutPresetKey } from '../utils/panelLayout';
+import type { LayoutPresetKey, SqlWorkspaceLayoutMode } from '../utils/panelLayout';
 import { Tooltip } from './Tooltip';
 
 interface ResultsGridProps {
@@ -19,8 +22,13 @@ interface ResultsGridProps {
   error: string | null;
   activePreset?: LayoutPresetKey | null;
   isMaximized?: boolean;
+  workspaceLayoutMode?: SqlWorkspaceLayoutMode;
+  effectiveLayoutMode?: SqlWorkspaceLayoutMode;
+  isAutoStacked?: boolean;
   onApplyPreset?: (preset: LayoutPresetKey) => void;
   onToggleMaximize?: () => void;
+  onToggleOrientation?: () => void;
+  onInvertHorizontalSides?: () => void;
 }
 
 const PRESET_OPTIONS: ReadonlyArray<{ key: LayoutPresetKey; label: string; tip: string }> = [
@@ -45,12 +53,67 @@ export const ResultsGrid = memo(function ResultsGrid({
   error,
   activePreset = null,
   isMaximized = false,
+  workspaceLayoutMode = 'vertical',
+  effectiveLayoutMode = 'vertical',
+  isAutoStacked = false,
   onApplyPreset,
   onToggleMaximize,
+  onToggleOrientation,
+  onInvertHorizontalSides,
 }: ResultsGridProps) {
+  const isEffectiveHorizontal = effectiveLayoutMode !== 'vertical';
+  const orientationTooltip = isAutoStacked
+    ? 'Empilhamento automático ativo por falta de largura (preferência horizontal preservada). Clique para fixar em Vertical (Ctrl+Shift+L)'
+    : workspaceLayoutMode === 'vertical'
+      ? 'Alternar para layout lado a lado (Horizontal) (Ctrl+Shift+L)'
+      : 'Alternar para layout empilhado (Vertical) (Ctrl+Shift+L)';
+
   const layoutControls =
-    onApplyPreset || onToggleMaximize ? (
+    onApplyPreset || onToggleMaximize || onToggleOrientation ? (
       <div className="south-results-layout-controls" role="group" aria-label="Proporção do painel">
+        {onToggleOrientation && (
+          <Tooltip content={orientationTooltip} placement="top">
+            <button
+              type="button"
+              className={`south-icon-btn south-icon-btn-sm ${
+                workspaceLayoutMode !== 'vertical' ? 'is-active' : ''
+              } ${isAutoStacked ? 'is-auto-stacked' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleOrientation();
+              }}
+              aria-label={orientationTooltip}
+              aria-pressed={workspaceLayoutMode !== 'vertical'}
+            >
+              {isEffectiveHorizontal ? <Rows2 size={12} /> : <Columns2 size={12} />}
+            </button>
+          </Tooltip>
+        )}
+        {onInvertHorizontalSides && isEffectiveHorizontal && (
+          <Tooltip
+            content={
+              effectiveLayoutMode === 'horizontal-reversed'
+                ? 'Inverter lados: colocar Editor SQL à esquerda e Resultados à direita'
+                : 'Inverter lados: colocar Resultados à esquerda e Editor SQL à direita'
+            }
+            placement="top"
+          >
+            <button
+              type="button"
+              className={`south-icon-btn south-icon-btn-sm ${
+                effectiveLayoutMode === 'horizontal-reversed' ? 'is-active' : ''
+              }`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onInvertHorizontalSides();
+              }}
+              aria-label="Inverter lados do editor e dos resultados"
+              aria-pressed={effectiveLayoutMode === 'horizontal-reversed'}
+            >
+              <ArrowLeftRight size={12} />
+            </button>
+          </Tooltip>
+        )}
         {onApplyPreset &&
           PRESET_OPTIONS.map((opt) => (
             <Tooltip key={opt.key} content={opt.tip} placement="top">
@@ -72,7 +135,7 @@ export const ResultsGrid = memo(function ResultsGrid({
           <Tooltip
             content={
               isMaximized
-                ? 'Restaurar altura anterior dos resultados (duplo clique na barra)'
+                ? 'Restaurar proporção anterior dos resultados (duplo clique na barra)'
                 : 'Maximizar grade de resultados (duplo clique na barra)'
             }
             placement="top"

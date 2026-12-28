@@ -25,6 +25,10 @@ import {
   type IndentRainbowIntensity,
   type IndentRainbowStep,
 } from '../utils/sqlIndentRainbow';
+import {
+  isSqlWorkspaceLayoutMode,
+  type SqlWorkspaceLayoutMode,
+} from '../utils/panelLayout';
 import { useThemeStore } from './useThemeStore';
 
 export const SETTINGS_STORAGE_KEY = 'south.settings.v1';
@@ -69,6 +73,7 @@ export interface EditorSettings {
   cursorBlinkStyle: EditorCursorBlinkStyle;
   cursorColorByEnvironment: boolean;
   highlightActiveLineByEnvironment: boolean;
+  workspaceLayoutMode: SqlWorkspaceLayoutMode;
 }
 
 export interface SecuritySettings {
@@ -149,6 +154,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     cursorBlinkStyle: 'blink',
     cursorColorByEnvironment: true,
     highlightActiveLineByEnvironment: true,
+    workspaceLayoutMode: 'vertical',
   },
   security: {
     destructivePolicies: {
@@ -221,6 +227,12 @@ function readCursorBlinkStyle(value: unknown): EditorCursorBlinkStyle {
   return isEditorCursorBlinkStyle(value)
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.cursorBlinkStyle;
+}
+
+function readWorkspaceLayoutMode(value: unknown): SqlWorkspaceLayoutMode {
+  return isSqlWorkspaceLayoutMode(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.workspaceLayoutMode;
 }
 
 function readRowLimit(value: unknown): RowLimitOption {
@@ -389,6 +401,7 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         editor.highlightActiveLineByEnvironment,
         DEFAULT_SYSTEM_SETTINGS.editor.highlightActiveLineByEnvironment,
       ),
+      workspaceLayoutMode: readWorkspaceLayoutMode(editor.workspaceLayoutMode),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),

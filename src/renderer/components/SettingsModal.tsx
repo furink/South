@@ -50,6 +50,7 @@ import {
   type RowLimitOption,
 } from '../stores/useSettingsStore';
 import { useThemeStore } from '../stores/useThemeStore';
+import type { SqlWorkspaceLayoutMode } from '../utils/panelLayout';
 import {
   SETTINGS_SECTIONS,
   filterSettingsCatalog,
@@ -1673,6 +1674,60 @@ export function SettingsModal({
                                 </div>
                               );
                             })}
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-workspace-layout') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Layout da Área de Consultas (Editor e Resultados)"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define o posicionamento padrão entre o Editor SQL e a Grade de Resultados em novas abas. Cada aba pode alternar seu layout na sessão sem alterar esta preferência."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Disposição padrão dos painéis</strong>
+                            <span>
+                              No modo automático para janelas estreitas, os painéis são empilhados
+                              temporariamente na vertical sem sobrescrever sua escolha. Atalho
+                              rápido: Ctrl+Shift+L.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Layout padrão do Editor e Grade de Resultados"
+                              value={settings.editor.workspaceLayoutMode}
+                              options={[
+                                {
+                                  value: 'vertical' as SqlWorkspaceLayoutMode,
+                                  label: 'Vertical (Editor acima)',
+                                },
+                                {
+                                  value: 'horizontal' as SqlWorkspaceLayoutMode,
+                                  label: 'Horizontal (Editor à esquerda)',
+                                },
+                                {
+                                  value: 'horizontal-reversed' as SqlWorkspaceLayoutMode,
+                                  label: 'Horizontal Invertido (Grade à esquerda)',
+                                },
+                              ]}
+                              onChange={(workspaceLayoutMode) =>
+                                updateEditor({ workspaceLayoutMode })
+                              }
+                            />
                           </div>
                         </div>
                       </section>

@@ -63,7 +63,7 @@ Implementar o Lote 3 na branch feature/pacote-atualizacoes-v8 composto por IDEIA
 
 - **Itens:** IDEIA-042, IDEIA-047
 - **Depende de:** Lote 3
-- **Iniciado em:** —
+- **Iniciado em:** 23-12-2026
 - **Concluído em:** —
 
 ### Prompt

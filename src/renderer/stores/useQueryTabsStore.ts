@@ -24,6 +24,16 @@ import {
   type SqlFormatterOptions,
   type SqlFormatterStyle,
 } from '../utils/sqlTools';
+import {
+  createSqlHistoryStack,
+  pushSqlHistoryEntry,
+  redoSqlHistory,
+  undoSqlHistory,
+  type SqlHistoryEditKind,
+  type SqlHistoryEntry,
+  type SqlHistoryStack,
+} from '../utils/sqlEditorHistory';
+import type { SqlWorkspaceLayoutMode } from '../utils/panelLayout';
 import { cleanErrorMessage } from '../utils/errorMessage';
 import type { ConnectionExplorerState } from './useObjectExplorerStore';
 import { useConnectionsStore } from './useConnectionsStore';
@@ -366,9 +376,18 @@ export function buildTabAutocompleteItems(params: {
   return items;
 }
 
+export interface UpdateTabSqlMeta {
+  selectionStart?: number;
+  selectionEnd?: number;
+  kind?: SqlHistoryEditKind;
+  label?: string;
+}
+
 interface QueryTabsState {
   tabs: QueryTab[];
   activeTabId: string | null;
+  historyByTabId: Record<string, SqlHistoryStack>;
+  layoutOverrideByTabId: Record<string, SqlWorkspaceLayoutMode>;
   databasesByConnection: Record<string, string[]>;
   loadingDatabasesByConnection: Record<string, boolean>;
   databaseListErrorByConnection: Record<string, string | null>;
@@ -391,7 +410,10 @@ interface QueryTabsState {
   ) => string;
   closeTab: (tabId: string) => void;
   setActiveTab: (tabId: string) => void;
-  updateTabSql: (tabId: string, sql: string) => void;
+  updateTabSql: (tabId: string, sql: string, meta?: UpdateTabSqlMeta) => void;
+  undoTabSql: (tabId: string) => SqlHistoryEntry | null;
+  redoTabSql: (tabId: string) => SqlHistoryEntry | null;
+  setTabLayoutMode: (tabId: string, mode: SqlWorkspaceLayoutMode) => void;
   setTabMaxRows: (tabId: string, maxRows: number) => void;
   setTabDatabaseContext: (tabId: string, context: QueryTabDatabaseContext) => void;
   loadConnectionDatabases: (connectionId: string, force?: boolean) => Promise<string[]>;
@@ -458,6 +480,8 @@ const inFlightColumnRequests = new Map<string, Promise<ColumnMetadata[]>>();
 export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   tabs: [],
   activeTabId: null,
+  historyByTabId: {},
+  layoutOverrideByTabId: {},
   databasesByConnection: {},
   loadingDatabasesByConnection: {},
   databaseListErrorByConnection: {},
@@ -504,6 +528,10 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
     set((state) => ({
       tabs: [...state.tabs, newTab],
       activeTabId: id,
+      historyByTabId: {
+        ...state.historyByTabId,
+        [id]: createSqlHistoryStack(initialSql),
+      },
     }));
 
     return id;
@@ -547,20 +575,100 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         nextActiveId = sameConnectionTabs[sameConnectionTabs.length - 1]?.id ?? nextTabs[0]?.id ?? null;
       }
 
+      const nextHistoryByTabId = { ...state.historyByTabId };
+      delete nextHistoryByTabId[tabId];
+      const nextLayoutOverrideByTabId = { ...state.layoutOverrideByTabId };
+      delete nextLayoutOverrideByTabId[tabId];
+
       return {
         tabs: nextTabs,
         activeTabId: nextActiveId,
+        historyByTabId: nextHistoryByTabId,
+        layoutOverrideByTabId: nextLayoutOverrideByTabId,
       };
     });
   },
 
   setActiveTab: (tabId) => set({ activeTabId: tabId }),
 
-  updateTabSql: (tabId, sql) =>
-    set((state) => ({
-      tabs: state.tabs.map((tab) =>
-        tab.id === tabId ? { ...tab, sql, pendingConfirmation: null } : tab,
+  updateTabSql: (tabId, sql, meta) =>
+    set((state) => {
+      const targetTab = state.tabs.find((tab) => tab.id === tabId);
+      if (!targetTab) return state;
+      const baseHistory =
+        state.historyByTabId[tabId] ?? createSqlHistoryStack(targetTab.sql);
+      const nextHistory = pushSqlHistoryEntry(
+        baseHistory,
+        {
+          sql,
+          selectionStart: meta?.selectionStart,
+          selectionEnd: meta?.selectionEnd,
+          label: meta?.label,
+        },
+        { kind: meta?.kind, label: meta?.label },
+      );
+
+      return {
+        tabs: state.tabs.map((tab) =>
+          tab.id === tabId ? { ...tab, sql, pendingConfirmation: null } : tab,
+        ),
+        historyByTabId: {
+          ...state.historyByTabId,
+          [tabId]: nextHistory,
+        },
+      };
+    }),
+
+  undoTabSql: (tabId) => {
+    const state = get();
+    const targetTab = state.tabs.find((t) => t.id === tabId);
+    if (!targetTab) return null;
+    const currentHistory = state.historyByTabId[tabId];
+    if (!currentHistory) return null;
+
+    const { stack: nextHistory, entry } = undoSqlHistory(currentHistory);
+    if (!entry) return null;
+
+    set((prev) => ({
+      tabs: prev.tabs.map((tab) =>
+        tab.id === tabId ? { ...tab, sql: entry.sql, pendingConfirmation: null } : tab,
       ),
+      historyByTabId: {
+        ...prev.historyByTabId,
+        [tabId]: nextHistory,
+      },
+    }));
+    return entry;
+  },
+
+  redoTabSql: (tabId) => {
+    const state = get();
+    const targetTab = state.tabs.find((t) => t.id === tabId);
+    if (!targetTab) return null;
+    const currentHistory = state.historyByTabId[tabId];
+    if (!currentHistory) return null;
+
+    const { stack: nextHistory, entry } = redoSqlHistory(currentHistory);
+    if (!entry) return null;
+
+    set((prev) => ({
+      tabs: prev.tabs.map((tab) =>
+        tab.id === tabId ? { ...tab, sql: entry.sql, pendingConfirmation: null } : tab,
+      ),
+      historyByTabId: {
+        ...prev.historyByTabId,
+        [tabId]: nextHistory,
+      },
+    }));
+    return entry;
+  },
+
+  setTabLayoutMode: (tabId, mode) =>
+    set((state) => ({
+      layoutOverrideByTabId: {
+        ...state.layoutOverrideByTabId,
+        [tabId]: mode,
+      },
     })),
 
   setTabMaxRows: (tabId, maxRows) =>
@@ -961,11 +1069,35 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   formatTabSql: (tabId, styleOrOptions) => {
     const resolvedStyleOrOptions =
       styleOrOptions ?? useSettingsStore.getState().settings.editor.formatterStyle;
-    set((state) => ({
-      tabs: state.tabs.map((tab) =>
-        tab.id === tabId ? { ...tab, sql: formatSql(tab.sql, resolvedStyleOrOptions) } : tab,
-      ),
-    }));
+    set((state) => {
+      const targetTab = state.tabs.find((t) => t.id === tabId);
+      if (!targetTab) return state;
+      const formatted = formatSql(targetTab.sql, resolvedStyleOrOptions);
+      if (formatted === targetTab.sql) return state;
+
+      const baseHistory =
+        state.historyByTabId[tabId] ?? createSqlHistoryStack(targetTab.sql);
+      const nextHistory = pushSqlHistoryEntry(
+        baseHistory,
+        {
+          sql: formatted,
+          selectionStart: formatted.length,
+          selectionEnd: formatted.length,
+          label: 'formatação',
+        },
+        { kind: 'format', label: 'formatação' },
+      );
+
+      return {
+        tabs: state.tabs.map((tab) =>
+          tab.id === tabId ? { ...tab, sql: formatted, pendingConfirmation: null } : tab,
+        ),
+        historyByTabId: {
+          ...state.historyByTabId,
+          [tabId]: nextHistory,
+        },
+      };
+    });
   },
 
   executeTabQuery: async (tabId, options) => {
@@ -1515,9 +1647,23 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         }
       }
 
+      const closedTabIds = new Set(
+        state.tabs.filter((t) => t.connectionId === connectionId).map((t) => t.id),
+      );
+      const nextHistoryByTabId: Record<string, SqlHistoryStack> = {};
+      for (const [k, v] of Object.entries(state.historyByTabId)) {
+        if (!closedTabIds.has(k)) nextHistoryByTabId[k] = v;
+      }
+      const nextLayoutOverrideByTabId: Record<string, SqlWorkspaceLayoutMode> = {};
+      for (const [k, v] of Object.entries(state.layoutOverrideByTabId)) {
+        if (!closedTabIds.has(k)) nextLayoutOverrideByTabId[k] = v;
+      }
+
       return {
         tabs: nextTabs,
         activeTabId: activeStillExists ? state.activeTabId : (nextTabs[0]?.id ?? null),
+        historyByTabId: nextHistoryByTabId,
+        layoutOverrideByTabId: nextLayoutOverrideByTabId,
         databasesByConnection: nextDatabases,
         loadingDatabasesByConnection: nextLoadingDbs,
         databaseListErrorByConnection: nextDbErrors,

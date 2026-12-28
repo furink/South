@@ -18,6 +18,7 @@ import {
   Loader2,
   Play,
   Plus,
+  Redo2,
   RefreshCw,
   RotateCcw,
   Search,
@@ -25,6 +26,7 @@ import {
   Square,
   Table2,
   Tag,
+  Undo2,
   Wand2,
   X,
 } from 'lucide-react';
@@ -48,7 +50,9 @@ import {
   resolveIntrospectionSchema,
   type ExecuteTabQueryOptions,
   type QueryTab,
+  type UpdateTabSqlMeta,
 } from '../stores/useQueryTabsStore';
+import type { SqlHistoryEntry } from '../utils/sqlEditorHistory';
 import {
   computeAutocompletePopupPosition,
   measureTextareaCaretLocal,
@@ -152,7 +156,13 @@ interface SqlEditorPaneProps {
   onSelectTab: (tabId: string) => void;
   onNewTab: () => void;
   onCloseTab: (tabId: string) => void;
-  onSqlChange: (tabId: string, sql: string) => void;
+  onSqlChange: (tabId: string, sql: string, meta?: UpdateTabSqlMeta) => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undoTooltip?: string;
+  redoTooltip?: string;
+  onUndo?: (tabId: string) => SqlHistoryEntry | null;
+  onRedo?: (tabId: string) => SqlHistoryEntry | null;
   onMaxRowsChange: (tabId: string, maxRows: number) => void;
   onDatabaseContextChange?: (tabId: string, context: QueryTabDatabaseContext) => void;
   onRefreshDatabases?: () => void;
@@ -290,6 +300,12 @@ export function SqlEditorPane({
   onNewTab,
   onCloseTab,
   onSqlChange,
+  canUndo = false,
+  canRedo = false,
+  undoTooltip = 'Desfazer (Ctrl+Z)',
+  redoTooltip = 'Refazer (Ctrl+Y)',
+  onUndo,
+  onRedo,
   onMaxRowsChange,
   onDatabaseContextChange,
   onRefreshDatabases,
@@ -318,7 +334,31 @@ export function SqlEditorPane({
   const dbSearchInputRef = useRef<HTMLInputElement | null>(null);
   const txMenuRef = useRef<HTMLDivElement | null>(null);
   const codeAreaRef = useRef<HTMLDivElement | null>(null);
+  const paneRef = useRef<HTMLElement | null>(null);
+  const lastInputWasPasteRef = useRef(false);
+  const [isCompactToolbar, setIsCompactToolbar] = useState(false);
   const dbListboxId = useId();
+
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!pane) return;
+
+    const updateCompact = (width: number) => {
+      if (width > 0) {
+        setIsCompactToolbar(width < 640);
+      }
+    };
+
+    updateCompact(pane.clientWidth);
+
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? pane.clientWidth;
+      updateCompact(width);
+    });
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const codeArea = codeAreaRef.current;
@@ -975,7 +1015,12 @@ export function SqlEditorPane({
       item,
     });
 
-    onSqlChange(activeTab.id, nextSql);
+    onSqlChange(activeTab.id, nextSql, {
+      selectionStart: nextCursorPos,
+      selectionEnd: nextCursorPos,
+      kind: 'autocomplete',
+      label: `sugestão ${item.label}`,
+    });
     setCursorPos(nextCursorPos);
     setSelectedSuggestionIdx(0);
     setShowAutocomplete(reopenAutocomplete);
@@ -992,8 +1037,39 @@ export function SqlEditorPane({
     });
   };
 
+  const restoreHistorySelection = (entry: SqlHistoryEntry | null) => {
+    if (!entry) return;
+    setShowAutocomplete(false);
+    setHasSelection(entry.selectionStart !== entry.selectionEnd);
+    setSelectionRange({ start: entry.selectionStart, end: entry.selectionEnd });
+    setCursorPos(entry.selectionStart);
+    window.requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(entry.selectionStart, entry.selectionEnd);
+        refreshCaretMetrics(entry.selectionStart);
+      }
+    });
+  };
+
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!activeTab) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const lowerKey = e.key.toLowerCase();
+      if (lowerKey === 'z' && !e.shiftKey && onUndo) {
+        e.preventDefault();
+        restoreHistorySelection(onUndo(activeTab.id));
+        return;
+      }
+      if ((lowerKey === 'y' && !e.shiftKey) || (lowerKey === 'z' && e.shiftKey)) {
+        if (onRedo) {
+          e.preventDefault();
+          restoreHistorySelection(onRedo(activeTab.id));
+          return;
+        }
+      }
+    }
 
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
@@ -1065,26 +1141,21 @@ export function SqlEditorPane({
       if (indent.length > 0) {
         e.preventDefault();
         const insertion = `\n${indent}`;
-        // Preserva histórico nativo de desfazer/refazer quando disponível
-        const insertedViaExec =
-          typeof document !== 'undefined' &&
-          typeof document.execCommand === 'function' &&
-          document.execCommand('insertText', false, insertion);
-
-        if (!insertedViaExec) {
-          const nextSql = `${value.slice(0, start)}${insertion}${value.slice(end)}`;
-          const nextPos = start + insertion.length;
-          onSqlChange(activeTab.id, nextSql);
-          setCursorPos(nextPos);
-          window.requestAnimationFrame(() => {
-            if (textareaRef.current) {
-              textareaRef.current.setSelectionRange(nextPos, nextPos);
-            }
-          });
-        } else {
-          setCursorPos(textarea.selectionStart);
-          setShowAutocomplete(false);
-        }
+        const nextSql = `${value.slice(0, start)}${insertion}${value.slice(end)}`;
+        const nextPos = start + insertion.length;
+        onSqlChange(activeTab.id, nextSql, {
+          selectionStart: nextPos,
+          selectionEnd: nextPos,
+          kind: 'indent',
+          label: 'indentação',
+        });
+        setCursorPos(nextPos);
+        setShowAutocomplete(false);
+        window.requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.setSelectionRange(nextPos, nextPos);
+          }
+        });
         return;
       }
     }
@@ -1095,17 +1166,27 @@ export function SqlEditorPane({
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
       const nextSql = `${activeTab.sql.slice(0, start)}  ${activeTab.sql.slice(end)}`;
-      onSqlChange(activeTab.id, nextSql);
+      const nextPos = start + 2;
+      onSqlChange(activeTab.id, nextSql, {
+        selectionStart: nextPos,
+        selectionEnd: nextPos,
+        kind: 'indent',
+        label: 'indentação',
+      });
       window.requestAnimationFrame(() => {
         if (textareaRef.current) {
-          textareaRef.current.setSelectionRange(start + 2, start + 2);
+          textareaRef.current.setSelectionRange(nextPos, nextPos);
         }
       });
     }
   };
 
   return (
-    <section className="south-sql-pane" aria-label="Editor de consultas SQL">
+    <section
+      ref={paneRef}
+      className={`south-sql-pane ${isCompactToolbar ? 'is-compact-pane' : ''}`}
+      aria-label="Editor de consultas SQL"
+    >
       <div className="south-query-tabs-bar">
         <div className="south-query-tabs-list" role="tablist">
           {tabs.map((tab) => {
@@ -1170,7 +1251,7 @@ export function SqlEditorPane({
 
       {activeTab && (
         <>
-          <div className="south-sql-toolbar">
+          <div className={`south-sql-toolbar ${isCompactToolbar ? 'is-compact' : ''}`}>
             <div className="south-sql-toolbar-left">
               {activeTab.isRunning ? (
                 <button
@@ -1202,6 +1283,37 @@ export function SqlEditorPane({
               )}
 
               <div className="south-format-control">
+                {(onUndo || onRedo) && (
+                  <div
+                    className="south-history-controls"
+                    role="group"
+                    aria-label="Histórico de edição"
+                  >
+                    <Tooltip content={undoTooltip}>
+                      <button
+                        type="button"
+                        className="south-icon-btn south-icon-btn-sm"
+                        disabled={!canUndo}
+                        onClick={() => restoreHistorySelection(onUndo?.(activeTab.id) ?? null)}
+                        aria-label={undoTooltip}
+                      >
+                        <Undo2 size={13} />
+                      </button>
+                    </Tooltip>
+                    <Tooltip content={redoTooltip}>
+                      <button
+                        type="button"
+                        className="south-icon-btn south-icon-btn-sm"
+                        disabled={!canRedo}
+                        onClick={() => restoreHistorySelection(onRedo?.(activeTab.id) ?? null)}
+                        aria-label={redoTooltip}
+                      >
+                        <Redo2 size={13} />
+                      </button>
+                    </Tooltip>
+                  </div>
+                )}
+
                 <Tooltip
                   content={`Formatar SQL no padrão ${formatterStyle === 'south' ? 'South' : 'Clássico'} (Ctrl+Shift+F)`}
                 >
@@ -1895,11 +2007,26 @@ export function SqlEditorPane({
                   setCursorPos(start);
                   refreshCaretMetrics(start);
                 }}
+                onPaste={() => {
+                  lastInputWasPasteRef.current = true;
+                }}
                 onChange={(e) => {
                   const nextVal = e.target.value;
                   const nextStart = e.target.selectionStart;
                   const nextEnd = e.target.selectionEnd;
-                  onSqlChange(activeTab.id, nextVal);
+                  const prevVal = activeTab.sql;
+                  const wasPaste = lastInputWasPasteRef.current;
+                  lastInputWasPasteRef.current = false;
+                  const editKind = wasPaste
+                    ? 'paste'
+                    : nextVal.length < prevVal.length
+                      ? 'delete'
+                      : 'typing';
+                  onSqlChange(activeTab.id, nextVal, {
+                    selectionStart: nextStart,
+                    selectionEnd: nextEnd,
+                    kind: editKind,
+                  });
                   setHasSelection(nextStart !== nextEnd);
                   setSelectionRange({ start: nextStart, end: nextEnd });
                   setCursorPos(nextStart);

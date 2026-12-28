@@ -220,6 +220,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       cursorBlinkStyle: 'blink',
       cursorColorByEnvironment: true,
       highlightActiveLineByEnvironment: true,
+      workspaceLayoutMode: 'vertical',
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);
@@ -428,5 +429,10 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
 
     const guidesSearch = filterSettingsCatalog('linhas guia');
     expect(guidesSearch.matchedCardIds.has('editor-indent-rainbow')).toBe(true);
+
+    expect(sanitizeSettings({ settings: { editor: { workspaceLayoutMode: 'invalido' } } }).editor.workspaceLayoutMode).toBe('vertical');
+    expect(sanitizeSettings({ settings: { editor: { workspaceLayoutMode: 'horizontal-reversed' } } }).editor.workspaceLayoutMode).toBe('horizontal-reversed');
+    const layoutSearch = filterSettingsCatalog('lado a lado');
+    expect(layoutSearch.matchedCardIds.has('editor-workspace-layout')).toBe(true);
   });
 });
