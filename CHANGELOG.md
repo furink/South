@@ -5,6 +5,27 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.4.0] - 2026-12-28
+
+### Adicionado
+- **Campo Banco de Dados Vazio por Padrão (`REC-026`):** Novas conexões passam a ser criadas sem exigir um banco fixo pré-definido.
+- **Autocomplete Contextual de Aliases (`REC-027`):** Reconhecimento de aliases declarados em `FROM`, `JOIN`, subconsultas e CTEs, inserindo `<alias>.` e reabrindo sugestões de colunas.
+- **Destaque de Sintaxe Semântico no Editor SQL (`REC-028`):** Realce visual diferenciado para palavras-chave, tabelas, aliases, colunas, ocorrências sob o cursor e aliases não declarados.
+- **Coloração de Níveis de Indentação — Indent-Rainbow (`REC-029`):** Faixas suaves em sequência de arco-íris a partir da coluna 0, com passo configurável, controle de intensidade e alerta de desalinhamento.
+- **Customização do Estilo e Cor do Cursor por Ambiente (`REC-030`):** Seis estilos de cursor, três modos de piscar, destaque da linha ativa e cor dinâmica por ambiente (Dev, Homolog e Prod).
+- **Desfazer (`Ctrl+Z`) e Refazer (`Ctrl+Y`) por Aba (`REC-031`):** Pilha de histórico independente por aba com coalescência de digitação, restauração do cursor/seleção e botões discretos na toolbar.
+- **Layout Configurável do Editor SQL e Grade de Resultados (`REC-032`):** Modos Vertical, Horizontal e Horizontal Invertido com proporções independentes, *presets* rápidos, compactação responsiva, *Auto-Stack* e atalho `Ctrl+Alt+L`.
+- **Atalho de Comentários no Editor SQL (`REC-033`):** `Ctrl+/` (`Cmd+/`) alterna comentários de linha (`-- `) com suporte ABNT2 e `Ctrl+Shift+/` alterna comentários de bloco (`/* ... */`).
+- **Fechamento Automático de Delimitadores e Aspas (`REC-034`):** *Auto-Close* sincronizado com os modos **South** e **Clássico**, crase condicional apenas em MySQL/MariaDB, `Enter` inteligente, *wrap*, *overtype* e `Backspace` pareado.
+- **Aviso Orientativo e Seleção Inline de Base no Autocomplete (`REC-035`):** Sinalização **"Selecionar base"** na toolbar, seleção inline da base com recarga automática, sugestões *cross-database* em `FROM`/`JOIN`, supressão com `USE <banco>;` ou qualificador explícito e estados vazios orientativos.
+
+### Corrigido
+- **Erro de Banco Inexistente no MSSQL (`BUG-003`):** Correção da mensagem quando o banco informado não existe no servidor, evitando exibi-lo como usuário ou senha inválidos.
+- **Ordenação de Conexões no Menu Lateral (`BUG-004`):** Correção da divergência na ordenação entre o modo expandido e o modo recolhido da barra lateral.
+
+### Infraestrutura e Documentação
+- Registro formal e painel de acompanhamento de lotes no escritório virtual (`GruppeNexus`), evolução das ferramentas internas de busca/segurança/automação e encerramento documental do pacote v8.
+
 ## [1.3.0] - 2026-12-21
 
 ### Adicionado
@@ -74,6 +95,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.4.0]: https://github.com/furink/South/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/furink/South/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/furink/South/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/furink/South/compare/v1.1.0...v1.2.0
