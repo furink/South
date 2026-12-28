@@ -64,6 +64,7 @@ export interface EditorSettings {
   fontFamily: EditorFontFamilyId;
   fontSize: number;
   autoIndentContextual: boolean;
+  autoCloseEnabled: boolean;
   indentRainbowEnabled: boolean;
   indentRainbowStep: IndentRainbowStep;
   indentRainbowIntensity: IndentRainbowIntensity;
@@ -145,6 +146,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     fontFamily: 'jetbrains',
     fontSize: 13,
     autoIndentContextual: true,
+    autoCloseEnabled: true,
     indentRainbowEnabled: true,
     indentRainbowStep: 2,
     indentRainbowIntensity: 'soft',
@@ -379,6 +381,10 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
       autoIndentContextual: readBoolean(
         editor.autoIndentContextual,
         DEFAULT_SYSTEM_SETTINGS.editor.autoIndentContextual,
+      ),
+      autoCloseEnabled: readBoolean(
+        editor.autoCloseEnabled,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoCloseEnabled,
       ),
       indentRainbowEnabled: readBoolean(
         editor.indentRainbowEnabled,

@@ -2491,6 +2491,126 @@ body,
   flex-shrink: 0;
 }
 
+.south-autocomplete-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 5px var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-warning-bg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  flex-shrink: 0;
+}
+
+.south-autocomplete-notice-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.south-autocomplete-notice-icon {
+  color: var(--color-warning);
+  flex-shrink: 0;
+}
+
+.south-autocomplete-notice-action {
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--transition-fast) var(--ease-in-out-smooth);
+}
+
+.south-autocomplete-notice-action:hover:not(:disabled) {
+  background: var(--color-warning-bg);
+}
+
+.south-autocomplete-notice-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.south-autocomplete-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  max-height: inherit;
+  min-height: 0;
+}
+
+.south-autocomplete-empty-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.south-autocomplete-empty-state.is-missing_database .south-autocomplete-empty-icon {
+  color: var(--color-warning);
+}
+
+.south-autocomplete-empty-icon {
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.south-autocomplete-empty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.south-autocomplete-empty-copy strong {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.south-autocomplete-empty-copy span {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+}
+
+.south-autocomplete-db-list {
+  max-height: 140px;
+  padding: 0;
+}
+
+.south-autocomplete-empty-hint {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.south-autocomplete-empty-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.south-ac-icon.is-database {
+  color: var(--color-warning);
+}
+
 .south-autocomplete-list {
   flex: 1;
   min-height: 0;
@@ -4144,6 +4264,16 @@ body.south-is-resizing-row * {
   border-color: var(--color-brand);
   background: var(--color-brand-bg);
   color: var(--color-active-text);
+}
+
+.south-db-selector-trigger.is-needs-selection {
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.south-db-selector-trigger.is-needs-selection .south-db-selector-icon {
+  color: var(--color-warning);
 }
 
 .south-db-selector-icon {

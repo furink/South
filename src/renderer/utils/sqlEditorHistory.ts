@@ -8,6 +8,8 @@ export type SqlHistoryEditKind =
   | 'autocomplete'
   | 'format'
   | 'indent'
+  | 'comment'
+  | 'auto_close'
   | 'replace'
   | 'programmatic';
 
@@ -44,6 +46,8 @@ const DEFAULT_LABELS: Partial<Record<SqlHistoryEditKind, string>> = {
   autocomplete: 'sugestão',
   format: 'formatação',
   indent: 'indentação',
+  comment: 'comentário',
+  auto_close: 'delimitador',
   replace: 'substituição',
   programmatic: 'edição automática',
 };

@@ -1285,6 +1285,37 @@ export function SettingsModal({
                           </div>
                         </div>
 
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Fechar automaticamente delimitadores e aspas</strong>
+                            <span>
+                              Insere pares automaticamente seguindo o estilo de formatação ativo
+                              (com espaço interno no padrão South e compacto no Clássico), além de
+                              crase apenas em conexões MySQL e MariaDB.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoCloseEnabled
+                                  ? 'Desativar fechamento automático de delimitadores e aspas'
+                                  : 'Ativar fechamento automático de delimitadores e aspas'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoCloseEnabled}
+                                  label="Fechar automaticamente delimitadores e aspas"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoCloseEnabled: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
                         <div className="south-settings-preview-box">
                           <span className="south-settings-preview-label">
                             Pré-visualização ao vivo

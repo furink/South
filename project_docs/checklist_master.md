@@ -42,6 +42,9 @@
 | REC-030 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | ✅ | ⚡ Low | 23-12-2026 | 23-12-2026 | Ver `recursos_implementados/rec_030_customizacao_estilo_cor_cursor_editor_sql.md` |
 | REC-031 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | ✅ | ⚡ Low | 23-12-2026 | 23-12-2026 | Ver `recursos_implementados/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit.md` |
 | REC-032 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | ✅ | ⚡ Low | 23-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md` |
+| REC-033 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` |
+| REC-034 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` |
+| REC-035 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -99,9 +102,9 @@
 | IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 🚀 Promovida | Média | 23-12-2026 | Ver `recursos_implementados/rec_030_customizacao_estilo_cor_cursor_editor_sql.md` (REC-030) |
 | IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
 | IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 🚀 Promovida | Média | 23-12-2026 | Ver `recursos_implementados/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md` (REC-032) |
-| IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 📋 Planejada | Média | 21-12-2026 | Aviso com seleção inline da base e recarga automática, rótulo "Selecionar base" na toolbar, sugestão cross-db (`<banco>.`), gatilho não-intrusivo e estados vazios orientativos |
-| IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 📋 Planejada | Média | 21-12-2026 | Toggle de comentário via Ctrl+/ (menor indentação comum, pula vazias, fallback Ctrl+; ABNT2) + Ctrl+Shift+/ (`/* ... */`) + sinergia com IDEIA-042 |
-| IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 📋 Planejada | Média | 21-12-2026 | Auto-close sincronizado com Clássico/South (REC-017), crase condicional MySQL/MariaDB, Enter inteligente, wrap de seleção, overtype consciente de espaço e Backspace pareado |
+| IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` (REC-035) |
+| IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
+| IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
 
 ## Correções e Melhorias (Bugs)
 

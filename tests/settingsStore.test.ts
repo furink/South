@@ -211,6 +211,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       fontFamily: 'fira',
       fontSize: 16,
       autoIndentContextual: true,
+      autoCloseEnabled: true,
       indentRainbowEnabled: true,
       indentRainbowStep: 2,
       indentRainbowIntensity: 'soft',

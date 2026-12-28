@@ -4,7 +4,9 @@
 
 | Sigla / Termo | Descrição | Aplicação no Projeto |
 |---|---|---|
+| ABNT2 | Padrão brasileiro de layout de teclado com tecla `Ç` e posições específicas para `/` e `;` | Compatibilidade nativa dos atalhos de comentário (`Ctrl+/`, `NumpadDivide` e fallback `Ctrl+;`) no Editor SQL (`REC-033`) |
 | AST | *Abstract Syntax Tree* — árvore sintática abstrata gerada pela análise estrutural de código-fonte | Base do extrator de símbolos (`harness:outline`) proposto para mapear código TypeScript/JavaScript no harness do South |
+| Auto-Close | Fechamento automático de pares de delimitadores e aspas durante a digitação, com suporte a wrap de seleção, overtype e remoção pareada | Motor de digitação do Editor SQL sincronizado com os modos South e Clássico e crase condicional em MySQL/MariaDB (`REC-034`) |
 | CLI | *Command-Line Interface* — interface de linha de comando operada via terminal/shell | Ferramentas de terminal dos bancos suportados (`mysql`, `psql`, `sqlcmd`, utilitários de dump/restore) cobertas pelo Assistente de Comandos (`IDEIA-040`) |
 | CSS | *Cascading Style Sheets* — linguagem de folhas de estilo para estilização de interfaces web | Definição dos tokens visuais e temas (Clean e Dark) do Design System em `src/renderer/styles/` |
 | CTE | *Common Table Expression* — expressão de tabela comum definida com a cláusula WITH em consultas SQL | Suporte planejado para reconhecimento de escopo e colunas no autocomplete contextual do Editor SQL |

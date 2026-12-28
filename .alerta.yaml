@@ -18,7 +18,3 @@ branches:
     - IDEIA-038
   feature/pacote-atualizacoes-v7:
     - IDEIA-040
-  feature/pacote-atualizacoes-v8:
-    - IDEIA-048
-    - IDEIA-049
-    - IDEIA-050

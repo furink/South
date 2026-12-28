@@ -3,6 +3,7 @@ import type { ColumnMetadata } from '../../shared/database';
 export type AutocompleteItemKind =
   | 'keyword'
   | 'function'
+  | 'database'
   | 'schema'
   | 'table'
   | 'view'
@@ -10,6 +11,19 @@ export type AutocompleteItemKind =
   | 'alias'
   | 'column'
   | 'join_condition';
+
+export type AutocompleteEmptyStateKind =
+  | 'no_connection'
+  | 'missing_database'
+  | 'unknown_table_or_alias';
+
+export interface AutocompleteEmptyState {
+  kind: AutocompleteEmptyStateKind;
+  title: string;
+  description: string;
+  referenceName?: string;
+  showDatabasePicker?: boolean;
+}
 
 export type SqlAliasOrigin = 'table' | 'cte' | 'subquery';
 
@@ -142,6 +156,8 @@ export interface AutocompleteContextFilter {
   activeDatabase?: string;
   activeSchema?: string;
   connectionId?: string;
+  /** Lista de bases disponíveis para sugestões cross-database e supressão inteligente de aviso. */
+  availableDatabases?: readonly string[];
   /** Mapa de colunas cacheadas por chave (connectionId::db::schema::table) ou (schema.table / table) */
   columnsByTableKey?: Readonly<Record<string, readonly ColumnMetadata[]>>;
   /** Padrão de caixa para palavras-chave e funções SQL nativas (Clássico = upper, South = lower) */
@@ -2808,7 +2824,7 @@ export function computeAutocompleteInsertion(params: {
     baseInsertion = `${openDelimiter}${baseInsertion}${closeDelimiter}`;
   }
 
-  if (item.kind === 'alias') {
+  if (item.kind === 'alias' || item.kind === 'database') {
     if (after.startsWith('.')) {
       return {
         nextSql: `${sql.slice(0, replaceStart)}${baseInsertion}${after}`,
@@ -2842,6 +2858,213 @@ function isTableExpectingClause(clause: AutocompleteClause): boolean {
 }
 
 /**
+ * Indica se o contexto no cursor depende de metadados do banco (tabelas, colunas, views).
+ * Usado para não interromper a digitação de palavras-chave iniciais (SELECT, WITH, etc.).
+ */
+export function isMetadataDependentContext(analysis: SqlCursorAnalysis): boolean {
+  return analysis.qualifiers.length > 0 || isTableExpectingClause(analysis.clause);
+}
+
+/**
+ * Detecta a última instrução `USE <banco>` válida acima do cursor,
+ * ignorando comentários (`--`, `/* ... *\/`) e strings literais.
+ */
+export function detectUseDatabaseAboveCursor(sql: string, cursorPos: number): string | undefined {
+  const limit = Math.max(0, Math.min(cursorPos, sql.length));
+  const slice = sql.slice(0, limit);
+  let lastDb: string | undefined;
+  let i = 0;
+
+  while (i < slice.length) {
+    const ch = slice[i];
+    const next = slice[i + 1];
+
+    // Comentário de linha --
+    if (ch === '-' && next === '-') {
+      const nl = slice.indexOf('\n', i + 2);
+      if (nl === -1) break;
+      i = nl + 1;
+      continue;
+    }
+
+    // Comentário de bloco /* ... */
+    if (ch === '/' && next === '*') {
+      const close = slice.indexOf('*/', i + 2);
+      if (close === -1) break;
+      i = close + 2;
+      continue;
+    }
+
+    // String literal '...'
+    if (ch === "'") {
+      let j = i + 1;
+      while (j < slice.length) {
+        if (slice[j] === "'" && slice[j + 1] === "'") {
+          j += 2;
+          continue;
+        }
+        if (slice[j] === "'") {
+          j += 1;
+          break;
+        }
+        j += 1;
+      }
+      i = j;
+      continue;
+    }
+
+    // Palavra USE fora de identificador maior
+    if (
+      (ch === 'u' || ch === 'U') &&
+      (i === 0 || !/[A-Za-z0-9_$.]/.test(slice[i - 1])) &&
+      slice.slice(i, i + 3).toUpperCase() === 'USE' &&
+      i + 3 < slice.length &&
+      /[ \t\r\n]/.test(slice[i + 3])
+    ) {
+      let j = i + 3;
+      while (j < slice.length && /[ \t\r\n]/.test(slice[j])) j += 1;
+      if (j < slice.length) {
+        const delim = slice[j];
+        if (delim === '`' || delim === '"' || delim === '[') {
+          const closeChar = delim === '[' ? ']' : delim;
+          let k = j + 1;
+          let name = '';
+          while (k < slice.length) {
+            if (slice[k] === closeChar) {
+              if (slice[k + 1] === closeChar) {
+                name += closeChar;
+                k += 2;
+                continue;
+              }
+              k += 1;
+              break;
+            }
+            name += slice[k];
+            k += 1;
+          }
+          if (name.trim()) {
+            lastDb = name.trim();
+          }
+          i = k;
+          continue;
+        }
+        const match = slice.slice(j).match(/^[A-Za-z_@#][A-Za-z0-9_$@#-]*/);
+        if (match) {
+          lastDb = match[0];
+          i = j + match[0].length;
+          continue;
+        }
+      }
+    }
+
+    i += 1;
+  }
+
+  return lastDb;
+}
+
+/**
+ * Verifica se a consulta no cursor já utiliza qualificador explícito de banco/esquema
+ * (ex.: `banco.tabela`, `banco.esquema.tabela` ou `<banco>.` em FROM/JOIN).
+ */
+export function hasExplicitDatabaseQualifier(
+  analysis: SqlCursorAnalysis,
+  availableDatabases: readonly string[] = [],
+): boolean {
+  if (analysis.qualifiers.length >= 2) {
+    return true;
+  }
+
+  const dbSet = new Set(availableDatabases.map((d) => d.trim().toLowerCase()).filter(Boolean));
+
+  if (analysis.qualifiers.length === 1 && isTableExpectingClause(analysis.clause)) {
+    const qLower = analysis.qualifiers[0].toLowerCase();
+    if (dbSet.has(qLower)) {
+      return true;
+    }
+  }
+
+  const allRefs = [...analysis.tablesInScope, ...analysis.parentTablesInScope];
+  for (const ref of allRefs) {
+    if (ref.database) return true;
+    if (ref.schema && (dbSet.size === 0 || dbSet.has(ref.schema.toLowerCase()))) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Resolve o estado orientativo exibido no popup de autocomplete (ou `null` quando não aplicável).
+ * Todas as mensagens usam linguagem amigável sem detalhes técnicos internos.
+ */
+export function resolveAutocompleteEmptyState(params: {
+  hasConnection: boolean;
+  activeDatabase?: string;
+  sql: string;
+  cursorPos: number;
+  analysis: SqlCursorAnalysis;
+  itemsCount: number;
+  isLoadingColumns: boolean;
+  availableDatabases?: readonly string[];
+}): AutocompleteEmptyState | null {
+  const {
+    hasConnection,
+    activeDatabase,
+    sql,
+    cursorPos,
+    analysis,
+    itemsCount,
+    isLoadingColumns,
+    availableDatabases = [],
+  } = params;
+
+  if (!hasConnection) {
+    return {
+      kind: 'no_connection',
+      title: 'Nenhuma conexão ativa',
+      description: 'Conecte-se a um servidor para carregar tabelas, colunas e sugestões.',
+    };
+  }
+
+  const hasActiveDb = Boolean(activeDatabase?.trim());
+  const useDb = detectUseDatabaseAboveCursor(sql, cursorPos);
+  const explicitQualifier = hasExplicitDatabaseQualifier(analysis, availableDatabases);
+
+  if (!hasActiveDb && !useDb && !explicitQualifier) {
+    return {
+      kind: 'missing_database',
+      title: 'Nenhuma base selecionada',
+      description: 'Escolha uma base de dados para carregar tabelas e colunas.',
+      showDatabasePicker: true,
+    };
+  }
+
+  if (itemsCount === 0 && !isLoadingColumns) {
+    if (analysis.qualifiers.length > 0) {
+      const refName = analysis.qualifiers.join('.');
+      return {
+        kind: 'unknown_table_or_alias',
+        title: `"${refName}" não encontrado`,
+        description:
+          'Verifique se o nome ou alias está correto na base ativa ou se a tabela foi declarada na consulta.',
+        referenceName: refName,
+      };
+    }
+
+    return {
+      kind: 'unknown_table_or_alias',
+      title: 'Nenhuma sugestão encontrada',
+      description:
+        'Não há tabelas, aliases ou colunas correspondentes neste ponto na base ativa.',
+    };
+  }
+
+  return null;
+}
+
+/**
  * Motor completo de autocomplete contextual: retorna sugestões ordenadas e metadados de posição/substituição.
  */
 export function getAutocompleteResult(
@@ -2850,15 +3073,22 @@ export function getAutocompleteResult(
   contextItems: readonly AutocompleteItem[],
   activeContext?: AutocompleteContextFilter,
 ): AutocompleteResult {
-  const analysis = analyzeSqlAtCursor(sql, cursorPos, contextItems, activeContext);
-  const maxResults = activeContext?.maxResults ?? 24;
+  const detectedUseDb = !activeContext?.activeDatabase?.trim()
+    ? detectUseDatabaseAboveCursor(sql, cursorPos)
+    : undefined;
+  const effectiveContext: AutocompleteContextFilter | undefined = detectedUseDb
+    ? { ...activeContext, activeDatabase: detectedUseDb }
+    : activeContext;
+
+  const analysis = analyzeSqlAtCursor(sql, cursorPos, contextItems, effectiveContext);
+  const maxResults = effectiveContext?.maxResults ?? 24;
 
   if (analysis.inCommentOrString) {
     return { items: [], analysis };
   }
 
-  const activeDb = activeContext?.activeDatabase?.trim().toLowerCase() ?? '';
-  const activeSchema = activeContext?.activeSchema?.trim().toLowerCase() ?? '';
+  const activeDb = effectiveContext?.activeDatabase?.trim().toLowerCase() ?? '';
+  const activeSchema = effectiveContext?.activeSchema?.trim().toLowerCase() ?? '';
   const {
     clause,
     prefix,
@@ -2892,7 +3122,13 @@ export function getAutocompleteResult(
       const itemSchema = item.schema?.trim().toLowerCase() ?? '';
 
       if (dbFilter) {
-        if (itemDb && itemDb !== dbFilter && itemSchema !== dbFilter) continue;
+        if (item.kind === 'schema') {
+          if (itemDb !== dbFilter) continue;
+        } else if (itemDb && itemDb !== dbFilter && itemSchema !== dbFilter) {
+          continue;
+        } else if (!itemDb && itemSchema && itemSchema !== dbFilter) {
+          continue;
+        }
       } else if (activeDb && itemDb && itemDb !== activeDb && item.kind !== 'schema') {
         continue;
       }
@@ -3026,8 +3262,18 @@ export function getAutocompleteResult(
             analysis,
           };
         }
-        // Pode ser `database.` em MSSQL/PG -> sugere schemas
-        const schemas = filterScopedContextObjects(['schema'], undefined, schemaOrDb);
+        // Fallback para MySQL/MariaDB quando tabelas carregam `database` sem `schema`
+        const tablesInDb = filterScopedContextObjects(['table', 'view'], undefined, schemaOrDb);
+        if (tablesInDb.length > 0) {
+          return {
+            items: rankAndTrim(tablesInDb, { table: 0, view: 1 }),
+            analysis,
+          };
+        }
+        // Pode ser `database.` em MSSQL/PG -> sugere apenas esquemas filhos distintos do próprio banco
+        const schemas = filterScopedContextObjects(['schema'], undefined, schemaOrDb).filter(
+          (s) => s.label.toLowerCase() !== schemaOrDb,
+        );
         return {
           items: rankAndTrim(schemas, { schema: 0 }),
           analysis,
@@ -3078,7 +3324,7 @@ export function getAutocompleteResult(
       findMatchingTableRef(tablesInScope) ?? findMatchingTableRef(parentTablesInScope);
 
     if (matchedRef) {
-      const cols = buildColumnAutocompleteItems([matchedRef], contextItems, activeContext, false);
+      const cols = buildColumnAutocompleteItems([matchedRef], contextItems, effectiveContext, false);
       return {
         items: rankAndTrim(cols, { column: 0 }),
         analysis,
@@ -3100,7 +3346,7 @@ export function getAutocompleteResult(
               table: qualifiers[1],
               rawName: qualifiers.join('.'),
             };
-      const cols = buildColumnAutocompleteItems([syntheticRef], contextItems, activeContext, false);
+      const cols = buildColumnAutocompleteItems([syntheticRef], contextItems, effectiveContext, false);
       if (cols.length > 0) {
         return {
           items: rankAndTrim(cols, { column: 0 }),
@@ -3113,7 +3359,7 @@ export function getAutocompleteResult(
     if (lowerQuals.length === 1) {
       const q = lowerQuals[0];
       const syntheticRef: TableReference = { table: qualifiers[0], rawName: qualifiers[0] };
-      const cachedCols = buildColumnAutocompleteItems([syntheticRef], contextItems, activeContext, false);
+      const cachedCols = buildColumnAutocompleteItems([syntheticRef], contextItems, effectiveContext, false);
       if (cachedCols.length > 0) {
         return {
           items: rankAndTrim(cachedCols, { column: 0 }),
@@ -3137,19 +3383,19 @@ export function getAutocompleteResult(
   const scopedColumns = buildColumnAutocompleteItems(
     tablesInScope,
     contextItems,
-    activeContext,
+    effectiveContext,
     multiTableScope,
   );
   const parentColumns =
     parentTablesInScope.length > 0
-      ? buildColumnAutocompleteItems(parentTablesInScope, contextItems, activeContext, true)
+      ? buildColumnAutocompleteItems(parentTablesInScope, contextItems, effectiveContext, true)
       : [];
   const scopedAliases = buildAliasAutocompleteItems(
     aliasesInScope,
     tablesInScope,
     parentTablesInScope,
     contextItems,
-    activeContext,
+    effectiveContext,
   );
 
   switch (clause) {
@@ -3198,12 +3444,24 @@ export function getAutocompleteResult(
             }))
           : [];
       const tableAndViewItems = filterScopedContextObjects(['table', 'view', 'schema']);
+      const crossDbItems: AutocompleteItem[] =
+        !activeDb &&
+        (clause === 'from' || clause === 'join') &&
+        (effectiveContext?.availableDatabases?.length ?? 0) > 0
+          ? (effectiveContext?.availableDatabases ?? []).map((dbName) => ({
+              label: dbName,
+              kind: 'database',
+              detail: 'Base de dados',
+              database: dbName,
+            }))
+          : [];
       return {
-        items: rankAndTrim([...cteItems, ...tableAndViewItems], {
+        items: rankAndTrim([...cteItems, ...crossDbItems, ...tableAndViewItems], {
           cte: 0,
-          table: 1,
-          view: 2,
-          schema: 3,
+          database: 1,
+          table: 2,
+          view: 3,
+          schema: 4,
         }),
         analysis,
       };
@@ -3235,7 +3493,7 @@ export function getAutocompleteResult(
     }
 
     case 'on': {
-      const fkJoins = buildForeignKeyJoinSuggestions(tablesInScope, contextItems, activeContext);
+      const fkJoins = buildForeignKeyJoinSuggestions(tablesInScope, contextItems, effectiveContext);
       const candidates = [
         ...fkJoins,
         ...scopedAliases,

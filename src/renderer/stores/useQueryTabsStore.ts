@@ -273,8 +273,8 @@ export function buildTabAutocompleteItems(params: {
     items.push({
       label: schemaName,
       kind: 'schema',
-      detail: 'Esquema',
-      database: activeDb || undefined,
+      detail: connection.engine === 'mysql' ? 'Base de dados' : 'Esquema',
+      database: connection.engine === 'mysql' ? schemaName : activeDb || undefined,
       schema: schemaName,
     });
   }

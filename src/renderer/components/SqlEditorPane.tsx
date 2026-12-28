@@ -68,6 +68,13 @@ import {
   shouldShowCustomCursor,
 } from '../utils/sqlEditorCursor';
 import { decorateTokensWithIndentRainbow } from '../utils/sqlIndentRainbow';
+import { computeAutoCloseAction } from '../utils/sqlAutoClose';
+import {
+  isBlockCommentShortcut,
+  isLineCommentShortcut,
+  toggleSqlBlockComment,
+  toggleSqlLineComment,
+} from '../utils/sqlCommentToggle';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
   applyCursorOccurrenceHighlight,
@@ -78,6 +85,8 @@ import {
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
   getAutocompleteResult,
+  isMetadataDependentContext,
+  resolveAutocompleteEmptyState,
   resolveSqlFormatterOptions,
   tokenizeSqlByMode,
   type AutocompleteItem,
@@ -99,6 +108,7 @@ export interface ActiveDatabaseTriggerLabel {
   primary: string;
   secondary?: string;
   isCustom: boolean;
+  needsSelection?: boolean;
 }
 
 export function formatActiveDatabaseTriggerLabel(params: {
@@ -123,11 +133,18 @@ export function formatActiveDatabaseTriggerLabel(params: {
 
   const fallbackDb = defaultDatabase?.trim() || '';
   const effectiveDb = activeDatabase?.trim() || fallbackDb;
+  if (!effectiveDb) {
+    return {
+      primary: 'Selecionar base',
+      isCustom: false,
+      needsSelection: true,
+    };
+  }
   const isCustom = Boolean(
-    effectiveDb && (!fallbackDb || effectiveDb.toLowerCase() !== fallbackDb.toLowerCase()),
+    !fallbackDb || effectiveDb.toLowerCase() !== fallbackDb.toLowerCase(),
   );
   return {
-    primary: effectiveDb || 'Base padrão',
+    primary: effectiveDb,
     isCustom,
   };
 }
@@ -149,6 +166,8 @@ interface SqlEditorPaneProps {
   autocompleteItems: AutocompleteItem[];
   columnsByTableKey?: Readonly<Record<string, readonly ColumnMetadata[]>>;
   loadingColumnsByTableKey?: Readonly<Record<string, boolean>>;
+  isLoadingDatabaseObjects?: boolean;
+  onRequestDatabaseObjects?: (database: string) => void;
   onRequestTableColumns?: (
     tables: ReadonlyArray<{ database?: string; schema?: string; table: string }>,
   ) => void;
@@ -202,6 +221,7 @@ const FORMATTER_STYLE_OPTIONS: ReadonlyArray<{
 ];
 
 const KIND_LABELS: Record<AutocompleteItem['kind'], string> = {
+  database: 'Base de dados',
   table: 'Tabela',
   view: 'View',
   column: 'Coluna',
@@ -220,6 +240,8 @@ function renderAutocompleteIcon(item: AutocompleteItem) {
     return <Columns3 size={12} className="south-ac-icon is-column" />;
   }
   switch (item.kind) {
+    case 'database':
+      return <Database size={12} className="south-ac-icon is-database" />;
     case 'table':
       return <Table2 size={12} className="south-ac-icon is-table" />;
     case 'view':
@@ -294,6 +316,8 @@ export function SqlEditorPane({
   autocompleteItems,
   columnsByTableKey,
   loadingColumnsByTableKey,
+  isLoadingDatabaseObjects = false,
+  onRequestDatabaseObjects,
   onRequestTableColumns,
   formatterStyle,
   onSelectTab,
@@ -395,7 +419,9 @@ export function SqlEditorPane({
   const [isComposing, setIsComposing] = useState(false);
   const [caretMetrics, setCaretMetrics] = useState<LocalCaretMetrics | null>(null);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
+  const [autocompleteTrigger, setAutocompleteTrigger] = useState<'auto' | 'manual'>('auto');
   const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(0);
+  const [selectedInlineDbIdx, setSelectedInlineDbIdx] = useState(0);
   const [autocompletePos, setAutocompletePos] = useState<AutocompletePopupPosition | null>(null);
   const [isDbSelectorOpen, setIsDbSelectorOpen] = useState(false);
   const [dbSelectorSection, setDbSelectorSection] = useState<'database' | 'schema'>('database');
@@ -689,6 +715,7 @@ export function SqlEditorPane({
   ]);
 
   const autoIndentContextual = useSettingsStore((s) => s.settings.editor.autoIndentContextual);
+  const autoCloseEnabled = useSettingsStore((s) => s.settings.editor.autoCloseEnabled);
   const keywordCase = useMemo(
     () => resolveSqlFormatterOptions(formatterStyle).keywordCase,
     [formatterStyle],
@@ -700,6 +727,7 @@ export function SqlEditorPane({
       activeDatabase: effectiveActiveDatabase || undefined,
       activeSchema: effectiveActiveSchema || undefined,
       connectionId,
+      availableDatabases,
       columnsByTableKey,
       keywordCase,
     });
@@ -711,6 +739,7 @@ export function SqlEditorPane({
     effectiveActiveDatabase,
     effectiveActiveSchema,
     connectionId,
+    availableDatabases,
     columnsByTableKey,
     keywordCase,
   ]);
@@ -817,10 +846,104 @@ export function SqlEditorPane({
     loadingColumnsByTableKey,
   ]);
 
+  const qualifiedDatabaseToLoad = useMemo(() => {
+    if (!showAutocomplete || !connectionId || !autocompleteResult) return null;
+    const { qualifiers, clause } = autocompleteResult.analysis;
+    if (qualifiers.length !== 1) return null;
+    if (
+      clause !== 'from' &&
+      clause !== 'join' &&
+      clause !== 'update_target' &&
+      clause !== 'insert_target' &&
+      clause !== 'delete_from'
+    ) {
+      return null;
+    }
+    const targetLower = qualifiers[0].toLowerCase();
+    return availableDatabases.find((db) => db.trim().toLowerCase() === targetLower) ?? null;
+  }, [showAutocomplete, connectionId, autocompleteResult, availableDatabases]);
+
+  const onRequestDatabaseObjectsRef = useRef(onRequestDatabaseObjects);
+  onRequestDatabaseObjectsRef.current = onRequestDatabaseObjects;
+
+  // Carrega tabelas/views sob demanda ao qualificar `<banco>.` em FROM/JOIN/UPDATE/INTO/DELETE
+  useEffect(() => {
+    if (!qualifiedDatabaseToLoad || !onRequestDatabaseObjectsRef.current) return;
+    onRequestDatabaseObjectsRef.current(qualifiedDatabaseToLoad);
+  }, [qualifiedDatabaseToLoad]);
+
+  const autocompleteEmptyState = useMemo(() => {
+    if (!showAutocomplete || !activeTab || !autocompleteResult || autocompleteResult.analysis.inCommentOrString) {
+      return null;
+    }
+    return resolveAutocompleteEmptyState({
+      hasConnection: Boolean(connectionId),
+      activeDatabase: effectiveActiveDatabase || undefined,
+      sql: activeTab.sql,
+      cursorPos,
+      analysis: autocompleteResult.analysis,
+      itemsCount: suggestions.length,
+      isLoadingColumns: isLoadingAutocompleteColumns,
+      availableDatabases,
+    });
+  }, [
+    showAutocomplete,
+    activeTab,
+    autocompleteResult,
+    connectionId,
+    effectiveActiveDatabase,
+    cursorPos,
+    suggestions.length,
+    isLoadingAutocompleteColumns,
+    availableDatabases,
+  ]);
+
+  const showMissingDbBanner = useMemo(() => {
+    if (autocompleteEmptyState?.kind !== 'missing_database' || !autocompleteResult) return false;
+    return (
+      autocompleteTrigger === 'manual' ||
+      isMetadataDependentContext(autocompleteResult.analysis)
+    );
+  }, [autocompleteEmptyState, autocompleteResult, autocompleteTrigger]);
+
+  const showInlineDatabasePicker = showMissingDbBanner && suggestions.length === 0;
+  const clampedInlineDbIdx =
+    availableDatabases.length === 0
+      ? 0
+      : Math.min(selectedInlineDbIdx, availableDatabases.length - 1);
+
+  const showOrientativeEmptyState = useMemo(() => {
+    if (!autocompleteEmptyState || !autocompleteResult) return false;
+    if (autocompleteEmptyState.kind === 'missing_database') {
+      return showInlineDatabasePicker;
+    }
+    if (suggestions.length > 0 || isLoadingAutocompleteColumns || isLoadingDatabaseObjects) {
+      return false;
+    }
+    if (autocompleteTrigger === 'manual') {
+      return true;
+    }
+    if (autocompleteEmptyState.kind === 'unknown_table_or_alias') {
+      return autocompleteResult.analysis.qualifiers.length > 0;
+    }
+    return isMetadataDependentContext(autocompleteResult.analysis);
+  }, [
+    autocompleteEmptyState,
+    autocompleteResult,
+    showInlineDatabasePicker,
+    suggestions.length,
+    isLoadingAutocompleteColumns,
+    isLoadingDatabaseObjects,
+    autocompleteTrigger,
+  ]);
+
   const isAutocompleteVisible =
     showAutocomplete &&
     !autocompleteResult?.analysis.inCommentOrString &&
-    (suggestions.length > 0 || isLoadingAutocompleteColumns);
+    (suggestions.length > 0 ||
+      isLoadingAutocompleteColumns ||
+      isLoadingDatabaseObjects ||
+      showOrientativeEmptyState);
 
   const updateAutocompleteCoordinates = useCallback(
     (overridePos?: number) => {
@@ -881,12 +1004,9 @@ export function SqlEditorPane({
     setDbFilterQuery('');
   };
 
-  const toggleDbSelector = () => {
+  const openDbSelector = () => {
     if (!activeTab || activeTab.isRunning || activeTab.transaction.inTransaction) return;
-    if (isDbSelectorOpen) {
-      closeDbSelector();
-      return;
-    }
+    setShowAutocomplete(false);
     setDbFilterQuery('');
     setIsDbSelectorOpen(true);
     onOpenDatabaseSelector?.();
@@ -894,6 +1014,24 @@ export function SqlEditorPane({
       dbSearchInputRef.current?.focus();
     });
   };
+
+  const toggleDbSelector = () => {
+    if (!activeTab || activeTab.isRunning || activeTab.transaction.inTransaction) return;
+    if (isDbSelectorOpen) {
+      closeDbSelector();
+      return;
+    }
+    openDbSelector();
+  };
+
+  const isDbSelectorBlocked = Boolean(
+    activeTab?.isRunning || activeTab?.transaction.inTransaction,
+  );
+  const dbSelectorBlockedReason = activeTab?.isRunning
+    ? 'Aguarde o término da consulta para alterar a base ativa'
+    : activeTab?.transaction.inTransaction
+      ? 'Confirme ou reverta a transação pendente antes de alterar a base ativa'
+      : '';
 
   const handleSelectContextOption = (chosen: string) => {
     if (!activeTab || !onDatabaseContextChange) {
@@ -1015,6 +1153,10 @@ export function SqlEditorPane({
       item,
     });
 
+    if (item.kind === 'database' && onRequestDatabaseObjects) {
+      onRequestDatabaseObjects(item.label);
+    }
+
     onSqlChange(activeTab.id, nextSql, {
       selectionStart: nextCursorPos,
       selectionEnd: nextCursorPos,
@@ -1023,6 +1165,7 @@ export function SqlEditorPane({
     });
     setCursorPos(nextCursorPos);
     setSelectedSuggestionIdx(0);
+    setAutocompleteTrigger('auto');
     setShowAutocomplete(reopenAutocomplete);
 
     window.requestAnimationFrame(() => {
@@ -1033,6 +1176,38 @@ export function SqlEditorPane({
         if (reopenAutocomplete) {
           updateAutocompleteCoordinates(nextCursorPos);
         }
+      }
+    });
+  };
+
+  const applyInlineDatabaseSelection = (chosenDatabase: string) => {
+    if (!activeTab || !onDatabaseContextChange) return;
+    const textarea = textareaRef.current;
+    const preservedStart = textarea ? textarea.selectionStart : cursorPos;
+    const preservedEnd = textarea ? textarea.selectionEnd : cursorPos;
+
+    if (isPostgresEngine) {
+      onDatabaseContextChange(activeTab.id, {
+        database: chosenDatabase,
+        schema: 'public',
+      });
+    } else {
+      onDatabaseContextChange(activeTab.id, {
+        database: chosenDatabase,
+      });
+    }
+
+    setSelectedSuggestionIdx(0);
+    setSelectedInlineDbIdx(0);
+    setAutocompleteTrigger('manual');
+    setShowAutocomplete(true);
+
+    window.requestAnimationFrame(() => {
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+        textareaRef.current.setSelectionRange(preservedStart, preservedEnd);
+        setCursorPos(preservedStart);
+        updateAutocompleteCoordinates(preservedStart);
       }
     });
   };
@@ -1088,10 +1263,52 @@ export function SqlEditorPane({
       return;
     }
 
+    if (isBlockCommentShortcut(e) || isLineCommentShortcut(e)) {
+      e.preventDefault();
+      const textarea = e.currentTarget;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const value = textarea.value;
+      const result = isBlockCommentShortcut(e)
+        ? toggleSqlBlockComment(value, start, end)
+        : toggleSqlLineComment(value, start, end);
+
+      setShowAutocomplete(false);
+      if (!result.changed) {
+        return;
+      }
+
+      onSqlChange(activeTab.id, result.nextSql, {
+        selectionStart: result.nextSelectionStart,
+        selectionEnd: result.nextSelectionEnd,
+        kind: 'comment',
+        label: 'comentário',
+      });
+      setHasSelection(result.nextSelectionStart !== result.nextSelectionEnd);
+      setSelectionRange({
+        start: result.nextSelectionStart,
+        end: result.nextSelectionEnd,
+      });
+      setCursorPos(result.nextSelectionStart);
+      window.requestAnimationFrame(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.setSelectionRange(
+            result.nextSelectionStart,
+            result.nextSelectionEnd,
+          );
+          refreshCaretMetrics(result.nextSelectionStart);
+        }
+      });
+      return;
+    }
+
     if ((e.ctrlKey || e.metaKey) && e.code === 'Space') {
       e.preventDefault();
       setCursorPos(e.currentTarget.selectionStart);
       setSelectedSuggestionIdx(0);
+      setSelectedInlineDbIdx(0);
+      setAutocompleteTrigger('manual');
       setShowAutocomplete(true);
       return;
     }
@@ -1101,6 +1318,26 @@ export function SqlEditorPane({
         e.preventDefault();
         setShowAutocomplete(false);
         return;
+      }
+      if (showInlineDatabasePicker && availableDatabases.length > 0 && onDatabaseContextChange) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSelectedInlineDbIdx((prev) => (prev + 1) % availableDatabases.length);
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSelectedInlineDbIdx(
+            (prev) => (prev - 1 + availableDatabases.length) % availableDatabases.length,
+          );
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          const chosenDb = availableDatabases[clampedInlineDbIdx] ?? availableDatabases[0];
+          if (chosenDb) applyInlineDatabaseSelection(chosenDb);
+          return;
+        }
       }
       if (suggestions.length > 0) {
         if (e.key === 'ArrowDown') {
@@ -1119,6 +1356,58 @@ export function SqlEditorPane({
           if (chosen) applySuggestion(chosen);
           return;
         }
+      }
+    }
+
+    if (
+      autoCloseEnabled &&
+      !isComposing &&
+      !e.nativeEvent.isComposing &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey
+    ) {
+      const textarea = e.currentTarget;
+      const autoCloseResult = computeAutoCloseAction({
+        sql: textarea.value,
+        selectionStart: textarea.selectionStart,
+        selectionEnd: textarea.selectionEnd,
+        key: e.key,
+        formatterStyle,
+        engine: connectionEngine,
+        autoIndentContextual,
+      });
+
+      if (autoCloseResult) {
+        e.preventDefault();
+        setShowAutocomplete(false);
+        const { nextSelectionStart, nextSelectionEnd } = autoCloseResult;
+
+        if (autoCloseResult.isCursorMoveOnly) {
+          textarea.setSelectionRange(nextSelectionStart, nextSelectionEnd);
+          setHasSelection(nextSelectionStart !== nextSelectionEnd);
+          setSelectionRange({ start: nextSelectionStart, end: nextSelectionEnd });
+          setCursorPos(nextSelectionStart);
+          refreshCaretMetrics(nextSelectionStart);
+          return;
+        }
+
+        onSqlChange(activeTab.id, autoCloseResult.nextSql, {
+          selectionStart: nextSelectionStart,
+          selectionEnd: nextSelectionEnd,
+          kind: autoCloseResult.kind,
+          label: autoCloseResult.label,
+        });
+        setHasSelection(nextSelectionStart !== nextSelectionEnd);
+        setSelectionRange({ start: nextSelectionStart, end: nextSelectionEnd });
+        setCursorPos(nextSelectionStart);
+        window.requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.setSelectionRange(nextSelectionStart, nextSelectionEnd);
+            refreshCaretMetrics(nextSelectionStart);
+          }
+        });
+        return;
       }
     }
 
@@ -1356,6 +1645,8 @@ export function SqlEditorPane({
                   className="south-btn south-btn-compact"
                   onClick={() => {
                     setSelectedSuggestionIdx(0);
+                    setSelectedInlineDbIdx(0);
+                    setAutocompleteTrigger('manual');
                     setShowAutocomplete((prev) => !prev);
                     textareaRef.current?.focus();
                   }}
@@ -1383,16 +1674,20 @@ export function SqlEditorPane({
                       type="button"
                       className={`south-btn south-btn-compact south-db-selector-trigger ${
                         triggerLabel.isCustom ? 'is-custom' : ''
-                      } ${isDbSelectorOpen ? 'is-open' : ''}`}
+                      } ${triggerLabel.needsSelection ? 'is-needs-selection' : ''} ${
+                        isDbSelectorOpen ? 'is-open' : ''
+                      }`}
                       onClick={toggleDbSelector}
                       disabled={activeTab.isRunning || activeTab.transaction.inTransaction}
                       aria-haspopup="listbox"
                       aria-expanded={isDbSelectorOpen}
                       aria-controls={isDbSelectorOpen ? dbListboxId : undefined}
                       aria-label={
-                        triggerLabel.secondary
-                          ? `Base ativa da aba: ${triggerLabel.primary}, esquema ${triggerLabel.secondary}`
-                          : `Base ativa da aba: ${triggerLabel.primary}`
+                        triggerLabel.needsSelection
+                          ? 'Nenhuma base ativa selecionada. Clique para selecionar uma base'
+                          : triggerLabel.secondary
+                            ? `Base ativa da aba: ${triggerLabel.primary}, esquema ${triggerLabel.secondary}`
+                            : `Base ativa da aba: ${triggerLabel.primary}`
                       }
                     >
                       <Database size={12} className="south-db-selector-icon" />
@@ -2033,6 +2328,8 @@ export function SqlEditorPane({
                   const before = nextVal.slice(0, nextStart);
                   if (shouldAutoOpenAutocomplete(before)) {
                     setSelectedSuggestionIdx(0);
+                    setSelectedInlineDbIdx(0);
+                    setAutocompleteTrigger('auto');
                     setShowAutocomplete(true);
                   } else {
                     setShowAutocomplete(false);
@@ -2069,10 +2366,133 @@ export function SqlEditorPane({
                   aria-label="Sugestões contextuais SQL"
                 >
                   <div className="south-autocomplete-list-column">
-                    {isLoadingAutocompleteColumns && (
+                    {showMissingDbBanner && suggestions.length > 0 && (
+                      <div className="south-autocomplete-notice" role="status" aria-live="polite">
+                        <div className="south-autocomplete-notice-text">
+                          <AlertCircle size={12} className="south-autocomplete-notice-icon" />
+                          <span>Nenhuma base selecionada</span>
+                        </div>
+                        {onDatabaseContextChange && (
+                          <Tooltip
+                            disabled={!isDbSelectorBlocked}
+                            content={dbSelectorBlockedReason}
+                            placement="top"
+                          >
+                            <button
+                              type="button"
+                              className="south-autocomplete-notice-action"
+                              disabled={isDbSelectorBlocked}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                e.nativeEvent.stopPropagation();
+                                if (!isDbSelectorBlocked) {
+                                  openDbSelector();
+                                }
+                              }}
+                            >
+                              Selecionar base
+                            </button>
+                          </Tooltip>
+                        )}
+                      </div>
+                    )}
+
+                    {(isLoadingAutocompleteColumns || isLoadingDatabaseObjects) && (
                       <div className="south-autocomplete-loading" role="status" aria-live="polite">
                         <Loader2 size={11} className="south-spin" />
-                        <span>Carregando colunas das tabelas...</span>
+                        <span>
+                          {isLoadingDatabaseObjects
+                            ? 'Carregando tabelas da base selecionada...'
+                            : 'Carregando colunas das tabelas...'}
+                        </span>
+                      </div>
+                    )}
+
+                    {showOrientativeEmptyState && autocompleteEmptyState && (
+                      <div
+                        className={`south-autocomplete-empty-state is-${autocompleteEmptyState.kind}`}
+                        role="status"
+                        aria-live="polite"
+                      >
+                        <div className="south-autocomplete-empty-header">
+                          <AlertCircle size={13} className="south-autocomplete-empty-icon" />
+                          <div className="south-autocomplete-empty-copy">
+                            <strong>{autocompleteEmptyState.title}</strong>
+                            <span>{autocompleteEmptyState.description}</span>
+                          </div>
+                        </div>
+
+                        {showInlineDatabasePicker && onDatabaseContextChange && (
+                          <>
+                            {availableDatabases.length > 0 ? (
+                              <div
+                                className="south-autocomplete-list south-autocomplete-db-list"
+                                role="listbox"
+                                aria-label="Selecionar base de dados ativa"
+                              >
+                                {availableDatabases.map((dbName, idx) => {
+                                  const isSelected = idx === clampedInlineDbIdx;
+                                  return (
+                                    <button
+                                      key={dbName}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={isSelected}
+                                      className={`south-autocomplete-item ${
+                                        isSelected ? 'is-active' : ''
+                                      }`}
+                                      onMouseEnter={() => setSelectedInlineDbIdx(idx)}
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        applyInlineDatabaseSelection(dbName);
+                                      }}
+                                    >
+                                      <span className="south-autocomplete-label-wrap">
+                                        <Database
+                                          size={12}
+                                          className="south-ac-icon is-database"
+                                        />
+                                        <span className="south-mono south-autocomplete-label">
+                                          {dbName}
+                                        </span>
+                                      </span>
+                                      <span className="south-autocomplete-meta">Usar na aba</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <p className="south-autocomplete-empty-hint">
+                                Nenhuma base listada ainda. Abra o seletor completo para atualizar.
+                              </p>
+                            )}
+
+                            <div className="south-autocomplete-empty-footer">
+                              <Tooltip
+                                disabled={!isDbSelectorBlocked}
+                                content={dbSelectorBlockedReason}
+                                placement="top"
+                              >
+                                <button
+                                  type="button"
+                                  className="south-autocomplete-notice-action"
+                                  disabled={isDbSelectorBlocked}
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    e.nativeEvent.stopPropagation();
+                                    if (!isDbSelectorBlocked) {
+                                      openDbSelector();
+                                    }
+                                  }}
+                                >
+                                  Abrir seletor completo
+                                </button>
+                              </Tooltip>
+                            </div>
+                          </>
+                        )}
                       </div>
                     )}
 

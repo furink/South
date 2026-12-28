@@ -211,6 +211,7 @@ export function App() {
     schemasByScope,
     loadingSchemasByScope,
     objectsByScope,
+    loadingObjectsByScope,
     columnsByTableKey,
     loadingColumnsByTableKey,
     openNewTab,
@@ -1076,10 +1077,25 @@ export function App() {
       )
     : '';
 
-  const scopedObjects = useMemo(
-    () => (objectScopeKey ? (objectsByScope[objectScopeKey] ?? []) : []),
-    [objectScopeKey, objectsByScope],
-  );
+  const scopedObjects = useMemo(() => {
+    if (!selectedConnection) return [];
+    const primary = objectScopeKey ? (objectsByScope[objectScopeKey] ?? []) : [];
+    const prefix = `${selectedConnection.id}::`;
+    const merged: AutocompleteItem[] = [...primary];
+    for (const [key, items] of Object.entries(objectsByScope)) {
+      if (key === objectScopeKey || !key.startsWith(prefix)) continue;
+      merged.push(...items);
+    }
+    return merged;
+  }, [selectedConnection, objectScopeKey, objectsByScope]);
+
+  const isLoadingDatabaseObjects = useMemo(() => {
+    if (!selectedConnection) return false;
+    const prefix = `${selectedConnection.id}::`;
+    return Object.entries(loadingObjectsByScope).some(
+      ([key, loading]) => key.startsWith(prefix) && loading,
+    );
+  }, [selectedConnection, loadingObjectsByScope]);
 
   const autocompleteItems = useMemo<AutocompleteItem[]>(
     () =>
@@ -1276,6 +1292,32 @@ export function App() {
                       autocompleteItems={autocompleteItems}
                       columnsByTableKey={columnsByTableKey}
                       loadingColumnsByTableKey={loadingColumnsByTableKey}
+                      isLoadingDatabaseObjects={isLoadingDatabaseObjects}
+                      onRequestDatabaseObjects={(dbName) => {
+                        if (selectedConnection.engine === 'postgresql') {
+                          void loadDatabaseSchemas(selectedConnection.id, dbName);
+                          void loadScopeAutocompleteObjects(
+                            selectedConnection.id,
+                            selectedConnection.engine,
+                            dbName,
+                            'public',
+                          );
+                        } else if (selectedConnection.engine === 'mysql') {
+                          void loadScopeAutocompleteObjects(
+                            selectedConnection.id,
+                            selectedConnection.engine,
+                            dbName,
+                            dbName,
+                          );
+                        } else {
+                          void loadScopeAutocompleteObjects(
+                            selectedConnection.id,
+                            selectedConnection.engine,
+                            dbName,
+                            'dbo',
+                          );
+                        }
+                      }}
                       onRequestTableColumns={(tables) => {
                         void Promise.all(
                           tables.map((t) =>
