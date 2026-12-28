@@ -35,6 +35,16 @@
 | REC-023 | Indentação Automática Contextual no Editor SQL com Opção nas Configurações | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md` |
 | REC-024 | Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md` |
 | REC-025 | Redimensionamento de Painéis da Interface por Arraste do Mouse | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_025_redimensionamento_paineis_arraste.md` |
+| REC-026 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` |
+| REC-027 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | ✅ | ⚡ Low | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_027_autocomplete_aliases_contextuais.md` |
+| REC-028 | Destaque de Sintaxe Semântico e Contextual no Editor SQL | ✅ | 🧠 High | 21-12-2026 | 21-12-2026 | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` |
+| REC-029 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | ✅ | ⚡ Low | 23-12-2026 | 23-12-2026 | Ver `recursos_implementados/rec_029_coloracao_niveis_indentacao_indent_rainbow.md` |
+| REC-030 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | ✅ | ⚡ Low | 23-12-2026 | 23-12-2026 | Ver `recursos_implementados/rec_030_customizacao_estilo_cor_cursor_editor_sql.md` |
+| REC-031 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | ✅ | ⚡ Low | 23-12-2026 | 23-12-2026 | Ver `recursos_implementados/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit.md` |
+| REC-032 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | ✅ | ⚡ Low | 23-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md` |
+| REC-033 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` |
+| REC-034 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` |
+| REC-035 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -85,19 +95,22 @@
 | IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | 19-12-2026 | Salvar abas SQL em SQLite integrado com pastas, tags, favoritos, busca, reabertura automática e importação/exportação |
 | IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 🚀 Promovida | Média | 19-12-2026 | Ver `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` (REC-020) |
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | 19-12-2026 | Gerador visual de comandos CLI multi-motor (MySQL/PostgreSQL/MSSQL) preenchido pela conexão ativa, seguro e sem expor senha |
-| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 📋 Planejada | Baixa | 21-12-2026 | Remove o valor padrão `'postgres'` no modal Nova Conexão, evitando erros ao configurar outros motores |
-| IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 📋 Planejada | Alta | 21-12-2026 | Pilha dedicada de histórico de edições por aba (incluindo autocomplete, formatação e indentação) com atalhos Ctrl+Z e Ctrl+Y |
-| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 📋 Planejada | Alta | 21-12-2026 | Detecta aliases definidos em FROM/JOIN na instrução ativa e sugere na lista do autocomplete em cláusulas de expressão |
-| IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | 21-12-2026 | Faixas suaves na sequência do arco-íris por nível de indentação (padrão 2 espaços, configurável e desativável nas Configurações, temas Clean/Dark) |
-| IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 📋 Planejada | Média | 21-12-2026 | 6 estilos de cursor configuráveis (Linha, Bloco, Sublinhado, Linha fina, Contorno de bloco, Sublinhado fino) com cor dinâmica por ambiente (Dev verde, Homolog âmbar, Prod vermelho) |
-| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 📋 Planejada | Alta | 21-12-2026 | Coloração contextual inspirada no DBeaver diferenciando palavras-chave, tabelas, aliases (itálico), colunas, funções, operadores, strings e delimitadores (Clean/Dark) |
-| IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | 21-12-2026 | Alternância entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com opção de inverter painéis (Editor > Grade ou Grade > Editor) |
+| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 🚀 Promovida | Baixa | 21-12-2026 | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` (REC-026) |
+| IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 🚀 Promovida | Alta | 23-12-2026 | Ver `recursos_implementados/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit.md` (REC-031) |
+| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_027_autocomplete_aliases_contextuais.md` (REC-027) |
+| IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 🚀 Promovida | Média | 23-12-2026 | Ver `recursos_implementados/rec_029_coloracao_niveis_indentacao_indent_rainbow.md` (REC-029) |
+| IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 🚀 Promovida | Média | 23-12-2026 | Ver `recursos_implementados/rec_030_customizacao_estilo_cor_cursor_editor_sql.md` (REC-030) |
+| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | 21-12-2026 | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
+| IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 🚀 Promovida | Média | 23-12-2026 | Ver `recursos_implementados/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md` (REC-032) |
+| IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` (REC-035) |
+| IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
+| IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
 
 ## Correções e Melhorias (Bugs)
 
 | # | Bug | Status | Descrição |
 |---|---|---|---|
-| BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | 🧪 Em Testes | Posicionamento fixo na base do painel em vez de acompanhar o cursor |
+| BUG-001 | Dropdown de sugestões SQL aparece distante do cursor no editor (`RF-003`) | ✅ Corrigido | Posicionamento dinâmico via `caretPosition.ts` em `SqlEditorPane.tsx` e `global.css` (homologado em 21-12-2026) |
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (`REC-010`) | ✅ Corrigido | Definido `artifactName` sem espaços no NSIS e validação de `latest*.yml` no CI (18-12-2026) |
-| BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos (`RF-001`) | 🐛 Aberto | Ordem de checagem em `sanitizeDatabaseError` captura `ELOGIN`/`login failed` antes de `cannot open database` |
-| BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido (`REC-004`) | 🐛 Aberto | Modo recolhido itera sobre `connections` bruto em vez de seguir a ordenação de `groupConnections` usada no modo expandido |
+| BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos (`RF-001`) | ✅ Corrigido | Reordenação em `sanitizeDatabaseError` (`adapterRegistry.ts`) + sonda parametrizada em `sys.databases` em `resolveMssqlConnectionError` (`mssqlAdapter.ts`) para contornar sobrescrita do erro `4060` pelo `18456` no `tedious`; testes em `tests/pacoteV8Lote1.test.ts` (homologado em 21-12-2026) |
+| BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido (`REC-004`) | ✅ Corrigido | Rail recolhido usa `groupConnections(connections).flatMap` em `ConnectionsSidebar.tsx`; testes em `tests/pacoteV8Lote1.test.ts` (homologado em 21-12-2026) |

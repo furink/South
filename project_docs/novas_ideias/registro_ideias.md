@@ -42,13 +42,16 @@
 | IDEIA-038 | Gerenciador Interno de Scripts SQL e Abas Persistentes em Banco Integrado (SQLite) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v5` | Salvar abas SQL em banco integrado (SQLite), gerenciador com pastas/tags/favoritos/busca, reabertura automática de abas salvas e importação/exportação (.sql, .txt, .md) |
 | IDEIA-039 | Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência) | 🚀 Promovida | Média | Baixa | 19-12-2026 | `feature/pacote-atualizacoes-v6` | Ver `recursos_implementados/rec_020_controle_zoom_geral_aplicacao.md` (REC-020) |
 | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore e SSH) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v7` | Painel gerador de comandos CLI preenchido pela conexão ativa (MySQL, PostgreSQL e MSSQL), modos shell/interativo/SSH, receitas seguras sem expor senha e suporte a Bash/PowerShell |
-| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Evita pré-preenchimento com `'postgres'` ao abrir o modal Nova Conexão, reduzindo erros ao configurar outros motores |
-| IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Pilha dedicada de histórico de edições por aba (incluindo autocomplete, formatação e indentação automática) com atalhos Ctrl+Z / Ctrl+Y (e Ctrl+Shift+Z / Cmd+Z) |
-| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 📋 Planejada | Alta | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Detectar aliases de tabelas/subconsultas definidos em FROM/JOIN e sugeri-los diretamente na lista do autocomplete em cláusulas de expressão (SELECT, WHERE, ON, GROUP BY, ORDER BY, HAVING, SET) |
-| IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v8` | Faixas suaves nas cores do arco-íris por nível de indentação a partir da coluna 0, com tamanho de passo configurável (padrão 2 espaços), suporte aos temas Clean/Dark e opção para ativar/desativar nas Configurações |
-| IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Seletor de estilo de cursor nas Configurações (Linha, Bloco, Sublinhado, Linha fina, Contorno de bloco e Sublinhado fino) com cor dinâmica conforme o ambiente da conexão ativa (Dev: verde, Homolog: âmbar, Prod: vermelho) |
-| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v8` | Colorir cada elemento SQL conforme seu papel contextual na instrução (palavras-chave, tabelas, aliases em itálico, colunas, funções, operadores, strings, números e delimitadores), inspirado no DBeaver e adaptado aos temas Clean e Dark |
-| IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v8` | Permite alternar entre layout clássico vertical (cima/baixo) e horizontal (lado a lado), com inversão da ordem dos painéis no modo horizontal (Editor > Grade ou Grade > Editor) |
+| IDEIA-041 | Campo "Banco de dados" em branco por padrão ao criar nova conexão | 🚀 Promovida | Baixa | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_026_banco_dados_vazio_padrao.md` (REC-026) |
+| IDEIA-042 | Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL | 🚀 Promovida | Alta | Média | 23-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit.md` (REC-031) |
+| IDEIA-043 | Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL | 🚀 Promovida | Alta | Baixa | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_027_autocomplete_aliases_contextuais.md` (REC-027) |
+| IDEIA-044 | Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow) | 🚀 Promovida | Média | Baixa | 23-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_029_coloracao_niveis_indentacao_indent_rainbow.md` (REC-029) |
+| IDEIA-045 | Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão | 🚀 Promovida | Média | Média | 23-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_030_customizacao_estilo_cor_cursor_editor_sql.md` (REC-030) |
+| IDEIA-046 | Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores) | 🚀 Promovida | Alta | Média | 21-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_028_destaque_sintaxe_semantico_sql.md` (REC-028) |
+| IDEIA-047 | Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis) | 🚀 Promovida | Média | Média | 23-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md` (REC-032) |
+| IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` (REC-035) |
+| IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
+| IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
 
 ## Registro Detalhado de Ideias
 
@@ -1511,3 +1514,110 @@ Ganho de produtividade e conforto visual em diferentes proporções de tela, man
 **Próximos Passos:**
 - Avaliar priorização e inclusão da `IDEIA-047` em um próximo pacote de atualizações no `.alerta.yaml` (via `/planejar-pacote`).
 - Ao promover para recurso, definir o estado persistido na store do editor e nas Configurações (padrão global + override por aba + `verticalRatio`/`horizontalRatio`), especificar o controle visual de alternância e inversão (com tooltips do Design System), validar a compactação responsiva da toolbar, o *Auto-Stack*, o comportamento do divisor de redimensionamento (`REC-025`) e dos presets de proporção, e cobrir a lógica com testes unitários no Vitest.
+
+### IDEIA-048: Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Quando o usuário acionar o autocomplete contextual em uma aba sem base de dados ativa definida e sem base padrão configurada na conexão, exibir no próprio popup de sugestões uma experiência orientativa e acionável — permitindo selecionar a base sem tirar as mãos do teclado — acompanhada de prevenção visual na toolbar, suporte a consultas *cross-database* e reaproveitamento do estado vazio para outros bloqueios reais do editor.
+
+Escopo aprovado para elevação de ROI:
+1. **Seleção inline da base + recarga automática do autocomplete:** exibir no próprio popup do autocomplete o aviso curto seguido da lista de bases disponíveis (`availableDatabases`), navegável por `↑`/`↓` + `Enter` ou clique (com opção para abrir o seletor completo da aba quando necessário). Ao selecionar uma base, atualizar o contexto da aba (`onDatabaseContextChange`), preservar o foco e a posição do cursor no editor e reabrir/recarregar imediatamente o autocomplete já com as tabelas e colunas da base escolhida.
+2. **Sinalização preventiva na toolbar (`"Selecionar base"`):** corrigir `formatActiveDatabaseTriggerLabel` em `src/renderer/components/SqlEditorPane.tsx` para exibir `"Selecionar base"` com destaque visual sutil via tokens CSS (modos **Clean** e **Dark**) quando `effectiveActiveDatabase` estiver vazio (cenário comum em MySQL/MSSQL sem base padrão ou ativa), substituindo o rótulo ambíguo `"Base padrão"`.
+3. **Sugestão de bases como qualificador em `FROM` / `JOIN` (*cross-database*):** quando não houver base ativa em cláusulas `FROM` / `JOIN`, além do banner para fixar a base da aba, sugerir os nomes das bases disponíveis inserindo `<banco>.` e reabrindo o autocomplete automaticamente (`reopenAutocomplete: true`) para listar as tabelas daquele banco. Caso a consulta já contenha qualificador explícito (`banco.tabela`) ou `USE <banco>;` acima do cursor, não exibir o aviso.
+4. **Reaproveitamento do estado vazio orientativo para outros bloqueios reais:** reutilizar o mesmo componente de estado vazio no popup (em `Ctrl+Espaço` ou após `.`) para informar de forma clara quando a tabela/alias referenciado não for localizado na base ativa (ex.: erro de digitação) ou quando a aba estiver sem conexão ativa.
+5. **Gatilho não-intrusivo:** exibir o aviso automaticamente apenas em contextos que dependem de metadados do banco (`FROM`, `JOIN`, `UPDATE`, `INTO` ou após `alias.` / `tabela.`) ou sob acionamento explícito (`Ctrl+Espaço`), evitando interromper a digitação de palavras-chave iniciais (`SELECT`, `WITH`, etc.).
+
+**Motivação:**
+Com a entrega do `REC-026` (campo **Banco de dados** em branco por padrão ao criar novas conexões), passou a ser mais comum abrir uma aba sem base definida. Hoje, quando isso acontece e o editor tenta sugerir colunas (ex.: após `alias.` ou `tabela.`), nenhuma sugestão é carregada e o menu simplesmente não abre — além de o seletor da toolbar exibir `"Base padrão"`, levando o usuário a acreditar que há uma base selecionada ou que o autocomplete está quebrado.
+
+**Impacto Esperado:**
+- Eliminação de confusão durante o uso do editor SQL e prevenção visual antes mesmo do acionamento do autocomplete.
+- Redução de 4–5 interações manuais (fechar menu, clicar na toolbar, buscar base, retornar ao editor e pressionar `Ctrl+Espaço`) para uma única confirmação por teclado (`Enter`), com recarga imediata das sugestões.
+- Suporte fluido a consultas *cross-database* sem obrigar a fixar uma base na aba.
+- Feedback claro e acionável em outros bloqueios reais (tabela/alias não localizado ou aba sem conexão ativa), mantendo o fluxo de digitação livre de ruído.
+
+**Notas da Discussão:**
+- Verificar se a condição de aviso de ausência de base ocorre apenas quando `effectiveActiveDatabase` está vazio e não há qualificador explícito de banco (`banco.tabela`) nem `USE <banco>;` acima do cursor.
+- Garantir que o aviso, a lista inline, os estados vazios e o destaque sutil de `"Selecionar base"` respeitem rigorosamente o Design System (tokens CSS nos modos **Clean** e **Dark**) e utilizem exclusivamente linguagem amigável, sem expor termos técnicos internos na UI.
+- Manter compatibilidade com o fluxo de abertura do seletor completo da aba (`onOpenDatabaseSelector`) como alternativa acessível quando o usuário quiser alternar também o esquema ou filtrar listas extensas.
+- Sugestão de encaixe natural: avaliar inclusão na branch ativa `feature/pacote-atualizacoes-v8` (que introduziu o `REC-026` e o `REC-027`).
+
+**Próximos Passos:**
+- Ideia planejada na branch `feature/pacote-atualizacoes-v8` e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+- Ao promover para recurso, implementar os ajustes em `SqlEditorPane.tsx`, `sqlAutocomplete.ts` e tokens CSS correspondentes, cobrindo com testes unitários no Vitest.
+
+### IDEIA-049: Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Permitir que o usuário pressione `Ctrl + /` (Windows/Linux) ou `Cmd + /` (macOS) no Editor SQL para comentar ou descomentar (comportamento de alternância/*toggle*) todas as linhas abrangidas pela seleção atual — ou a linha onde o cursor está posicionado, caso não haja seleção — utilizando a sintaxe padrão de comentário de linha SQL (`-- `), além de comentário de bloco inline para trechos selecionados.
+
+Escopo aprovado para elevação de retorno sobre o esforço:
+1. **Alternância de comentário de linha (`Ctrl+/` / `Cmd+/`):** se alguma linha não vazia da seleção não estiver comentada, prefixar as linhas não vazias com `-- ` alinhado à **menor indentação comum** do bloco, **pulando linhas puramente vazias** (preservando a hierarquia visual e a compatibilidade com o futuro destaque de indentação da `IDEIA-044`); se todas as linhas não vazias já estiverem comentadas com `--`, remover o prefixo `-- ` (ou `--`) de cada linha.
+2. **Comentário de bloco na seleção (`Ctrl+Shift+/` / `Cmd+Shift+/`):** alternar comentário de bloco `/* ... */` exatamente no trecho selecionado, permitindo isolar condições inline (ex.: parte de um `WHERE` ou coluna específica) sem quebrar a linha.
+3. **Compatibilidade nativa com teclado ABNT2:** suportar `e.key === '/'`, `e.code === 'Slash'`, `e.code === 'NumpadDivide'` e oferecer `Ctrl+;` como atalho alternativo para teclados ABNT2 no Windows.
+4. **Preservação de seleção e atomicidade com Undo/Redo:** manter o intervalo selecionado após a operação para permitir alternar repetidamente com facilidade, destacar corretamente as linhas comentadas via destaque de sintaxe SQL (`REC-028`), evitar disparo do autocomplete durante o atalho e registrar cada alternância como um único passo atômico na pilha de `Ctrl+Z` / `Ctrl+Y` (`IDEIA-042`), mantendo aderência a futuros atalhos customizáveis (`IDEIA-028`).
+
+**Motivação:**
+Em fluxos de trabalho no Editor SQL, é frequente manter múltiplas consultas ou comandos (ex.: um `SELECT` de conferência seguido de um `UPDATE` ou `DELETE`) na mesma aba. Atualmente, comentar um bloco exige editar linha a linha manualmente ou envolver manualmente com `/* ... */`, reduzindo a produtividade e aumentando o risco de executar acidentalmente instruções não comentadas.
+
+**Impacto Esperado:**
+Ganho imediato de agilidade na edição de scripts SQL, alinhamento com o padrão de mercado de IDEs e clientes de banco de dados (editores modernos, DataGrip, DBeaver) e maior segurança ao isolar trechos de consultas ou comandos de modificação em uma mesma aba.
+
+**Notas da Discussão:**
+- Referência visual enviada pelo usuário: seleção de bloco multi-linha (`update ordens_de_servico set ... where ... ;`) no Editor SQL para ser comentado rapidamente via `Ctrl + /`.
+- Linhas puramente vazias são ignoradas tanto na decisão de comentar/descomentar quanto na inserção do prefixo `-- `.
+- Compatibilidade reforçada para layouts ABNT2 no Windows por meio de `e.key`, `e.code` (`Slash` e `NumpadDivide`) e fallback `Ctrl+;`.
+- Sinergia direta com `IDEIA-042` (Desfazer/Refazer no Editor SQL), `IDEIA-044` (Indent-Rainbow), `IDEIA-050` (Auto-Close) e `IDEIA-028` (Atalhos de Teclado Customizáveis).
+
+**Próximos Passos:**
+- Ideia planejada na branch `feature/pacote-atualizacoes-v8` (em sinergia com `IDEIA-042` e `IDEIA-050`) e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+- Ao promover para recurso, implementar utilitário puro de alternância de comentários SQL de linha e de bloco (testável isoladamente com Vitest) e integrá-lo ao manipulador de teclado em `src/renderer/components/SqlEditorPane.tsx`.
+
+### IDEIA-050: Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v8`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 21-12-2026
+
+**Descrição:**
+Aprimorar o motor de digitação do Editor SQL para fechar automaticamente pares de caracteres delimitadores e aspas ao digitar o símbolo de abertura, posicionando o cursor no centro do par para digitação imediata e respeitando o padrão de formatação ativo no sistema.
+
+Escopo aprovado para elevação de retorno sobre o esforço:
+1. **Sincronização com o padrão de formatação ativo na toolbar (`Clássico` contra `South` — `REC-017`):**
+   - No modo **South**: ao digitar `(`, `[` ou `{`, inserir `(  )`, `[  ]` ou `{  }` e posicionar o cursor no centro (`( | )`, `[ | ]`, `{ | }`), reproduzindo o espaçamento interno adotado pelo formatador SQL South.
+   - No modo **Clássico**: ao digitar `(`, `[` ou `{`, inserir `()`, `[]` ou `{}` e posicionar o cursor no centro (`(|)`, `[|]`, `{|}`), sem espaço interno extra.
+2. **Aspas e crase condicional ao dialeto:** `'` e `"` fecham automaticamente sem espaço (`'|'`, `"|"`); crase (`` `` ``) fecha automaticamente apenas quando a aba estiver conectada a um motor **MySQL/MariaDB**, sem interferir em PostgreSQL ou MSSQL.
+3. **`Enter` inteligente dentro de agrupadores vazios:** ao pressionar `Enter` com o cursor no centro de `( | )`, `[ | ]`, `{ | }` (ou `(|)`, `[|]`, `{|}`), expandir automaticamente para 3 linhas com indentação contextual integrada à `REC-023` (ex.: `in (\n  |\n)`), agilizando subconsultas, expressões de tabela comum e listas.
+4. **Envolvimento de seleção (*wrap selection*):** digitar qualquer caractere de abertura com texto selecionado envolve o trecho respeitando o padrão ativo (South com espaços internos nos agrupadores, Clássico sem espaços).
+5. **Sobrescrita inteligente consciente do espaço (*overtype*):** estando em `( 'valor' | )`, digitar `)` pula o espaço interno e o `)` existente (posicionando o cursor após `)`), evitando fechamentos duplicados como `( 'valor' ) )`. O mesmo comportamento vale para `]`, `}`, `'`, `"` e crase.
+6. **Remoção pareada com `Backspace` e atomicidade no `Ctrl+Z`:** apagar um par vazio (`'|'`, `"|"`, `( | )`, `[ | ]`, `{ | }`, `(|)`, `[|]`, `{|}`) remove abertura, espaços internos e fechamento em um único passo, integrando-se atomicamente ao histórico de `IDEIA-042`.
+
+**Motivação:**
+Durante a escrita de consultas SQL (cláusulas `IN ( ... )`, subconsultas, filtros de texto com `'...'` e identificadores entre `"..."` ou `[...]`), digitar manualmente o fechamento e os espaços internos do padrão South interrompe o ritmo de escrita e aumenta a chance de erros de sintaxe por parênteses ou aspas não fechados.
+
+**Impacto Esperado:**
+Maior fluidez e velocidade na digitação de instruções SQL, redução de erros de sintaxe por delimitadores desbalanceados e consistência visual imediata com o padrão de formatação ativo antes mesmo de acionar o botão **Formatar**.
+
+**Notas da Discussão:**
+- Reaproveita o seletor de padrão de formatação já existente na toolbar (`Clássico` / `South` — `REC-017`), evitando criar configuração duplicada.
+- Avaliar na promoção eventual chave de ativação/desativação do Auto-Close na seção **Editor** das Configurações.
+- Tratar casos de borda para evitar fechamento indesejado: não duplicar aspas quando o cursor estiver dentro de uma string/comentário ou imediatamente antes de caracteres alfanuméricos.
+- Sinergia direta com `IDEIA-042` (Desfazer/Refazer atômico), `IDEIA-049` (Comentário por atalho no mesmo `onKeyDown` de `SqlEditorPane.tsx`) e `REC-023` (Indentação automática contextual).
+
+**Próximos Passos:**
+- Ideia planejada na branch `feature/pacote-atualizacoes-v8` (em sinergia com `IDEIA-042` e `IDEIA-049`) e pronta para promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+- Ao promover para recurso, implementar utilitário puro para o motor de fechamento automático (testável isoladamente com Vitest) e integrá-lo ao manipulador de teclado em `src/renderer/components/SqlEditorPane.tsx`.

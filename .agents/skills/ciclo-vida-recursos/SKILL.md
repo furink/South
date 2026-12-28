@@ -16,6 +16,7 @@ Esta skill é a **fonte única** dos passos de registro de ideias, promoção, t
 - **Legenda de status:** `{{docsDir}}/convencoes.md`, seção 3.1.
 - **Esteira multi-agente:** `.agents/crachas/fluxo_desenvolvimento_esteira.md` e `{{docsDir}}/convencoes.md`, seção 3.5.
 - **Planejamento em pacotes** (`.alerta.yaml`, `📋 Planejada`, §8.3): skill `sincronizar-alerta-ideias`.
+- **Refinamento e elevação de ROI de ideias (sob demanda):** skill `elevar-roi` (`/elevar-roi`).
 - **Congelar, despromover ou abandonar:** skill `reverter-recurso` (Fase 5).
 <!-- @if integrations.trello -->
 - **Sincronização do Trello:** skill `sincronizar-trello`, executada ao final de **toda** transição de fase (registrar, planejar, promover, testes, concluir, reverter e correções).

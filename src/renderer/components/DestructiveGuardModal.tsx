@@ -10,7 +10,8 @@ import {
 } from 'lucide-react';
 import type { ConnectionEnvironment } from '../../shared/ipc';
 import type { PendingQueryConfirmation } from '../stores/useQueryTabsStore';
-import { tokenizeSql, type DestructiveFinding } from '../utils/sqlTools';
+import { useSettingsStore } from '../stores/useSettingsStore';
+import { tokenizeSqlByMode, type DestructiveFinding } from '../utils/sqlTools';
 import { Tooltip } from './Tooltip';
 
 interface DestructiveGuardModalProps {
@@ -59,9 +60,11 @@ export function DestructiveGuardModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [pendingConfirmation, onDismiss]);
 
+  const syntaxHighlightMode = useSettingsStore((s) => s.settings.editor.syntaxHighlightMode);
   const sqlTokens = useMemo(
-    () => (pendingConfirmation ? tokenizeSql(pendingConfirmation.sql) : []),
-    [pendingConfirmation],
+    () =>
+      pendingConfirmation ? tokenizeSqlByMode(pendingConfirmation.sql, syntaxHighlightMode) : [],
+    [pendingConfirmation, syntaxHighlightMode],
   );
 
   if (!pendingConfirmation || typeof document === 'undefined') {

@@ -3,7 +3,8 @@ name: commit-completo
 description: >
   Fluxo completo de commit: faz stage dos arquivos, gera a descrição
   executiva para o cliente usando a skill descricao-commit, solicita
-  confirmação do usuário e executa o commit. Acionada quando o usuário
+  confirmação do usuário e executa o commit. Com `+ push`, dispensa a
+  confirmação e executa commit e push direto. Acionada quando o usuário
   usa o comando /commit-completo ou pede para commitar com descrição
   para o cliente. Sempre que este comando for acionado, o agente deve
   operar com baixo esforço de raciocínio, quando a plataforma permitir.
@@ -20,12 +21,14 @@ Executa o fluxo completo de stage → descrição → confirmação → commit.
 > 🔎 **Persona Líder no Escritório Virtual (`GruppeNexus`):** **Dante Scout (`AGT-007`)** — Bancada 6 (`mesa_trabalho_6`), `status: versionando`.
 > - Ao iniciar o Passo 1, acione Dante Scout imediatamente:
 >   `{{cmd:status}} -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Preparando stage e analisando diff"`
-> - Ao apresentar a mensagem no Passo 3, atualize o progresso para `"Aguardando confirmação do commit pelo usuário"` e **NÃO libere `AGT-007` para `ocioso`** enquanto aguarda o "sim" do usuário.
-> - Somente após o Passo 5 (commit criado) ou cancelamento explícito pelo usuário, libere Dante via `{{cmd:status}} -- --liberar-id AGT-007`.
+> - No modo normal, ao apresentar a mensagem no Passo 3, atualize o progresso para `"Aguardando confirmação do commit pelo usuário"` e **NÃO libere `AGT-007` para `ocioso`** enquanto aguarda o "sim" do usuário. No modo `+ push`, não há pausa de confirmação: siga direto até o push (Passo 5) e só libere Dante na confirmação final (Passo 6) ou em caso de cancelamento/aborte.
+> - Somente após o Passo 6 (commit criado — e push concluído ou falhado, no modo `+ push`) ou em caso de cancelamento/aborte, libere Dante via `{{cmd:status}} -- --liberar-id AGT-007`.
 
 ---
 
 Execute os passos abaixo, **em ordem, sem pular etapas**:
+
+**Modo `+ push`:** vale somente quando o usuário escrever `+ push` na mensagem que aciona este comando (ex.: `/commit-completo + push`). Nesse modo, a mensagem de commit gerada já está aceita: siga até o fim, com commit e push, sem pedir confirmação. Qualquer regra dura de bloqueio já existente no comando continua valendo e aborta tudo, inclusive o push. O `+ push` vale só para aquela execução e **não faz parte da descrição do commit** (descarte o modificador ao extrair a descrição da OS).
 
 ## Passo 1 — Stage dos arquivos
 
@@ -36,28 +39,39 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 ## Passo 2 — Gerar a descrição do commit
 
 - Siga **exatamente** as instruções da skill `descricao-commit` (arquivo `.agents/skills/descricao-commit/SKILL.md`) para gerar a descrição executiva com base no `git diff --cached` atual.
-- A descrição da OS é o texto que o usuário forneceu junto com o comando.
+- A descrição da OS é o texto que o usuário forneceu junto com o comando (remova/ignore o modificador `+ push`, quando presente, ao extrair a descrição da OS).
 - **Não invente informação que não esteja no diff.**
 
-## Passo 3 — Confirmação obrigatória
+## Passo 3 — Confirmação obrigatória (exceto no modo `+ push`)
 
-- Atualize `AGT-007` para `status: versionando` com `--progresso "Aguardando confirmação do commit pelo usuário"` e **mantenha-o ativo na bancada** (não executar `--liberar` nesta pausa).
-- Mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior.
-- Pergunte explicitamente: **"Posso commitar com essa mensagem?"**
-- **NÃO execute `git commit` até receber uma confirmação clara do usuário** (ex: "sim", "pode", "confirmado").
-- Se o usuário pedir ajustes na mensagem, refaça o texto e pergunte novamente antes de prosseguir.
-- Se o usuário cancelar o commit, libere Dante com `{{cmd:status}} -- --liberar-id AGT-007`.
+- **No modo `+ push`:** mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior, **não pergunte nada** e siga direto para o Passo 4.
+- **No modo normal (sem `+ push`):**
+  - Atualize `AGT-007` para `status: versionando` com `--progresso "Aguardando confirmação do commit pelo usuário"` e **mantenha-o ativo na bancada** (não executar `--liberar` nesta pausa).
+  - Mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior.
+  - Pergunte explicitamente: **"Posso commitar com essa mensagem?"**
+  - **NÃO execute `git commit` até receber uma confirmação clara do usuário** (ex: "sim", "pode", "confirmado").
+  - Se o usuário pedir ajustes na mensagem, refaça o texto e pergunte novamente antes de prosseguir.
+  - Se o usuário cancelar o commit, libere Dante com `{{cmd:status}} -- --liberar-id AGT-007`.
 
 ## Passo 4 — Commit
 
-- **Somente após confirmação**, rode:
+- **Somente após confirmação (ou direto, no modo `+ push`)**, rode:
 ```bash
 git commit -m "<título gerado>" -m "<corpo gerado>"
 ```
 
-## Passo 5 — Confirmação final
+## Passo 5 — Push (somente no modo `+ push`)
+
+- Só execute se o commit do Passo 4 foi criado com sucesso.
+- Atualize `AGT-007` com `{{cmd:status}} -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Enviando commit para o repositório remoto"`.
+- Envie apenas a branch atual com `git push`; se ela não tiver upstream configurado, use `git push -u origin <branch atual>`.
+- **Nunca** use `--force`, nem faça `pull`, `merge` ou `rebase` por conta própria.
+- Se o push for rejeitado, pare imediatamente, mostre o erro do Git e avise que o commit ficou apenas no repositório local.
+
+## Passo 6 — Confirmação final
 
 - Rode `git log -1 --stat` e mostre o resumo do commit criado ao usuário.
+- No modo `+ push`, informe também o remoto e a branch enviados (ou que o push falhou e o commit permaneceu apenas no repositório local).
 - Libere Dante Scout para a área de lazer com `{{cmd:status}} -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."`.
 
 ---

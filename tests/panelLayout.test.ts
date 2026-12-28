@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  AUTO_STACK_MIN_WIDTH,
   DEFAULT_EDITOR_RATIO,
   DEFAULT_EXPLORER_WIDTH,
+  DEFAULT_HORIZONTAL_RATIO,
   DEFAULT_SIDEBAR_WIDTH,
   MAX_EDITOR_RATIO,
   MAX_EXPLORER_WIDTH,
@@ -11,13 +13,22 @@ import {
   MIN_SIDEBAR_WIDTH,
   PANEL_LAYOUT_STORAGE_KEY,
   applyLayoutPreset,
+  applyLayoutPresetForMode,
   clampEditorRatio,
   clampExplorerWidth,
   clampSidebarWidth,
   createDefaultPanelLayout,
+  getOrientationRatio,
   getPresetEditorRatio,
+  invertHorizontalWorkspaceLayout,
+  isSqlWorkspaceLayoutMode,
+  isToggleWorkspaceLayoutShortcut,
   readPanelLayout,
+  resolveEffectiveWorkspaceLayout,
+  setOrientationRatio,
   toggleMaximizeResults,
+  toggleMaximizeResultsForMode,
+  toggleWorkspaceOrientation,
   writePanelLayout,
 } from '../src/renderer/utils/panelLayout';
 
@@ -90,19 +101,129 @@ describe('panelLayout (REC-025)', () => {
       sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
       explorerWidth: DEFAULT_EXPLORER_WIDTH,
       editorRatio: DEFAULT_EDITOR_RATIO,
+      verticalRatio: DEFAULT_EDITOR_RATIO,
+      horizontalRatio: DEFAULT_HORIZONTAL_RATIO,
       resultsMaximized: false,
       previousEditorRatio: null,
+      previousVerticalRatio: null,
+      previousHorizontalRatio: null,
     });
 
     const custom = {
       sidebarWidth: 340,
       explorerWidth: 310,
       editorRatio: 0.6,
+      verticalRatio: 0.6,
+      horizontalRatio: 0.42,
       resultsMaximized: false,
       previousEditorRatio: null,
+      previousVerticalRatio: null,
+      previousHorizontalRatio: null,
     };
     writePanelLayout(custom);
     expect(storage.has(PANEL_LAYOUT_STORAGE_KEY)).toBe(true);
     expect(readPanelLayout()).toEqual(custom);
+  });
+
+  it('migra estado legado mantendo verticalRatio e horizontalRatio independentes (REC-032)', () => {
+    const storage = new Map<string, string>([
+      [
+        PANEL_LAYOUT_STORAGE_KEY,
+        JSON.stringify({
+          sidebarWidth: 300,
+          explorerWidth: 290,
+          editorRatio: 0.64,
+          resultsMaximized: false,
+          previousEditorRatio: null,
+        }),
+      ],
+    ]);
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => {
+          storage.set(key, value);
+        },
+      },
+    });
+
+    const migrated = readPanelLayout();
+    expect(migrated.verticalRatio).toBe(0.64);
+    expect(migrated.horizontalRatio).toBe(DEFAULT_HORIZONTAL_RATIO);
+    expect(migrated.editorRatio).toBe(0.64);
+  });
+
+  it('gerencia proporções independentes, presets, maximizar e alternância/inversão horizontal (REC-032)', () => {
+    let state = createDefaultPanelLayout();
+    state = setOrientationRatio(state, 'vertical', 0.72);
+    state = setOrientationRatio(state, 'horizontal', 0.38);
+
+    expect(getOrientationRatio(state, 'vertical')).toBe(0.72);
+    expect(getOrientationRatio(state, 'horizontal')).toBe(0.38);
+    expect(getOrientationRatio(state, 'horizontal-reversed')).toBe(0.38);
+
+    const horizontalPreset = applyLayoutPresetForMode(state, 'editor-focus', 'horizontal');
+    expect(horizontalPreset.horizontalRatio).toBe(0.8);
+    expect(horizontalPreset.verticalRatio).toBe(0.72);
+
+    const maxedH = toggleMaximizeResultsForMode(horizontalPreset, 'horizontal-reversed');
+    expect(maxedH.resultsMaximized).toBe(true);
+    expect(maxedH.horizontalRatio).toBe(MIN_EDITOR_RATIO);
+    expect(maxedH.previousHorizontalRatio).toBe(0.8);
+    const restoredH = toggleMaximizeResultsForMode(maxedH, 'horizontal');
+    expect(restoredH.resultsMaximized).toBe(false);
+    expect(restoredH.horizontalRatio).toBe(0.8);
+
+    expect(isSqlWorkspaceLayoutMode('vertical')).toBe(true);
+    expect(isSqlWorkspaceLayoutMode('horizontal')).toBe(true);
+    expect(isSqlWorkspaceLayoutMode('horizontal-reversed')).toBe(true);
+    expect(isSqlWorkspaceLayoutMode('diagonal')).toBe(false);
+
+    expect(toggleWorkspaceOrientation('vertical', 'horizontal-reversed')).toBe(
+      'horizontal-reversed',
+    );
+    expect(toggleWorkspaceOrientation('horizontal-reversed')).toBe('vertical');
+    expect(invertHorizontalWorkspaceLayout('horizontal')).toBe('horizontal-reversed');
+    expect(invertHorizontalWorkspaceLayout('horizontal-reversed')).toBe('horizontal');
+  });
+
+  it('aplica Auto-Stack em janelas estreitas sem perder preferência e reconhece Ctrl+Shift+L (REC-032)', () => {
+    expect(resolveEffectiveWorkspaceLayout('horizontal', AUTO_STACK_MIN_WIDTH - 40)).toEqual({
+      mode: 'vertical',
+      isAutoStacked: true,
+    });
+    expect(
+      resolveEffectiveWorkspaceLayout('horizontal-reversed', AUTO_STACK_MIN_WIDTH - 10),
+    ).toEqual({
+      mode: 'vertical',
+      isAutoStacked: true,
+    });
+    expect(resolveEffectiveWorkspaceLayout('horizontal', AUTO_STACK_MIN_WIDTH)).toEqual({
+      mode: 'horizontal',
+      isAutoStacked: false,
+    });
+    expect(resolveEffectiveWorkspaceLayout('vertical', 500)).toEqual({
+      mode: 'vertical',
+      isAutoStacked: false,
+    });
+
+    expect(
+      isToggleWorkspaceLayoutShortcut({
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: true,
+        altKey: false,
+        key: 'L',
+      }),
+    ).toBe(true);
+    expect(
+      isToggleWorkspaceLayoutShortcut({
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: false,
+        altKey: true,
+        key: 'l',
+      }),
+    ).toBe(false);
   });
 });

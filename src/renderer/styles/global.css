@@ -2032,13 +2032,91 @@ body,
   overflow: hidden;
 }
 
+.south-sql-workspace.is-layout-horizontal {
+  flex-direction: row;
+}
+
+.south-sql-workspace.is-layout-horizontal-reversed {
+  flex-direction: row-reverse;
+}
+
 .south-sql-pane {
   display: flex;
   flex-direction: column;
   flex: 1 1 var(--south-editor-ratio, 52%);
   min-height: 110px;
+  min-width: 0;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
+}
+
+.south-sql-workspace.is-layout-horizontal .south-sql-pane {
+  min-width: 240px;
+  min-height: 0;
+  border-bottom: none;
+  border-right: 1px solid var(--color-border);
+}
+
+.south-sql-workspace.is-layout-horizontal-reversed .south-sql-pane {
+  min-width: 240px;
+  min-height: 0;
+  border-bottom: none;
+  border-left: 1px solid var(--color-border);
+}
+
+.south-sql-workspace.is-layout-horizontal .south-results-pane,
+.south-sql-workspace.is-layout-horizontal-reversed .south-results-pane {
+  min-width: 240px;
+  min-height: 0;
+}
+
+.south-history-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: var(--space-1);
+  margin-right: var(--space-1);
+  border-right: 1px solid var(--color-border);
+}
+
+.south-sql-toolbar.is-compact {
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
+.south-sql-toolbar.is-compact .south-sql-toolbar-left {
+  gap: var(--space-1);
+}
+
+.south-sql-toolbar.is-compact .south-format-style-switch,
+.south-sql-toolbar.is-compact .south-tx-isolation-control,
+.south-sql-toolbar.is-compact .south-limit-select > span:first-of-type {
+  display: none;
+}
+
+.south-sql-toolbar.is-compact .south-btn-compact > span:not(.south-tx-pending-badge) {
+  display: none;
+}
+
+.south-sql-toolbar.is-compact .south-db-selector-trigger .south-db-selector-value,
+.south-sql-toolbar.is-compact .south-tx-mode-trigger .south-tx-mode-label {
+  display: inline;
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.south-results-layout-controls .south-icon-btn.is-active {
+  color: var(--color-active-text);
+  background: var(--color-active-bg);
+  border-color: var(--color-brand);
+}
+
+.south-results-layout-controls .south-icon-btn.is-auto-stacked {
+  border-style: dashed;
+  border-color: var(--color-warning);
+  color: var(--color-warning);
 }
 
 .south-query-tabs-bar {
@@ -2253,18 +2331,22 @@ body,
   font-family: var(--editor-font-family);
   font-size: var(--editor-font-size);
   line-height: 1.6;
-  tab-size: 2;
+  tab-size: var(--editor-tab-size, 2);
   white-space: pre-wrap;
   word-wrap: break-word;
   overflow: auto;
 }
 
 .south-sql-highlight {
+  position: absolute;
+  z-index: 1;
   pointer-events: none;
   color: var(--sql-identifier);
 }
 
 .south-sql-textarea {
+  position: absolute;
+  z-index: 2;
   width: 100%;
   height: 100%;
   border: none;
@@ -2275,6 +2357,10 @@ body,
   caret-color: var(--color-text-primary);
 }
 
+.south-sql-textarea.has-custom-cursor {
+  caret-color: transparent;
+}
+
 .south-sql-textarea::placeholder {
   color: var(--color-text-muted);
 }
@@ -2282,6 +2368,39 @@ body,
 .south-tok-keyword {
   color: var(--sql-keyword);
   font-weight: 600;
+}
+
+.south-tok-table {
+  color: var(--sql-table);
+  font-weight: 500;
+}
+
+.south-tok-alias {
+  color: var(--sql-alias);
+  font-style: italic;
+}
+
+.south-tok-column {
+  color: var(--sql-column);
+}
+
+.south-tok-function {
+  color: var(--sql-function);
+  font-weight: 500;
+}
+
+.south-tok-parameter {
+  color: var(--sql-parameter);
+  font-weight: 500;
+}
+
+.south-tok-operator {
+  color: var(--sql-operator);
+  font-weight: 500;
+}
+
+.south-tok-delimiter {
+  color: var(--sql-delimiter);
 }
 
 .south-tok-string {
@@ -2299,6 +2418,38 @@ body,
 
 .south-tok-plain {
   color: var(--sql-identifier);
+}
+
+.south-tok-occurrence {
+  background: var(--sql-occurrence-bg);
+  box-shadow: inset 0 0 0 1px var(--sql-occurrence-border);
+  border-radius: 2px;
+}
+
+.south-tok-warning-undeclared-alias {
+  background: var(--sql-warning-bg);
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: var(--sql-warning-underline);
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1.5px;
+  border-radius: 2px;
+}
+
+.south-sql-semantic-warning-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sql-warning-underline);
+  background: var(--sql-warning-bg);
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
 }
 
 .south-autocomplete-menu {
@@ -2338,6 +2489,126 @@ body,
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   flex-shrink: 0;
+}
+
+.south-autocomplete-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 5px var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-warning-bg);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  flex-shrink: 0;
+}
+
+.south-autocomplete-notice-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.south-autocomplete-notice-icon {
+  color: var(--color-warning);
+  flex-shrink: 0;
+}
+
+.south-autocomplete-notice-action {
+  border: 1px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  padding: 2px 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--transition-fast) var(--ease-in-out-smooth);
+}
+
+.south-autocomplete-notice-action:hover:not(:disabled) {
+  background: var(--color-warning-bg);
+}
+
+.south-autocomplete-notice-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.south-autocomplete-empty-state {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  max-height: inherit;
+  min-height: 0;
+}
+
+.south-autocomplete-empty-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.south-autocomplete-empty-state.is-missing_database .south-autocomplete-empty-icon {
+  color: var(--color-warning);
+}
+
+.south-autocomplete-empty-icon {
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.south-autocomplete-empty-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.south-autocomplete-empty-copy strong {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.south-autocomplete-empty-copy span {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.35;
+}
+
+.south-autocomplete-db-list {
+  max-height: 140px;
+  padding: 0;
+}
+
+.south-autocomplete-empty-hint {
+  margin: 0;
+  padding: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.south-autocomplete-empty-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.south-ac-icon.is-database {
+  color: var(--color-warning);
 }
 
 .south-autocomplete-list {
@@ -2422,11 +2693,29 @@ body,
   color: var(--sql-keyword);
 }
 
+.south-ac-icon.is-alias {
+  color: var(--sql-alias);
+}
+
 .south-autocomplete-meta {
   font-size: 10px;
   color: var(--color-text-muted);
   flex-shrink: 0;
-  max-width: 120px;
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.south-autocomplete-alias-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.south-autocomplete-alias-origin {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2487,6 +2776,26 @@ body,
 .south-ac-badge.is-fk {
   background: var(--color-brand-bg);
   color: var(--color-brand);
+}
+
+.south-ac-badge.is-alias {
+  background: var(--sql-alias-bg);
+  color: var(--sql-alias);
+}
+
+.south-ac-badge.is-cte,
+.south-ac-badge.is-subquery {
+  background: var(--color-brand-bg);
+  color: var(--color-brand);
+}
+
+.south-autocomplete-detail-hint {
+  margin: var(--space-1) 0 0;
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: 10px;
+  color: var(--color-text-muted);
+  line-height: 1.4;
 }
 
 .south-autocomplete-detail-grid {
@@ -3957,6 +4266,16 @@ body.south-is-resizing-row * {
   color: var(--color-active-text);
 }
 
+.south-db-selector-trigger.is-needs-selection {
+  border-color: var(--color-warning);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.south-db-selector-trigger.is-needs-selection .south-db-selector-icon {
+  color: var(--color-warning);
+}
+
 .south-db-selector-icon {
   color: var(--color-brand);
   flex-shrink: 0;
@@ -4891,5 +5210,327 @@ body.south-is-resizing-row * {
   100% {
     opacity: 0;
     transform: translate(-50%, -4px);
+  }
+}
+
+/* ── REC-029: Indent-Rainbow ───────────────────────────────────────────────── */
+.south-indent-band {
+  border-radius: 0;
+  --indent-guide-width: 1.5px;
+}
+
+[data-indent-intensity='soft'] .south-indent-band {
+  --indent-guide-width: 1px;
+}
+[data-indent-intensity='normal'] .south-indent-band {
+  --indent-guide-width: 1.5px;
+}
+[data-indent-intensity='vibrant'] .south-indent-band {
+  --indent-guide-width: 2px;
+}
+
+.south-indent-band.is-level-0 {
+  --indent-guide-color: var(--indent-rainbow-guide-0);
+}
+.south-indent-band.is-level-1 {
+  --indent-guide-color: var(--indent-rainbow-guide-1);
+}
+.south-indent-band.is-level-2 {
+  --indent-guide-color: var(--indent-rainbow-guide-2);
+}
+.south-indent-band.is-level-3 {
+  --indent-guide-color: var(--indent-rainbow-guide-3);
+}
+.south-indent-band.is-level-4 {
+  --indent-guide-color: var(--indent-rainbow-guide-4);
+}
+.south-indent-band.is-level-5 {
+  --indent-guide-color: var(--indent-rainbow-guide-5);
+}
+.south-indent-band.is-level-6 {
+  --indent-guide-color: var(--indent-rainbow-guide-6);
+}
+
+[data-indent-intensity='soft'] .south-indent-band.is-level-0 {
+  background-color: var(--indent-rainbow-soft-0);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-1 {
+  background-color: var(--indent-rainbow-soft-1);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-2 {
+  background-color: var(--indent-rainbow-soft-2);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-3 {
+  background-color: var(--indent-rainbow-soft-3);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-4 {
+  background-color: var(--indent-rainbow-soft-4);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-5 {
+  background-color: var(--indent-rainbow-soft-5);
+}
+[data-indent-intensity='soft'] .south-indent-band.is-level-6 {
+  background-color: var(--indent-rainbow-soft-6);
+}
+
+[data-indent-intensity='normal'] .south-indent-band.is-level-0 {
+  background-color: var(--indent-rainbow-normal-0);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-1 {
+  background-color: var(--indent-rainbow-normal-1);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-2 {
+  background-color: var(--indent-rainbow-normal-2);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-3 {
+  background-color: var(--indent-rainbow-normal-3);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-4 {
+  background-color: var(--indent-rainbow-normal-4);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-5 {
+  background-color: var(--indent-rainbow-normal-5);
+}
+[data-indent-intensity='normal'] .south-indent-band.is-level-6 {
+  background-color: var(--indent-rainbow-normal-6);
+}
+
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-0 {
+  background-color: var(--indent-rainbow-vibrant-0);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-1 {
+  background-color: var(--indent-rainbow-vibrant-1);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-2 {
+  background-color: var(--indent-rainbow-vibrant-2);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-3 {
+  background-color: var(--indent-rainbow-vibrant-3);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-4 {
+  background-color: var(--indent-rainbow-vibrant-4);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-5 {
+  background-color: var(--indent-rainbow-vibrant-5);
+}
+[data-indent-intensity='vibrant'] .south-indent-band.is-level-6 {
+  background-color: var(--indent-rainbow-vibrant-6);
+}
+
+/* Modo de exibição: Faixas + Guia (padrão) */
+[data-indent-display='bands-with-guide'] .south-indent-band,
+.south-indent-band {
+  box-shadow: inset var(--indent-guide-width, 1.5px) 0 0 var(--indent-guide-color, transparent);
+}
+
+/* Modo de exibição: Apenas faixas */
+[data-indent-display='bands'] .south-indent-band {
+  box-shadow: none;
+}
+
+/* Modo de exibição: Apenas linhas guia */
+[data-indent-display='guides'] .south-indent-band {
+  background-color: transparent !important;
+  box-shadow: inset var(--indent-guide-width, 1.5px) 0 0 var(--indent-guide-color, transparent);
+}
+
+.south-indent-misaligned {
+  background-color: var(--indent-rainbow-misaligned-bg);
+  box-shadow: inset 0 -1.5px 0 var(--indent-rainbow-misaligned-border);
+  border-radius: 1px;
+}
+
+/* ── REC-030: Cursor Customizado e Linha Ativa por Ambiente ────────────────── */
+.south-sql-gutter-line {
+  position: relative;
+  padding-right: 2px;
+  border-left: 2px solid transparent;
+  transition: color var(--transition-instant) ease, border-color var(--transition-instant) ease;
+}
+
+.south-sql-gutter-line.is-active-line {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-left-color: var(--active-line-border, var(--editor-active-line-border-neutral));
+  background: var(--active-line-bg, var(--editor-active-line-neutral));
+}
+
+.south-sql-active-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--active-line-bg, var(--editor-active-line-neutral));
+}
+
+.south-sql-custom-cursor {
+  position: absolute;
+  z-index: 3;
+  pointer-events: none;
+  box-sizing: border-box;
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  line-height: 1.6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+
+.south-sql-custom-cursor.is-style-line,
+.south-sql-custom-cursor.is-style-line-thin,
+.south-sql-custom-cursor.is-style-underline,
+.south-sql-custom-cursor.is-style-underline-thin {
+  background-color: var(--cursor-color, var(--editor-cursor-neutral));
+  border-radius: 1px;
+}
+
+.south-sql-custom-cursor.is-style-block {
+  background-color: var(--cursor-color, var(--editor-cursor-neutral));
+  color: var(--cursor-block-text, var(--editor-cursor-block-text-neutral));
+  border-radius: 1px;
+}
+
+.south-sql-custom-cursor.is-style-block-outline {
+  background-color: transparent;
+  border: 1.5px solid var(--cursor-color, var(--editor-cursor-neutral));
+  border-radius: 1px;
+}
+
+.south-sql-custom-cursor.is-blink-blink {
+  animation: south-cursor-blink 1.05s step-end infinite;
+}
+
+.south-sql-custom-cursor.is-blink-smooth {
+  animation: south-cursor-smooth 1.2s ease-in-out infinite;
+}
+
+.south-sql-custom-cursor.is-blink-solid {
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes south-cursor-blink {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  50.01%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes south-cursor-smooth {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.12;
+  }
+}
+
+/* Preview ao vivo do cursor nas Configurações */
+.south-cursor-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.south-cursor-preview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.south-cursor-preview-env {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.south-cursor-preview-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.south-cursor-preview-line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 4px 6px 4px 8px;
+  border-radius: var(--radius-sm);
+  border-left: 2px solid transparent;
+  font-family: var(--editor-font-family);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+  white-space: pre;
+  overflow: hidden;
+  color: var(--sql-identifier);
+}
+
+.south-cursor-preview-char-slot {
+  position: relative;
+  display: inline-block;
+  min-width: 1ch;
+  text-align: center;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor {
+  inset: auto;
+  top: 0;
+  left: 0;
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-line {
+  width: 2px;
+  height: 100%;
+  left: -1px;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-line-thin {
+  width: 1px;
+  height: 100%;
+  left: -1px;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-block,
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-block-outline {
+  width: 100%;
+  height: 100%;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-underline {
+  width: 100%;
+  height: 2px;
+  top: auto;
+  bottom: 0;
+}
+
+.south-cursor-preview-char-slot > .south-sql-custom-cursor.is-style-underline-thin {
+  width: 100%;
+  height: 1px;
+  top: auto;
+  bottom: 0;
+}
+
+@media (max-width: 780px) {
+  .south-cursor-preview-grid {
+    grid-template-columns: 1fr;
   }
 }

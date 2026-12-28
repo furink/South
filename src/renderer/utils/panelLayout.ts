@@ -2,12 +2,20 @@ export const PANEL_LAYOUT_STORAGE_KEY = 'south.panel.layout.v1';
 
 export type LayoutPresetKey = 'editor-focus' | 'balanced' | 'results-focus';
 
+export type SqlWorkspaceLayoutMode = 'vertical' | 'horizontal' | 'horizontal-reversed';
+
+export type SqlWorkspaceOrientation = 'vertical' | 'horizontal';
+
 export interface PanelLayoutState {
   sidebarWidth: number;
   explorerWidth: number;
   editorRatio: number;
+  verticalRatio: number;
+  horizontalRatio: number;
   resultsMaximized: boolean;
   previousEditorRatio: number | null;
+  previousVerticalRatio: number | null;
+  previousHorizontalRatio: number | null;
 }
 
 export const DEFAULT_SIDEBAR_WIDTH = 280;
@@ -19,10 +27,12 @@ export const MIN_EXPLORER_WIDTH = 200;
 export const MAX_EXPLORER_WIDTH = 520;
 
 export const DEFAULT_EDITOR_RATIO = 0.52;
+export const DEFAULT_HORIZONTAL_RATIO = 0.5;
 export const MIN_EDITOR_RATIO = 0.2;
 export const MAX_EDITOR_RATIO = 0.8;
 
 export const MIN_MAIN_CONTENT_WIDTH = 360;
+export const AUTO_STACK_MIN_WIDTH = 760;
 
 export const LAYOUT_PRESET_RATIOS: Record<LayoutPresetKey, number> = {
   'editor-focus': 0.8,
@@ -30,13 +40,30 @@ export const LAYOUT_PRESET_RATIOS: Record<LayoutPresetKey, number> = {
   'results-focus': 0.2,
 };
 
+export const VALID_SQL_WORKSPACE_LAYOUT_MODES: readonly SqlWorkspaceLayoutMode[] = [
+  'vertical',
+  'horizontal',
+  'horizontal-reversed',
+] as const;
+
+export function isSqlWorkspaceLayoutMode(value: unknown): value is SqlWorkspaceLayoutMode {
+  return (
+    typeof value === 'string' &&
+    VALID_SQL_WORKSPACE_LAYOUT_MODES.includes(value as SqlWorkspaceLayoutMode)
+  );
+}
+
 export function createDefaultPanelLayout(): PanelLayoutState {
   return {
     sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
     explorerWidth: DEFAULT_EXPLORER_WIDTH,
     editorRatio: DEFAULT_EDITOR_RATIO,
+    verticalRatio: DEFAULT_EDITOR_RATIO,
+    horizontalRatio: DEFAULT_HORIZONTAL_RATIO,
     resultsMaximized: false,
     previousEditorRatio: null,
+    previousVerticalRatio: null,
+    previousHorizontalRatio: null,
   };
 }
 
@@ -72,54 +99,219 @@ export function clampExplorerWidth(width: number, containerWidth?: number): numb
 }
 
 /**
- * Limita a proporção vertical do Editor SQL (fração entre 0.2 e 0.8).
+ * Limita a proporção do Editor SQL (fração entre 0.2 e 0.8).
  */
 export function clampEditorRatio(ratio: number): number {
   return Math.round(clamp(ratio, MIN_EDITOR_RATIO, MAX_EDITOR_RATIO) * 1000) / 1000;
 }
 
 /**
- * Retorna a proporção vertical correspondente ao preset escolhido.
+ * Retorna a proporção correspondente ao preset escolhido.
  */
 export function getPresetEditorRatio(preset: LayoutPresetKey): number {
   return LAYOUT_PRESET_RATIOS[preset];
 }
 
 /**
- * Aplica um preset de proporção ao estado de layout.
+ * Retorna o eixo (vertical ou horizontal) correspondente ao modo de layout.
  */
-export function applyLayoutPreset(
+export function getLayoutOrientation(mode: SqlWorkspaceLayoutMode): SqlWorkspaceOrientation {
+  return mode === 'vertical' ? 'vertical' : 'horizontal';
+}
+
+/**
+ * Resolve o layout efetivo considerando o fallback automático (Auto-Stack) em janelas estreitas,
+ * sem sobrescrever a preferência salva pelo usuário.
+ */
+export function resolveEffectiveWorkspaceLayout(
+  preferredMode: SqlWorkspaceLayoutMode,
+  workspaceWidth: number,
+  minWidth = AUTO_STACK_MIN_WIDTH,
+): { mode: SqlWorkspaceLayoutMode; isAutoStacked: boolean } {
+  if (
+    preferredMode !== 'vertical' &&
+    workspaceWidth > 0 &&
+    workspaceWidth < minWidth
+  ) {
+    return { mode: 'vertical', isAutoStacked: true };
+  }
+  return { mode: preferredMode, isAutoStacked: false };
+}
+
+/**
+ * Obtém a proporção do Editor SQL para o modo/eixo especificado.
+ */
+export function getOrientationRatio(
   state: PanelLayoutState,
-  preset: LayoutPresetKey,
+  mode: SqlWorkspaceLayoutMode,
+): number {
+  return getLayoutOrientation(mode) === 'horizontal' ? state.horizontalRatio : state.verticalRatio;
+}
+
+/**
+ * Atualiza a proporção do Editor SQL apenas no eixo especificado, preservando o outro eixo.
+ */
+export function setOrientationRatio(
+  state: PanelLayoutState,
+  mode: SqlWorkspaceLayoutMode,
+  ratio: number,
 ): PanelLayoutState {
-  const nextRatio = clampEditorRatio(getPresetEditorRatio(preset));
+  const clamped = clampEditorRatio(ratio);
+  if (getLayoutOrientation(mode) === 'horizontal') {
+    return {
+      ...state,
+      horizontalRatio: clamped,
+      resultsMaximized: false,
+      previousHorizontalRatio: null,
+    };
+  }
   return {
     ...state,
-    editorRatio: nextRatio,
-    resultsMaximized: preset === 'results-focus',
-    previousEditorRatio: preset === 'results-focus' ? state.editorRatio : null,
+    editorRatio: clamped,
+    verticalRatio: clamped,
+    resultsMaximized: false,
+    previousEditorRatio: null,
+    previousVerticalRatio: null,
   };
 }
 
 /**
- * Alterna entre maximizar a grade de resultados (20% editor / 80% resultados) e restaurar a proporção anterior.
+ * Aplica um preset de proporção ao estado de layout no modo/eixo especificado.
  */
-export function toggleMaximizeResults(state: PanelLayoutState): PanelLayoutState {
-  if (state.resultsMaximized) {
+export function applyLayoutPresetForMode(
+  state: PanelLayoutState,
+  preset: LayoutPresetKey,
+  mode: SqlWorkspaceLayoutMode,
+): PanelLayoutState {
+  const nextRatio = clampEditorRatio(getPresetEditorRatio(preset));
+  const isMaximizePreset = preset === 'results-focus';
+
+  if (getLayoutOrientation(mode) === 'horizontal') {
     return {
       ...state,
-      editorRatio: clampEditorRatio(state.previousEditorRatio ?? DEFAULT_EDITOR_RATIO),
-      resultsMaximized: false,
-      previousEditorRatio: null,
+      horizontalRatio: nextRatio,
+      resultsMaximized: isMaximizePreset,
+      previousHorizontalRatio: isMaximizePreset ? state.horizontalRatio : null,
     };
   }
 
   return {
     ...state,
-    previousEditorRatio: state.editorRatio,
+    editorRatio: nextRatio,
+    verticalRatio: nextRatio,
+    resultsMaximized: isMaximizePreset,
+    previousEditorRatio: isMaximizePreset ? state.verticalRatio : null,
+    previousVerticalRatio: isMaximizePreset ? state.verticalRatio : null,
+  };
+}
+
+/**
+ * Aplica um preset de proporção ao estado de layout (retrocompatível com eixo vertical).
+ */
+export function applyLayoutPreset(
+  state: PanelLayoutState,
+  preset: LayoutPresetKey,
+): PanelLayoutState {
+  return applyLayoutPresetForMode(state, preset, 'vertical');
+}
+
+/**
+ * Alterna entre maximizar a grade de resultados (20% editor / 80% resultados) e restaurar a proporção anterior no eixo ativo.
+ */
+export function toggleMaximizeResultsForMode(
+  state: PanelLayoutState,
+  mode: SqlWorkspaceLayoutMode,
+): PanelLayoutState {
+  if (getLayoutOrientation(mode) === 'horizontal') {
+    if (state.resultsMaximized) {
+      return {
+        ...state,
+        horizontalRatio: clampEditorRatio(
+          state.previousHorizontalRatio ?? DEFAULT_HORIZONTAL_RATIO,
+        ),
+        resultsMaximized: false,
+        previousHorizontalRatio: null,
+      };
+    }
+    return {
+      ...state,
+      previousHorizontalRatio: state.horizontalRatio,
+      horizontalRatio: MIN_EDITOR_RATIO,
+      resultsMaximized: true,
+    };
+  }
+
+  if (state.resultsMaximized) {
+    const restored = clampEditorRatio(
+      state.previousVerticalRatio ?? state.previousEditorRatio ?? DEFAULT_EDITOR_RATIO,
+    );
+    return {
+      ...state,
+      editorRatio: restored,
+      verticalRatio: restored,
+      resultsMaximized: false,
+      previousEditorRatio: null,
+      previousVerticalRatio: null,
+    };
+  }
+
+  return {
+    ...state,
+    previousEditorRatio: state.verticalRatio,
+    previousVerticalRatio: state.verticalRatio,
     editorRatio: MIN_EDITOR_RATIO,
+    verticalRatio: MIN_EDITOR_RATIO,
     resultsMaximized: true,
   };
+}
+
+/**
+ * Alterna entre maximizar a grade de resultados e restaurar a proporção anterior (eixo vertical).
+ */
+export function toggleMaximizeResults(state: PanelLayoutState): PanelLayoutState {
+  const synced: PanelLayoutState =
+    state.editorRatio !== state.verticalRatio
+      ? { ...state, verticalRatio: state.editorRatio }
+      : state;
+  return toggleMaximizeResultsForMode(synced, 'vertical');
+}
+
+/**
+ * Alterna a orientação entre Vertical e Horizontal (preservando a inversão caso já esteja no modo horizontal).
+ */
+export function toggleWorkspaceOrientation(
+  currentMode: SqlWorkspaceLayoutMode,
+  lastHorizontalVariant: 'horizontal' | 'horizontal-reversed' = 'horizontal',
+): SqlWorkspaceLayoutMode {
+  return currentMode === 'vertical' ? lastHorizontalVariant : 'vertical';
+}
+
+/**
+ * Inverte os lados entre Editor | Grade e Grade | Editor quando o modo horizontal está ativo.
+ */
+export function invertHorizontalWorkspaceLayout(
+  currentMode: SqlWorkspaceLayoutMode,
+): SqlWorkspaceLayoutMode {
+  if (currentMode === 'horizontal') return 'horizontal-reversed';
+  if (currentMode === 'horizontal-reversed') return 'horizontal';
+  return 'horizontal-reversed';
+}
+
+/**
+ * Identifica o atalho de teclado para alternar orientação Editor/Grade (Ctrl+Shift+L / Cmd+Shift+L).
+ * Nota: Ctrl+Alt+L permanece reservado ao Log de Transações.
+ */
+export function isToggleWorkspaceLayoutShortcut(event: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  key: string;
+}): boolean {
+  if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) {
+    return false;
+  }
+  return event.key.toLowerCase() === 'l';
 }
 
 /**
@@ -133,6 +325,23 @@ export function readPanelLayout(): PanelLayoutState {
     const raw = window.localStorage.getItem(PANEL_LAYOUT_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PanelLayoutState>;
+    const legacyEditorRatio =
+      typeof parsed.editorRatio === 'number'
+        ? clampEditorRatio(parsed.editorRatio)
+        : fallback.editorRatio;
+    const verticalRatio =
+      typeof parsed.verticalRatio === 'number'
+        ? clampEditorRatio(parsed.verticalRatio)
+        : legacyEditorRatio;
+    const horizontalRatio =
+      typeof parsed.horizontalRatio === 'number'
+        ? clampEditorRatio(parsed.horizontalRatio)
+        : fallback.horizontalRatio;
+    const legacyPrev =
+      typeof parsed.previousEditorRatio === 'number'
+        ? clampEditorRatio(parsed.previousEditorRatio)
+        : null;
+
     return {
       sidebarWidth:
         typeof parsed.sidebarWidth === 'number'
@@ -142,14 +351,18 @@ export function readPanelLayout(): PanelLayoutState {
         typeof parsed.explorerWidth === 'number'
           ? clampExplorerWidth(parsed.explorerWidth)
           : fallback.explorerWidth,
-      editorRatio:
-        typeof parsed.editorRatio === 'number'
-          ? clampEditorRatio(parsed.editorRatio)
-          : fallback.editorRatio,
+      editorRatio: verticalRatio,
+      verticalRatio,
+      horizontalRatio,
       resultsMaximized: Boolean(parsed.resultsMaximized),
-      previousEditorRatio:
-        typeof parsed.previousEditorRatio === 'number'
-          ? clampEditorRatio(parsed.previousEditorRatio)
+      previousEditorRatio: legacyPrev,
+      previousVerticalRatio:
+        typeof parsed.previousVerticalRatio === 'number'
+          ? clampEditorRatio(parsed.previousVerticalRatio)
+          : legacyPrev,
+      previousHorizontalRatio:
+        typeof parsed.previousHorizontalRatio === 'number'
+          ? clampEditorRatio(parsed.previousHorizontalRatio)
           : null,
     };
   } catch {

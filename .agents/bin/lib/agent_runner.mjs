@@ -4,19 +4,20 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-export const TIERS_VALIDOS = ['fast', 'balanced', 'deep'];
-export const DEFAULT_RETRY_ESCALATION = ['balanced', 'deep', 'deep'];
+export const TIERS_VALIDOS = ['fast', 'balanced', 'deep', 'frontier'];
+export const DEFAULT_RETRY_ESCALATION = ['balanced', 'deep', 'frontier'];
 
-const RANK_TIER = { fast: 0, balanced: 1, deep: 2 };
+const RANK_TIER = { fast: 0, balanced: 1, deep: 2, frontier: 3 };
 
 export const DEFAULT_PROVIDERS = {
   antigravity: {
     modo: 'cli',
     comando: 'agy --mode accept-edits --dangerously-skip-permissions --model {model} -p "Leia e execute integralmente as instruções em {promptFile}."',
     models: {
-      fast: 'gemini-4-hydrogen-medium',
+      fast: 'gemini-helium-medium',
       balanced: 'gemini-pro-orchestrator-neon',
-      deep: 'gemini-4-carbon-high',
+      deep: 'gemini-4-neon-high',
+      frontier: 'gemini-4-carbon-high',
     },
   },
   claude: {
@@ -26,6 +27,7 @@ export const DEFAULT_PROVIDERS = {
       fast: 'haiku',
       balanced: 'sonnet',
       deep: 'opus',
+      frontier: 'opus',
     },
   },
   cursor: {
@@ -35,6 +37,7 @@ export const DEFAULT_PROVIDERS = {
       fast: 'fast',
       balanced: 'balanced',
       deep: 'deep',
+      frontier: 'deep',
     },
   },
 };
@@ -102,7 +105,9 @@ export function resolverExecucaoRunner({
   }
 
   const tier = resolverTierTentativa(item?.tier, tentativa, cfg);
-  const model = providerCfg.models?.[tier] || tier;
+  const model = providerCfg.models?.[tier]
+    || (tier === 'frontier' ? providerCfg.models?.deep : null)
+    || tier;
   const modo = modoOverride || providerCfg.modo || 'cli';
   const template = modo === 'cli'
     ? (providerCfg.comando || providerCfg.fallbackComando)

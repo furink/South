@@ -45,6 +45,25 @@ FROM sys.databases
 WHERE state = 0
 ORDER BY name`;
 
+export const MSSQL_CHECK_DATABASE_SQL = `SELECT state
+FROM sys.databases
+WHERE name = @dbName`;
+
+const MSSQL_MISSING_DB_MESSAGE = 'O banco de dados informado não foi encontrado no servidor.';
+
+/**
+ * Identifica erros de autenticação do driver MSSQL/tedious.
+ * Necessário porque o Login7TokenHandler do tedious sobrescreve o erro 4060
+ * ("Cannot open database") pelo erro 18456 ("Login failed for user") quando o
+ * servidor rejeita a abertura de um banco inexistente ou inacessível.
+ */
+export function isMssqlLoginError(error: unknown): boolean {
+  const err = (error ?? {}) as { code?: unknown; message?: unknown };
+  const code = String(err.code ?? '').toUpperCase();
+  const message = String(err.message ?? '').toLowerCase();
+  return code === 'ELOGIN' || message.includes('login failed');
+}
+
 export function parseMssqlDatabases(rows: ReadonlyArray<{ name?: unknown }>): string[] {
   const seen = new Set<string>();
   for (const row of rows) {
@@ -420,13 +439,54 @@ export class MssqlAdapter implements DatabaseAdapter {
     }));
   }
 
+  private async resolveMssqlConnectionError(
+    error: unknown,
+    config: Pick<ConnectionTestPayload, 'database' | 'username' | 'ssl'>,
+    endpoint: ResolvedEndpoint,
+    secretPassword: string,
+  ): Promise<string> {
+    const sanitized = sanitizeDatabaseError(error);
+    const targetDb = config.database.trim();
+
+    if (
+      !targetDb ||
+      sanitized === MSSQL_MISSING_DB_MESSAGE ||
+      !isMssqlLoginError(error)
+    ) {
+      return sanitized;
+    }
+
+    const probePool = this.poolFactory(
+      buildMssqlConfig({ ...config, database: '' }, endpoint, secretPassword),
+    );
+    try {
+      await probePool.connect();
+      const result = await probePool
+        .request()
+        .input('dbName', sql.NVarChar, targetDb)
+        .query<{ state: number }>(MSSQL_CHECK_DATABASE_SQL);
+      const row = result.recordset[0];
+      if (!row) {
+        return MSSQL_MISSING_DB_MESSAGE;
+      }
+      if (row.state !== 0) {
+        return 'O banco de dados informado está indisponível ou offline no servidor.';
+      }
+      return 'O usuário informado não possui permissão para acessar este banco de dados.';
+    } catch {
+      return sanitized;
+    } finally {
+      await probePool.close().catch(() => undefined);
+    }
+  }
+
   async testConnection(
     config: ConnectionTestPayload,
     endpoint: ResolvedEndpoint,
     secretPassword: string,
   ): Promise<ConnectionTestResult> {
     const startedAt = Date.now();
-    const pool = new sql.ConnectionPool(buildMssqlConfig(config, endpoint, secretPassword));
+    const pool = this.poolFactory(buildMssqlConfig(config, endpoint, secretPassword));
 
     try {
       await pool.connect();
@@ -441,10 +501,16 @@ export class MssqlAdapter implements DatabaseAdapter {
         message: 'Conexão estabelecida com sucesso.',
       };
     } catch (error) {
+      const message = await this.resolveMssqlConnectionError(
+        error,
+        config,
+        endpoint,
+        secretPassword,
+      );
       return {
         success: false,
         latencyMs: Date.now() - startedAt,
-        message: sanitizeDatabaseError(error),
+        message,
       };
     } finally {
       await pool.close().catch(() => undefined);
@@ -490,7 +556,13 @@ export class MssqlAdapter implements DatabaseAdapter {
       });
     } catch (error) {
       await pool.close().catch(() => undefined);
-      throw new Error(sanitizeDatabaseError(error));
+      const message = await this.resolveMssqlConnectionError(
+        error,
+        config,
+        endpoint,
+        secretPassword,
+      );
+      throw new Error(message);
     }
   }
 

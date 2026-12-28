@@ -221,4 +221,40 @@ describe('useQueryTabsStore', () => {
       'SELECT id, nome\nFROM usuarios\nWHERE ativo = 1;',
     );
   });
+
+  it('mantém pilha de Undo/Redo e override de layout independentes por aba (REC-031 e REC-032)', () => {
+    const tabA = useQueryTabsStore.getState().openNewTab('conn-1', 'select id from clientes');
+    const tabB = useQueryTabsStore.getState().openNewTab('conn-1', 'SELECT 1');
+
+    useQueryTabsStore.getState().updateTabSql(tabA, 'select id, nome from clientes', {
+      selectionStart: 15,
+      selectionEnd: 15,
+      kind: 'autocomplete',
+      label: 'sugestão nome',
+    });
+    useQueryTabsStore.getState().formatTabSql(tabA, 'classic');
+    useQueryTabsStore.getState().setTabLayoutMode(tabA, 'horizontal-reversed');
+    useQueryTabsStore.getState().setTabLayoutMode(tabB, 'vertical');
+
+    expect(useQueryTabsStore.getState().layoutOverrideByTabId[tabA]).toBe('horizontal-reversed');
+    expect(useQueryTabsStore.getState().layoutOverrideByTabId[tabB]).toBe('vertical');
+
+    // Undo na aba A não altera aba B
+    const undoneFormat = useQueryTabsStore.getState().undoTabSql(tabA);
+    expect(undoneFormat?.sql).toBe('select id, nome from clientes');
+    expect(undoneFormat?.selectionStart).toBe(15);
+    expect(useQueryTabsStore.getState().tabs.find((t) => t.id === tabB)?.sql).toBe('SELECT 1');
+
+    const undoneAutocomplete = useQueryTabsStore.getState().undoTabSql(tabA);
+    expect(undoneAutocomplete?.sql).toBe('select id from clientes');
+
+    const redone = useQueryTabsStore.getState().redoTabSql(tabA);
+    expect(redone?.sql).toBe('select id, nome from clientes');
+
+    // Fechar aba limpa histórico e override
+    useQueryTabsStore.getState().closeTab(tabA);
+    expect(useQueryTabsStore.getState().historyByTabId[tabA]).toBeUndefined();
+    expect(useQueryTabsStore.getState().layoutOverrideByTabId[tabA]).toBeUndefined();
+    expect(useQueryTabsStore.getState().historyByTabId[tabB]).toBeDefined();
+  });
 });

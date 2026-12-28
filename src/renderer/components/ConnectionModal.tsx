@@ -12,6 +12,7 @@ import {
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { buildDatabaseCacheKey } from '../utils/comboboxUtils';
+import { getDatabasePlaceholder } from '../utils/databasePlaceholder';
 import { cleanErrorMessage } from '../utils/errorMessage';
 import { SearchableCombobox } from './SearchableCombobox';
 import { SearchableSelect } from './SearchableSelect';
@@ -87,7 +88,7 @@ function buildInitialState(conn: ConnectionConfig | null): FormState {
       group: '',
       host: 'localhost',
       port: String(DEFAULT_PORTS.postgresql),
-      database: 'postgres',
+      database: '',
       username: 'postgres',
       password: '',
       sslEnabled: false,
@@ -468,7 +469,7 @@ export function ConnectionModal({
               <SearchableCombobox
                 value={form.database}
                 options={databases}
-                placeholder="Ex.: postgres"
+                placeholder={getDatabasePlaceholder(form.engine)}
                 ariaLabel="Banco de dados"
                 isLoading={isLoadingDatabases}
                 error={databasesError}

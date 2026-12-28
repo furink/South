@@ -71,19 +71,33 @@ import {
   writeExplorerCollapsed,
 } from './utils/explorerLayout';
 import {
-  DEFAULT_EDITOR_RATIO,
+  AUTO_STACK_MIN_WIDTH,
   DEFAULT_EXPLORER_WIDTH,
+  DEFAULT_HORIZONTAL_RATIO,
   DEFAULT_SIDEBAR_WIDTH,
-  applyLayoutPreset,
-  clampEditorRatio,
+  applyLayoutPresetForMode,
   clampExplorerWidth,
   clampSidebarWidth,
+  getLayoutOrientation,
+  getOrientationRatio,
+  invertHorizontalWorkspaceLayout,
+  isToggleWorkspaceLayoutShortcut,
   readPanelLayout,
-  toggleMaximizeResults,
+  resolveEffectiveWorkspaceLayout,
+  setOrientationRatio,
+  toggleMaximizeResultsForMode,
+  toggleWorkspaceOrientation,
   writePanelLayout,
   type LayoutPresetKey,
   type PanelLayoutState,
+  type SqlWorkspaceLayoutMode,
 } from './utils/panelLayout';
+import {
+  canRedoSqlHistory,
+  canUndoSqlHistory,
+  getRedoTooltip,
+  getUndoTooltip,
+} from './utils/sqlEditorHistory';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
 import { readSplashEnabled } from './utils/splashUtils';
 import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
@@ -161,8 +175,10 @@ export function App() {
     readInitialSidebarCollapsed,
   );
   const [panelLayout, setPanelLayout] = useState<PanelLayoutState>(readPanelLayout);
+  const [sqlWorkspaceWidth, setSqlWorkspaceWidth] = useState<number>(0);
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const sqlWorkspaceRef = useRef<HTMLDivElement | null>(null);
+  const lastHorizontalVariantRef = useRef<'horizontal' | 'horizontal-reversed'>('horizontal');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
   const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
@@ -187,12 +203,15 @@ export function App() {
   const {
     tabs,
     activeTabId,
+    historyByTabId,
+    layoutOverrideByTabId,
     databasesByConnection,
     loadingDatabasesByConnection,
     databaseListErrorByConnection,
     schemasByScope,
     loadingSchemasByScope,
     objectsByScope,
+    loadingObjectsByScope,
     columnsByTableKey,
     loadingColumnsByTableKey,
     openNewTab,
@@ -200,6 +219,9 @@ export function App() {
     closeTab,
     setActiveTab,
     updateTabSql,
+    undoTabSql,
+    redoTabSql,
+    setTabLayoutMode,
     setTabMaxRows,
     setTabDatabaseContext,
     loadConnectionDatabases,
@@ -500,44 +522,137 @@ export function App() {
     }));
   }, [updatePanelLayout]);
 
+  const currentPreferredLayout: SqlWorkspaceLayoutMode = useMemo(() => {
+    const activeConnTab =
+      tabs.find((t) => t.id === activeTabId) ?? null;
+    if (activeConnTab && layoutOverrideByTabId[activeConnTab.id]) {
+      return layoutOverrideByTabId[activeConnTab.id];
+    }
+    return settings.editor.workspaceLayoutMode;
+  }, [tabs, activeTabId, layoutOverrideByTabId, settings.editor.workspaceLayoutMode]);
+
+  useEffect(() => {
+    if (
+      currentPreferredLayout === 'horizontal' ||
+      currentPreferredLayout === 'horizontal-reversed'
+    ) {
+      lastHorizontalVariantRef.current = currentPreferredLayout;
+    }
+  }, [currentPreferredLayout]);
+
+  const effectiveWorkspaceLayout = useMemo(
+    () =>
+      resolveEffectiveWorkspaceLayout(
+        currentPreferredLayout,
+        sqlWorkspaceWidth,
+        AUTO_STACK_MIN_WIDTH,
+      ),
+    [currentPreferredLayout, sqlWorkspaceWidth],
+  );
+
+  const effectiveOrientation = getLayoutOrientation(effectiveWorkspaceLayout.mode);
+  const activeEditorRatio = useMemo(
+    () => getOrientationRatio(panelLayout, effectiveWorkspaceLayout.mode),
+    [panelLayout, effectiveWorkspaceLayout.mode],
+  );
+
+  const handleSqlWorkspaceRef = useCallback((node: HTMLDivElement | null) => {
+    sqlWorkspaceRef.current = node;
+    if (node) {
+      setSqlWorkspaceWidth(node.clientWidth);
+    }
+  }, []);
+
+  useEffect(() => {
+    const node = sqlWorkspaceRef.current;
+    if (!node) return;
+    setSqlWorkspaceWidth(node.clientWidth);
+    if (typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? node.clientWidth;
+      setSqlWorkspaceWidth(width);
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [rightViewMode, selectedConnectionId, isExplorerCollapsed, isSidebarCollapsed]);
+
+  const handleToggleWorkspaceOrientation = useCallback(() => {
+    const activeConnTab = useQueryTabsStore.getState().tabs.find((t) => t.id === activeTabId);
+    const current =
+      (activeConnTab && useQueryTabsStore.getState().layoutOverrideByTabId[activeConnTab.id]) ||
+      useSettingsStore.getState().settings.editor.workspaceLayoutMode;
+    const next = toggleWorkspaceOrientation(current, lastHorizontalVariantRef.current);
+    if (activeConnTab) {
+      setTabLayoutMode(activeConnTab.id, next);
+    } else {
+      updateEditor({ workspaceLayoutMode: next });
+    }
+  }, [activeTabId, setTabLayoutMode, updateEditor]);
+
+  const handleInvertHorizontalSides = useCallback(() => {
+    const activeConnTab = useQueryTabsStore.getState().tabs.find((t) => t.id === activeTabId);
+    const current =
+      (activeConnTab && useQueryTabsStore.getState().layoutOverrideByTabId[activeConnTab.id]) ||
+      useSettingsStore.getState().settings.editor.workspaceLayoutMode;
+    const next = invertHorizontalWorkspaceLayout(current);
+    if (next === 'horizontal' || next === 'horizontal-reversed') {
+      lastHorizontalVariantRef.current = next;
+    }
+    if (activeConnTab) {
+      setTabLayoutMode(activeConnTab.id, next);
+    } else {
+      updateEditor({ workspaceLayoutMode: next });
+    }
+  }, [activeTabId, setTabLayoutMode, updateEditor]);
+
   const handleSqlSplitDelta = useCallback(
     (delta: number) => {
-      const containerHeight = sqlWorkspaceRef.current?.clientHeight ?? 0;
-      if (containerHeight <= 0) return;
-      const ratioDelta = delta / containerHeight;
-      updatePanelLayout((prev) => ({
-        ...prev,
-        editorRatio: clampEditorRatio(prev.editorRatio + ratioDelta),
-        resultsMaximized: false,
-        previousEditorRatio: null,
-      }));
+      const node = sqlWorkspaceRef.current;
+      if (!node) return;
+      const effectiveMode = effectiveWorkspaceLayout.mode;
+      const isHorizontal = getLayoutOrientation(effectiveMode) === 'horizontal';
+      const containerSize = isHorizontal ? node.clientWidth : node.clientHeight;
+      if (containerSize <= 0) return;
+
+      // No modo horizontal invertido (Grade | Editor), arrastar para a direita aumenta a Grade e diminui o Editor.
+      const signedDelta = effectiveMode === 'horizontal-reversed' ? -delta : delta;
+      const ratioDelta = signedDelta / containerSize;
+
+      updatePanelLayout((prev) => {
+        const currentRatio = getOrientationRatio(prev, effectiveMode);
+        return setOrientationRatio(prev, effectiveMode, currentRatio + ratioDelta);
+      });
     },
-    [updatePanelLayout],
+    [effectiveWorkspaceLayout.mode, updatePanelLayout],
   );
 
   const handleSqlSplitReset = useCallback(() => {
-    updatePanelLayout((prev) => ({
-      ...prev,
-      editorRatio: clampEditorRatio(DEFAULT_EDITOR_RATIO),
-      resultsMaximized: false,
-      previousEditorRatio: null,
-    }));
-  }, [updatePanelLayout]);
+    const effectiveMode = effectiveWorkspaceLayout.mode;
+    updatePanelLayout((prev) => setOrientationRatio(prev, effectiveMode, DEFAULT_HORIZONTAL_RATIO));
+  }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
 
   const handleApplyLayoutPreset = useCallback(
     (preset: LayoutPresetKey) => {
-      updatePanelLayout((prev) => applyLayoutPreset(prev, preset));
+      updatePanelLayout((prev) =>
+        applyLayoutPresetForMode(prev, preset, effectiveWorkspaceLayout.mode),
+      );
     },
-    [updatePanelLayout],
+    [effectiveWorkspaceLayout.mode, updatePanelLayout],
   );
 
   const handleToggleMaximizeResults = useCallback(() => {
-    updatePanelLayout((prev) => toggleMaximizeResults(prev));
-  }, [updatePanelLayout]);
+    updatePanelLayout((prev) =>
+      toggleMaximizeResultsForMode(prev, effectiveWorkspaceLayout.mode),
+    );
+  }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
 
   useEffect(() => {
     const handleWindowResize = () => {
       const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
+      if (sqlWorkspaceRef.current) {
+        setSqlWorkspaceWidth(sqlWorkspaceRef.current.clientWidth);
+      }
       setPanelLayout((prev) => {
         const nextSidebar = clampSidebarWidth(prev.sidebarWidth, containerWidth);
         const nextExplorer = clampExplorerWidth(prev.explorerWidth, containerWidth);
@@ -553,11 +668,11 @@ export function App() {
   }, []);
 
   const activeLayoutPreset: LayoutPresetKey | null = useMemo(() => {
-    if (Math.abs(panelLayout.editorRatio - 0.8) < 0.015) return 'editor-focus';
-    if (Math.abs(panelLayout.editorRatio - 0.5) < 0.015) return 'balanced';
-    if (Math.abs(panelLayout.editorRatio - 0.2) < 0.015) return 'results-focus';
+    if (Math.abs(activeEditorRatio - 0.8) < 0.015) return 'editor-focus';
+    if (Math.abs(activeEditorRatio - 0.5) < 0.015) return 'balanced';
+    if (Math.abs(activeEditorRatio - 0.2) < 0.015) return 'results-focus';
     return null;
-  }, [panelLayout.editorRatio]);
+  }, [activeEditorRatio]);
 
   useEffect(() => {
     setConfirmDisconnectId(null);
@@ -587,12 +702,22 @@ export function App() {
       if (isToggleExplorerShortcut(event)) {
         event.preventDefault();
         toggleExplorerCollapsed();
+        return;
+      }
+      if (isToggleWorkspaceLayoutShortcut(event)) {
+        event.preventDefault();
+        handleToggleWorkspaceOrientation();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedConnection, selectedStatus, toggleExplorerCollapsed]);
+  }, [
+    selectedConnection,
+    selectedStatus,
+    toggleExplorerCollapsed,
+    handleToggleWorkspaceOrientation,
+  ]);
 
   const executeDisconnectNow = useCallback(
     async (id: string) => {
@@ -952,10 +1077,25 @@ export function App() {
       )
     : '';
 
-  const scopedObjects = useMemo(
-    () => (objectScopeKey ? (objectsByScope[objectScopeKey] ?? []) : []),
-    [objectScopeKey, objectsByScope],
-  );
+  const scopedObjects = useMemo(() => {
+    if (!selectedConnection) return [];
+    const primary = objectScopeKey ? (objectsByScope[objectScopeKey] ?? []) : [];
+    const prefix = `${selectedConnection.id}::`;
+    const merged: AutocompleteItem[] = [...primary];
+    for (const [key, items] of Object.entries(objectsByScope)) {
+      if (key === objectScopeKey || !key.startsWith(prefix)) continue;
+      merged.push(...items);
+    }
+    return merged;
+  }, [selectedConnection, objectScopeKey, objectsByScope]);
+
+  const isLoadingDatabaseObjects = useMemo(() => {
+    if (!selectedConnection) return false;
+    const prefix = `${selectedConnection.id}::`;
+    return Object.entries(loadingObjectsByScope).some(
+      ([key, loading]) => key.startsWith(prefix) && loading,
+    );
+  }, [selectedConnection, loadingObjectsByScope]);
 
   const autocompleteItems = useMemo<AutocompleteItem[]>(
     () =>
@@ -1124,11 +1264,11 @@ export function App() {
               <div className="south-explorer-body">
                 {rightViewMode === 'sql' ? (
                   <div
-                    className="south-sql-workspace"
-                    ref={sqlWorkspaceRef}
+                    className={`south-sql-workspace is-layout-${effectiveWorkspaceLayout.mode}`}
+                    ref={handleSqlWorkspaceRef}
                     style={{
-                      ['--south-editor-ratio' as string]: `${Math.round(panelLayout.editorRatio * 1000) / 10}%`,
-                      ['--south-results-ratio' as string]: `${Math.round((1 - panelLayout.editorRatio) * 1000) / 10}%`,
+                      ['--south-editor-ratio' as string]: `${Math.round(activeEditorRatio * 1000) / 10}%`,
+                      ['--south-results-ratio' as string]: `${Math.round((1 - activeEditorRatio) * 1000) / 10}%`,
                     }}
                   >
                     <SqlEditorPane
@@ -1152,6 +1292,32 @@ export function App() {
                       autocompleteItems={autocompleteItems}
                       columnsByTableKey={columnsByTableKey}
                       loadingColumnsByTableKey={loadingColumnsByTableKey}
+                      isLoadingDatabaseObjects={isLoadingDatabaseObjects}
+                      onRequestDatabaseObjects={(dbName) => {
+                        if (selectedConnection.engine === 'postgresql') {
+                          void loadDatabaseSchemas(selectedConnection.id, dbName);
+                          void loadScopeAutocompleteObjects(
+                            selectedConnection.id,
+                            selectedConnection.engine,
+                            dbName,
+                            'public',
+                          );
+                        } else if (selectedConnection.engine === 'mysql') {
+                          void loadScopeAutocompleteObjects(
+                            selectedConnection.id,
+                            selectedConnection.engine,
+                            dbName,
+                            dbName,
+                          );
+                        } else {
+                          void loadScopeAutocompleteObjects(
+                            selectedConnection.id,
+                            selectedConnection.engine,
+                            dbName,
+                            'dbo',
+                          );
+                        }
+                      }}
                       onRequestTableColumns={(tables) => {
                         void Promise.all(
                           tables.map((t) =>
@@ -1170,6 +1336,20 @@ export function App() {
                       onNewTab={() => openNewTab(selectedConnection.id)}
                       onCloseTab={requestCloseTab}
                       onSqlChange={updateTabSql}
+                      canUndo={canUndoSqlHistory(
+                        activeQueryTab ? historyByTabId[activeQueryTab.id] : undefined,
+                      )}
+                      canRedo={canRedoSqlHistory(
+                        activeQueryTab ? historyByTabId[activeQueryTab.id] : undefined,
+                      )}
+                      undoTooltip={getUndoTooltip(
+                        activeQueryTab ? historyByTabId[activeQueryTab.id] : undefined,
+                      )}
+                      redoTooltip={getRedoTooltip(
+                        activeQueryTab ? historyByTabId[activeQueryTab.id] : undefined,
+                      )}
+                      onUndo={undoTabSql}
+                      onRedo={redoTabSql}
                       onMaxRowsChange={setTabMaxRows}
                       onDatabaseContextChange={setTabDatabaseContext}
                       onRefreshDatabases={() => {
@@ -1211,7 +1391,7 @@ export function App() {
                     />
 
                     <PanelResizer
-                      orientation="horizontal"
+                      orientation={effectiveOrientation === 'horizontal' ? 'vertical' : 'horizontal'}
                       ariaLabel="Redimensionar editor SQL e grade de resultados"
                       onDragDelta={handleSqlSplitDelta}
                       onDoubleClickReset={handleSqlSplitReset}
@@ -1223,8 +1403,13 @@ export function App() {
                       error={activeQueryTab?.error ?? null}
                       activePreset={activeLayoutPreset}
                       isMaximized={panelLayout.resultsMaximized}
+                      workspaceLayoutMode={currentPreferredLayout}
+                      effectiveLayoutMode={effectiveWorkspaceLayout.mode}
+                      isAutoStacked={effectiveWorkspaceLayout.isAutoStacked}
                       onApplyPreset={handleApplyLayoutPreset}
                       onToggleMaximize={handleToggleMaximizeResults}
+                      onToggleOrientation={handleToggleWorkspaceOrientation}
+                      onInvertHorizontalSides={handleInvertHorizontalSides}
                     />
                   </div>
                 ) : (

@@ -400,6 +400,7 @@
         fecharPopovers();
         fecharNexusPC();
         window.GruppeQA?.fecharModal?.();
+        window.GruppeLotes?.fecharModal?.();
         window.GruppeRalphLive?.fecharModalHandoff?.();
         if (typeof window.fecharTrainerCard === 'function') window.fecharTrainerCard();
         return;
@@ -438,6 +439,14 @@
           e.preventDefault();
           if (window.GruppeQA?.isModalAberto?.()) window.GruppeQA.fecharModal();
           else window.GruppeQA.abrirModal();
+        }
+        return;
+      }
+      if (e.key === 'l' || e.key === 'L') {
+        if (window.GruppeLotes?.isHabilitado?.()) {
+          e.preventDefault();
+          if (window.GruppeLotes.isModalAberto()) window.GruppeLotes.fecharModal();
+          else window.GruppeLotes.abrirModal();
         }
         return;
       }
