@@ -53,6 +53,8 @@
 | IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
 | IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
 | IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v9` | Execução sequencial em modo script (reaproveitando executeQuery/REC-014/REC-015), instrução sob cursor, destaque/salto para erro, modo tudo-ou-nada/prévia segura e retomada a partir de falha ou cursor |
+| IDEIA-052 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Gera alias pelas iniciais (`ordens_de_servico` → `ods`), desambigua `JOIN` repetido (`ods2`, `ods3`), deixa alias selecionado para troca instantânea, toggle/formato nas Configurações e reuso de `REC-027`/`REC-031` |
+| IDEIA-053 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v9` | Sugere cláusula `ON` com base em FKs/colunas correspondentes (`*_id`/`id_*`) usando os aliases já declarados na instrução (desdobrada de `IDEIA-052`) |
 
 ## Registro Detalhado de Ideias
 
@@ -1666,6 +1668,63 @@ Ganho expressivo de produtividade na execução de scripts SQL com múltiplas in
   - `#6` Fatiamento enxuto `v1` (reuso da `ResultsGrid.tsx`) deixando `DELIMITER` customizado e exportação de relatório para `v2`.
   - **✨ Me Surpreenda!! #1:** Modo Tudo-ou-Nada / Prévia Segura (*Dry-Run*) reaproveitando `beginTabTransaction` / `commitTabTransaction` / `rollbackTabTransaction` (`REC-014`).
   - **✨ Me Surpreenda!! #2:** Retomar script a partir da etapa com falha (**Retomar da etapa N**) e **Executar a partir do cursor**.
+
+**Próximos Passos:**
+- Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-052: Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Ao aceitar uma sugestão de tabela no pop-up de autocomplete do Editor SQL (em cláusulas `FROM` e `JOIN`), inserir automaticamente um alias curto formado pelas iniciais dos segmentos do nome da tabela (ex.: `ordens_de_servico` → `ordens_de_servico ods`). Caso o alias gerado já esteja em uso na mesma instrução SQL (como em um auto-relacionamento ou `JOIN` repetido com a mesma tabela), desambiguar automaticamente com sufixo numérico sequencial (`ods2`, `ods3`, e assim por diante).
+
+**Motivação:**
+Clientes SQL consolidados como DBeaver e MySQL Workbench oferecem geração automática de aliases ao selecionar tabelas pelo autocomplete. Incluir esse comportamento no South acelera a escrita de consultas com `JOIN` e reforça a padronização das queries no dia a dia.
+
+**Impacto Esperado:**
+Redução de digitação repetitiva ao construir consultas multi-tabela e sinergia imediata com a sugestão contextual de aliases (`REC-027`) e o destaque semântico (`REC-028`), pois o alias criado já fica disponível para uso e autocompletar de colunas logo em seguida.
+
+**Notas da Discussão:**
+- Exemplos visuais fornecidos pelo usuário: seleção de `ordens_de_servico` no pop-up de sugestão em `select * from ordens_de_servico` resulta em `select * from ordens_de_servico ods`.
+- Em `JOIN` com a mesma tabela (ou colisão com alias já existente na instrução), incrementar sufixo numérico (`ods2`, `ods3`, ...).
+- Avaliar no planejamento a inclusão de uma opção nas Configurações do Editor para ativar/desativar a geração automática de alias.
+- Reaproveitar a análise de aliases declarados na instrução (`REC-027`, em `src/renderer/utils/sqlAutocomplete.ts`) e a integração com o histórico de Desfazer/Refazer (`REC-031`) para que a inserção da tabela + alias seja desfeita de forma atômica.
+- **Refinamento de ROI (28-12-2026):** todas as 5 recomendações da análise `/elevar-roi` e a proposta `#1` do bloco **✨ Me Surpreenda!!** foram aprovadas e incorporadas diretamente na `IDEIA-052` (e a proposta `#2` foi desdobrada em `IDEIA-053`):
+  - `#1` Reaproveitar o extrator de aliases de `REC-027` (`sqlAutocomplete.ts`) para detectar colisões e gerar alias somente em cláusulas `FROM`/`JOIN` (nunca após `SELECT`, `WHERE`, `ON`, `UPDATE` ou quando já existe alias/subconsulta).
+  - `#2` Função pura `generateTableAlias(tableName, existingAliases, reservedKeywords)` testada com Vitest, evitando palavras reservadas SQL (`as`, `on`, `in`, `or`, `is`).
+  - `#3` Integração atômica com o histórico de Desfazer/Refazer (`REC-031`, `sqlEditorHistory.ts`).
+  - `#4` Toggle nas Configurações do Editor (`useSettingsStore.ts`, `SettingsModal.tsx`, `settingsSearch.ts`): **Gerar alias automático ao selecionar tabela** + formato (**Iniciais** `ods` vs **Prefixo curto** `ord`).
+  - `#5` Respeitar modo South/Clássico (`REC-017` / `REC-021`) e evitar duplicar espaço ou sobrescrever alias já escrito após o cursor.
+  - **✨ Me Surpreenda!! #1:** Ao inserir `ordens_de_servico ods`, deixar `ods` selecionado (`selectionStart`/`selectionEnd` em `SqlEditorPane.tsx`) para troca instantânea ou confirmação com `→`/`Espaço`/`Enter`.
+
+**Próximos Passos:**
+- Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-053: Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Quando o usuário escrever uma cláusula `JOIN` seguida de `ON` no Editor SQL, o autocomplete deve sugerir automaticamente a condição de junção (ex.: `ON ods.cliente_id = c.id`) utilizando os aliases já declarados na instrução e metadados conhecidos do banco (chaves estrangeiras quando disponíveis ou heurística de colunas correspondentes `*_id` / `id_*`).
+
+**Motivação:**
+Desdobrada da análise `/elevar-roi` da `IDEIA-052` (**✨ Me Surpreenda!! #2**). Completa a experiência de escrita assistida de `JOIN` iniciada com a criação automática de aliases, reduzindo erros de digitação em consultas multi-tabela.
+
+**Impacto Esperado:**
+Aceleração significativa na escrita de `JOIN`s em consultas diárias, aproveitando diretamente o mapa de aliases de `REC-027` e o cache de colunas/metadados já mantido em `src/renderer/utils/sqlAutocomplete.ts`.
+
+**Notas da Discussão:**
+- Origem: desdobramento aprovado da `IDEIA-052` em 28-12-2026.
+- Ordem ótima de implementação: após a `IDEIA-052`, pois os aliases já estarão gerados e padronizados na instrução.
 
 **Próximos Passos:**
 - Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
