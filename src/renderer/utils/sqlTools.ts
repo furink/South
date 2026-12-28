@@ -144,6 +144,14 @@ export {
   type TableReference,
 } from './sqlAutocomplete';
 
+export {
+  findStatementAtCursor,
+  offsetToLineNumber,
+  sliceStatementsFromCursor,
+  splitSqlScript,
+  type SqlScriptStatement,
+} from './sqlScriptSplitter';
+
 export const SQL_KEYWORDS: readonly string[] = [
   'SELECT',
   'FROM',

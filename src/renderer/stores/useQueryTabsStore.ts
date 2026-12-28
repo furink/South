@@ -8,6 +8,10 @@ import type {
   QueryTab as SharedQueryTab,
   QueryTabDatabaseContext,
   QueryTabTransactionState,
+  ScriptErrorMode,
+  ScriptExecutionState,
+  ScriptStepState,
+  ScriptTransactionPolicy,
   TransactionIsolationLevel,
   TransactionLogEntry,
   TransactionMode,
@@ -18,11 +22,14 @@ import {
   classifySqlForTransaction,
   detectDestructiveSql,
   formatSql,
+  sliceStatementsFromCursor,
+  splitSqlScript,
   type AutocompleteItem,
   type DestructiveFinding,
   type DestructiveSeverity,
   type SqlFormatterOptions,
   type SqlFormatterStyle,
+  type SqlScriptStatement,
 } from '../utils/sqlTools';
 import {
   createSqlHistoryStack,
@@ -59,6 +66,21 @@ export interface ExecuteTabQueryOptions {
   confirmed?: boolean;
 }
 
+export interface ExecuteTabScriptOptions {
+  engine?: DatabaseEngine;
+  errorMode?: ScriptErrorMode;
+  transactionPolicy?: ScriptTransactionPolicy;
+  startFromStepIndex?: number;
+  cursorOffset?: number;
+  environment?: ConnectionEnvironment;
+  connectionPolicyOverride?: DestructiveActionPolicy;
+  connectionName?: string;
+  isProduction?: boolean;
+  confirmed?: boolean;
+}
+
+const cancelledScriptTabs = new Set<string>();
+
 export interface FindingEstimateResult {
   statementIndex: number;
   targetTable?: string;
@@ -84,6 +106,7 @@ export interface PendingQueryConfirmation {
   findings: DestructiveFinding[];
   canEstimate: boolean;
   estimate: PendingQueryEstimate;
+  scriptRequest?: ExecuteTabScriptOptions;
 }
 
 export type QueryTab = SharedQueryTab<PendingQueryConfirmation>;
@@ -439,6 +462,9 @@ interface QueryTabsState {
   clearAutocompleteColumnsCache: (connectionId?: string) => void;
   formatTabSql: (tabId: string, styleOrOptions?: SqlFormatterStyle | SqlFormatterOptions) => void;
   executeTabQuery: (tabId: string, options?: ExecuteTabQueryOptions) => Promise<void>;
+  executeTabScript: (tabId: string, options?: ExecuteTabScriptOptions) => Promise<void>;
+  selectScriptStepResult: (tabId: string, stepIndex: number) => void;
+  clearScriptExecution: (tabId: string) => void;
   estimateAffectedRows: (tabId: string) => Promise<void>;
   cancelTabQuery: (tabId: string) => Promise<void>;
   dismissConfirmation: (tabId: string) => void;
@@ -1274,6 +1300,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
               activeQueryId: queryId,
               error: null,
               pendingConfirmation: null,
+              scriptExecution: null,
             }
           : t,
       ),
@@ -1421,6 +1448,700 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       }));
     }
   },
+
+  executeTabScript: async (tabId, options) => {
+    const initialTab = get().tabs.find((t) => t.id === tabId);
+    if (
+      !initialTab ||
+      initialTab.isRunning ||
+      initialTab.transaction.isCommitting ||
+      initialTab.transaction.isRollingBack
+    ) {
+      return;
+    }
+
+    const allStatements = splitSqlScript(initialTab.sql, options?.engine);
+    if (allStatements.length === 0) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Digite uma ou mais instruções SQL para executar em modo script.' }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    let targetStatements: SqlScriptStatement[] = allStatements;
+    if (options?.cursorOffset !== undefined) {
+      targetStatements = sliceStatementsFromCursor(allStatements, options.cursorOffset);
+    } else if (options?.startFromStepIndex !== undefined) {
+      targetStatements = allStatements.filter((s) => s.index >= options.startFromStepIndex!);
+    }
+
+    if (targetStatements.length === 0) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Nenhuma instrução SQL encontrada a partir do ponto selecionado.' }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    const environment: ConnectionEnvironment =
+      options?.environment ?? (options?.isProduction ? 'production' : 'development');
+    const policies = useSettingsStore.getState().settings.security.destructivePolicies;
+    const effectivePolicy = resolveEffectiveDestructivePolicy(
+      environment,
+      policies,
+      options?.connectionPolicyOverride,
+    );
+
+    const combinedSql = targetStatements.map((s) => s.sql).join(';\n');
+    if (effectivePolicy !== 'disabled') {
+      const check = detectDestructiveSql(combinedSql);
+      if (check.isDestructive && check.reason && (effectivePolicy === 'block' || !options?.confirmed)) {
+        const canEstimate = check.findings.some((finding) => Boolean(finding.estimateSql));
+        const unavailableCount = check.findings.filter((finding) => !finding.estimateSql).length;
+
+        set((state) => ({
+          tabs: state.tabs.map((t) =>
+            t.id === tabId
+              ? {
+                  ...t,
+                  error: null,
+                  pendingConfirmation: {
+                    sql: combinedSql,
+                    reason: check.reason!,
+                    policy: effectivePolicy,
+                    environment,
+                    connectionName: options?.connectionName,
+                    severity: check.severity ?? 'high',
+                    findings: check.findings,
+                    canEstimate,
+                    estimate: {
+                      status: 'idle',
+                      totalEstimatedRows: null,
+                      items: [],
+                      unavailableCount,
+                    },
+                    scriptRequest: { ...options },
+                  },
+                }
+              : t,
+          ),
+        }));
+        return;
+      }
+    }
+
+    const api = getBridge();
+    if (!api) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                error: 'Serviço de execução SQL indisponível fora do aplicativo desktop.',
+                pendingConfirmation: null,
+              }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    const errorMode: ScriptErrorMode = options?.errorMode ?? 'stop-on-error';
+    const transactionPolicy: ScriptTransactionPolicy = options?.transactionPolicy ?? 'default';
+
+    // Para modos transacionais automáticos, abre transação antes do loop quando ainda não há uma ativa
+    const needsAutoTx = transactionPolicy === 'all-or-nothing' || transactionPolicy === 'dry-run';
+    let autoStartedTx = false;
+    if (needsAutoTx && !initialTab.transaction.inTransaction) {
+      const started = await get().beginTabTransaction(tabId);
+      if (!started) {
+        return;
+      }
+      autoStartedTx = true;
+    }
+
+    cancelledScriptTabs.delete(tabId);
+
+    const startedAtMs = Date.now();
+    const initialSteps: ScriptStepState[] = targetStatements.map((stmt) => ({
+      index: stmt.index,
+      sql: stmt.sql,
+      commandPreview: stmt.commandPreview,
+      startOffset: stmt.startOffset,
+      endOffset: stmt.endOffset,
+      startLine: stmt.startLine,
+      endLine: stmt.endLine,
+      status: 'pending',
+      ...(stmt.useDatabaseTarget ? { useDatabaseTarget: stmt.useDatabaseTarget } : {}),
+    }));
+
+    const initialScriptState: ScriptExecutionState = {
+      isRunning: true,
+      totalSteps: initialSteps.length,
+      completedSteps: 0,
+      currentStepIndex: initialSteps[0].index,
+      failedStepIndex: null,
+      selectedStepIndex: null,
+      errorMode,
+      transactionPolicy,
+      startedAtMs,
+      finishedAtMs: null,
+      wasCancelled: false,
+      rolledBackAutomatically: false,
+      dryRunPendingCommit: false,
+      steps: initialSteps,
+    };
+
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId
+          ? {
+              ...t,
+              isRunning: true,
+              error: null,
+              pendingConfirmation: null,
+              scriptExecution: initialScriptState,
+            }
+          : t,
+      ),
+    }));
+
+    let activeDatabase = get().tabs.find((t) => t.id === tabId)?.database;
+    let hasFailure = false;
+    let firstFailedStepIndex: number | null = null;
+    let wasCancelled = false;
+    let latestTabularStepIndex: number | null = null;
+    let latestTabularResult: QueryExecutionResult | null = null;
+    let latestAnyStepIndex: number | null = null;
+    let latestAnyResult: QueryExecutionResult | null = null;
+    let completedCount = 0;
+
+    const updateScriptState = (
+      updater: (prev: ScriptExecutionState, tab: QueryTab) => Partial<QueryTab>,
+    ) => {
+      set((state) => ({
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId || !t.scriptExecution) return t;
+          return { ...t, ...updater(t.scriptExecution, t) };
+        }),
+      }));
+    };
+
+    for (let pos = 0; pos < targetStatements.length; pos += 1) {
+      const currentTab = get().tabs.find((t) => t.id === tabId);
+      if (!currentTab) {
+        cancelledScriptTabs.delete(tabId);
+        return;
+      }
+
+      if (cancelledScriptTabs.has(tabId)) {
+        wasCancelled = true;
+        updateScriptState((prev) => ({
+          scriptExecution: {
+            ...prev,
+            steps: prev.steps.map((s, idx) => (idx >= pos ? { ...s, status: 'cancelled' } : s)),
+          },
+        }));
+        break;
+      }
+
+      const stmt = targetStatements[pos];
+      const classification = classifySqlForTransaction(stmt.sql);
+      const stepStartedAtIso = new Date().toISOString();
+      const stepStartedAtMs = Date.now();
+      const queryId = createId('qry');
+
+      updateScriptState((prev) => ({
+        activeQueryId: queryId,
+        scriptExecution: {
+          ...prev,
+          currentStepIndex: stmt.index,
+          steps: prev.steps.map((s, idx) => (idx === pos ? { ...s, status: 'running' } : s)),
+        },
+      }));
+
+      // Sincroniza comandos explícitos BEGIN/COMMIT/ROLLBACK com a sessão dedicada da aba
+      const runTxActionWhileScriptActive = async (
+        action: () => Promise<boolean>,
+      ): Promise<boolean> => {
+        updateScriptState(() => ({ isRunning: false, activeQueryId: null }));
+        try {
+          return await action();
+        } finally {
+          updateScriptState(() => ({ isRunning: true }));
+        }
+      };
+
+      if (classification.controlCommand === 'begin') {
+        const ok = currentTab.transaction.inTransaction
+          ? true
+          : await runTxActionWhileScriptActive(() => get().beginTabTransaction(tabId));
+        const durationMs = Date.now() - stepStartedAtMs;
+        if (!ok) {
+          hasFailure = true;
+          if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+          const errMsg = get().tabs.find((t) => t.id === tabId)?.error ?? 'Falha ao iniciar transação.';
+          updateScriptState((prev) => ({
+            activeQueryId: null,
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos ? { ...s, status: 'error', executionTimeMs: durationMs, error: errMsg } : s,
+              ),
+            },
+          }));
+          if (errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing') {
+            updateScriptState((prev) => ({
+              scriptExecution: {
+                ...prev,
+                steps: prev.steps.map((s, idx) => (idx > pos ? { ...s, status: 'skipped' } : s)),
+              },
+            }));
+            break;
+          }
+          continue;
+        }
+        completedCount += 1;
+        const msgResult: QueryExecutionResult = {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          executionTimeMs: durationMs,
+          truncated: false,
+          message: 'Transação iniciada com sucesso.',
+        };
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = msgResult;
+        updateScriptState((prev) => ({
+          activeQueryId: null,
+          scriptExecution: {
+            ...prev,
+            completedSteps: completedCount,
+            steps: prev.steps.map((s, idx) =>
+              idx === pos
+                ? {
+                    ...s,
+                    status: 'success',
+                    executionTimeMs: durationMs,
+                    message: msgResult.message,
+                    result: msgResult,
+                  }
+                : s,
+            ),
+          },
+        }));
+        continue;
+      }
+
+      if (classification.controlCommand === 'commit' && currentTab.transaction.inTransaction) {
+        const ok = await runTxActionWhileScriptActive(() => get().commitTabTransaction(tabId));
+        const durationMs = Date.now() - stepStartedAtMs;
+        if (!ok) {
+          hasFailure = true;
+          if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+          const errMsg = get().tabs.find((t) => t.id === tabId)?.error ?? 'Falha ao confirmar transação.';
+          updateScriptState((prev) => ({
+            activeQueryId: null,
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos ? { ...s, status: 'error', executionTimeMs: durationMs, error: errMsg } : s,
+              ),
+            },
+          }));
+          if (errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing') {
+            updateScriptState((prev) => ({
+              scriptExecution: {
+                ...prev,
+                steps: prev.steps.map((s, idx) => (idx > pos ? { ...s, status: 'skipped' } : s)),
+              },
+            }));
+            break;
+          }
+          continue;
+        }
+        completedCount += 1;
+        const msgResult: QueryExecutionResult = {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          executionTimeMs: durationMs,
+          truncated: false,
+          message: 'Transação confirmada com sucesso.',
+        };
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = msgResult;
+        updateScriptState((prev) => ({
+          activeQueryId: null,
+          scriptExecution: {
+            ...prev,
+            completedSteps: completedCount,
+            steps: prev.steps.map((s, idx) =>
+              idx === pos
+                ? {
+                    ...s,
+                    status: 'success',
+                    executionTimeMs: durationMs,
+                    message: msgResult.message,
+                    result: msgResult,
+                  }
+                : s,
+            ),
+          },
+        }));
+        continue;
+      }
+
+      if (classification.controlCommand === 'rollback' && currentTab.transaction.inTransaction) {
+        const ok = await runTxActionWhileScriptActive(() => get().rollbackTabTransaction(tabId));
+        const durationMs = Date.now() - stepStartedAtMs;
+        if (!ok) {
+          hasFailure = true;
+          if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+          const errMsg = get().tabs.find((t) => t.id === tabId)?.error ?? 'Falha ao reverter transação.';
+          updateScriptState((prev) => ({
+            activeQueryId: null,
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos ? { ...s, status: 'error', executionTimeMs: durationMs, error: errMsg } : s,
+              ),
+            },
+          }));
+          if (errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing') {
+            updateScriptState((prev) => ({
+              scriptExecution: {
+                ...prev,
+                steps: prev.steps.map((s, idx) => (idx > pos ? { ...s, status: 'skipped' } : s)),
+              },
+            }));
+            break;
+          }
+          continue;
+        }
+        completedCount += 1;
+        const msgResult: QueryExecutionResult = {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          executionTimeMs: durationMs,
+          truncated: false,
+          message: 'Transação revertida com sucesso.',
+        };
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = msgResult;
+        updateScriptState((prev) => ({
+          activeQueryId: null,
+          scriptExecution: {
+            ...prev,
+            completedSteps: completedCount,
+            steps: prev.steps.map((s, idx) =>
+              idx === pos
+                ? {
+                    ...s,
+                    status: 'success',
+                    executionTimeMs: durationMs,
+                    message: msgResult.message,
+                    result: msgResult,
+                  }
+                : s,
+            ),
+          },
+        }));
+        continue;
+      }
+
+      const tx = currentTab.transaction;
+      const shouldUseTransaction =
+        tx.inTransaction ||
+        tx.mode === 'manual' ||
+        (tx.mode === 'smart' && classification.requiresTransactionInSmartMode);
+      const willStartNewTransaction = shouldUseTransaction && !tx.inTransaction;
+
+      try {
+        const result = await api.executeQuery({
+          queryId,
+          connectionId: currentTab.connectionId,
+          tabId: currentTab.id,
+          sql: stmt.sql,
+          maxRows: currentTab.maxRows,
+          ...(shouldUseTransaction
+            ? {
+                useTransaction: true,
+                isolationLevel: tx.isolationLevel,
+              }
+            : {}),
+          ...(activeDatabase ? { database: activeDatabase } : {}),
+          ...(currentTab.schema ? { schema: currentTab.schema } : {}),
+        });
+
+        completedCount += 1;
+        if (stmt.useDatabaseTarget) {
+          activeDatabase = stmt.useDatabaseTarget;
+        }
+
+        if (result.columns.length > 0) {
+          latestTabularStepIndex = stmt.index;
+          latestTabularResult = result;
+        }
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = result;
+
+        const nextSelectedIdx = latestTabularStepIndex ?? latestAnyStepIndex;
+        const nextDisplayResult = latestTabularResult ?? latestAnyResult;
+
+        updateScriptState((prev, t) => {
+          const curTx = t.transaction;
+          const nextTxNumber = willStartNewTransaction
+            ? curTx.transactionNumber + 1
+            : shouldUseTransaction
+              ? Math.max(1, curTx.transactionNumber)
+              : 0;
+          const incrementsPending =
+            shouldUseTransaction && (curTx.mode === 'manual' || classification.isWriteOperation);
+
+          const addedEntries: TransactionLogEntry[] = [];
+          if (willStartNewTransaction) {
+            addedEntries.push({
+              id: createId('txlog'),
+              transactionNumber: nextTxNumber,
+              timestamp: stepStartedAtIso,
+              type: 'BEGIN',
+              sql: 'Início de transação',
+              durationMs: 0,
+              status: 'success',
+              resultMessage: 'Transação aberta',
+              isModifying: false,
+            });
+          }
+
+          const resultSummary =
+            result.message ??
+            (result.affectedRows !== undefined
+              ? `${result.affectedRows} ${result.affectedRows === 1 ? 'linha afetada' : 'linhas afetadas'}`
+              : `${result.rowCount} ${result.rowCount === 1 ? 'registro retornado' : 'registros retornados'}`);
+
+          addedEntries.push({
+            id: createId('txlog'),
+            transactionNumber: nextTxNumber,
+            timestamp: new Date().toISOString(),
+            type: classification.entryType,
+            sql: stmt.sql,
+            durationMs: result.executionTimeMs,
+            ...(result.affectedRows !== undefined ? { affectedRows: result.affectedRows } : {}),
+            ...(result.columns.length > 0 ? { rowCount: result.rowCount } : {}),
+            status: 'success',
+            resultMessage: resultSummary,
+            isModifying: classification.isWriteOperation,
+          });
+
+          return {
+            activeQueryId: null,
+            result: nextDisplayResult,
+            ...(stmt.useDatabaseTarget ? { database: stmt.useDatabaseTarget } : {}),
+            transaction: {
+              ...curTx,
+              inTransaction: shouldUseTransaction ? true : curTx.inTransaction,
+              transactionNumber: shouldUseTransaction ? nextTxNumber : curTx.transactionNumber,
+              pendingCount: incrementsPending ? curTx.pendingCount + 1 : curTx.pendingCount,
+              startedAt: willStartNewTransaction ? stepStartedAtIso : curTx.startedAt,
+              log: appendLogEntries(curTx.log, addedEntries),
+            },
+            scriptExecution: {
+              ...prev,
+              completedSteps: completedCount,
+              selectedStepIndex: nextSelectedIdx,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos
+                  ? {
+                      ...s,
+                      status: 'success',
+                      executionTimeMs: result.executionTimeMs,
+                      rowCount: result.rowCount,
+                      ...(result.affectedRows !== undefined
+                        ? { affectedRows: result.affectedRows }
+                        : {}),
+                      ...(result.message ? { message: result.message } : {}),
+                      result,
+                    }
+                  : s,
+              ),
+            },
+          };
+        });
+      } catch (error) {
+        const msg = cleanErrorMessage(error, 'Não foi possível executar a instrução SQL.');
+        const durationMs = Date.now() - stepStartedAtMs;
+        const stepCancelled = cancelledScriptTabs.has(tabId) || msg.toLowerCase().includes('cancelada');
+
+        if (stepCancelled) {
+          wasCancelled = true;
+          updateScriptState((prev, t) => ({
+            activeQueryId: null,
+            transaction: {
+              ...t.transaction,
+              log: appendLogEntries(t.transaction.log, [
+                {
+                  id: createId('txlog'),
+                  transactionNumber: shouldUseTransaction ? Math.max(1, t.transaction.transactionNumber) : 0,
+                  timestamp: new Date().toISOString(),
+                  type: classification.entryType,
+                  sql: stmt.sql,
+                  durationMs,
+                  status: 'cancelled',
+                  resultMessage: msg,
+                  isModifying: classification.isWriteOperation,
+                },
+              ]),
+            },
+            scriptExecution: {
+              ...prev,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos
+                  ? { ...s, status: 'cancelled', executionTimeMs: durationMs, error: msg }
+                  : idx > pos
+                    ? { ...s, status: 'cancelled' }
+                    : s,
+              ),
+            },
+          }));
+          break;
+        }
+
+        hasFailure = true;
+        if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+        const shouldStop = errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing';
+
+        updateScriptState((prev, t) => {
+          const curTx = t.transaction;
+          const nextTxNumber = willStartNewTransaction
+            ? curTx.transactionNumber + 1
+            : shouldUseTransaction
+              ? Math.max(1, curTx.transactionNumber)
+              : 0;
+
+          return {
+            activeQueryId: null,
+            transaction: {
+              ...curTx,
+              inTransaction: shouldUseTransaction ? true : curTx.inTransaction,
+              transactionNumber: shouldUseTransaction ? nextTxNumber : curTx.transactionNumber,
+              startedAt: willStartNewTransaction ? stepStartedAtIso : curTx.startedAt,
+              log: appendLogEntries(curTx.log, [
+                {
+                  id: createId('txlog'),
+                  transactionNumber: shouldUseTransaction ? nextTxNumber : 0,
+                  timestamp: new Date().toISOString(),
+                  type: classification.entryType,
+                  sql: stmt.sql,
+                  durationMs,
+                  status: 'error',
+                  resultMessage: msg,
+                  isModifying: classification.isWriteOperation,
+                },
+              ]),
+            },
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) => {
+                if (idx === pos) {
+                  return { ...s, status: 'error', executionTimeMs: durationMs, error: msg };
+                }
+                if (shouldStop && idx > pos) {
+                  return { ...s, status: 'skipped' };
+                }
+                return s;
+              }),
+            },
+          };
+        });
+
+        if (shouldStop) {
+          break;
+        }
+      }
+    }
+
+    cancelledScriptTabs.delete(tabId);
+
+    let rolledBackAutomatically = false;
+    let dryRunPendingCommit = false;
+
+    const endTab = get().tabs.find((t) => t.id === tabId);
+    if (endTab && needsAutoTx && endTab.transaction.inTransaction) {
+      // Libera flag isRunning temporariamente para permitir commit/rollback pela própria store
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId ? { ...t, isRunning: false, activeQueryId: null } : t,
+        ),
+      }));
+      if (transactionPolicy === 'all-or-nothing') {
+        if (hasFailure || wasCancelled) {
+          rolledBackAutomatically = await get().rollbackTabTransaction(tabId);
+        } else if (autoStartedTx || endTab.transaction.pendingCount > 0) {
+          await get().commitTabTransaction(tabId);
+        }
+      } else if (transactionPolicy === 'dry-run' && !wasCancelled) {
+        dryRunPendingCommit = true;
+      }
+    }
+
+    set((state) => ({
+      tabs: state.tabs.map((t) => {
+        if (t.id !== tabId || !t.scriptExecution) return t;
+        return {
+          ...t,
+          isRunning: false,
+          activeQueryId: null,
+          scriptExecution: {
+            ...t.scriptExecution,
+            isRunning: false,
+            currentStepIndex: null,
+            failedStepIndex: firstFailedStepIndex,
+            finishedAtMs: Date.now(),
+            wasCancelled,
+            rolledBackAutomatically,
+            dryRunPendingCommit,
+          },
+        };
+      }),
+    }));
+  },
+
+  selectScriptStepResult: (tabId, stepIndex) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => {
+        if (t.id !== tabId || !t.scriptExecution) return t;
+        const step = t.scriptExecution.steps.find((s) => s.index === stepIndex);
+        if (!step) return t;
+        return {
+          ...t,
+          ...(step.result ? { result: step.result } : {}),
+          scriptExecution: {
+            ...t.scriptExecution,
+            selectedStepIndex: stepIndex,
+          },
+        };
+      }),
+    })),
+
+  clearScriptExecution: (tabId) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId ? { ...t, scriptExecution: null } : t,
+      ),
+    })),
 
   estimateAffectedRows: async (tabId) => {
     const tab = get().tabs.find((t) => t.id === tabId);
@@ -1578,7 +2299,11 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
 
   cancelTabQuery: async (tabId) => {
     const tab = get().tabs.find((t) => t.id === tabId);
-    if (!tab?.isRunning || !tab.activeQueryId) return;
+    if (!tab?.isRunning) return;
+    if (tab.scriptExecution?.isRunning) {
+      cancelledScriptTabs.add(tabId);
+    }
+    if (!tab.activeQueryId) return;
 
     const api = getBridge();
     if (!api) return;
@@ -1883,6 +2608,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
           return {
             ...t,
             error: null,
+            ...(t.scriptExecution?.dryRunPendingCommit
+              ? {
+                  scriptExecution: {
+                    ...t.scriptExecution,
+                    dryRunPendingCommit: false,
+                  },
+                }
+              : {}),
             transaction: {
               ...t.transaction,
               inTransaction: false,
@@ -1990,6 +2723,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
           return {
             ...t,
             error: null,
+            ...(t.scriptExecution?.dryRunPendingCommit
+              ? {
+                  scriptExecution: {
+                    ...t.scriptExecution,
+                    dryRunPendingCommit: false,
+                  },
+                }
+              : {}),
             transaction: {
               ...t.transaction,
               inTransaction: false,

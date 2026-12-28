@@ -52,9 +52,12 @@
 | IDEIA-048 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` (REC-035) |
 | IDEIA-049 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` (REC-033) |
 | IDEIA-050 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v8` | Ver `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` (REC-034) |
-| IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v9` | Execução sequencial em modo script (reaproveitando executeQuery/REC-014/REC-015), instrução sob cursor, destaque/salto para erro, modo tudo-ou-nada/prévia segura e retomada a partir de falha ou cursor |
+| IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 🚀 Promovida | Alta | Média | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e.md` (REC-038) |
 | IDEIA-052 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` (REC-036) |
 | IDEIA-053 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | 🚀 Promovida | Média | Média | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` (REC-037) |
+| IDEIA-054 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Duplicar (`Ctrl+Alt+Seta`/`Shift+Alt+Seta`), mover (`Alt+Seta`) e excluir linha/bloco (`Ctrl+D`), inspirado no DBeaver, com utilitário puro `sqlLineActions.ts` e histórico atômico (`REC-031`) |
+| IDEIA-055 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Aplicar automaticamente o padrão de formatação SQL ativo (`REC-017`) ao executar uma consulta, com toggle ativar/desativar na página de Configurações (`REC-009`) |
+| IDEIA-056 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v9` | Reexecução periódica da última consulta (pré-definidos e customizado) com allowlist somente leitura (`classifySqlForTransaction`), snapshot congelado, backpressure e destaque visual de células alteradas entre ciclos |
 
 ## Registro Detalhado de Ideias
 
@@ -1728,3 +1731,95 @@ Aceleração significativa na escrita de `JOIN`s em consultas diárias, aproveit
 
 **Próximos Passos:**
 - Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-054: Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar atalhos de teclado no Editor SQL para clonar (duplicar) a linha atual ou o bloco de linhas selecionado (para cima ou para baixo) e para mover a linha atual ou o bloco selecionado para cima ou para baixo, reproduzindo o fluxo de edição produtiva já consagrado no DBeaver (ex.: `Ctrl+Alt+↑` / `Ctrl+Alt+↓` para clonar e `Alt+↑` / `Alt+↓` para mover, com equivalentes nativos no macOS quando aplicável).
+
+**Motivação:**
+Durante a escrita e o refinamento de consultas SQL (especialmente listas de colunas em `SELECT`, cláusulas `WHERE`, `CASE WHEN`, `UNION` e `INSERT`), é muito frequente duplicar expressões similares ou reordenar linhas. Hoje essa tarefa exige selecionar, copiar/recortar e colar manualmente, gerando atrito frente a ferramentas consolidadas como o DBeaver.
+
+**Impacto Esperado:**
+Ganho imediato de agilidade e ergonomia na edição diária de scripts SQL no South, mantendo a posição do cursor/seleção de forma previsível e permitindo desfazer/refazer cada operação em um único passo.
+
+**Notas da Discussão:**
+- Referência de comportamento solicitada pelo usuário: recurso equivalente ao disponível no DBeaver (clonar linha e mover linha de posição via teclado).
+- Contemplar tanto a linha onde o cursor está posicionado (sem seleção) quanto blocos multi-linha selecionados, preservando a seleção e o deslocamento relativo do cursor após a ação.
+- Garantir integração atômica com o histórico de Desfazer/Refazer do Editor SQL (`REC-031`) para que cada clonagem ou movimentação seja revertida em um único `Ctrl+Z`.
+- Verificar eventuais conflitos de atalho no Windows/Linux/macOS e manter compatibilidade futura com a customização de atalhos (`IDEIA-028`).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#3`, `#6`, `#7` e a proposta **✨ Me Surpreenda!! #2** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-054`:
+  - `#3` Criar utilitário puro `src/renderer/utils/sqlLineActions.ts` espelhando o padrão de `src/renderer/utils/sqlCommentToggle.ts` (preservação de `\r\n`/`\n`, seleção multi-linha e integração atômica via `pushSqlHistoryEntry` de `REC-031` em `SqlEditorPane.tsx`), coberto por testes unitários Vitest.
+  - `#6` Ordem ótima recomendada no conjunto (`IDEIA-054` → `IDEIA-055` → `IDEIA-056`).
+  - `#7` Compatibilidade multiplataforma de atalhos: `Ctrl+Alt+↑/↓` (DBeaver) e `Shift+Alt+↑/↓` (Visual Studio Code) para clonar, e `Alt+↑/↓` para mover (com `Option` no macOS), exibidos em tooltips estilizadas e preparados para futura customização (`IDEIA-028`).
+  - **✨ Me Surpreenda!! #2 (Incorporada):** incluir no mesmo motor de linhas a ação **Excluir Linha/Bloco** (`Ctrl+D` / `Cmd+D` no macOS), preservando a coluna do cursor e integrando ao histórico atômico de Desfazer/Refazer (`REC-031`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-055: Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar um recurso opcional no Editor SQL que aplica automaticamente o padrão de formatação SQL ativo (Clássico ou South, conforme `REC-017`) no momento em que o usuário executa uma consulta, dispensando o acionamento manual prévio do atalho de formatação (`Ctrl+F` / atalho configurável) ou do botão **Formatar**. O comportamento será controlado por uma opção de ativar/desativar na página de Configurações do Sistema (`REC-009`, seção Editor/Formatador).
+
+**Motivação:**
+No fluxo diário de trabalho com consultas SQL, o usuário frequentemente escreve ou ajusta queries rapidamente e dispara a execução em seguida, esquecendo ou precisando repetir o passo extra de formatar manualmente. Automatizar a formatação na execução mantém o código sempre limpo, legível e padronizado com zero esforço adicional.
+
+**Impacto Esperado:**
+Maior fluidez na rotina de consultas, redução de cliques/atalhos repetitivos e padronização automática das instruções SQL mantidas nas abas do editor, respeitando sempre a escolha individual do usuário via Configurações.
+
+**Notas da Discussão:**
+- Reaproveitar integralmente o motor e o padrão de formatação SQL atualmente configurado (`REC-017`, modos Clássico e South) e integrar o controle de ativação/desativação à página de Configurações (`REC-009`, incluindo busca de configurações).
+- Avaliar na especificação o comportamento quando apenas um trecho do script estiver selecionado para execução (formatar apenas o trecho selecionado preservando o restante ou formatar o conteúdo conforme preferência) e garantir que a formatação não impeça a execução caso o texto contenha sintaxe parcial.
+- Integrar com o histórico de Desfazer/Refazer (`REC-031`) para que o usuário possa reverter a formatação automática com um único `Ctrl+Z`, se desejar.
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#2`, `#5` e `#6` da análise `/elevar-roi`, incorporados diretamente na `IDEIA-055`:
+  - `#2` Formatação inteligente em execução parcial (formatar apenas o trecho selecionado preservando `selectionStart`/`selectionEnd` quando houver seleção), sem empilhar entrada redundante em `sqlEditorHistory.ts` se o texto não mudar, e fallback seguro executando o SQL original caso a formatação falhe em sintaxe incompleta.
+  - `#5` Reaproveitar integralmente `EditorSettings` (`src/renderer/stores/useSettingsStore.ts`), `SettingsModal.tsx` e `settingsSearch.ts` com um único booleano `autoFormatOnExecute` (padrão `false`), herdando automaticamente persistência, backup/exportação e busca interna nas Configurações.
+  - `#6` Integração limpa com `IDEIA-056`: o ciclo automático de auto-refresh deve passar flag `isAutoRefresh: true` em `executeTabQuery` (`useQueryTabsStore.ts`) para não disparar formatação automática nem poluir o histórico de Desfazer/Refazer a cada ciclo.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-056: Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Disponibilizar no Editor SQL um controle de atualização automática (auto-refresh) por aba que reexecuta periodicamente a última consulta executada pelo usuário a cada `N` segundos. O seletor deve oferecer intervalos pré-definidos (ex.: `5s`, `10s`, `30s`, `60s`, `5 min`) além da opção de valor personalizado informado pelo usuário. Como trava obrigatória de segurança, o recurso deve aceitar exclusivamente instruções de leitura/consulta (como `SELECT`, `WITH ... SELECT`, `SHOW`, consultas de inspeção), bloqueando qualquer instrução de alteração de dados ou estrutura (`INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `EXEC` e demais comandos de escrita ou DDL).
+
+**Motivação:**
+Ao acompanhar filas de processamento, logs, cargas em andamento ou monitoramento operacional em tempo real, o usuário precisa clicar repetidamente em **Executar** para ver a evolução dos dados. Automatizar a reexecução em intervalo configurável elimina esse esforço repetitivo, enquanto a trava somente leitura impede que uma instrução de escrita ou destrutiva seja disparada em loop acidentalmente.
+
+**Impacto Esperado:**
+Ganho prático no acompanhamento de dados em tempo real diretamente no South, com controle claro de início/pausa, transparência visual do ciclo de atualização e proteção rigorosa contra execuções repetidas de comandos que modificam o banco.
+
+**Notas da Discussão:**
+- Reaproveitar a camada de análise/classificação de instruções SQL já existente em `REC-015` (proteção contra comandos destrutivos) para validar estritamente se a última instrução é somente consulta antes de iniciar e a cada disparo do temporizador.
+- Exibir alerta amigável na interface (sem jargões técnicos) caso o usuário tente ativar o auto-refresh sobre uma instrução que não seja de consulta.
+- Prevenir sobreposição de execuções (aguardar a conclusão da execução anterior antes de agendar o próximo ciclo, evitando acúmulo de queries em consultas lentas).
+- Pausar ou encerrar automaticamente o temporizador ao desconectar, fechar a aba, cancelar manualmente a consulta ou ocorrer erro crítico de conexão.
+- Seguir as regras do Design System (tokens CSS Clean/Dark, tooltips estilizadas e seletor `SearchableSelect` ou menu estilizado, sem `<select>` nativo).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#1`, `#4`, `#6` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-056`:
+  - `#1` Reaproveitar `classifySqlForTransaction()` de `src/renderer/utils/sqlTools.ts` em política estrita de allowlist (`category === 'read'`), que já ignora comentários/strings e inspeciona corpos de CTEs, complementada por trava explícita contra `SELECT ... INTO` e comandos `EXEC`/procedimentos (`category === 'other'`).
+  - `#4` Congelar o snapshot da última consulta aprovada ao ativar o auto-refresh (evitando disparar edições pela metade), exibir contagem regressiva discreta com pausa/parada rápida, pausar quando a aba perder visibilidade ou quando o tempo da query exceder o intervalo (backpressure), e exibir aviso adicional em conexões de Produção.
+  - `#6` Enviar `isAutoRefresh: true` em `executeTabQuery` (`useQueryTabsStore.ts`) para ignorar `IDEIA-055` e não registrar entradas no histórico de Desfazer/Refazer a cada tick.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Destaque Visual de Alterações entre Ciclos ("Live Diff Flash")** — comparar em memória o resultado atual com o do ciclo anterior em `useQueryTabsStore.ts`/`ResultsGrid.tsx`, destacando temporariamente via tokens CSS Clean/Dark as células alteradas e linhas novas, com micro-indicador na barra da grade (ex.: `Atualizado há 4s • 3 alterações`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).

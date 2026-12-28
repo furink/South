@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   Terminal,
 } from 'lucide-react';
-import type { TransactionIsolationLevel, TransactionMode } from '../shared/database';
+import type { ScriptStepState, TransactionIsolationLevel, TransactionMode } from '../shared/database';
 import type {
   AppInfo,
   ConnectionEnvironment,
@@ -184,6 +184,12 @@ export function App() {
   const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
     null,
   );
+  const [editorJumpTarget, setEditorJumpTarget] = useState<{
+    line: number;
+    startOffset: number;
+    endOffset: number;
+    nonce: number;
+  } | null>(null);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState<boolean>(() =>
     useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
     shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
@@ -231,6 +237,8 @@ export function App() {
     clearAutocompleteColumnsCache,
     formatTabSql,
     executeTabQuery,
+    executeTabScript,
+    selectScriptStepResult,
     estimateAffectedRows,
     cancelTabQuery,
     dismissConfirmation,
@@ -999,6 +1007,63 @@ export function App() {
     return connectionTabs.find((t) => t.id === activeTabId) ?? connectionTabs[0];
   }, [connectionTabs, activeTabId]);
 
+  const activeQueryTabRef = useRef(activeQueryTab);
+  activeQueryTabRef.current = activeQueryTab;
+  const selectedConnectionRef = useRef(selectedConnection);
+  selectedConnectionRef.current = selectedConnection;
+
+  const handleSelectScriptStep = useCallback(
+    (stepIndex: number) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        selectScriptStepResult(tab.id, stepIndex);
+      }
+    },
+    [selectScriptStepResult],
+  );
+
+  const handleJumpToScriptStep = useCallback((step: ScriptStepState) => {
+    setEditorJumpTarget({
+      line: step.startLine,
+      startOffset: step.startOffset,
+      endOffset: step.endOffset,
+      nonce: Date.now(),
+    });
+  }, []);
+
+  const handleResumeScriptFromStep = useCallback(
+    (stepIndex: number) => {
+      const tab = activeQueryTabRef.current;
+      const conn = selectedConnectionRef.current;
+      if (tab && conn) {
+        void executeTabScript(tab.id, {
+          engine: conn.engine,
+          startFromStepIndex: stepIndex,
+          errorMode: tab.scriptExecution?.errorMode ?? 'stop-on-error',
+          transactionPolicy: tab.scriptExecution?.transactionPolicy ?? 'default',
+          environment: conn.environment,
+          connectionPolicyOverride: conn.destructivePolicy,
+          connectionName: conn.name,
+        });
+      }
+    },
+    [executeTabScript],
+  );
+
+  const handleCommitDryRun = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      void commitTabTransaction(tab.id);
+    }
+  }, [commitTabTransaction]);
+
+  const handleRollbackDryRun = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      void rollbackTabTransaction(tab.id);
+    }
+  }, [rollbackTabTransaction]);
+
   const activeTabDatabase = useMemo(() => {
     if (!selectedConnection) return '';
     return (
@@ -1369,6 +1434,10 @@ export function App() {
                       onExecute={(tabId, opts) => {
                         void executeTabQuery(tabId, opts);
                       }}
+                      onExecuteScript={(tabId, opts) => {
+                        void executeTabScript(tabId, opts);
+                      }}
+                      jumpToTarget={editorJumpTarget}
                       onEstimateAffectedRows={(tabId) => {
                         void estimateAffectedRows(tabId);
                       }}
@@ -1401,6 +1470,7 @@ export function App() {
                       result={activeQueryTab?.result ?? null}
                       isRunning={activeQueryTab?.isRunning ?? false}
                       error={activeQueryTab?.error ?? null}
+                      scriptExecution={activeQueryTab?.scriptExecution ?? null}
                       activePreset={activeLayoutPreset}
                       isMaximized={panelLayout.resultsMaximized}
                       workspaceLayoutMode={currentPreferredLayout}
@@ -1410,6 +1480,11 @@ export function App() {
                       onToggleMaximize={handleToggleMaximizeResults}
                       onToggleOrientation={handleToggleWorkspaceOrientation}
                       onInvertHorizontalSides={handleInvertHorizontalSides}
+                      onSelectScriptStep={handleSelectScriptStep}
+                      onJumpToScriptStep={handleJumpToScriptStep}
+                      onResumeScriptFromStep={handleResumeScriptFromStep}
+                      onCommitDryRun={handleCommitDryRun}
+                      onRollbackDryRun={handleRollbackDryRun}
                     />
                   </div>
                 ) : (

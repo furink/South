@@ -6,6 +6,8 @@
 | BUG-002 | Falha no download do auto-update no Windows por divergência de nome do instalador NSIS (espaços vs. hífens/pontos) | ✅ Corrigido | Alta | 18-12-2026 |
 | BUG-003 | Erro de banco de dados inexistente no MSSQL é exibido como usuário ou senha inválidos | ✅ Corrigido | Média | 21-12-2026 |
 | BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido | ✅ Corrigido | Média | 21-12-2026 |
+| BUG-005 | Perda de fluidez na digitação do Editor SQL quando há grades de resultado carregadas | ✅ Corrigido | Alta | 28-12-2026 |
+| BUG-006 | Contraste ilegível no hover dos botões `south-btn-danger` (ex.: Confirmar Desconexão) | ✅ Corrigido | Média | 28-12-2026 |
 
 ## Registro Detalhado de Correções
 
@@ -116,3 +118,45 @@ Em `src/renderer/components/ConnectionsSidebar.tsx`, o modo expandido renderiza 
 
 **Correção Aplicada (21-12-2026 — homologada pelo usuário em 21-12-2026):**
 Em `src/renderer/components/ConnectionsSidebar.tsx` o rail recolhido (`.south-conn-rail`) passou a iterar `groupConnections(connections).flatMap(({ items }) => items)`, com paridade de ordem com o modo expandido. Testes em `tests/pacoteV8Lote1.test.ts`.
+
+### BUG-005: Perda de fluidez na digitação do Editor SQL quando há grades de resultado carregadas
+
+- **Status:** ✅ Corrigido
+- **Severidade:** Alta
+- **Recurso Afetado:** `RF-003` (Editor SQL Multi-abas) / `ResultsGrid`
+- **Data de Registro:** 28-12-2026
+- **Data de Homologação:** 28-12-2026
+
+**Descrição:**
+Ao carregar uma ou várias grades de resultado na aba do Editor SQL, a digitação de SQL perde fluidez (atraso perceptível por tecla pressionada).
+
+**Passos para Reproduzir:**
+1. Executar uma ou mais consultas SQL que retornem linhas na grade de resultados.
+2. Digitar continuamente no Editor SQL.
+3. Observar perda de fluidez/latência na digitação proporcional ao tamanho da grade carregada.
+
+**Causa Raiz Técnica:**
+1. Em `src/renderer/App.tsx`, cinco callbacks passados para `<ResultsGrid>` (`onSelectScriptStep`, `onJumpToScriptStep`, `onResumeScriptFromStep`, `onCommitDryRun` e `onRollbackDryRun`) eram funções *inline* recriadas a cada renderização de `App`. Como cada tecla pressionada dispara `updateTabSql` (atualizando `tabs` no `useQueryTabsStore`), `App` re-renderizava e **invalidava completamente o `React.memo` de `ResultsGrid`**, forçando a reconciliação inteira da tabela a cada caractere digitado.
+2. *Fator agravante estrutural (para evolução futura):* `src/renderer/components/ResultsGrid.tsx` renderiza todas as linhas × colunas sem virtualização e instancia um componente `<Tooltip>` individual por célula (`<td>`).
+
+**Correção Aplicada (28-12-2026 — homologada pelo usuário em 28-12-2026):**
+1. Memoizados os cinco callbacks de `<ResultsGrid>` em `src/renderer/App.tsx` com `useCallback` + refs (`activeQueryTabRef` / `selectedConnectionRef`), garantindo estabilidade referencial durante a digitação para que `React.memo(ResultsGrid)` ignore re-renderizações enquanto apenas o texto SQL muda.
+2. Substituídas as instâncias individuais de `<Tooltip>` em cada célula `<td>` de `src/renderer/components/ResultsGrid.tsx` por uma única tooltip delegada no nível do `<tbody>` (`onMouseOver`/`onMouseOut`/`onFocus`/`onBlur`), reaproveitando `.south-tooltip`, `createPortal` e `computeTooltipPosition` (com leitura sob demanda de `cell.textContent` sem duplicar valores longos em atributos HTML e sem `title="..."` nativo).
+
+### BUG-006: Contraste ilegível no hover dos botões `south-btn-danger` (ex.: Confirmar Desconexão)
+
+- **Status:** ✅ Corrigido
+- **Severidade:** Média
+- **Recurso Afetado:** Design System (`src/renderer/styles/tokens.css`, `src/renderer/styles/global.css`)
+- **Data de Registro:** 28-12-2026
+- **Data de Homologação:** 28-12-2026
+
+**Descrição:**
+Ao passar o cursor sobre botões destrutivos (ex.: **Confirmar Desconexão** no cabeçalho e **Confirmar** no card de conexão da barra lateral), o fundo fica claro e o texto branco se torna ilegível no modo Clean (e com contraste incorreto no Dark).
+
+**Causa Raiz Técnica:**
+Em `src/renderer/styles/global.css`, `.south-btn-danger` não possuía regra `:hover`. Assim, `.south-btn:hover` (maior especificidade: `(0,2,0)`) sobrescrevia o fundo vermelho por `--color-surface-hover` enquanto mantinha `color: var(--color-on-danger)` (`#FFFFFF`). Auditoria completa em `global.css` confirmou que `.south-btn-danger` era o único botão com esse defeito (os demais casos com `--color-on-brand`/`--color-on-danger` já possuíam `:hover` próprio ou são badges/ícones estáticos).
+
+**Correção Aplicada (28-12-2026 — homologada pelo usuário em 28-12-2026):**
+1. Adicionado o token `--color-danger-hover` em `src/renderer/styles/tokens.css` (Clean: `#B91C1C`; Dark: `#EF4444`).
+2. Adicionada a regra `.south-btn-danger:hover` em `src/renderer/styles/global.css` aplicando `--color-danger-hover` no fundo/borda e preservando `--color-on-danger` no texto — corrigindo simultaneamente os 8 usos de `south-btn-danger` no app (`App.tsx`, `ConnectionsSidebar.tsx`, `DestructiveGuardModal.tsx`, `PendingTransactionModal.tsx`, `ResultsGrid.tsx`, `SettingsModal.tsx` e `SqlEditorPane.tsx`).

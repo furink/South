@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Code2,
   Columns3,
+  CornerDownRight,
   Database,
   Eye,
   FolderTree,
@@ -15,6 +16,7 @@ import {
   KeyRound,
   Layers,
   Link2,
+  ListOrdered,
   Loader2,
   Play,
   Plus,
@@ -22,6 +24,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldCheck,
   Sparkles,
   Square,
   Table2,
@@ -49,6 +52,7 @@ import {
   canRollbackTabTransaction,
   resolveIntrospectionSchema,
   type ExecuteTabQueryOptions,
+  type ExecuteTabScriptOptions,
   type QueryTab,
   type UpdateTabSqlMeta,
 } from '../stores/useQueryTabsStore';
@@ -85,11 +89,13 @@ import {
   computeEnterIndent,
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
+  findStatementAtCursor,
   getAutocompleteResult,
   getPostJoinOnAutocompleteResult,
   isMetadataDependentContext,
   resolveAutocompleteEmptyState,
   resolveSqlFormatterOptions,
+  splitSqlScript,
   tokenizeSqlByMode,
   type AutocompleteItem,
   type SqlFormatterStyle,
@@ -192,6 +198,13 @@ interface SqlEditorPaneProps {
   onFormat: (tabId: string) => void;
   onFormatterStyleChange: (style: SqlFormatterStyle) => void;
   onExecute: (tabId: string, options?: ExecuteTabQueryOptions) => void;
+  onExecuteScript?: (tabId: string, options?: ExecuteTabScriptOptions) => void;
+  jumpToTarget?: {
+    line: number;
+    startOffset: number;
+    endOffset: number;
+    nonce: number;
+  } | null;
   onEstimateAffectedRows: (tabId: string) => void;
   onCancel: (tabId: string) => void;
   onDismissConfirmation: (tabId: string) => void;
@@ -340,6 +353,8 @@ export function SqlEditorPane({
   onFormat,
   onFormatterStyleChange,
   onExecute,
+  onExecuteScript,
+  jumpToTarget = null,
   onEstimateAffectedRows,
   onCancel,
   onDismissConfirmation,
@@ -359,6 +374,7 @@ export function SqlEditorPane({
   const dbSelectorRef = useRef<HTMLDivElement | null>(null);
   const dbSearchInputRef = useRef<HTMLInputElement | null>(null);
   const txMenuRef = useRef<HTMLDivElement | null>(null);
+  const execMenuRef = useRef<HTMLDivElement | null>(null);
   const codeAreaRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLElement | null>(null);
   const lastInputWasPasteRef = useRef(false);
@@ -431,6 +447,8 @@ export function SqlEditorPane({
   const [dbFilterQuery, setDbFilterQuery] = useState('');
   const [highlightedContextIdx, setHighlightedContextIdx] = useState(0);
   const [isTxMenuOpen, setIsTxMenuOpen] = useState(false);
+  const [isExecMenuOpen, setIsExecMenuOpen] = useState(false);
+  const [continueScriptOnError, setContinueScriptOnError] = useState(false);
   const [isTxLogOpen, setIsTxLogOpen] = useState(false);
 
   const syntaxHighlightMode = useSettingsStore((s) => s.settings.editor.syntaxHighlightMode);
@@ -623,6 +641,7 @@ export function SqlEditorPane({
     setDbFilterQuery('');
     setDbSelectorSection('database');
     setIsTxMenuOpen(false);
+    setIsExecMenuOpen(false);
     setShowAutocomplete(false);
     setPendingJoinOnInsertPos(null);
     setSelectedSuggestionIdx(0);
@@ -654,6 +673,53 @@ export function SqlEditorPane({
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isTxMenuOpen]);
+
+  useEffect(() => {
+    if (!isExecMenuOpen) return;
+
+    const handleOutsideMouseDown = (event: MouseEvent) => {
+      if (
+        execMenuRef.current &&
+        event.target instanceof Node &&
+        !execMenuRef.current.contains(event.target)
+      ) {
+        setIsExecMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsExecMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isExecMenuOpen]);
+
+  useEffect(() => {
+    if (!jumpToTarget) return;
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    const maxLen = textarea.value.length;
+    const start = Math.max(0, Math.min(jumpToTarget.startOffset, maxLen));
+    const end = Math.max(start, Math.min(jumpToTarget.endOffset, maxLen));
+    textarea.setSelectionRange(start, end);
+    setSelectionRange({ start, end });
+    setHasSelection(start !== end);
+    setCursorPos(start);
+
+    const computed = window.getComputedStyle(textarea);
+    const lineHeight = parseFloat(computed.lineHeight) || 20;
+    const targetTop = Math.max(0, (jumpToTarget.line - 3) * lineHeight);
+    textarea.scrollTop = targetTop;
+    syncScroll();
+  }, [jumpToTarget]);
 
   useEffect(() => {
     if (!activeTab) return;
@@ -1150,8 +1216,27 @@ export function SqlEditorPane({
       const selected = activeTab.sql.slice(textarea.selectionStart, textarea.selectionEnd).trim();
       return selected || undefined;
     }
+    const statements = splitSqlScript(activeTab.sql, connectionEngine);
+    if (statements.length > 0) {
+      const underCursor = findStatementAtCursor(statements, textarea.selectionStart);
+      if (underCursor) return underCursor.sql;
+    }
     const statement = extractStatementAtCursor(activeTab.sql, textarea.selectionStart);
     return statement || undefined;
+  };
+
+  const triggerScriptExecution = (extra?: Partial<ExecuteTabScriptOptions>) => {
+    if (!activeTab || !onExecuteScript) return;
+    setIsExecMenuOpen(false);
+    onExecuteScript(activeTab.id, {
+      engine: connectionEngine,
+      errorMode: continueScriptOnError ? 'continue-on-error' : 'stop-on-error',
+      transactionPolicy: 'default',
+      environment: connectionEnvironment,
+      connectionPolicyOverride,
+      connectionName,
+      ...extra,
+    });
   };
 
   const applySuggestion = (item: AutocompleteItem) => {
@@ -1293,6 +1378,10 @@ export function SqlEditorPane({
 
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
+      if (e.shiftKey && onExecuteScript) {
+        triggerScriptExecution();
+        return;
+      }
       onExecute(activeTab.id, {
         selectedSql: getSqlToExecute(),
         environment: connectionEnvironment,
@@ -1607,23 +1696,114 @@ export function SqlEditorPane({
                   <span>Cancelar</span>
                 </button>
               ) : (
-                <Tooltip content="Executar consulta no cursor ou seleção (Ctrl+Enter)">
-                  <button
-                    type="button"
-                    className="south-btn south-btn-primary south-btn-compact"
-                    onClick={() =>
-                      onExecute(activeTab.id, {
-                        selectedSql: getSqlToExecute(),
-                        environment: connectionEnvironment,
-                        connectionPolicyOverride,
-                        connectionName,
-                      })
-                    }
-                  >
-                    <Play size={12} />
-                    <span>{hasSelection ? 'Executar Seleção' : 'Executar'}</span>
-                  </button>
-                </Tooltip>
+                <div className="south-split-btn" ref={execMenuRef}>
+                  <Tooltip content="Executar instrução no cursor ou seleção (Ctrl+Enter)">
+                    <button
+                      type="button"
+                      className="south-btn south-btn-primary south-btn-compact south-split-btn-main"
+                      onClick={() =>
+                        onExecute(activeTab.id, {
+                          selectedSql: getSqlToExecute(),
+                          environment: connectionEnvironment,
+                          connectionPolicyOverride,
+                          connectionName,
+                        })
+                      }
+                    >
+                      <Play size={12} />
+                      <span>{hasSelection ? 'Executar Seleção' : 'Executar'}</span>
+                    </button>
+                  </Tooltip>
+                  {onExecuteScript && (
+                    <Tooltip content="Opções de execução em modo script (Ctrl+Shift+Enter)">
+                      <button
+                        type="button"
+                        className={`south-btn south-btn-primary south-btn-compact south-split-btn-toggle ${
+                          isExecMenuOpen ? 'is-open' : ''
+                        }`}
+                        onClick={() => setIsExecMenuOpen((prev) => !prev)}
+                        aria-haspopup="menu"
+                        aria-expanded={isExecMenuOpen}
+                        aria-label="Opções de execução em modo script"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </Tooltip>
+                  )}
+                  {onExecuteScript && isExecMenuOpen && (
+                    <div className="south-exec-menu" role="menu" aria-label="Modos de execução de script">
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() => triggerScriptExecution()}
+                      >
+                        <ListOrdered size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Executar Script Completo</strong>
+                          <small>Executa cada instrução em sequência (Ctrl+Shift+Enter)</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerScriptExecution({
+                            cursorOffset: textareaRef.current?.selectionStart ?? cursorPos,
+                          })
+                        }
+                      >
+                        <CornerDownRight size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Executar a partir do Cursor</strong>
+                          <small>Inicia na instrução atual e segue até o final</small>
+                        </span>
+                      </button>
+                      <div className="south-exec-menu-divider" />
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() => triggerScriptExecution({ transactionPolicy: 'all-or-nothing' })}
+                      >
+                        <ShieldCheck size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Tudo-ou-Nada (Transação Automática)</strong>
+                          <small>Reverte todas as etapas automaticamente se alguma falhar</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() => triggerScriptExecution({ transactionPolicy: 'dry-run' })}
+                      >
+                        <Eye size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Prévia Segura (Dry-Run)</strong>
+                          <small>Executa em transação aberta para conferência antes de confirmar</small>
+                        </span>
+                      </button>
+                      <div className="south-exec-menu-divider" />
+                      <button
+                        type="button"
+                        className="south-exec-menu-item south-exec-menu-toggle"
+                        role="menuitemcheckbox"
+                        aria-checked={continueScriptOnError}
+                        onClick={() => setContinueScriptOnError((prev) => !prev)}
+                      >
+                        <span className={`south-exec-menu-check ${continueScriptOnError ? 'is-checked' : ''}`}>
+                          {continueScriptOnError ? <Check size={11} /> : null}
+                        </span>
+                        <span className="south-exec-menu-item-text">
+                          <strong>Continuar ao encontrar erro</strong>
+                          <small>Padrão: interromper na primeira falha</small>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               <div className="south-format-control">
@@ -2223,15 +2403,23 @@ export function SqlEditorPane({
             pendingConfirmation={activeTab.pendingConfirmation}
             onDismiss={() => onDismissConfirmation(activeTab.id)}
             onEstimate={() => onEstimateAffectedRows(activeTab.id)}
-            onConfirm={() =>
+            onConfirm={() => {
+              const scriptRequest = activeTab.pendingConfirmation?.scriptRequest;
+              if (scriptRequest && onExecuteScript) {
+                onExecuteScript(activeTab.id, {
+                  ...scriptRequest,
+                  confirmed: true,
+                });
+                return;
+              }
               onExecute(activeTab.id, {
                 selectedSql: activeTab.pendingConfirmation?.sql,
                 environment: connectionEnvironment,
                 connectionPolicyOverride,
                 connectionName,
                 confirmed: true,
-              })
-            }
+              });
+            }}
           />
 
           <TransactionLogModal
@@ -2252,10 +2440,32 @@ export function SqlEditorPane({
                   highlightActiveLineByEnvironment &&
                   isEditorFocused &&
                   cursorLineInfo.line === lineNum;
+                const scriptExec = activeTab.scriptExecution;
+                const runningStep =
+                  scriptExec?.isRunning && scriptExec.currentStepIndex !== null
+                    ? scriptExec.steps.find((s) => s.index === scriptExec.currentStepIndex)
+                    : undefined;
+                const failedStep =
+                  scriptExec && scriptExec.failedStepIndex !== null
+                    ? scriptExec.steps.find((s) => s.index === scriptExec.failedStepIndex)
+                    : undefined;
+                const isScriptRunningLine = Boolean(
+                  runningStep && lineNum >= runningStep.startLine && lineNum <= runningStep.endLine,
+                );
+                const isScriptErrorLine = Boolean(
+                  failedStep && lineNum >= failedStep.startLine && lineNum <= failedStep.endLine,
+                );
                 return (
                   <div
                     key={lineNum}
-                    className={`south-sql-gutter-line ${isActiveLine ? 'is-active-line' : ''}`}
+                    className={[
+                      'south-sql-gutter-line',
+                      isActiveLine ? 'is-active-line' : '',
+                      isScriptRunningLine ? 'is-script-running-line' : '',
+                      isScriptErrorLine ? 'is-script-error-line' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
                     {lineNum}
                   </div>
