@@ -9,6 +9,7 @@ export type SqlHistoryEditKind =
   | 'format'
   | 'indent'
   | 'comment'
+  | 'line_action'
   | 'auto_close'
   | 'replace'
   | 'programmatic';
@@ -47,6 +48,7 @@ const DEFAULT_LABELS: Partial<Record<SqlHistoryEditKind, string>> = {
   format: 'formatação',
   indent: 'indentação',
   comment: 'comentário',
+  line_action: 'ação de linha',
   auto_close: 'delimitador',
   replace: 'substituição',
   programmatic: 'edição automática',

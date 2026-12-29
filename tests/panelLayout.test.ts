@@ -17,15 +17,19 @@ import {
   clampEditorRatio,
   clampExplorerWidth,
   clampSidebarWidth,
+  collapseResultsForMode,
   createDefaultPanelLayout,
+  expandResultsForMode,
   getOrientationRatio,
   getPresetEditorRatio,
   invertHorizontalWorkspaceLayout,
+  isClearResultsShortcut,
   isSqlWorkspaceLayoutMode,
   isToggleWorkspaceLayoutShortcut,
   readPanelLayout,
   resolveEffectiveWorkspaceLayout,
   setOrientationRatio,
+  toggleCollapseResultsForMode,
   toggleMaximizeResults,
   toggleMaximizeResultsForMode,
   toggleWorkspaceOrientation,
@@ -104,6 +108,7 @@ describe('panelLayout (REC-025)', () => {
       verticalRatio: DEFAULT_EDITOR_RATIO,
       horizontalRatio: DEFAULT_HORIZONTAL_RATIO,
       resultsMaximized: false,
+      resultsCollapsed: false,
       previousEditorRatio: null,
       previousVerticalRatio: null,
       previousHorizontalRatio: null,
@@ -116,6 +121,7 @@ describe('panelLayout (REC-025)', () => {
       verticalRatio: 0.6,
       horizontalRatio: 0.42,
       resultsMaximized: false,
+      resultsCollapsed: false,
       previousEditorRatio: null,
       previousVerticalRatio: null,
       previousHorizontalRatio: null,
@@ -223,6 +229,61 @@ describe('panelLayout (REC-025)', () => {
         shiftKey: false,
         altKey: true,
         key: 'l',
+      }),
+    ).toBe(false);
+  });
+
+  it('recolhe, reabre e preserva proporção anterior da grade em todos os eixos (REC-041)', () => {
+    let state = setOrientationRatio(createDefaultPanelLayout(), 'vertical', 0.68);
+    state = setOrientationRatio(state, 'horizontal', 0.42);
+
+    const collapsedV = collapseResultsForMode(state, 'vertical');
+    expect(collapsedV.resultsCollapsed).toBe(true);
+    expect(collapsedV.resultsMaximized).toBe(false);
+    expect(collapsedV.previousVerticalRatio).toBe(0.68);
+
+    const expandedV = expandResultsForMode(collapsedV, 'vertical');
+    expect(expandedV.resultsCollapsed).toBe(false);
+    expect(expandedV.verticalRatio).toBe(0.68);
+    expect(expandedV.previousVerticalRatio).toBeNull();
+
+    // Ao recolher enquanto maximizada, preserva a proporção original antes da maximização
+    const maxedH = toggleMaximizeResultsForMode(state, 'horizontal');
+    expect(maxedH.previousHorizontalRatio).toBe(0.42);
+    const collapsedFromMaxH = collapseResultsForMode(maxedH, 'horizontal-reversed');
+    expect(collapsedFromMaxH.resultsCollapsed).toBe(true);
+    expect(collapsedFromMaxH.resultsMaximized).toBe(false);
+    expect(collapsedFromMaxH.previousHorizontalRatio).toBe(0.42);
+
+    const reopenedH = toggleCollapseResultsForMode(collapsedFromMaxH, 'horizontal');
+    expect(reopenedH.resultsCollapsed).toBe(false);
+    expect(reopenedH.horizontalRatio).toBe(0.42);
+
+    // Arrastar ou aplicar preset reabre automaticamente a grade recolhida
+    const afterDrag = setOrientationRatio(collapsedFromMaxH, 'horizontal', 0.55);
+    expect(afterDrag.resultsCollapsed).toBe(false);
+    expect(afterDrag.horizontalRatio).toBe(0.55);
+
+    const afterPreset = applyLayoutPresetForMode(collapsedV, 'balanced', 'vertical');
+    expect(afterPreset.resultsCollapsed).toBe(false);
+    expect(afterPreset.verticalRatio).toBe(0.5);
+
+    expect(
+      isClearResultsShortcut({
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: true,
+        altKey: false,
+        key: 'K',
+      }),
+    ).toBe(true);
+    expect(
+      isClearResultsShortcut({
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: true,
+        altKey: false,
+        key: 'L',
       }),
     ).toBe(false);
   });

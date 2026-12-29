@@ -57,6 +57,7 @@ import {
   splitHighlightSegments,
   type SettingsSectionId,
 } from '../utils/settingsSearch';
+import type { SqlTableAliasStyle } from '../utils/sqlAutocomplete';
 import {
   SAMPLE_PREVIEW_SQL,
   formatSql,
@@ -70,6 +71,10 @@ import {
   resolveCursorColorTokens,
   resolveCursorEnvironmentTone,
 } from '../utils/sqlEditorCursor';
+import {
+  LIVE_DIFF_EFFECT_OPTIONS,
+  type LiveDiffEffectMode,
+} from '../utils/liveDiffEffect';
 import {
   VALID_INDENT_RAINBOW_STEPS,
   decorateTokensWithIndentRainbow,
@@ -156,6 +161,25 @@ const SYNTAX_HIGHLIGHT_OPTIONS: ReadonlyArray<{
   },
 ];
 
+const TABLE_ALIAS_STYLE_OPTIONS: ReadonlyArray<{
+  value: SqlTableAliasStyle;
+  label: string;
+  tooltip: string;
+}> = [
+  {
+    value: 'initials',
+    label: 'Iniciais',
+    tooltip:
+      'Usa a primeira letra de cada segmento do nome da tabela (ex.: ordens_de_servico → ods)',
+  },
+  {
+    value: 'prefix',
+    label: 'Prefixo curto',
+    tooltip:
+      'Usa até os três primeiros caracteres da tabela (ex.: ordens_de_servico → ord)',
+  },
+];
+
 const INDENT_INTENSITY_OPTIONS: ReadonlyArray<{
   value: IndentRainbowIntensity;
   label: string;
@@ -207,6 +231,17 @@ const CURSOR_PREVIEW_ENVIRONMENTS: ReadonlyArray<{
   { env: 'development', label: 'Desenvolvimento' },
   { env: 'staging', label: 'Homologação' },
   { env: 'production', label: 'Produção' },
+];
+
+const TX_REMINDER_SELECT_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+  description: string;
+}> = [
+  { value: '0', label: 'Desativado', description: 'Envia apenas o aviso inicial ao sair do foco' },
+  { value: '5', label: 'A cada 5 min', description: 'Lembrete frequente para ambientes críticos' },
+  { value: '15', label: 'A cada 15 min', description: 'Lembrete equilibrado enquanto estiver pendente' },
+  { value: '30', label: 'A cada 30 min', description: 'Lembrete discreto para sessões longas' },
 ];
 
 const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
@@ -1316,6 +1351,109 @@ export function SettingsModal({
                           </div>
                         </div>
 
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Formatar automaticamente ao executar</strong>
+                            <span>
+                              Aplica a formatação ativa (Clássico ou South) ao trecho selecionado
+                              ou ao script completo antes de executar manualmente uma consulta.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoFormatOnExecute
+                                  ? 'Desativar formatação automática ao executar'
+                                  : 'Ativar formatação automática ao executar'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoFormatOnExecute}
+                                  label="Formatar automaticamente ao executar"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoFormatOnExecute: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Gerar apelido automático ao selecionar tabela</strong>
+                            <span>
+                              Ao confirmar uma tabela em consultas, adiciona automaticamente um
+                              apelido curto já selecionado para confirmação rápida ou troca
+                              imediata.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoTableAliasEnabled
+                                  ? 'Desativar geração automática de apelido ao selecionar tabela'
+                                  : 'Ativar geração automática de apelido ao selecionar tabela'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoTableAliasEnabled}
+                                  label="Gerar apelido automático ao selecionar tabela"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoTableAliasEnabled: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        {settings.editor.autoTableAliasEnabled && (
+                          <div className="south-settings-row">
+                            <div className="south-settings-row-info">
+                              <strong>Formato do apelido automático</strong>
+                              <span>
+                                Define como o apelido sugerido é formado a partir do nome da tabela
+                                (com numeração automática em caso de repetição).
+                              </span>
+                            </div>
+                            <div className="south-settings-control">
+                              <div
+                                className="south-settings-segmented"
+                                role="group"
+                                aria-label="Formato do apelido automático"
+                              >
+                                {TABLE_ALIAS_STYLE_OPTIONS.map((option) => {
+                                  const isActive =
+                                    settings.editor.autoTableAliasStyle === option.value;
+                                  return (
+                                    <Tooltip
+                                      key={option.value}
+                                      content={option.tooltip}
+                                      placement="top"
+                                    >
+                                      <button
+                                        type="button"
+                                        className={`south-settings-seg-btn ${isActive ? 'is-active' : ''}`}
+                                        onClick={() =>
+                                          updateEditor({ autoTableAliasStyle: option.value })
+                                        }
+                                        aria-pressed={isActive}
+                                      >
+                                        <span>{option.label}</span>
+                                      </button>
+                                    </Tooltip>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
                         <div className="south-settings-preview-box">
                           <span className="south-settings-preview-label">
                             Pré-visualização ao vivo
@@ -1761,6 +1899,105 @@ export function SettingsModal({
                             />
                           </div>
                         </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Modo &ldquo;Foco Total no Editor&rdquo; ao limpar resultados</strong>
+                            <span>
+                              Recolhe automaticamente a grade de resultados ao limpar uma aba
+                              (liberando 100% da área para o editor) e reabre suavemente na
+                              proporção anterior ao executar uma nova consulta.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.editor.autoFocusEditorWhenResultsEmpty}
+                              label="Recolher grade automaticamente ao limpar resultados"
+                              onChange={(checked) =>
+                                updateEditor({ autoFocusEditorWhenResultsEmpty: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-live-diff') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Efeito Visual do Live Diff (Auto-Refresh)"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define como células alteradas e linhas novas são destacadas na grade durante a atualização automática de consultas."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Modo de destaque das alterações</strong>
+                            <span>
+                              Você também pode alternar rapidamente clicando no indicador de
+                              alterações da barra da grade.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Modo de efeito visual do Live Diff"
+                              value={settings.editor.liveDiffEffectMode}
+                              options={LIVE_DIFF_EFFECT_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(mode: LiveDiffEffectMode) =>
+                                updateEditor({ liveDiffEffectMode: mode })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-live-diff-preview-wrap">
+                          <span className="south-live-diff-preview-label">Pré-visualização</span>
+                          <div
+                            className="south-results-table-wrap south-live-diff-preview"
+                            data-live-diff-effect={settings.editor.liveDiffEffectMode}
+                          >
+                            <table className="south-results-table">
+                              <thead>
+                                <tr>
+                                  <th>Status</th>
+                                  <th>Total</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr>
+                                  <td>Em andamento</td>
+                                  <td
+                                    key={`preview-chg-${settings.editor.liveDiffEffectMode}`}
+                                    className="is-diff-changed"
+                                  >
+                                    142 → 158 (+16)
+                                  </td>
+                                </tr>
+                                <tr
+                                  key={`preview-add-${settings.editor.liveDiffEffectMode}`}
+                                  className="is-diff-added"
+                                >
+                                  <td>Nova linha</td>
+                                  <td>1</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
                       </section>
                     )}
                   </>
@@ -1933,6 +2170,47 @@ export function SettingsModal({
                               label="Confirmar antes de encerrar sessão ativa"
                               onChange={(checked) =>
                                 updateSecurity({ confirmBeforeDisconnect: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Notificar quando houver alterações pendentes em segundo plano</strong>
+                            <span>
+                              Envia uma notificação do sistema se você minimizar ou sair do
+                              aplicativo com alterações aguardando confirmação ou reversão.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.security.notifyPendingTransactionOnBlur}
+                              label="Notificar quando houver alterações pendentes em segundo plano"
+                              onChange={(checked) =>
+                                updateSecurity({ notifyPendingTransactionOnBlur: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Lembrete periódico de alteração pendente</strong>
+                            <span>
+                              Repete o aviso enquanto o aplicativo permanecer fora de foco e houver
+                              alterações pendentes.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Intervalo de lembrete periódico de alteração pendente"
+                              value={String(settings.security.pendingTransactionReminderMinutes)}
+                              options={TX_REMINDER_SELECT_OPTIONS}
+                              disabled={!settings.security.notifyPendingTransactionOnBlur}
+                              onChange={(val) =>
+                                updateSecurity({ pendingTransactionReminderMinutes: Number(val) })
                               }
                             />
                           </div>

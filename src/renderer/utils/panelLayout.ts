@@ -13,6 +13,7 @@ export interface PanelLayoutState {
   verticalRatio: number;
   horizontalRatio: number;
   resultsMaximized: boolean;
+  resultsCollapsed: boolean;
   previousEditorRatio: number | null;
   previousVerticalRatio: number | null;
   previousHorizontalRatio: number | null;
@@ -61,6 +62,7 @@ export function createDefaultPanelLayout(): PanelLayoutState {
     verticalRatio: DEFAULT_EDITOR_RATIO,
     horizontalRatio: DEFAULT_HORIZONTAL_RATIO,
     resultsMaximized: false,
+    resultsCollapsed: false,
     previousEditorRatio: null,
     previousVerticalRatio: null,
     previousHorizontalRatio: null,
@@ -162,6 +164,7 @@ export function setOrientationRatio(
       ...state,
       horizontalRatio: clamped,
       resultsMaximized: false,
+      resultsCollapsed: false,
       previousHorizontalRatio: null,
     };
   }
@@ -170,6 +173,7 @@ export function setOrientationRatio(
     editorRatio: clamped,
     verticalRatio: clamped,
     resultsMaximized: false,
+    resultsCollapsed: false,
     previousEditorRatio: null,
     previousVerticalRatio: null,
   };
@@ -191,6 +195,7 @@ export function applyLayoutPresetForMode(
       ...state,
       horizontalRatio: nextRatio,
       resultsMaximized: isMaximizePreset,
+      resultsCollapsed: false,
       previousHorizontalRatio: isMaximizePreset ? state.horizontalRatio : null,
     };
   }
@@ -200,6 +205,7 @@ export function applyLayoutPresetForMode(
     editorRatio: nextRatio,
     verticalRatio: nextRatio,
     resultsMaximized: isMaximizePreset,
+    resultsCollapsed: false,
     previousEditorRatio: isMaximizePreset ? state.verticalRatio : null,
     previousVerticalRatio: isMaximizePreset ? state.verticalRatio : null,
   };
@@ -230,14 +236,18 @@ export function toggleMaximizeResultsForMode(
           state.previousHorizontalRatio ?? DEFAULT_HORIZONTAL_RATIO,
         ),
         resultsMaximized: false,
+        resultsCollapsed: false,
         previousHorizontalRatio: null,
       };
     }
     return {
       ...state,
-      previousHorizontalRatio: state.horizontalRatio,
+      previousHorizontalRatio: state.resultsCollapsed
+        ? (state.previousHorizontalRatio ?? state.horizontalRatio)
+        : state.horizontalRatio,
       horizontalRatio: MIN_EDITOR_RATIO,
       resultsMaximized: true,
+      resultsCollapsed: false,
     };
   }
 
@@ -250,18 +260,24 @@ export function toggleMaximizeResultsForMode(
       editorRatio: restored,
       verticalRatio: restored,
       resultsMaximized: false,
+      resultsCollapsed: false,
       previousEditorRatio: null,
       previousVerticalRatio: null,
     };
   }
 
+  const savedVertical = state.resultsCollapsed
+    ? (state.previousVerticalRatio ?? state.previousEditorRatio ?? state.verticalRatio)
+    : state.verticalRatio;
+
   return {
     ...state,
-    previousEditorRatio: state.verticalRatio,
-    previousVerticalRatio: state.verticalRatio,
+    previousEditorRatio: savedVertical,
+    previousVerticalRatio: savedVertical,
     editorRatio: MIN_EDITOR_RATIO,
     verticalRatio: MIN_EDITOR_RATIO,
     resultsMaximized: true,
+    resultsCollapsed: false,
   };
 }
 
@@ -274,6 +290,92 @@ export function toggleMaximizeResults(state: PanelLayoutState): PanelLayoutState
       ? { ...state, verticalRatio: state.editorRatio }
       : state;
   return toggleMaximizeResultsForMode(synced, 'vertical');
+}
+
+/**
+ * Recolhe a grade de resultados (dando 100% de espaço útil ao Editor SQL) e preserva a proporção anterior do eixo ativo.
+ */
+export function collapseResultsForMode(
+  state: PanelLayoutState,
+  mode: SqlWorkspaceLayoutMode,
+): PanelLayoutState {
+  if (state.resultsCollapsed) {
+    return state;
+  }
+
+  if (getLayoutOrientation(mode) === 'horizontal') {
+    const ratioToSave = state.resultsMaximized
+      ? (state.previousHorizontalRatio ?? DEFAULT_HORIZONTAL_RATIO)
+      : state.horizontalRatio;
+    return {
+      ...state,
+      resultsCollapsed: true,
+      resultsMaximized: false,
+      previousHorizontalRatio: clampEditorRatio(ratioToSave),
+    };
+  }
+
+  const ratioToSave = state.resultsMaximized
+    ? (state.previousVerticalRatio ?? state.previousEditorRatio ?? DEFAULT_EDITOR_RATIO)
+    : state.verticalRatio;
+  const clamped = clampEditorRatio(ratioToSave);
+
+  return {
+    ...state,
+    resultsCollapsed: true,
+    resultsMaximized: false,
+    previousEditorRatio: clamped,
+    previousVerticalRatio: clamped,
+  };
+}
+
+/**
+ * Reabre a grade de resultados restaurando suavemente a proporção salva do eixo ativo.
+ */
+export function expandResultsForMode(
+  state: PanelLayoutState,
+  mode: SqlWorkspaceLayoutMode,
+): PanelLayoutState {
+  if (!state.resultsCollapsed) {
+    return state;
+  }
+
+  if (getLayoutOrientation(mode) === 'horizontal') {
+    return {
+      ...state,
+      horizontalRatio: clampEditorRatio(
+        state.previousHorizontalRatio ?? state.horizontalRatio ?? DEFAULT_HORIZONTAL_RATIO,
+      ),
+      resultsCollapsed: false,
+      resultsMaximized: false,
+      previousHorizontalRatio: null,
+    };
+  }
+
+  const restored = clampEditorRatio(
+    state.previousVerticalRatio ?? state.previousEditorRatio ?? state.verticalRatio ?? DEFAULT_EDITOR_RATIO,
+  );
+  return {
+    ...state,
+    editorRatio: restored,
+    verticalRatio: restored,
+    resultsCollapsed: false,
+    resultsMaximized: false,
+    previousEditorRatio: null,
+    previousVerticalRatio: null,
+  };
+}
+
+/**
+ * Alterna o recolhimento da grade de resultados no eixo especificado.
+ */
+export function toggleCollapseResultsForMode(
+  state: PanelLayoutState,
+  mode: SqlWorkspaceLayoutMode,
+): PanelLayoutState {
+  return state.resultsCollapsed
+    ? expandResultsForMode(state, mode)
+    : collapseResultsForMode(state, mode);
 }
 
 /**
@@ -312,6 +414,23 @@ export function isToggleWorkspaceLayoutShortcut(event: {
     return false;
   }
   return event.key.toLowerCase() === 'l';
+}
+
+/**
+ * Identifica o atalho de teclado para limpar resultados da aba (Ctrl+Shift+K / Cmd+Shift+K).
+ * Nota: Ctrl+Shift+L permanece reservado à alternância de orientação Editor/Grade (REC-032).
+ */
+export function isClearResultsShortcut(event: {
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  key: string;
+}): boolean {
+  if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey) {
+    return false;
+  }
+  return event.key.toLowerCase() === 'k';
 }
 
 /**
@@ -354,7 +473,8 @@ export function readPanelLayout(): PanelLayoutState {
       editorRatio: verticalRatio,
       verticalRatio,
       horizontalRatio,
-      resultsMaximized: Boolean(parsed.resultsMaximized),
+      resultsMaximized: Boolean(parsed.resultsMaximized) && !parsed.resultsCollapsed,
+      resultsCollapsed: Boolean(parsed.resultsCollapsed),
       previousEditorRatio: legacyPrev,
       previousVerticalRatio:
         typeof parsed.previousVerticalRatio === 'number'

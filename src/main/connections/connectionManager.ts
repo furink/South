@@ -21,7 +21,13 @@ import type { DatabaseEngine } from '../../shared/ipc';
 import type { AdapterRegistry } from '../adapters/adapterRegistry';
 import { buildTabTransactionKey } from '../adapters/transactionUtils';
 import type { ActiveSshTunnel, TunnelOpener } from '../ssh/sshTunnelManager';
+import {
+  filterPendingTransactions,
+  type OpenTabTransactionMeta,
+} from '../transactionAlerts';
 import type { ConnectionRepository } from './connectionRepository';
+
+export type { OpenTabTransactionMeta };
 
 interface ActiveSession {
   engine: DatabaseEngine;
@@ -41,7 +47,7 @@ export class ConnectionManager {
     string,
     { connectionId: string; controller: AbortController }
   >();
-  private readonly openTabTransactions = new Set<string>();
+  private readonly openTabTransactions = new Map<string, OpenTabTransactionMeta>();
 
   constructor(
     repository: ConnectionRepository,
@@ -81,10 +87,47 @@ export class ConnectionManager {
       return this.openTabTransactions.size > 0;
     }
     const prefix = `${connectionId}::`;
-    for (const key of this.openTabTransactions) {
+    for (const key of this.openTabTransactions.keys()) {
       if (key.startsWith(prefix)) return true;
     }
     return false;
+  }
+
+  getOpenTransactions(): OpenTabTransactionMeta[] {
+    return Array.from(this.openTabTransactions.values());
+  }
+
+  getPendingTransactions(): OpenTabTransactionMeta[] {
+    return filterPendingTransactions(this.getOpenTransactions());
+  }
+
+  private recordTabTransaction(
+    connectionId: string,
+    tabId: string,
+    hasPendingChanges: boolean,
+  ): void {
+    const key = buildTabTransactionKey(connectionId, tabId);
+    const existing = this.openTabTransactions.get(key);
+    if (existing) {
+      if (hasPendingChanges && !existing.hasPendingChanges) {
+        this.openTabTransactions.set(key, {
+          ...existing,
+          hasPendingChanges: true,
+        });
+      }
+      return;
+    }
+
+    const config = this.repository.getById(connectionId);
+    this.openTabTransactions.set(key, {
+      key,
+      connectionId,
+      tabId,
+      connectionName: config?.name ?? 'Conexão ativa',
+      environment: config?.environment ?? 'development',
+      startedAt: Date.now(),
+      hasPendingChanges,
+    });
   }
 
   private resolvePayloadSecrets(payload: ConnectionTestPayload): {
@@ -242,7 +285,7 @@ export class ConnectionManager {
 
     this.activeSessions.delete(connectionId);
     const txPrefix = `${connectionId}::`;
-    for (const key of Array.from(this.openTabTransactions)) {
+    for (const key of Array.from(this.openTabTransactions.keys())) {
       if (key.startsWith(txPrefix)) {
         this.openTabTransactions.delete(key);
       }
@@ -365,7 +408,12 @@ export class ConnectionManager {
       const targetSchema = request.schema?.trim();
       const targetTabId = request.tabId?.trim();
       if (targetTabId && request.useTransaction) {
-        this.openTabTransactions.add(buildTabTransactionKey(request.connectionId, targetTabId));
+        this.recordTabTransaction(request.connectionId, targetTabId, true);
+      } else if (
+        targetTabId &&
+        this.openTabTransactions.has(buildTabTransactionKey(request.connectionId, targetTabId))
+      ) {
+        this.recordTabTransaction(request.connectionId, targetTabId, true);
       }
       return await adapter.executeQuery(request.connectionId, sqlText, {
         maxRows: request.maxRows,
@@ -396,7 +444,7 @@ export class ConnectionManager {
       ...(request.isolationLevel ? { isolationLevel: request.isolationLevel } : {}),
     });
     if (result.inTransaction) {
-      this.openTabTransactions.add(buildTabTransactionKey(request.connectionId, request.tabId));
+      this.recordTabTransaction(request.connectionId, request.tabId, false);
     }
     return result;
   }

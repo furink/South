@@ -10,6 +10,10 @@ import {
 import type { ConnectionEnvironment, ThemePreference } from '../../shared/ipc';
 import type { SettingsSectionId } from '../utils/settingsSearch';
 import { readSplashEnabled, writeSplashEnabled } from '../utils/splashUtils';
+import {
+  isSqlTableAliasStyle,
+  type SqlTableAliasStyle,
+} from '../utils/sqlAutocomplete';
 import type { SqlFormatterStyle, SqlSyntaxHighlightMode } from '../utils/sqlTools';
 import {
   isEditorCursorBlinkStyle,
@@ -25,6 +29,11 @@ import {
   type IndentRainbowIntensity,
   type IndentRainbowStep,
 } from '../utils/sqlIndentRainbow';
+import {
+  DEFAULT_LIVE_DIFF_EFFECT_MODE,
+  isLiveDiffEffectMode,
+  type LiveDiffEffectMode,
+} from '../utils/liveDiffEffect';
 import {
   isSqlWorkspaceLayoutMode,
   type SqlWorkspaceLayoutMode,
@@ -65,6 +74,9 @@ export interface EditorSettings {
   fontSize: number;
   autoIndentContextual: boolean;
   autoCloseEnabled: boolean;
+  autoTableAliasEnabled: boolean;
+  autoTableAliasStyle: SqlTableAliasStyle;
+  autoFormatOnExecute: boolean;
   indentRainbowEnabled: boolean;
   indentRainbowStep: IndentRainbowStep;
   indentRainbowIntensity: IndentRainbowIntensity;
@@ -75,6 +87,8 @@ export interface EditorSettings {
   cursorColorByEnvironment: boolean;
   highlightActiveLineByEnvironment: boolean;
   workspaceLayoutMode: SqlWorkspaceLayoutMode;
+  autoFocusEditorWhenResultsEmpty: boolean;
+  liveDiffEffectMode: LiveDiffEffectMode;
 }
 
 export interface SecuritySettings {
@@ -83,6 +97,8 @@ export interface SecuritySettings {
   defaultIsolationLevel: TransactionIsolationLevel;
   showProductionBanner: boolean;
   confirmBeforeDisconnect: boolean;
+  notifyPendingTransactionOnBlur: boolean;
+  pendingTransactionReminderMinutes: number;
 }
 
 export interface BackupSettings {
@@ -147,6 +163,9 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     fontSize: 13,
     autoIndentContextual: true,
     autoCloseEnabled: true,
+    autoTableAliasEnabled: true,
+    autoTableAliasStyle: 'initials',
+    autoFormatOnExecute: false,
     indentRainbowEnabled: true,
     indentRainbowStep: 2,
     indentRainbowIntensity: 'soft',
@@ -157,6 +176,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     cursorColorByEnvironment: true,
     highlightActiveLineByEnvironment: true,
     workspaceLayoutMode: 'vertical',
+    autoFocusEditorWhenResultsEmpty: false,
+    liveDiffEffectMode: DEFAULT_LIVE_DIFF_EFFECT_MODE,
   },
   security: {
     destructivePolicies: {
@@ -172,6 +193,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     defaultIsolationLevel: 'read_committed',
     showProductionBanner: true,
     confirmBeforeDisconnect: false,
+    notifyPendingTransactionOnBlur: true,
+    pendingTransactionReminderMinutes: 0,
   },
   backup: {
     includeThemeInExport: true,
@@ -197,6 +220,12 @@ function readSyntaxHighlightMode(value: unknown): SqlSyntaxHighlightMode {
   return value === 'classic' || value === 'semantic'
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.syntaxHighlightMode;
+}
+
+function readTableAliasStyle(value: unknown): SqlTableAliasStyle {
+  return isSqlTableAliasStyle(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.autoTableAliasStyle;
 }
 
 function readIndentRainbowStep(value: unknown): IndentRainbowStep {
@@ -235,6 +264,20 @@ function readWorkspaceLayoutMode(value: unknown): SqlWorkspaceLayoutMode {
   return isSqlWorkspaceLayoutMode(value)
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.workspaceLayoutMode;
+}
+
+function readLiveDiffEffectMode(value: unknown): LiveDiffEffectMode {
+  return isLiveDiffEffectMode(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.liveDiffEffectMode;
+}
+
+function readPendingTxReminderMinutes(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  const rounded = Math.round(value);
+  if (rounded <= 0) return 0;
+  if (rounded > 120) return 120;
+  return rounded;
 }
 
 function readRowLimit(value: unknown): RowLimitOption {
@@ -386,6 +429,15 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         editor.autoCloseEnabled,
         DEFAULT_SYSTEM_SETTINGS.editor.autoCloseEnabled,
       ),
+      autoTableAliasEnabled: readBoolean(
+        editor.autoTableAliasEnabled,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoTableAliasEnabled,
+      ),
+      autoTableAliasStyle: readTableAliasStyle(editor.autoTableAliasStyle),
+      autoFormatOnExecute: readBoolean(
+        editor.autoFormatOnExecute,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoFormatOnExecute,
+      ),
       indentRainbowEnabled: readBoolean(
         editor.indentRainbowEnabled,
         DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowEnabled,
@@ -408,6 +460,11 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         DEFAULT_SYSTEM_SETTINGS.editor.highlightActiveLineByEnvironment,
       ),
       workspaceLayoutMode: readWorkspaceLayoutMode(editor.workspaceLayoutMode),
+      autoFocusEditorWhenResultsEmpty: readBoolean(
+        editor.autoFocusEditorWhenResultsEmpty,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoFocusEditorWhenResultsEmpty,
+      ),
+      liveDiffEffectMode: readLiveDiffEffectMode(editor.liveDiffEffectMode),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),
@@ -420,6 +477,13 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
       confirmBeforeDisconnect: readBoolean(
         security.confirmBeforeDisconnect,
         DEFAULT_SYSTEM_SETTINGS.security.confirmBeforeDisconnect,
+      ),
+      notifyPendingTransactionOnBlur: readBoolean(
+        security.notifyPendingTransactionOnBlur,
+        DEFAULT_SYSTEM_SETTINGS.security.notifyPendingTransactionOnBlur,
+      ),
+      pendingTransactionReminderMinutes: readPendingTxReminderMinutes(
+        security.pendingTransactionReminderMinutes,
       ),
     },
     backup: {
@@ -481,6 +545,20 @@ function persistSettings(settings: SystemSettings): void {
   };
   window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(envelope));
   writeSplashEnabled(settings.general.showSplashOnStartup);
+}
+
+function syncTxAlertPrefsToMain(security: SecuritySettings): void {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.southApi?.updateTransactionAlertPreferences === 'function'
+  ) {
+    void window.southApi
+      .updateTransactionAlertPreferences({
+        enabled: security.notifyPendingTransactionOnBlur,
+        reminderMinutes: security.pendingTransactionReminderMinutes,
+      })
+      .catch(() => undefined);
+  }
 }
 
 /**
@@ -594,6 +672,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrateSettings: () => {
     const loaded = readStoredSettings();
     applyEditorTypographyToDocument(loaded.editor);
+    syncTxAlertPrefsToMain(loaded.security);
     persistSettings(loaded);
     set({ settings: loaded });
   },
@@ -636,6 +715,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         },
       },
     });
+    syncTxAlertPrefsToMain(next.security);
     persistSettings(next);
     set({ settings: next, lastSavedAt: Date.now() });
   },

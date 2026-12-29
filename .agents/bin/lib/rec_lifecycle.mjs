@@ -859,6 +859,13 @@ export function testarRecurso({
   logger(`✔ ${recId} movido para a fase de testes (🧪 Em Testes)!`);
   logger(`  Arquivo gerado: novos_recursos/${dirNome}/testes.md`);
 
+  if (fs.existsSync(testesPath)) {
+    const conteudoTestes = fs.readFileSync(testesPath, 'utf8');
+    if (conteudoTestes.includes('Validação dos fluxos principais do recurso')) {
+      logger(`⚠ Próximo passo obrigatório (QA): substitua o placeholder CT-01 em novos_recursos/${dirNome}/testes.md pelos cenários detalhados (CT-01..CT-XX) antes de solicitar homologação ao usuário.`);
+    }
+  }
+
   const trelloSyncPendente = projetoUsaTrello(raizDocs);
   if (trelloSyncPendente) {
     logger(`⚠ Próximo passo obrigatório (Trello): acione /sincronizar-trello para mover ${recId} para a lista "Em Testes".`);

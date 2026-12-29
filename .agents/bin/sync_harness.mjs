@@ -365,6 +365,10 @@ export function buildStackContextBlock(ctx) {
   const lintCmd = ctx.cmdMap?.lint || '(não configurado)';
   const testCmd = ctx.cmdMap?.test || '(não configurado)';
   const buildCmd = ctx.cmdMap?.build || '(não configurado)';
+  const statusCmd = ctx.cmdMap?.status || 'npm run agt:status';
+  const escritorioCmd = ctx.cmdMap?.escritorio || 'npm run nexus';
+  const syncCmd = ctx.cmdMap?.sync || 'npm run sync:harness';
+  const checkCmd = ctx.cmdMap?.check || 'npm run audit:harness';
   const codeDirs = ctx.metaMap?.codeDirs || 'src';
   const uiDir = ctx.projeto?.uiSourceDir;
   const writeScope = Array.isArray(ctx.writeScope) && ctx.writeScope.length
@@ -375,6 +379,7 @@ export function buildStackContextBlock(ctx) {
     '## Contexto da Stack Ativa',
     `- **Stack:** \`${stack}\` | **Perfil:** \`${perfilNome}\``,
     `- **Comandos:** \`lint\`: \`${lintCmd}\` | \`test\`: \`${testCmd}\` | \`build\`: \`${buildCmd}\``,
+    `- **Harness (escritório/sync):** \`status\`: \`${statusCmd}\` | \`escritorio\`: \`${escritorioCmd}\` | \`sync\`: \`${syncCmd}\` | \`check\`: \`${checkCmd}\``,
   ];
   if (ctx.comandos?.prefixo) {
     const hostCmds = Array.isArray(ctx.comandos.runner?.hostCommands) && ctx.comandos.runner.hostCommands.length

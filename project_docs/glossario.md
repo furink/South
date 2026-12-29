@@ -7,6 +7,8 @@
 | ABNT2 | Padrão brasileiro de layout de teclado com tecla `Ç` e posições específicas para `/` e `;` | Compatibilidade nativa dos atalhos de comentário (`Ctrl+/`, `NumpadDivide` e fallback `Ctrl+;`) no Editor SQL (`REC-033`) |
 | AST | *Abstract Syntax Tree* — árvore sintática abstrata gerada pela análise estrutural de código-fonte | Base do extrator de símbolos (`harness:outline`) proposto para mapear código TypeScript/JavaScript no harness do South |
 | Auto-Close | Fechamento automático de pares de delimitadores e aspas durante a digitação, com suporte a wrap de seleção, overtype e remoção pareada | Motor de digitação do Editor SQL sincronizado com os modos South e Clássico e crase condicional em MySQL/MariaDB (`REC-034`) |
+| Auto-Refresh | Atualização automática periódica de consultas somente leitura por aba, com snapshot congelado e pausa automática por eventos de ciclo de vida | Monitoramento em tempo real no Editor SQL com trava estrita de leitura e integração à limpeza de resultados (`REC-042`) |
+| Backpressure | Mecanismo de controle de fluxo que aguarda o término da execução em andamento antes de disparar um novo ciclo periódico | Evita sobreposição de consultas lentas durante a atualização automática no Editor SQL (`REC-042`) |
 | CLI | *Command-Line Interface* — interface de linha de comando operada via terminal/shell | Ferramentas de terminal dos bancos suportados (`mysql`, `psql`, `sqlcmd`, utilitários de dump/restore) cobertas pelo Assistente de Comandos (`IDEIA-040`) |
 | CSS | *Cascading Style Sheets* — linguagem de folhas de estilo para estilização de interfaces web | Definição dos tokens visuais e temas (Clean e Dark) do Design System em `src/renderer/styles/` |
 | CTE | *Common Table Expression* — expressão de tabela comum definida com a cláusula WITH em consultas SQL | Suporte planejado para reconhecimento de escopo e colunas no autocomplete contextual do Editor SQL |
@@ -24,6 +26,7 @@
 | IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |
 | JVM | *Java Virtual Machine* — máquina virtual utilizada por aplicações Java | Referência comparativa de desempenho e leveza frente a ferramentas tradicionais como o DBeaver |
 | [OBSOLETO] LLM | *Large Language Model* — modelo de linguagem de grande porte | Agentes de inteligência artificial operados pelo harness do South e pelo Bounded Ralph Loop |
+| Live Diff Flash | Destaque visual temporário em memória das células modificadas e linhas novas entre dois ciclos consecutivos de resultados | Feedback em tempo real na Grade de Resultados durante atualização automática (`REC-042`) |
 | [OBSOLETO] MCP | *Model Context Protocol* — protocolo padronizado para integração de ferramentas locais/remotas com agentes de IA | Protocolo avaliado em análises de extensões do Antigravity (como `agy-fast`) frente a scripts CLI Nível 0 |
 | MRU | *Most Recently Used* — critério de ordenação que prioriza os itens utilizados mais recentemente | Priorização de comandos, conexões e sugestões recentes na paleta de comandos (`IDEIA-016`) e no autocomplete SQL (`REC-022`) |
 | MSSQL | *Microsoft SQL Server* — sistema gerenciador de banco de dados relacional da Microsoft | Um dos três motores de banco de dados suportados no MVP do South |
@@ -34,6 +37,7 @@
 | React | Biblioteca JavaScript/TypeScript para construção de interfaces declarativas | Camada de interface do usuário em `src/renderer/` |
 | ROI | *Return on Investment* — retorno sobre o investimento | Métrica utilizada na avaliação de propostas e otimizações do harness (economia de turnos, tokens e *retries*) |
 | SGBD | Sistema Gerenciador de Banco de Dados | Domínio central do aplicativo South (cliente desktop para bancos relacionais) |
+| SO | Sistema Operacional (*Operating System* — Windows, macOS, Linux) | Plataforma nativa onde o South executa e exibe notificações de sistema (`IDEIA-057`) e integração com bandeja (`REC-018`) |
 | SQL | *Structured Query Language* — linguagem padrão para consulta e manipulação de bancos relacionais | Linguagem principal editada, formatada e executada no Editor SQL do South |
 | SQLite | Sistema gerenciador de banco de dados relacional embarcado em arquivo único | Banco de dados local integrado planejado para persistência de scripts SQL salvos, abas persistentes e histórico (`IDEIA-038`) |
 | SSH | *Secure Shell* — protocolo criptográfico para comunicação segura e tunelamento de rede | Suporte a túneis SSH no Gerenciador de Conexões para acesso a bancos em redes privadas |
@@ -54,5 +58,5 @@
 |---|---|
 | Identificadores | `AGT`, `IDEIA`, `REC`, `BUG`, `RF`, `CT`, `ID` |
 | Formatos e Padrões Comuns | `CSV`, `HTML`, `JSON`, `XML`, `YAML`, `MD`, `API`, `URL`, `HTTP`, `GET`, `POST`, `INDEX`, `AA`, `TLS`, `DD`, `MM`, `YY`, `YYYY`, `HH`, `YYYYMMDD` |
-| Cláusulas e Palavras-chave SQL | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `WHERE`, `SET`, `WITH`, `COUNT`, `IN`, `AND`, `AS`, `ASC`, `BEGIN`, `BY`, `CASCADE`, `CASE`, `CAST`, `CHECK`, `COALESCE`, `COLUMN`, `COMMIT`, `DATABASES`, `DESC`, `DISTINCT`, `ELSE`, `END`, `EXEC`, `EXISTS`, `FETCH`, `FROM`, `GROUP`, `HAVING`, `INNER`, `INTO`, `JOIN`, `LEFT`, `LIMIT`, `MODIFY`, `NOLOCK`, `NOT`, `NULL`, `OFFSET`, `ON`, `OR`, `ORDER`, `OVER`, `PROCEDURE`, `READUNCOMMITTED`, `RENAME`, `RESET`, `ROLLBACK`, `SCHEMATA`, `SHOW`, `SUM`, `TABLE`, `THEN`, `TYPE`, `UNION`, `UNIQUE`, `USE`, `VALUES`, `VIEW`, `WHEN` |
+| Cláusulas e Palavras-chave SQL | `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `WHERE`, `SET`, `WITH`, `COUNT`, `IN`, `AND`, `AS`, `ASC`, `BEGIN`, `BY`, `CASCADE`, `CASE`, `CAST`, `CHECK`, `COALESCE`, `COLUMN`, `COMMIT`, `DATABASES`, `DELIMITER`, `DESC`, `DISTINCT`, `ELSE`, `END`, `EXEC`, `EXISTS`, `FETCH`, `FROM`, `GO`, `GROUP`, `HAVING`, `INNER`, `INTO`, `JOIN`, `LEFT`, `LIMIT`, `MODIFY`, `NOLOCK`, `NOT`, `NULL`, `OFFSET`, `ON`, `OR`, `ORDER`, `OVER`, `PROCEDURE`, `READUNCOMMITTED`, `RENAME`, `RESET`, `ROLLBACK`, `SCHEMATA`, `SHOW`, `SUM`, `TABLE`, `THEN`, `TYPE`, `UNION`, `UNIQUE`, `USE`, `VALUES`, `VIEW`, `WHEN` |
 | Web, Interface e Convenções | `APPDATA`, `BR`, `CD`, `CHANGELOG`, `CI`, `CONFIRMAR`, `DOM`, `INB`, `INPUT`, `JSX`, `QA`, `README`, `SEL`, `SOUTH`, `TEXTAREA`, `WI` |
