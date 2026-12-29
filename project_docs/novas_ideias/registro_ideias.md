@@ -63,15 +63,15 @@
 | IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
 | IDEIA-060 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | Baixa | 29-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` (REC-045) |
 | IDEIA-061 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Fase 2 da edição inline (IDEIA-021): inserir nova linha (+), duplicar linha e excluir linha com staging, preview SQL e proteção transacional/destrutiva |
-| IDEIA-062 | Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável | 💡 Nova | Média | Média | ⚡ Low | — | Widget destacável (reuso do REC-048) + aba Registro no painel auxiliar com filtro/ocultar nulos, navegação, cópia, colunas favoritas no topo e congelar/comparar diferenças ao vivo |
-| IDEIA-063 | Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL | 💡 Nova | Alta | Média | ⚡ Low | — | Barra de busca/substituição no Editor SQL (motor puro + reuso de replace no histórico e tokens semânticos) com busca na seleção, preservar caixa, F3/histórico, modo Apenas Código SQL e marcadores na rolagem |
-| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 💡 Nova | Alta | Baixa | ⚡ Low | — | Navegação por setas (reuso de activeCell/gridSelection.ts), seleção Shift+Setas/linha/coluna, saltos Ctrl+Setas/Home/End/PageUp/Down, Tab/Enter, rolagem sticky-safe, indicador de coordenada, salto rápido Ctrl+G e próximo valor igual (F3) |
-| IDEIA-065 | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | 💡 Nova | Média | Baixa | ⚡ Low | — | Evolução do REC-047: clique na badge filtra inline (reversível, preservando índice #), escopo mesma/qualquer coluna, inverter (= / ≠), empilhar filtros em funil, copiar como WHERE e ação secundária em modal |
-| IDEIA-066 | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | 💡 Nova | Média | Baixa | ⚡ Low | — | Reuso integral de liveDiffEffect.ts (REC-044) no REC-047 com prévia ao vivo nas Configurações, re-disparo do flash, troca rápida na grade, badge preservada em off, modo Seguir Auto-Refresh e distinção célula origem vs ocorrências |
-| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 💡 Nova | Média | Baixa | ⚡ Low | — | Catálogo único em gridCopy.ts como padrão do Ctrl+C nas Configurações (com prévia ao vivo), toggle célula única em texto puro, tag Ctrl+C e promoção a padrão direto no menu de contexto, toast com formato e Ctrl+Shift+C |
-| IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Efeito gaveta com tokens --transition-normal/--ease-in-out-smooth na grade (4 layouts REC-032) e no ResultsAuxPanel, trava is-resizing (REC-025), atalho Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
-| IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
-| IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 💡 Nova | Alta | Média | 🧠 High | — | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
+| IDEIA-062 | Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v10` | Widget destacável (reuso do REC-048) + aba Registro no painel auxiliar com filtro/ocultar nulos, navegação, cópia, colunas favoritas no topo e congelar/comparar diferenças ao vivo |
+| IDEIA-063 | Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v11` | Barra de busca/substituição no Editor SQL (motor puro + reuso de replace no histórico e tokens semânticos) com busca na seleção, preservar caixa, F3/histórico, modo Apenas Código SQL e marcadores na rolagem |
+| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 📋 Planejada | Alta | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Navegação por setas (reuso de activeCell/gridSelection.ts), seleção Shift+Setas/linha/coluna, saltos Ctrl+Setas/Home/End/PageUp/Down, Tab/Enter, rolagem sticky-safe, indicador de coordenada, salto rápido Ctrl+G e próximo valor igual (F3) |
+| IDEIA-065 | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Evolução do REC-047: clique na badge filtra inline (reversível, preservando índice #), escopo mesma/qualquer coluna, inverter (= / ≠), empilhar filtros em funil, copiar como WHERE e ação secundária em modal |
+| IDEIA-066 | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Reuso integral de liveDiffEffect.ts (REC-044) no REC-047 com prévia ao vivo nas Configurações, re-disparo do flash, troca rápida na grade, badge preservada em off, modo Seguir Auto-Refresh e distinção célula origem vs ocorrências |
+| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Catálogo único em gridCopy.ts como padrão do Ctrl+C nas Configurações (com prévia ao vivo), toggle célula única em texto puro, tag Ctrl+C e promoção a padrão direto no menu de contexto, toast com formato e Ctrl+Shift+C |
+| IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Efeito gaveta com tokens --transition-normal/--ease-in-out-smooth na grade (4 layouts REC-032) e no ResultsAuxPanel, trava is-resizing (REC-025), atalho Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
+| IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
+| IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v11` | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
 
 ## Registro Detalhado de Ideias
 
@@ -522,7 +522,7 @@ Produtividade completa de manutenção de tabelas diretamente na Grade de Result
 
 ### IDEIA-062: Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
 - **Prioridade:** Média
 - **Complexidade:** Média
 - **Esforço:** ⚡ Low
@@ -561,7 +561,7 @@ Leitura significativamente mais confortável e produtiva de registros largos (co
 
 ### IDEIA-063: Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v11`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** ⚡ Low
@@ -602,7 +602,7 @@ Ganho imediato de produtividade na edição e refatoração de consultas SQL lon
 
 ### IDEIA-064: Navegação nas Células da Grade de Resultados pelas Setas do Teclado
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
 - **Prioridade:** Alta
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -642,7 +642,7 @@ Experiência de navegação tabular ágil, ergonômica e previsível, potenciali
 
 ### IDEIA-065: Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -681,7 +681,7 @@ Investigação ultrarrápida de grupos de registros com valores repetidos (statu
 
 ### IDEIA-066: Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh)
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -716,7 +716,7 @@ Maior coerência visual entre os destaques da Grade de Resultados, melhor percep
 
 ### IDEIA-067: Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
 - **Prioridade:** Média
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -752,7 +752,7 @@ Maior agilidade no fluxo diário de extração e transferência de dados da Grad
 
 ### IDEIA-068: Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v11`)
 - **Prioridade:** Baixa
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -787,7 +787,7 @@ Experiência visual mais polida, fluida e consistente em toda a área de trabalh
 
 ### IDEIA-069: Efeitos Suaves de Transição de Tela com Customização nas Configurações
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v11`)
 - **Prioridade:** Baixa
 - **Complexidade:** Baixa
 - **Esforço:** ⚡ Low
@@ -822,7 +822,7 @@ Interface mais fluida, moderna e personalizada, alinhada à identidade visual do
 
 ### IDEIA-070: Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido
 
-- **Status:** 💡 Nova
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v11`)
 - **Prioridade:** Alta
 - **Complexidade:** Média
 - **Esforço:** 🧠 High
