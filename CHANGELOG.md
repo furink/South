@@ -5,6 +5,23 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.5.0] - 2026-12-29
+
+### Adicionado
+- **Criação Automática de Alias de Tabela no Autocomplete (`REC-036`):** Geração automática de aliases em `FROM`/`JOIN` evitando palavras reservadas e colisões, com seleção imediata para edição e formato configurável.
+- **Sugestão Automática da Condição `ON` em `JOIN` (`REC-037`):** Sugestão da cláusula `ON` com base nos aliases da instrução, chaves estrangeiras ou heurística de colunas correspondentes.
+- **Execução Sequencial de Instruções — Modo Script (`REC-038`):** Execução sequencial (`Ctrl+Shift+Enter`) com suporte a `$$` (PostgreSQL) e `GO` (MSSQL), propagação de `USE <banco>`, resumo clicável, salto para erro, modo Tudo-ou-Nada, Prévia Segura (*Dry-Run*) e retomada.
+- **Clonar, Mover e Excluir Linhas por Atalhos (`REC-039`):** Atalhos para clonar (`Ctrl+Alt+↑/↓` / `Shift+Alt+↑/↓`), mover (`Alt+↑/↓`) e excluir (`Ctrl+D` / `Cmd+D`) linhas ou blocos no Editor SQL com histórico atômico.
+- **Formatação Automática ao Executar (`REC-040`):** Opção nas Configurações do Editor para formatar automaticamente a seleção ou o script completo em execuções manuais.
+- **Limpar ou Fechar Grade de Resultados (`REC-041`):** Botão e atalho (`Ctrl+Shift+L`) para limpar resultados sem afetar o SQL ou transações pendentes, com modo *Foco Total no Editor* e auto-revelação.
+- **Atualização Automática de Consultas — Auto-Refresh (`REC-042`):** Monitoramento periódico com trava *allowlist* somente leitura, *backpressure*, pausa automática e destaque visual de alterações (*Live Diff*).
+- **Aviso de Transação Pendente no SO (`REC-043`):** Notificações nativas ao perder foco/minimizar com transação aberta, foco direto na aba ao clicar, reforço na bandeja e *badge* persistente na barra de tarefas/dock.
+- **Modos de Efeito Visual do Live Diff (`REC-044`):** Cinco modos configuráveis (Fixo, Piscar suave, Flash gradual, Borda discreta e Desativado), pré-visualização ao vivo, alternância rápida, `prefers-reduced-motion` e tooltip **Antes → Depois** com delta numérico.
+- **Avançar/Recuar Indentação e Smart Backspace (`REC-045`):** Atalhos `Ctrl+]`/`Ctrl+[` (com fallback ABNT2), `Tab` em blocos multi-linha e `Shift+Tab` usando `indentRainbowStep`, *Snap to Indent Grid*, preservação de linhas vazias em bloco, remoção de `\t` e *Smart Backspace*.
+
+### Infraestrutura e Documentação
+- Melhoria no acompanhamento visual do escritório virtual (`GruppeNexus`) durante envios de alterações e atualizações documentais da especificação geral do sistema.
+
 ## [1.4.0] - 2026-12-28
 
 ### Adicionado
@@ -95,6 +112,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.5.0]: https://github.com/furink/South/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/furink/South/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/furink/South/compare/v1.2.1...v1.3.0
 [1.2.1]: https://github.com/furink/South/compare/v1.2.0...v1.2.1

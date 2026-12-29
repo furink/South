@@ -1,8 +1,77 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.4.0';
+export const VERSAO_ATUAL = '1.5.0';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.5.0',
+    data: '29-12-2026',
+    titulo: 'Modo Script, Autocomplete Assistido de JOIN e Auto-Refresh com Live Diff',
+    destaque:
+      'A versão 1.5.0 do South introduz a execução sequencial de instruções (Modo Script) com resumo consolidado, retomada após falha e suporte a Dry-Run, além de autocomplete assistido com geração automática de aliases e sugestão da condição ON em JOIN. Também entrega monitoramento contínuo via Auto-Refresh somente leitura com destaque visual de alterações (Live Diff), alertas nativos do sistema operacional para transações pendentes e novos atalhos de produtividade no Editor SQL (clonar/mover/excluir linhas, indentação/recuo com Smart Backspace e formatação automática ao executar).',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Criação Automática de Alias de Tabela no Autocomplete (REC-036)',
+        descricao:
+          'Ao selecionar uma tabela em cláusulas FROM ou JOIN, gera automaticamente um alias sem colidir com palavras reservadas SQL ou aliases já declarados, deixando-o selecionado para troca rápida e com formato configurável (Iniciais ou Prefixo curto).',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Sugestão Automática da Condição ON em JOIN (REC-037)',
+        descricao:
+          'Sugere a condição ON logo após declarar um JOIN, aproveitando aliases da instrução, metadados de chaves estrangeiras ou heurística de colunas correspondentes (_id / id_).',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Execução Sequencial de Instruções — Modo Script (REC-038)',
+        descricao:
+          'Executa múltiplas instruções SQL em sequência (Ctrl+Shift+Enter) com suporte a blocos $$ (PostgreSQL) e separador GO (MSSQL), propagação automática de USE <banco>, resumo clicável por etapa, salto para a linha com erro, modo Tudo-ou-Nada, Prévia Segura (Dry-Run) e retomada a partir da etapa N ou do cursor.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Clonar, Mover e Excluir Linhas por Atalhos (REC-039)',
+        descricao:
+          'Atalhos no Editor SQL para clonar (Ctrl+Alt+↑/↓ e Shift+Alt+↑/↓), mover (Alt+↑/↓) e excluir (Ctrl+D / Cmd+D) linhas ou blocos selecionados, preservando \\r\\n/\\n, coluna do cursor e histórico atômico de Desfazer/Refazer.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Formatação Automática de Consulta SQL ao Executar (REC-040)',
+        descricao:
+          'Opção configurável nas Configurações do Editor para formatar automaticamente a seleção ou o script completo ao executar manualmente, preservando o SQL original como fallback e ignorando execuções de Auto-Refresh.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Limpar ou Fechar a Grade de Resultados (REC-041)',
+        descricao:
+          'Ação rápida na barra da grade (Ctrl+Shift+L) para limpar resultados, erros e resumo do Modo Script sem perder o SQL ou eventual transação aberta, com recolhimento opcional da grade (Foco Total no Editor) e auto-revelação ao executar nova consulta.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Atualização Automática de Consultas — Auto-Refresh com Live Diff (REC-042)',
+        descricao:
+          'Recarregamento periódico configurável por aba com trava allowlist somente leitura (bloqueando SELECT ... INTO e comandos de escrita/procedimentos), backpressure, pausa automática ao ocultar a janela/desconectar/limpar resultados e destaque visual temporário de células alteradas e linhas novas (Live Diff).',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Aviso de Transação Pendente via Notificação do SO (REC-043)',
+        descricao:
+          'Emite notificações nativas ao perder foco ou minimizar para a bandeja enquanto houver transação pendente de COMMIT/ROLLBACK (com destaque para Produção e clique que foca diretamente a aba), além de reforço no menu da bandeja e badge persistente na barra de tarefas/dock.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Modos de Efeito Visual do Live Diff (REC-044)',
+        descricao:
+          'Cinco estilos configuráveis (Fixo, Piscar suave, Flash gradual, Borda discreta e Desativado) com pré-visualização ao vivo nas Configurações, alternância rápida na grade, suporte a prefers-reduced-motion e tooltip Antes → Depois com delta numérico nas células alteradas.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Avançar/Recuar Indentação e Smart Backspace no Editor SQL (REC-045)',
+        descricao:
+          'Atalhos Ctrl+]/Ctrl+[ (Cmd+]/Cmd+[, com suporte nativo ABNT2), Tab em blocos multi-linha (sem apagar seleção) e Shift+Tab, usando sempre indentRainbowStep, com Snap to Indent Grid, preservação de linhas vazias em bloco, remoção de \\t inicial ao recuar e Smart Backspace na área de indentação.',
+      },
+    ],
+  },
   {
     versao: '1.4.0',
     data: '28-12-2026',
