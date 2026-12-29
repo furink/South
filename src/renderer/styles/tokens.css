@@ -139,6 +139,11 @@
   --grid-diff-cell-border: rgba(217, 119, 6, 0.65);
   --grid-diff-row-bg: rgba(22, 163, 74, 0.16);
   --grid-diff-row-border: rgba(22, 163, 74, 0.45);
+  --grid-active-cell-bg: rgba(0, 71, 187, 0.16);
+  --grid-active-cell-border: #0047BB;
+  --grid-selected-cell-bg: rgba(0, 71, 187, 0.1);
+  --grid-match-cell-bg: rgba(217, 119, 6, 0.18);
+  --grid-match-cell-border: rgba(180, 83, 9, 0.55);
   --tx-alert-pulse-ring: rgba(217, 119, 6, 0.65);
 
   /* Ambientes de conexão */
@@ -289,6 +294,11 @@
   --grid-diff-cell-border: rgba(251, 191, 36, 0.72);
   --grid-diff-row-bg: rgba(74, 222, 128, 0.18);
   --grid-diff-row-border: rgba(74, 222, 128, 0.5);
+  --grid-active-cell-bg: rgba(77, 142, 255, 0.24);
+  --grid-active-cell-border: #4D8EFF;
+  --grid-selected-cell-bg: rgba(77, 142, 255, 0.14);
+  --grid-match-cell-bg: rgba(251, 191, 36, 0.2);
+  --grid-match-cell-border: rgba(251, 191, 36, 0.62);
   --tx-alert-pulse-ring: rgba(251, 191, 36, 0.72);
 
   --env-dev: #4ADE80;

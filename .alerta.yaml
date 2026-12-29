@@ -1,8 +1,6 @@
 branches:
   feature/pacote-atualizacoes-v3:
     - IDEIA-012
-    - IDEIA-013
-    - IDEIA-014
     - IDEIA-015
     - IDEIA-018
     - IDEIA-021

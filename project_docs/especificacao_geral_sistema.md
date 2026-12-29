@@ -141,6 +141,8 @@ project_docs/       # Documentação canônica do projeto
 | RF-048 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Alta | Concluído | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO (REC-043) |
 | RF-049 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Alta | Concluído | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) (REC-044) |
 | RF-050 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Alta | Concluído | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL (REC-045) |
+| RF-051 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | Alta | Concluído | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) (REC-046) |
+| RF-052 | Destaque de Valores Iguais na Grade de Resultados | Alta | Concluído | Destaque de Valores Iguais na Grade de Resultados (REC-047) |
 
 ---
 
@@ -192,6 +194,8 @@ project_docs/       # Documentação canônica do projeto
 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Implementação de Aviso de Conexão Ativa com Transação Pendente via Notificação do SO. | 28-12-2026 | `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Implementação de Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes). | 28-12-2026 | `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Implementação de Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL. | 29-12-2026 | `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
+| Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | Implementação de Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção). | 29-12-2026 | `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` |
+| Destaque de Valores Iguais na Grade de Resultados | Implementação de Destaque de Valores Iguais na Grade de Resultados. | 29-12-2026 | `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -226,6 +230,7 @@ project_docs/       # Documentação canônica do projeto
 | Recurso | Descrição | Status |
 |---|---|---|
 | — | Nenhum recurso em desenvolvimento no momento | — | — | — |
+| Destaque de Valores Iguais na Grade de Resultados (`REC-047` / `RF-052`) | Destaque automático de células com valor igual à célula ativa na Grade de Resultados (Clean/Dark). | 🧪 Em Testes |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 

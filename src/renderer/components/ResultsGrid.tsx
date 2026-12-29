@@ -1,21 +1,28 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowLeftRight,
+  Braces,
   CheckCircle2,
   Clock,
   Columns2,
+  Copy,
   CornerDownRight,
   Eraser,
+  FileSpreadsheet,
+  FileText,
+  Hand,
   Info,
   Loader2,
   Maximize2,
   Minimize2,
+  MousePointer2,
   PanelBottomClose,
   PanelLeftClose,
   PanelRightClose,
   Play,
+  Plus,
   RotateCcw,
   Rows2,
   SkipForward,
@@ -40,6 +47,25 @@ import {
   resolveDiffFlashDurationMs,
   type ResultsDiffSummary,
 } from '../utils/resultsDiff';
+import {
+  countMatchingCells,
+  getCellKey,
+  getColumnCellKeys,
+  getRangeCellKeys,
+  getSelectedMatrix,
+  isCellValueMatch,
+  loadGridCursorMode,
+  normalizeMatchValue,
+  saveGridCursorMode,
+  toggleCellSelection,
+  type GridCellCoord,
+  type GridCursorMode,
+} from '../utils/gridSelection';
+import {
+  buildGridClipboardPayload,
+  formatCellPlainText,
+  type GridCopyFormat,
+} from '../utils/gridCopy';
 import { computeTooltipPosition, type TooltipCoordinates } from '../utils/tooltipPosition';
 import { Tooltip } from './Tooltip';
 
@@ -48,6 +74,94 @@ const CELL_TOOLTIP_DELAY_MS = 280;
 interface ActiveCellTooltip {
   content: string;
   coords: TooltipCoordinates;
+}
+
+interface GridContextMenuState {
+  x: number;
+  y: number;
+}
+
+interface PanDragState {
+  startX: number;
+  startY: number;
+  scrollLeft: number;
+  scrollTop: number;
+}
+
+const CURSOR_MODE_OPTIONS: ReadonlyArray<{
+  key: GridCursorMode;
+  label: string;
+  tip: string;
+}> = [
+  {
+    key: 'default',
+    label: 'Modo Padrão',
+    tip: 'Padrão — selecionar texto nas células e clicar para destacar valores iguais',
+  },
+  {
+    key: 'pan',
+    label: 'Modo Pan',
+    tip: 'Pan — arrastar a grade para rolar (ou segure Espaço / botão do meio nos outros modos)',
+  },
+  {
+    key: 'select',
+    label: 'Modo Seleção',
+    tip: 'Seleção — célula, faixa (arraste ou Shift+Clique), alternada (Ctrl+Clique) e coluna inteira',
+  },
+];
+
+const COPY_FORMAT_LABELS: Record<GridCopyFormat, string> = {
+  table: 'Tabela',
+  'table-headers': 'Tabela (com cabeçalho)',
+  in: 'Cláusula IN (...)',
+  csv: 'CSV',
+  tsv: 'Tabulação (TSV)',
+  json: 'JSON',
+  markdown: 'Tabela Markdown',
+  insert: 'Comandos INSERT',
+};
+
+function getNativeSelectedCellKeys(tableBody: HTMLTableSectionElement | null): Set<string> {
+  const keys = new Set<string>();
+  if (!tableBody) return keys;
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return keys;
+  const range = selection.getRangeAt(0);
+  const cells = tableBody.querySelectorAll('td[data-row-idx][data-col-idx]');
+  cells.forEach((cell) => {
+    if (cell instanceof HTMLTableCellElement && range.intersectsNode(cell)) {
+      const r = Number(cell.dataset.rowIdx);
+      const c = Number(cell.dataset.colIdx);
+      if (Number.isInteger(r) && Number.isInteger(c)) {
+        keys.add(getCellKey(r, c));
+      }
+    }
+  });
+  return keys;
+}
+
+async function writeGridClipboard(text: string, html?: string): Promise<void> {
+  if (html && typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard.write === 'function') {
+    try {
+      const item = new ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      });
+      await navigator.clipboard.write([item]);
+      return;
+    } catch {
+      // Fallback para texto simples se ClipboardItem não for aceito pelo ambiente
+    }
+  }
+  await navigator.clipboard.writeText(text);
+}
+
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('.cm-editor'));
 }
 
 function getCellTooltipTarget(target: EventTarget | null): HTMLTableCellElement | null {
@@ -187,11 +301,354 @@ export const ResultsGrid = memo(function ResultsGrid({
   const activeCellRef = useRef<HTMLTableCellElement | null>(null);
   const cellTooltipElRef = useRef<HTMLDivElement | null>(null);
   const cellTooltipTimerRef = useRef<number | null>(null);
+  const resultsPaneRef = useRef<HTMLElement | null>(null);
+  const tableBodyRef = useRef<HTMLTableSectionElement | null>(null);
+  const tableWrapRef = useRef<HTMLDivElement | null>(null);
+  const panDragRef = useRef<PanDragState | null>(null);
+  const isSelectingRangeRef = useRef(false);
+  const copyFeedbackTimerRef = useRef<number | null>(null);
+  const contextMenuTargetKeysRef = useRef<Set<string> | null>(null);
+
   const [cellTooltip, setCellTooltip] = useState<ActiveCellTooltip | null>(null);
   const [diffNowMs, setDiffNowMs] = useState(() => Date.now());
   const [isDiffFlashActive, setIsDiffFlashActive] = useState(false);
+
+  // Modos de cursor (REC-046 / IDEIA-013) e destaque de valores iguais (REC-047 / IDEIA-014)
+  const [cursorMode, setCursorMode] = useState<GridCursorMode>(() => loadGridCursorMode());
+  const [isSpacePressed, setIsSpacePressed] = useState(false);
+  const [isPanning, setIsPanning] = useState(false);
+  const [activeCell, setActiveCell] = useState<GridCellCoord | null>(null);
+  const [selectionAnchor, setSelectionAnchor] = useState<GridCellCoord | null>(null);
+  const [selectedCells, setSelectedCells] = useState<Set<string>>(() => new Set());
+  const [selectedColumnIdx, setSelectedColumnIdx] = useState<number | null>(null);
+  const [contextMenu, setContextMenu] = useState<GridContextMenuState | null>(null);
+  const [contextMenuCellCount, setContextMenuCellCount] = useState(0);
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+
   const liveDiffEffectMode = useSettingsStore((s) => s.settings.editor.liveDiffEffectMode);
   const updateEditor = useSettingsStore((s) => s.updateEditor);
+
+  const effectiveResult = useMemo<QueryExecutionResult | null>(() => {
+    if (scriptExecution) {
+      const selectedStep =
+        scriptExecution.selectedStepIndex !== null
+          ? scriptExecution.steps.find((s) => s.index === scriptExecution.selectedStepIndex) ?? null
+          : null;
+      return selectedStep?.result ?? result;
+    }
+    return result;
+  }, [scriptExecution, result]);
+
+  const activeRows = effectiveResult?.rows ?? [];
+  const activeColumns = effectiveResult?.columns ?? [];
+
+  const isTempPanActive = isSpacePressed && cursorMode !== 'pan';
+  const isPanCursorActive = cursorMode === 'pan' || isTempPanActive;
+
+  const closeContextMenu = useCallback(() => {
+    contextMenuTargetKeysRef.current = null;
+    setContextMenu(null);
+    setContextMenuCellCount(0);
+  }, []);
+
+  const showCopyFeedback = useCallback((label: string) => {
+    setCopyFeedback(label);
+    if (copyFeedbackTimerRef.current !== null) {
+      window.clearTimeout(copyFeedbackTimerRef.current);
+    }
+    copyFeedbackTimerRef.current = window.setTimeout(() => {
+      setCopyFeedback(null);
+    }, 2000);
+  }, []);
+
+  const handleSetCursorMode = useCallback(
+    (mode: GridCursorMode) => {
+      setCursorMode(mode);
+      saveGridCursorMode(mode);
+      closeContextMenu();
+      if (mode === 'select') {
+        resultsPaneRef.current?.focus({ preventScroll: true });
+      }
+    },
+    [closeContextMenu],
+  );
+
+  // Limpa seleção ao trocar resultado ou etapa do script
+  useEffect(() => {
+    setActiveCell(null);
+    setSelectionAnchor(null);
+    setSelectedCells(new Set());
+    setSelectedColumnIdx(null);
+    closeContextMenu();
+  }, [effectiveResult, closeContextMenu]);
+
+  // Suporte global a Espaço para Pan temporário e encerramento de arrastes
+  useEffect(() => {
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.code === 'Space' && !event.repeat && !isEditableKeyboardTarget(event.target)) {
+        setIsSpacePressed(true);
+      }
+      if (event.key === 'Escape') {
+        closeContextMenu();
+      }
+    };
+    const handleKeyUp = (event: globalThis.KeyboardEvent) => {
+      if (event.code === 'Space') {
+        setIsSpacePressed(false);
+        panDragRef.current = null;
+        setIsPanning(false);
+      }
+    };
+    const handleWindowBlur = () => {
+      setIsSpacePressed(false);
+      panDragRef.current = null;
+      setIsPanning(false);
+      isSelectingRangeRef.current = false;
+    };
+    const handleMouseUp = () => {
+      panDragRef.current = null;
+      setIsPanning(false);
+      isSelectingRangeRef.current = false;
+    };
+    const handleGlobalClick = () => {
+      closeContextMenu();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('click', handleGlobalClick);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', handleWindowBlur);
+      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('click', handleGlobalClick);
+    };
+  }, [closeContextMenu]);
+
+  useEffect(() => {
+    return () => {
+      if (copyFeedbackTimerRef.current !== null) {
+        window.clearTimeout(copyFeedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeMatchKey = useMemo<string | null>(() => {
+    if (!activeCell || selectedCells.size > 1) return null;
+    const row = activeRows[activeCell.rowIdx];
+    const col = activeColumns[activeCell.colIdx];
+    if (!row || !col) return null;
+    return normalizeMatchValue(row[col.name]);
+  }, [activeCell, selectedCells.size, activeRows, activeColumns]);
+
+  const matchCount = useMemo<number>(() => {
+    if (activeMatchKey === null) return 0;
+    return countMatchingCells(activeRows, activeColumns, activeMatchKey);
+  }, [activeRows, activeColumns, activeMatchKey]);
+
+  const handleCopySelection = useCallback(
+    async (format: GridCopyFormat, overrideKeys?: ReadonlySet<string> | null) => {
+      if (activeColumns.length === 0 || activeRows.length === 0) return;
+      const snapshotKeys = overrideKeys ?? contextMenuTargetKeysRef.current;
+      const targetKeys =
+        snapshotKeys && snapshotKeys.size > 0
+          ? snapshotKeys
+          : selectedCells.size > 0
+            ? selectedCells
+            : activeCell
+              ? new Set([getCellKey(activeCell.rowIdx, activeCell.colIdx)])
+              : new Set<string>();
+      if (targetKeys.size === 0) return;
+
+      const matrix = getSelectedMatrix(activeRows, activeColumns, targetKeys);
+      if (matrix.cellCount === 0) return;
+
+      try {
+        if (matrix.cellCount === 1 && (format === 'table' || format === 'tsv')) {
+          const singleText = formatCellPlainText(matrix.flatValues[0]);
+          await writeGridClipboard(singleText);
+          showCopyFeedback('Copiado: valor da célula');
+        } else {
+          const payload = buildGridClipboardPayload(
+            format,
+            matrix.columns,
+            matrix.rows,
+            matrix.flatValues,
+          );
+          if (!payload.text && !payload.html) return;
+          await writeGridClipboard(payload.text, payload.html);
+          showCopyFeedback(`Copiado: ${COPY_FORMAT_LABELS[format]}`);
+        }
+      } catch {
+        showCopyFeedback('Falha ao copiar');
+      } finally {
+        closeContextMenu();
+        if (cursorMode === 'select') {
+          resultsPaneRef.current?.focus({ preventScroll: true });
+        }
+      }
+    },
+    [activeColumns, activeRows, selectedCells, activeCell, closeContextMenu, cursorMode, showCopyFeedback],
+  );
+
+  const handleTableWrapMouseDown = useCallback(
+    (event: MouseEvent<HTMLDivElement>) => {
+      if (event.button === 1 || (event.button === 0 && isPanCursorActive)) {
+        const wrap = tableWrapRef.current;
+        if (!wrap) return;
+        event.preventDefault();
+        setContextMenu(null);
+        panDragRef.current = {
+          startX: event.clientX,
+          startY: event.clientY,
+          scrollLeft: wrap.scrollLeft,
+          scrollTop: wrap.scrollTop,
+        };
+        setIsPanning(true);
+      }
+    },
+    [isPanCursorActive],
+  );
+
+  const handleTableWrapMouseMove = useCallback((event: MouseEvent<HTMLDivElement>) => {
+    const drag = panDragRef.current;
+    const wrap = tableWrapRef.current;
+    if (!drag || !wrap) return;
+    event.preventDefault();
+    wrap.scrollLeft = drag.scrollLeft - (event.clientX - drag.startX);
+    wrap.scrollTop = drag.scrollTop - (event.clientY - drag.startY);
+  }, []);
+
+  const handleCellMouseDown = useCallback(
+    (event: MouseEvent<HTMLTableCellElement>, rowIdx: number, colIdx: number) => {
+      if (isPanCursorActive || event.button === 1) return;
+      if (event.button === 2) {
+        if (cursorMode === 'default') {
+          const nativeKeys = getNativeSelectedCellKeys(tableBodyRef.current);
+          if (nativeKeys.size > 0) {
+            return;
+          }
+        }
+        const key = getCellKey(rowIdx, colIdx);
+        if (!selectedCells.has(key)) {
+          const coord = { rowIdx, colIdx };
+          setActiveCell(coord);
+          setSelectionAnchor(coord);
+          setSelectedCells(new Set([key]));
+          setSelectedColumnIdx(null);
+        }
+        return;
+      }
+      if (event.button !== 0) return;
+
+      const coord: GridCellCoord = { rowIdx, colIdx };
+      setSelectedColumnIdx(null);
+
+      if (cursorMode === 'select') {
+        event.preventDefault();
+        resultsPaneRef.current?.focus({ preventScroll: true });
+        if (event.shiftKey && selectionAnchor) {
+          setSelectedCells(getRangeCellKeys(selectionAnchor, coord));
+          setActiveCell(coord);
+        } else if (event.ctrlKey || event.metaKey) {
+          setSelectedCells((prev) => toggleCellSelection(prev, coord));
+          setActiveCell(coord);
+          setSelectionAnchor(coord);
+        } else {
+          setActiveCell(coord);
+          setSelectionAnchor(coord);
+          setSelectedCells(new Set([getCellKey(rowIdx, colIdx)]));
+          isSelectingRangeRef.current = true;
+        }
+      } else {
+        setActiveCell(coord);
+        setSelectionAnchor(coord);
+        setSelectedCells(new Set([getCellKey(rowIdx, colIdx)]));
+      }
+    },
+    [cursorMode, isPanCursorActive, selectedCells, selectionAnchor],
+  );
+
+  const handleCellMouseEnter = useCallback(
+    (rowIdx: number, colIdx: number) => {
+      if (!isSelectingRangeRef.current || cursorMode !== 'select' || !selectionAnchor) return;
+      const coord: GridCellCoord = { rowIdx, colIdx };
+      setActiveCell(coord);
+      setSelectedCells(getRangeCellKeys(selectionAnchor, coord));
+    },
+    [cursorMode, selectionAnchor],
+  );
+
+  const handleHeaderClick = useCallback(
+    (colIdx: number) => {
+      if (cursorMode !== 'select' || isPanCursorActive || activeRows.length === 0) return;
+      resultsPaneRef.current?.focus({ preventScroll: true });
+      setSelectedColumnIdx(colIdx);
+      setSelectedCells(getColumnCellKeys(colIdx, activeRows.length));
+      setSelectionAnchor({ rowIdx: 0, colIdx });
+      setActiveCell({ rowIdx: 0, colIdx });
+    },
+    [cursorMode, isPanCursorActive, activeRows.length],
+  );
+
+  const handleTableContextMenu = useCallback(
+    (event: MouseEvent<HTMLTableSectionElement>) => {
+      const target = event.target instanceof Element ? event.target.closest('td[data-row-idx]') : null;
+      if (!(target instanceof HTMLTableCellElement)) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      let targetKeys: Set<string>;
+      if (cursorMode === 'default') {
+        const nativeKeys = getNativeSelectedCellKeys(tableBodyRef.current);
+        if (nativeKeys.size > 0) {
+          targetKeys = nativeKeys;
+        } else {
+          const r = Number(target.dataset.rowIdx);
+          const c = Number(target.dataset.colIdx);
+          targetKeys =
+            Number.isInteger(r) && Number.isInteger(c)
+              ? new Set([getCellKey(r, c)])
+              : new Set(selectedCells);
+        }
+      } else {
+        targetKeys = new Set(selectedCells);
+        if (targetKeys.size === 0) {
+          const r = Number(target.dataset.rowIdx);
+          const c = Number(target.dataset.colIdx);
+          if (Number.isInteger(r) && Number.isInteger(c)) {
+            targetKeys.add(getCellKey(r, c));
+          }
+        }
+      }
+
+      contextMenuTargetKeysRef.current = targetKeys;
+      setContextMenuCellCount(targetKeys.size);
+
+      const maxX = window.innerWidth - 260;
+      const maxY = window.innerHeight - 360;
+      setContextMenu({
+        x: Math.max(8, Math.min(event.clientX, maxX)),
+        y: Math.max(8, Math.min(event.clientY, maxY)),
+      });
+    },
+    [cursorMode, selectedCells],
+  );
+
+  const handleGridKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLElement>) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
+        if (cursorMode === 'select' && selectedCells.size > 0) {
+          event.preventDefault();
+          void handleCopySelection('table', selectedCells);
+        }
+      }
+    },
+    [cursorMode, selectedCells, handleCopySelection],
+  );
 
   const diffFlashDurationMs = resolveDiffFlashDurationMs(autoRefreshIntervalSeconds);
   const isPersistentDiffFlash = diffFlashDurationMs === null;
@@ -377,6 +834,171 @@ export const ResultsGrid = memo(function ResultsGrid({
       )
     : null;
 
+  const contextMenuPortal = contextMenu
+    ? createPortal(
+        <div
+          className="south-grid-context-menu"
+          role="menu"
+          aria-label="Ações de cópia da seleção"
+          style={{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="south-grid-context-menu-header">
+            {contextMenuCellCount <= 1
+              ? 'Copiar célula selecionada'
+              : `Copiar ${contextMenuCellCount.toLocaleString('pt-BR')} células`}
+          </div>
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('table')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <Table2 size={12} />
+              <span>Copiar como Tabela</span>
+            </span>
+            <span className="south-grid-context-menu-hint">Ctrl+C</span>
+          </button>
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('table-headers')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <Table2 size={12} />
+              <span>Tabela com cabeçalho</span>
+            </span>
+          </button>
+          <div className="south-grid-context-menu-sep" />
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('in')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <Copy size={12} />
+              <span>Copiar como IN (...)</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('csv')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <FileSpreadsheet size={12} />
+              <span>Copiar como CSV</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('json')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <Braces size={12} />
+              <span>Copiar como JSON</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('markdown')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <FileText size={12} />
+              <span>Copiar como Markdown</span>
+            </span>
+          </button>
+          <div className="south-grid-context-menu-sep" />
+          <button
+            type="button"
+            className="south-grid-context-menu-item"
+            role="menuitem"
+            onClick={() => void handleCopySelection('insert')}
+          >
+            <span className="south-grid-context-menu-item-label">
+              <Copy size={12} />
+              <span>Copiar como INSERT</span>
+            </span>
+          </button>
+        </div>,
+        document.body,
+      )
+    : null;
+
+  const cursorModeControl = (
+    <div className="south-grid-mode-switch" role="group" aria-label="Modo do cursor na grade">
+      {CURSOR_MODE_OPTIONS.map((opt) => {
+        const isActive = cursorMode === opt.key;
+        const icon =
+          opt.key === 'default' ? (
+            <MousePointer2 size={12} />
+          ) : opt.key === 'pan' ? (
+            <Hand size={12} />
+          ) : (
+            <Plus size={12} />
+          );
+        return (
+          <Tooltip key={opt.key} content={opt.tip} placement="top">
+            <button
+              type="button"
+              className={`south-grid-mode-btn ${isActive ? 'is-active' : ''}`}
+              aria-label={opt.label}
+              aria-pressed={isActive}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSetCursorMode(opt.key);
+              }}
+            >
+              {icon}
+            </button>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+
+  const selectionAndMatchBadges = (
+    <>
+      {selectedCells.size > 1 && (
+        <Tooltip content="Quantidade de células selecionadas. Clique com o botão direito para copiar em múltiplos formatos." placement="top">
+          <span className="south-grid-selection-badge">
+            {selectedCells.size.toLocaleString('pt-BR')} selecionadas
+          </span>
+        </Tooltip>
+      )}
+      {matchCount > 1 && (
+        <Tooltip content="Ocorrências com exatamente o mesmo valor na grade visível (independente da coluna)" placement="top">
+          <span className="south-grid-match-badge">
+            {matchCount.toLocaleString('pt-BR')} iguais
+          </span>
+        </Tooltip>
+      )}
+      {copyFeedback && (
+        <span className="south-grid-copy-feedback" role="status">
+          <CheckCircle2 size={11} />
+          <span>{copyFeedback}</span>
+        </span>
+      )}
+    </>
+  );
+
+  const tableWrapModeClass = isPanning
+    ? 'is-panning'
+    : isPanCursorActive
+      ? 'is-mode-pan'
+      : cursorMode === 'select'
+        ? 'is-mode-select'
+        : '';
+
   const isEffectiveHorizontal = effectiveLayoutMode !== 'vertical';
   const hasClearableResult = Boolean(result || error || scriptExecution);
   const canClearResults = hasClearableResult && !isRunning && !scriptExecution?.isRunning;
@@ -541,7 +1163,13 @@ export const ResultsGrid = memo(function ResultsGrid({
     const hasError = scriptExecution.failedStepIndex !== null;
 
     return (
-      <section className="south-results-pane" aria-label="Resultados da execução do script">
+      <section
+        ref={resultsPaneRef}
+        className="south-results-pane"
+        aria-label="Resultados da execução do script"
+        tabIndex={-1}
+        onKeyDown={handleGridKeyDown}
+      >
         <div className="south-results-statusbar" onDoubleClick={statusBarDoubleClick}>
           <div className="south-results-metrics">
             <span
@@ -621,7 +1249,11 @@ export const ResultsGrid = memo(function ResultsGrid({
               )}
           </div>
 
-          <div className="south-results-statusbar-right">{layoutControls}</div>
+          <div className="south-results-statusbar-right">
+            {hasTabularData && selectionAndMatchBadges}
+            {hasTabularData && cursorModeControl}
+            {layoutControls}
+          </div>
         </div>
 
         <div className="south-script-steps-panel" role="list" aria-label="Resumo das etapas do script">
@@ -677,21 +1309,39 @@ export const ResultsGrid = memo(function ResultsGrid({
             <span>{selectedStep.error}</span>
           </div>
         ) : hasTabularData && displayResult ? (
-          <div className="south-results-table-wrap">
+          <div
+            ref={tableWrapRef}
+            className={`south-results-table-wrap ${tableWrapModeClass}`}
+            onMouseDown={handleTableWrapMouseDown}
+            onMouseMove={handleTableWrapMouseMove}
+          >
             <table className="south-results-table">
               <thead>
                 <tr>
                   <th className="south-results-row-index">#</th>
                   {displayResult.columns.map((col, colIdx) => (
-                    <th key={`${col.name}-${colIdx}`}>{col.name}</th>
+                    <th
+                      key={`${col.name}-${colIdx}`}
+                      className={[
+                        cursorMode === 'select' ? 'is-selectable-col' : '',
+                        selectedColumnIdx === colIdx ? 'is-selected-col' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined}
+                      onClick={() => handleHeaderClick(colIdx)}
+                    >
+                      {col.name}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody
+                ref={tableBodyRef}
                 onMouseOver={handleTableBodyMouseOver}
                 onMouseOut={handleTableBodyMouseOut}
                 onFocus={handleTableBodyFocus}
                 onBlur={handleTableBodyBlur}
+                onContextMenu={handleTableContextMenu}
               >
                 {displayResult.rows.length === 0 ? (
                   <tr>
@@ -704,13 +1354,34 @@ export const ResultsGrid = memo(function ResultsGrid({
                     <tr key={rowIdx}>
                       <td className="south-results-row-index">{rowIdx + 1}</td>
                       {displayResult.columns.map((col, colIdx) => {
-                        const formatted = formatCellValue(row[col.name]);
+                        const rawVal = row[col.name];
+                        const formatted = formatCellValue(rawVal);
+                        const selKey = getCellKey(rowIdx, colIdx);
+                        const isActiveCell =
+                          activeCell?.rowIdx === rowIdx && activeCell?.colIdx === colIdx;
+                        const isSelectedCell = !isActiveCell && selectedCells.has(selKey);
+                        const isMatchCell =
+                          !isActiveCell &&
+                          !isSelectedCell &&
+                          isCellValueMatch(rawVal, activeMatchKey);
+                        const cellClass = [
+                          formatted.isEmpty ? 'south-cell-empty' : '',
+                          isMatchCell ? 'is-match-cell' : '',
+                          isSelectedCell ? 'is-selected-cell' : '',
+                          isActiveCell ? 'is-active-cell' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ');
                         return (
                           <td
                             key={`${rowIdx}-${col.name}-${colIdx}`}
-                            className={formatted.isEmpty ? 'south-cell-empty' : undefined}
+                            className={cellClass || undefined}
+                            data-row-idx={rowIdx}
+                            data-col-idx={colIdx}
                             data-cell-empty={formatted.isEmpty ? 'true' : undefined}
                             data-cell-has-tooltip={formatted.isEmpty ? undefined : 'true'}
+                            onMouseDown={(e) => handleCellMouseDown(e, rowIdx, colIdx)}
+                            onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
                           >
                             {formatted.text}
                           </td>
@@ -729,6 +1400,7 @@ export const ResultsGrid = memo(function ResultsGrid({
           </div>
         ) : null}
         {cellTooltipPortal}
+        {contextMenuPortal}
       </section>
     );
   }
@@ -800,7 +1472,13 @@ export const ResultsGrid = memo(function ResultsGrid({
   const hasTabularData = result.columns.length > 0;
 
   return (
-    <section className="south-results-pane" aria-label="Resultados da consulta">
+    <section
+      ref={resultsPaneRef}
+      className="south-results-pane"
+      aria-label="Resultados da consulta"
+      tabIndex={-1}
+      onKeyDown={handleGridKeyDown}
+    >
       <div className="south-results-statusbar" onDoubleClick={statusBarDoubleClick}>
         <div className="south-results-metrics">
           <span className="south-badge south-badge-success">
@@ -848,14 +1526,19 @@ export const ResultsGrid = memo(function ResultsGrid({
               <span>Exibição limitada ao teto configurado para manter a fluidez da interface.</span>
             </span>
           )}
+          {hasTabularData && selectionAndMatchBadges}
+          {hasTabularData && cursorModeControl}
           {layoutControls}
         </div>
       </div>
 
       {hasTabularData ? (
         <div
-          className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''}`}
+          ref={tableWrapRef}
+          className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''} ${tableWrapModeClass}`}
           data-live-diff-effect={liveDiffEffectMode}
+          onMouseDown={handleTableWrapMouseDown}
+          onMouseMove={handleTableWrapMouseMove}
           style={
             diffFlashDurationMs !== null
               ? ({ '--diff-flash-duration': `${diffFlashDurationMs}ms` } as React.CSSProperties)
@@ -867,15 +1550,28 @@ export const ResultsGrid = memo(function ResultsGrid({
               <tr>
                 <th className="south-results-row-index">#</th>
                 {result.columns.map((col, colIdx) => (
-                  <th key={`${col.name}-${colIdx}`}>{col.name}</th>
+                  <th
+                    key={`${col.name}-${colIdx}`}
+                    className={[
+                      cursorMode === 'select' ? 'is-selectable-col' : '',
+                      selectedColumnIdx === colIdx ? 'is-selected-col' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined}
+                    onClick={() => handleHeaderClick(colIdx)}
+                  >
+                    {col.name}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody
+              ref={tableBodyRef}
               onMouseOver={handleTableBodyMouseOver}
               onMouseOut={handleTableBodyMouseOut}
               onFocus={handleTableBodyFocus}
               onBlur={handleTableBodyBlur}
+              onContextMenu={handleTableContextMenu}
             >
               {result.rows.length === 0 ? (
                 <tr>
@@ -894,22 +1590,34 @@ export const ResultsGrid = memo(function ResultsGrid({
                     >
                       <td className="south-results-row-index">{rowIdx + 1}</td>
                       {result.columns.map((col, colIdx) => {
-                        const formatted = formatCellValue(row[col.name]);
+                        const rawVal = row[col.name];
+                        const formatted = formatCellValue(rawVal);
                         const cellKey = `${rowIdx}:${col.name}`;
+                        const selKey = getCellKey(rowIdx, colIdx);
                         const isChangedCell =
                           isDiffFlashActive &&
                           !isAddedRow &&
                           Boolean(resultsDiff?.changedCells.has(cellKey));
+                        const isActiveCell =
+                          activeCell?.rowIdx === rowIdx && activeCell?.colIdx === colIdx;
+                        const isSelectedCell = !isActiveCell && selectedCells.has(selKey);
+                        const isMatchCell =
+                          !isActiveCell &&
+                          !isSelectedCell &&
+                          isCellValueMatch(rawVal, activeMatchKey);
                         const prevValueTooltip =
                           isChangedCell && resultsDiff?.previousValues?.has(cellKey)
                             ? formatDiffCellTooltip(
                                 resultsDiff.previousValues.get(cellKey),
-                                row[col.name],
+                                rawVal,
                               )
                             : undefined;
                         const cellClass = [
                           formatted.isEmpty ? 'south-cell-empty' : '',
                           isChangedCell ? 'is-diff-changed' : '',
+                          isMatchCell ? 'is-match-cell' : '',
+                          isSelectedCell ? 'is-selected-cell' : '',
+                          isActiveCell ? 'is-active-cell' : '',
                         ]
                           .filter(Boolean)
                           .join(' ');
@@ -921,11 +1629,15 @@ export const ResultsGrid = memo(function ResultsGrid({
                                 : `${rowIdx}-${col.name}-${colIdx}`
                             }
                             className={cellClass || undefined}
+                            data-row-idx={rowIdx}
+                            data-col-idx={colIdx}
                             data-cell-empty={formatted.isEmpty ? 'true' : undefined}
                             data-cell-prev={prevValueTooltip}
                             data-cell-has-tooltip={
                               formatted.isEmpty && !prevValueTooltip ? undefined : 'true'
                             }
+                            onMouseDown={(e) => handleCellMouseDown(e, rowIdx, colIdx)}
+                            onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
                           >
                             {formatted.text}
                           </td>
@@ -945,6 +1657,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         </div>
       )}
       {cellTooltipPortal}
+      {contextMenuPortal}
     </section>
   );
 });

@@ -12,7 +12,7 @@ atualizado: 2026-12-29
 
 - **Itens:** IDEIA-013, IDEIA-014
 - **Depende de:** —
-- **Iniciado em:** —
+- **Iniciado em:** 29-12-2026
 - **Concluído em:** —
 
 ### Prompt

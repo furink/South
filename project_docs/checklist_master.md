@@ -55,6 +55,8 @@
 | REC-043 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
 | REC-044 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
 | REC-045 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
+| REC-046 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` |
+| REC-047 | Destaque de Valores Iguais na Grade de Resultados | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -77,8 +79,8 @@
 | IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_014_controle_transacoes_por_aba.md` (REC-014) |
 | IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` (REC-015) |
 | IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |
-| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 📋 Planejada | Média | 17-12-2026 | Controle segmentado de 3 modos na barra da grade + Pan temporário e sinergia com IDEIA-012 |
-| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 📋 Planejada | Baixa | 17-12-2026 | Destacar células com valor igual ao selecionado em toda a grade, independente da coluna |
+| IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` (REC-046) |
+| IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 🚀 Promovida | Baixa | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` (REC-047) |
 | IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 📋 Planejada | Média | 17-12-2026 | Visualizador JSON/Texto (com busca interna), Data (formatos brasileiros/Ymd), XML, HTML e Binário |
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |

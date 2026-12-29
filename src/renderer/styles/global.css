@@ -3484,6 +3484,183 @@ body.south-is-resizing-row * {
   font-style: italic;
 }
 
+/* Modos de Cursor na Grade (REC-046 / IDEIA-013) e Highlight de Valores Iguais (REC-047 / IDEIA-014) */
+.south-grid-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.south-grid-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-fast) var(--ease-in-out-smooth),
+    border-color var(--transition-fast) var(--ease-in-out-smooth),
+    color var(--transition-fast) var(--ease-in-out-smooth);
+}
+
+.south-grid-mode-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.south-grid-mode-btn.is-active {
+  background: var(--color-active-bg);
+  border-color: var(--color-brand);
+  color: var(--color-active-text);
+}
+
+.south-grid-selection-badge,
+.south-grid-match-badge,
+.south-grid-copy-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.south-grid-selection-badge {
+  background: var(--color-active-bg);
+  color: var(--color-active-text);
+  border: 1px solid var(--color-border-hover);
+}
+
+.south-grid-match-badge {
+  background: var(--grid-match-cell-bg);
+  color: var(--color-text-primary);
+  border: 1px solid var(--grid-match-cell-border);
+}
+
+.south-grid-copy-feedback {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+  border: 1px solid var(--color-success);
+}
+
+.south-results-table-wrap.is-mode-pan {
+  cursor: grab;
+  user-select: none;
+}
+
+.south-results-table-wrap.is-panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.south-results-table-wrap.is-mode-select {
+  cursor: crosshair;
+  user-select: none;
+}
+
+.south-results-table th.is-selectable-col {
+  cursor: pointer;
+}
+
+.south-results-table th.is-selectable-col:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.south-results-table th.is-selected-col {
+  background: var(--color-active-bg);
+  color: var(--color-active-text);
+}
+
+.south-results-table td.is-match-cell {
+  background: var(--grid-match-cell-bg);
+  box-shadow: inset 0 0 0 1px var(--grid-match-cell-border);
+}
+
+.south-results-table td.is-selected-cell {
+  background: var(--grid-selected-cell-bg);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+.south-results-table td.is-active-cell {
+  background: var(--grid-active-cell-bg);
+  box-shadow: inset 0 0 0 2px var(--grid-active-cell-border);
+}
+
+.south-grid-context-menu {
+  position: fixed;
+  z-index: 1200;
+  min-width: 210px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-dropdown-bg);
+  border: 1px solid var(--color-dropdown-border);
+  box-shadow: var(--color-dropdown-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.south-grid-context-menu-header {
+  padding: 4px 8px 6px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 2px;
+}
+
+.south-grid-context-menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-instant) var(--ease-in-out-smooth);
+}
+
+.south-grid-context-menu-item:hover {
+  background: var(--color-surface-hover);
+}
+
+.south-grid-context-menu-item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.south-grid-context-menu-hint {
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.south-grid-context-menu-sep {
+  height: 1px;
+  background: var(--color-border-subtle);
+  margin: 2px 4px;
+}
+
 .south-tree-show-more {
   width: 100%;
   border: none;
