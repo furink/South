@@ -36,6 +36,7 @@
   --color-active-bg: rgba(0, 71, 187, 0.08);
   --color-active-text: #0047BB;
   --color-danger: #DC2626;
+  --color-danger-hover: #B91C1C;
   --color-danger-bg: rgba(220, 38, 38, 0.1);
   --color-on-danger: #FFFFFF;
   --color-success: #16A34A;
@@ -134,6 +135,11 @@
   --grid-header-bg: #F8FAFC;
   --grid-row-stripe: #FAFBFD;
   --grid-null-text: #94A3B8;
+  --grid-diff-cell-bg: rgba(217, 119, 6, 0.24);
+  --grid-diff-cell-border: rgba(217, 119, 6, 0.65);
+  --grid-diff-row-bg: rgba(22, 163, 74, 0.16);
+  --grid-diff-row-border: rgba(22, 163, 74, 0.45);
+  --tx-alert-pulse-ring: rgba(217, 119, 6, 0.65);
 
   /* Ambientes de conexão */
   --env-dev: #16A34A;
@@ -231,6 +237,7 @@
   --color-active-bg: rgba(77, 142, 255, 0.15);
   --color-active-text: #4D8EFF;
   --color-danger: #F87171;
+  --color-danger-hover: #EF4444;
   --color-danger-bg: rgba(248, 113, 113, 0.14);
   --color-on-danger: #FFFFFF;
   --color-success: #4ADE80;
@@ -278,6 +285,11 @@
   --grid-header-bg: #141721;
   --grid-row-stripe: #181B26;
   --grid-null-text: #64748B;
+  --grid-diff-cell-bg: rgba(251, 191, 36, 0.26);
+  --grid-diff-cell-border: rgba(251, 191, 36, 0.72);
+  --grid-diff-row-bg: rgba(74, 222, 128, 0.18);
+  --grid-diff-row-border: rgba(74, 222, 128, 0.5);
+  --tx-alert-pulse-ring: rgba(251, 191, 36, 0.72);
 
   --env-dev: #4ADE80;
   --env-staging: #FBBF24;

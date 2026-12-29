@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
 **Versão do Documento:** 1.2  
-**Última atualização:** 28-12-2026  
+**Última atualização:** 29-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -131,6 +131,16 @@ project_docs/       # Documentação canônica do projeto
 | RF-026 | Adaptação da caixa de palavras-chave e funções SQL nativas no autocomplete ao padrão de formatação ativo (**South** = minúsculas; **Clássico** = maiúsculas), preservando identificadores (`REC-021`) | Média | 🧪 Em Testes | Editor SQL |
 | RF-027 | Busca parcial e difusa (*fuzzy matching*) com 5 níveis de pontuação em identificadores, busca estrita para palavras-chave/funções SQL e destaque visual dos caracteres casados (`REC-022`) | Alta | 🧪 Em Testes | Editor SQL |
 | RF-028 | Indentação automática contextual ao pressionar `Enter` no Editor SQL (3 cenários canônicos) com opção persistida nas Configurações (`REC-023`) | Média | 🧪 Em Testes | Editor SQL |
+| RF-041 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | Alta | Concluído | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL (REC-036) |
+| RF-042 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | Alta | Concluído | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL (REC-037) |
+| RF-043 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | Alta | Concluído | Execução Sequencial de Instruções (Modo Script no Editor SQL) (REC-038) |
+| RF-044 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | Alta | Concluído | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL (REC-039) |
+| RF-045 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | Alta | Concluído | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) (REC-040) |
+| RF-046 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | Alta | Concluído | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL (REC-041) |
+| RF-047 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | Alta | Concluído | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura (REC-042) |
+| RF-048 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Alta | Concluído | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO (REC-043) |
+| RF-049 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Alta | Concluído | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) (REC-044) |
+| RF-050 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Alta | Concluído | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL (REC-045) |
 
 ---
 
@@ -172,6 +182,16 @@ project_docs/       # Documentação canônica do projeto
 | Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL | Implementação de Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL. | 28-12-2026 | `recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md` |
 | Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close) | Implementação de Fechamento Automático de Delimitadores e Aspas no Editor SQL (Auto-Close). | 28-12-2026 | `recursos_implementados/rec_034_fechamento_automatico_de_delimitadores_e_aspas_no.md` |
 | Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada | Implementação de Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada. | 28-12-2026 | `recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md` |
+| Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | Implementação de Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL. | 28-12-2026 | `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` |
+| Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | Implementação de Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL. | 28-12-2026 | `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` |
+| Execução Sequencial de Instruções (Modo Script no Editor SQL) | Implementação de Execução Sequencial de Instruções (Modo Script no Editor SQL). | 28-12-2026 | `recursos_implementados/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e.md` |
+| Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | Implementação de Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL. | 28-12-2026 | `recursos_implementados/rec_039_clonar_e_mover_linhas_por_atalhos_de_teclado_no_ed.md` |
+| Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | Implementação de Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações). | 28-12-2026 | `recursos_implementados/rec_040_formatacao_automatica_de_consulta_sql_ao_executar.md` |
+| Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | Implementação de Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL. | 28-12-2026 | `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` |
+| Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | Implementação de Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura. | 28-12-2026 | `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` |
+| Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Implementação de Aviso de Conexão Ativa com Transação Pendente via Notificação do SO. | 28-12-2026 | `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
+| Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Implementação de Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes). | 28-12-2026 | `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
+| Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Implementação de Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL. | 29-12-2026 | `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -205,7 +225,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — |
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
@@ -219,4 +239,4 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v6` | `REC-018` a `REC-025` (`IDEIA-031` a `IDEIA-037`, `IDEIA-039`) | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v8` | `REC-026` a `REC-035` (`IDEIA-041` a `IDEIA-050`) | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | ✅ Concluído |
-| `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053 | Execução Sequencial de Instruções (Modo Script no Editor SQL) e Autocomplete Assistido de `JOIN` (Alias Automático de Tabela e Sugestão de Condição `ON`) | 📋 Planejada |
+| `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053, IDEIA-054, IDEIA-055, IDEIA-056, IDEIA-057, IDEIA-058, IDEIA-059, IDEIA-060 | Execução Sequencial de Instruções (Modo Script no Editor SQL), Autocomplete Assistido de `JOIN` (Alias Automático e Condição `ON`), Atalhos de Linha (Clonar/Mover/Excluir), Formatação Automática ao Executar, Auto-Refresh Somente Leitura, Aviso de Transação Pendente via Notificação do SO, Botão Limpar/Recolher Grade de Resultados, Modos de Efeito Visual do Live Diff e Avançar/Recuar Indentação por Atalhos | 🔄 Em Andamento |

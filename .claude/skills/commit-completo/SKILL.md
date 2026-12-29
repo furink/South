@@ -33,7 +33,8 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 
 ## Passo 1 — Stage dos arquivos
 
-- Acione `AGT-007` (`Dante Scout`) no escritório virtual em `status: versionando` na `mesa_trabalho_6`.
+- Acione `AGT-007` (`Dante Scout`) no escritório virtual **antes** dos comandos Git:
+  `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Preparando stage e analisando diff"`
 - Rode `git status` para ver o que está modificado.
 - Rode `git add -A` (ou, se o usuário tiver indicado arquivos específicos na mensagem, use `git add <arquivos>`).
 
@@ -47,7 +48,7 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 
 - **No modo `+ push`:** mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior, **não pergunte nada** e siga direto para o Passo 4.
 - **No modo normal (sem `+ push`):**
-  - Atualize `AGT-007` para `status: versionando` com `--progresso "Aguardando confirmação do commit pelo usuário"` e **mantenha-o ativo na bancada** (não executar `--liberar` nesta pausa).
+  - Atualize `AGT-007` com `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Aguardando confirmação do commit pelo usuário"` e **mantenha-o ativo na bancada** (não executar `--liberar` nesta pausa).
   - Mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior.
   - Pergunte explicitamente: **"Posso commitar com essa mensagem?"**
   - **NÃO execute `git commit` até receber uma confirmação clara do usuário** (ex: "sim", "pode", "confirmado").
@@ -73,7 +74,7 @@ git commit -m "<título gerado>" -m "<corpo gerado>"
 
 - Rode `git log -1 --stat` e mostre o resumo do commit criado ao usuário.
 - No modo `+ push`, informe também o remoto e a branch enviados (ou que o push falhou e o commit permaneceu apenas no repositório local).
-- Libere Dante Scout para a área de lazer com `npm run agt:status -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."`.
+- Obrigatório em ambos os modos (normal e `+ push`, mesmo se o push falhar): libere Dante Scout para a área de lazer com `npm run agt:status -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."`.
 
 ---
 

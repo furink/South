@@ -70,10 +70,20 @@ export interface AutocompleteAliasDetail {
   columnCount?: number;
 }
 
+export type SqlTableAliasStyle = 'initials' | 'prefix';
+
+export function isSqlTableAliasStyle(value: unknown): value is SqlTableAliasStyle {
+  return value === 'initials' || value === 'prefix';
+}
+
 export interface AutocompleteInsertionResult {
   nextSql: string;
   nextCursorPos: number;
+  nextSelectionStart?: number;
+  nextSelectionEnd?: number;
   reopenAutocomplete: boolean;
+  /** Indica que o autocomplete reaberto deve sugerir `ON` / condições de junção após a tabela/alias inserido sem substituir a seleção. */
+  pendingJoinOn?: boolean;
 }
 
 export interface AutocompleteColumnDetail {
@@ -2456,8 +2466,272 @@ function parseForeignKeyTarget(
   return null;
 }
 
+const JOIN_SINGULAR_EXCEPTIONS: Readonly<Record<string, string>> = {
+  ordens: 'ordem',
+  itens: 'item',
+  imagens: 'imagem',
+  mensagens: 'mensagem',
+  origens: 'origem',
+  viagens: 'viagem',
+  usuarios: 'usuario',
+  clientes: 'cliente',
+  pedidos: 'pedido',
+  produtos: 'produto',
+  servicos: 'servico',
+  paises: 'pais',
+  meses: 'mes',
+  valores: 'valor',
+  autores: 'autor',
+  setores: 'setor',
+  categorias: 'categoria',
+  empresas: 'empresa',
+  pessoas: 'pessoa',
+  contas: 'conta',
+  faturas: 'fatura',
+  notas: 'nota',
+  categories: 'category',
+  companies: 'company',
+  countries: 'country',
+  entries: 'entry',
+  cities: 'city',
+  statuses: 'status',
+  addresses: 'address',
+};
+
+const PT_STOPWORDS_IN_TABLE = new Set<string>(['de', 'da', 'do', 'das', 'dos', 'e']);
+
+function stripOuterIdentifierQuotes(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.length >= 2) {
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      return trimmed.slice(1, -1).replace(/\]\]/g, ']');
+    }
+    if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+      return trimmed.slice(1, -1).replace(/""/g, '"');
+    }
+    if (trimmed.startsWith('`') && trimmed.endsWith('`')) {
+      return trimmed.slice(1, -1).replace(/``/g, '`');
+    }
+  }
+  return trimmed;
+}
+
+function extractBaseTableName(tableName: string): string {
+  const trimmed = tableName.trim();
+  if (!trimmed) return '';
+
+  const parts: string[] = [];
+  let current = '';
+  let inBracket = false;
+  let inDouble = false;
+  let inBacktick = false;
+
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === '[' && !inDouble && !inBacktick) {
+      inBracket = true;
+    } else if (ch === ']' && inBracket) {
+      inBracket = false;
+    } else if (ch === '"' && !inBracket && !inBacktick) {
+      inDouble = !inDouble;
+    } else if (ch === '`' && !inBracket && !inDouble) {
+      inBacktick = !inBacktick;
+    } else if (ch === '.' && !inBracket && !inDouble && !inBacktick) {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += ch;
+  }
+  if (current) {
+    parts.push(current);
+  }
+
+  return stripOuterIdentifierQuotes(parts[parts.length - 1] ?? trimmed);
+}
+
+function splitTableNameSegments(baseName: string): string[] {
+  const rawParts = baseName
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
+    .split(/[_\-\s]+/)
+    .map((segment) => segment.replace(/[^A-Za-z0-9]/g, ''))
+    .filter((segment) => segment.length > 0);
+  return rawParts;
+}
+
 /**
- * Gera sugestões de condição `ON` com base em metadados de chaves estrangeiras (`FK`) das tabelas em escopo.
+ * Gera um alias curto e legível para uma tabela, evitando palavras reservadas SQL
+ * e desambiguando colisões com aliases já declarados via sufixo numérico sequencial (`ods2`, `ods3`, ...).
+ */
+export function generateTableAlias(
+  tableName: string,
+  existingAliases?: Iterable<string>,
+  options?: {
+    style?: SqlTableAliasStyle;
+    reservedKeywords?: ReadonlySet<string>;
+  },
+): string {
+  const style: SqlTableAliasStyle = options?.style ?? 'initials';
+  const reservedSource = options?.reservedKeywords ?? NON_ALIAS_KEYWORDS;
+  const reservedLower = new Set<string>();
+  for (const kw of reservedSource) {
+    reservedLower.add(kw.trim().toLowerCase());
+  }
+
+  const existingLower = new Set<string>();
+  if (existingAliases) {
+    for (const alias of existingAliases) {
+      const normalized = alias.trim().toLowerCase();
+      if (normalized) {
+        existingLower.add(normalized);
+      }
+    }
+  }
+
+  const baseName = extractBaseTableName(tableName);
+  const segments = splitTableNameSegments(baseName);
+
+  let candidateBase = '';
+  if (style === 'prefix') {
+    const joined = segments.join('').toLowerCase();
+    candidateBase = joined.slice(0, 3);
+  } else if (segments.length >= 2) {
+    candidateBase = segments.map((seg) => seg[0].toLowerCase()).join('');
+  } else if (segments.length === 1) {
+    candidateBase = segments[0][0].toLowerCase();
+  }
+
+  if (!candidateBase) {
+    candidateBase = 't';
+  }
+
+  const isReserved = reservedLower.has(candidateBase);
+  if (!isReserved && !existingLower.has(candidateBase)) {
+    return candidateBase;
+  }
+
+  const startSuffix = isReserved ? 1 : 2;
+  for (let suffix = startSuffix; suffix < 1000; suffix += 1) {
+    const nextCandidate = `${candidateBase}${suffix}`;
+    if (!reservedLower.has(nextCandidate) && !existingLower.has(nextCandidate)) {
+      return nextCandidate;
+    }
+  }
+
+  return `${candidateBase}${Date.now()}`;
+}
+
+function singularizeWord(word: string): string {
+  const lower = word.toLowerCase();
+  if (JOIN_SINGULAR_EXCEPTIONS[lower]) {
+    return JOIN_SINGULAR_EXCEPTIONS[lower];
+  }
+  if (lower.length > 4 && lower.endsWith('ies')) {
+    return `${lower.slice(0, -3)}y`;
+  }
+  if (lower.length > 4 && lower.endsWith('ens')) {
+    return `${lower.slice(0, -3)}em`;
+  }
+  if (lower.length > 4 && lower.endsWith('oes')) {
+    return `${lower.slice(0, -3)}ao`;
+  }
+  if (lower.length > 4 && (lower.endsWith('ses') || lower.endsWith('xes') || lower.endsWith('zes'))) {
+    return lower.slice(0, -2);
+  }
+  if (lower.length > 3 && lower.endsWith('s') && !lower.endsWith('ss')) {
+    return lower.slice(0, -1);
+  }
+  return lower;
+}
+
+function buildTableNameVariants(tableName: string): Set<string> {
+  const variants = new Set<string>();
+  const baseName = extractBaseTableName(tableName).toLowerCase();
+  if (!baseName) return variants;
+
+  const segments = splitTableNameSegments(baseName).map((s) => s.toLowerCase());
+  const normalizedSnake = segments.join('_');
+  const normalizedCompact = segments.join('');
+  if (normalizedSnake) variants.add(normalizedSnake);
+  if (normalizedCompact) variants.add(normalizedCompact);
+
+  const singularSegments = segments.map((seg) => singularizeWord(seg));
+  const singularSnake = singularSegments.join('_');
+  const singularCompact = singularSegments.join('');
+  if (singularSnake) variants.add(singularSnake);
+  if (singularCompact) variants.add(singularCompact);
+
+  // Variantes sem preposições PT (ex.: ordens_de_servico -> ordem_servico / ordens_servico)
+  const contentSegments = segments.filter((seg) => !PT_STOPWORDS_IN_TABLE.has(seg));
+  if (contentSegments.length > 0 && contentSegments.length < segments.length) {
+    variants.add(contentSegments.join('_'));
+    variants.add(contentSegments.join(''));
+    const singularContent = contentSegments.map((seg) => singularizeWord(seg));
+    variants.add(singularContent.join('_'));
+    variants.add(singularContent.join(''));
+  }
+
+  // Também inclui forma singular somente do último segmento (ex.: item_pedidos -> item_pedido)
+  if (segments.length >= 2) {
+    const lastSingular = [...segments.slice(0, -1), singularizeWord(segments[segments.length - 1])];
+    variants.add(lastSingular.join('_'));
+    variants.add(lastSingular.join(''));
+  }
+
+  return variants;
+}
+
+function extractForeignKeyStem(columnName: string): string | null {
+  const lower = columnName.trim().toLowerCase();
+  if (lower === 'id' || lower.length < 4) return null;
+  if (lower.endsWith('_id') && lower.length > 3) {
+    return lower.slice(0, -3);
+  }
+  if (lower.startsWith('id_') && lower.length > 3) {
+    return lower.slice(3);
+  }
+  if (lower.endsWith('id') && !lower.endsWith('_id') && columnName.length > 3) {
+    const prevChar = columnName[columnName.length - 3];
+    if (/[a-z0-9]/.test(prevChar) && columnName[columnName.length - 2] === 'I') {
+      return columnName.slice(0, -2).toLowerCase();
+    }
+  }
+  return null;
+}
+
+function isKeyLikeColumnName(columnName: string): boolean {
+  const lower = columnName.trim().toLowerCase();
+  return lower.endsWith('_id') || lower.startsWith('id_');
+}
+
+function findPrimaryKeyCandidate(columns: readonly ColumnMetadata[], targetVariants: Set<string>): ColumnMetadata | null {
+  const explicitPk = columns.find((col) => col.isPrimaryKey);
+  if (explicitPk) return explicitPk;
+
+  const exactId = columns.find((col) => col.name.toLowerCase() === 'id');
+  if (exactId) return exactId;
+
+  for (const col of columns) {
+    const stem = extractForeignKeyStem(col.name);
+    if (stem && targetVariants.has(stem)) {
+      return col;
+    }
+  }
+
+  return null;
+}
+
+function canonicalJoinKey(leftRef: string, leftCol: string, rightRef: string, rightCol: string): string {
+  const a = `${leftRef}.${leftCol}`.toLowerCase();
+  const b = `${rightRef}.${rightCol}`.toLowerCase();
+  return a <= b ? `${a}=${b}` : `${b}=${a}`;
+}
+
+/**
+ * Gera sugestões de condição `ON` com base em metadados de chaves estrangeiras (`FK`)
+ * e heurísticas de correspondência de colunas (`*_id` / `id_*` e colunas-chave em comum),
+ * utilizando sempre os aliases já declarados nas tabelas em escopo.
  */
 function buildForeignKeyJoinSuggestions(
   tablesInScope: readonly TableReference[],
@@ -2466,14 +2740,39 @@ function buildForeignKeyJoinSuggestions(
 ): AutocompleteItem[] {
   if (tablesInScope.length < 2) return [];
 
-  const suggestions: AutocompleteItem[] = [];
+  const fkSuggestions: AutocompleteItem[] = [];
+  const heuristicSuggestions: AutocompleteItem[] = [];
+  const sharedSuggestions: AutocompleteItem[] = [];
   const seen = new Set<string>();
 
   const refLabel = (ref: TableReference): string => ref.alias || ref.table;
   const latest = tablesInScope[tablesInScope.length - 1];
   const others = tablesInScope.slice(0, -1);
 
-  const checkPair = (sourceRef: TableReference, targetRef: TableReference) => {
+  const pushUnique = (
+    target: AutocompleteItem[],
+    leftRef: TableReference,
+    leftCol: string,
+    rightRef: TableReference,
+    rightCol: string,
+    detail: string,
+  ) => {
+    const leftLabel = refLabel(leftRef);
+    const rightLabel = refLabel(rightRef);
+    const key = canonicalJoinKey(leftLabel, leftCol, rightLabel, rightCol);
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    const condition = `${leftLabel}.${leftCol} = ${rightLabel}.${rightCol}`;
+    target.push({
+      label: condition,
+      insertText: condition,
+      kind: 'join_condition',
+      detail,
+    });
+  };
+
+  const checkExplicitForeignKey = (sourceRef: TableReference, targetRef: TableReference) => {
     const sourceCols = lookupCachedColumnsForTable(sourceRef, contextItems, activeContext);
     for (const col of sourceCols) {
       if (!col.isForeignKey || !col.foreignKeyTarget) continue;
@@ -2488,27 +2787,92 @@ function buildForeignKeyJoinSuggestions(
         continue;
       }
 
-      const condition = `${refLabel(sourceRef)}.${col.name} = ${refLabel(targetRef)}.${parsed.column}`;
-      const key = condition.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
+      pushUnique(
+        fkSuggestions,
+        sourceRef,
+        col.name,
+        targetRef,
+        parsed.column,
+        `FK → ${targetRef.table}.${parsed.column}`,
+      );
+    }
+  };
 
-      suggestions.push({
-        label: condition,
-        insertText: condition,
-        kind: 'join_condition',
-        detail: `FK → ${targetRef.table}.${parsed.column}`,
-      });
+  const checkImplicitForeignKey = (sourceRef: TableReference, targetRef: TableReference) => {
+    const sourceCols = lookupCachedColumnsForTable(sourceRef, contextItems, activeContext);
+    const targetCols = lookupCachedColumnsForTable(targetRef, contextItems, activeContext);
+    if (sourceCols.length === 0 || targetCols.length === 0) return;
+
+    const targetVariants = buildTableNameVariants(targetRef.table);
+    const targetPk = findPrimaryKeyCandidate(targetCols, targetVariants);
+    if (!targetPk) return;
+
+    for (const col of sourceCols) {
+      const stem = extractForeignKeyStem(col.name);
+      if (!stem) continue;
+      if (!targetVariants.has(stem)) continue;
+
+      // Evita sugerir auto-referência idêntica da mesma coluna
+      if (
+        sourceRef.table.toLowerCase() === targetRef.table.toLowerCase() &&
+        refLabel(sourceRef).toLowerCase() === refLabel(targetRef).toLowerCase() &&
+        col.name.toLowerCase() === targetPk.name.toLowerCase()
+      ) {
+        continue;
+      }
+
+      pushUnique(
+        heuristicSuggestions,
+        sourceRef,
+        col.name,
+        targetRef,
+        targetPk.name,
+        `Sugestão por coluna → ${targetRef.table}.${targetPk.name}`,
+      );
+    }
+  };
+
+  const checkSharedKeyColumns = (leftRef: TableReference, rightRef: TableReference) => {
+    const leftCols = lookupCachedColumnsForTable(leftRef, contextItems, activeContext);
+    const rightCols = lookupCachedColumnsForTable(rightRef, contextItems, activeContext);
+    if (leftCols.length === 0 || rightCols.length === 0) return;
+
+    const rightByLower = new Map<string, ColumnMetadata>();
+    for (const col of rightCols) {
+      if (isKeyLikeColumnName(col.name)) {
+        rightByLower.set(col.name.toLowerCase(), col);
+      }
+    }
+
+    for (const col of leftCols) {
+      if (!isKeyLikeColumnName(col.name)) continue;
+      const match = rightByLower.get(col.name.toLowerCase());
+      if (!match) continue;
+      pushUnique(
+        sharedSuggestions,
+        leftRef,
+        col.name,
+        rightRef,
+        match.name,
+        `Coluna em comum → ${rightRef.table}.${match.name}`,
+      );
     }
   };
 
   // Prioriza pares envolvendo a tabela recém-unida no JOIN atual
   for (const other of others) {
-    checkPair(latest, other);
-    checkPair(other, latest);
+    checkExplicitForeignKey(latest, other);
+    checkExplicitForeignKey(other, latest);
+  }
+  for (const other of others) {
+    checkImplicitForeignKey(latest, other);
+    checkImplicitForeignKey(other, latest);
+  }
+  for (const other of others) {
+    checkSharedKeyColumns(latest, other);
   }
 
-  return suggestions;
+  return [...fkSuggestions, ...heuristicSuggestions, ...sharedSuggestions];
 }
 
 export interface FuzzyScoreResult {
@@ -2800,8 +3164,9 @@ function buildAliasAutocompleteItems(
 }
 
 /**
- * Calcula o texto final, posição do cursor e se o autocomplete deve reabrir imediatamente
- * após a confirmação de uma sugestão (fluxo acelerado para aliases: insere `<alias>.` sem duplicar ponto).
+ * Calcula o texto final, posição do cursor/seleção e se o autocomplete deve reabrir imediatamente
+ * após a confirmação de uma sugestão (fluxo acelerado para aliases, bancos, criação automática
+ * de alias em FROM/JOIN e sugestão imediata após `ON` em `JOIN`).
  */
 export function computeAutocompleteInsertion(params: {
   sql: string;
@@ -2809,8 +3174,20 @@ export function computeAutocompleteInsertion(params: {
   replaceStart: number;
   openDelimiter: '[' | '"' | '`' | null;
   item: AutocompleteItem;
+  analysis?: SqlCursorAnalysis;
+  autoTableAliasEnabled?: boolean;
+  autoTableAliasStyle?: SqlTableAliasStyle;
 }): AutocompleteInsertionResult {
-  const { sql, cursorPos, replaceStart, openDelimiter, item } = params;
+  const {
+    sql,
+    cursorPos,
+    replaceStart,
+    openDelimiter,
+    item,
+    analysis,
+    autoTableAliasEnabled = false,
+    autoTableAliasStyle = 'initials',
+  } = params;
   const after = sql.slice(cursorPos);
 
   let baseInsertion = item.insertText ?? item.label;
@@ -2840,10 +3217,157 @@ export function computeAutocompleteInsertion(params: {
     };
   }
 
+  const isJoinTableSelection =
+    (item.kind === 'table' || item.kind === 'view' || item.kind === 'cte') &&
+    analysis?.clause === 'join' &&
+    !after.startsWith('.');
+
+  const trailingWordMatch = /^[ \t]+([A-Za-z_][A-Za-z0-9_$]*)/.exec(after);
+  const trailingWordUpper = trailingWordMatch ? trailingWordMatch[1].toUpperCase() : null;
+  const hasExistingAliasAfter =
+    trailingWordUpper !== null &&
+    (trailingWordUpper === 'AS' || !NON_ALIAS_KEYWORDS.has(trailingWordUpper));
+
+  if (
+    autoTableAliasEnabled &&
+    (item.kind === 'table' || item.kind === 'view' || item.kind === 'cte') &&
+    analysis &&
+    (analysis.clause === 'from' || analysis.clause === 'join') &&
+    !after.startsWith('.')
+  ) {
+    if (!hasExistingAliasAfter) {
+      const existingAliases = new Set<string>();
+      for (const binding of analysis.aliasesInScope) {
+        if (binding.alias) existingAliases.add(binding.alias);
+      }
+      for (const ref of analysis.tablesInScope) {
+        if (ref.alias) existingAliases.add(ref.alias);
+      }
+
+      const alias = generateTableAlias(item.label, existingAliases, {
+        style: autoTableAliasStyle,
+      });
+
+      const prefix = sql.slice(0, replaceStart);
+      const separator = after.startsWith(' ') || after.startsWith('\t') ? '' : '';
+      const inserted = `${baseInsertion} ${alias}`;
+      const normalizedAfter =
+        after.length === 0 || /^[\r\n,;)]/.test(after) || /^[ \t]/.test(after)
+          ? after
+          : ` ${after}`;
+      const aliasStart = replaceStart + baseInsertion.length + 1;
+      const aliasEnd = aliasStart + alias.length;
+
+      return {
+        nextSql: `${prefix}${inserted}${separator}${normalizedAfter}`,
+        nextCursorPos: aliasEnd,
+        nextSelectionStart: aliasStart,
+        nextSelectionEnd: aliasEnd,
+        reopenAutocomplete: isJoinTableSelection,
+        ...(isJoinTableSelection ? { pendingJoinOn: true } : {}),
+      };
+    }
+  }
+
+  if (isJoinTableSelection && !hasExistingAliasAfter) {
+    return {
+      nextSql: `${sql.slice(0, replaceStart)}${baseInsertion}${after}`,
+      nextCursorPos: replaceStart + baseInsertion.length,
+      reopenAutocomplete: true,
+      pendingJoinOn: true,
+    };
+  }
+
+  if (
+    item.kind === 'keyword' &&
+    item.label.toUpperCase() === 'ON' &&
+    analysis?.clause === 'post_join'
+  ) {
+    const needsSpace = !/^[ \t]/.test(after);
+    const insertion = needsSpace ? `${baseInsertion} ` : baseInsertion;
+    const nextPos = replaceStart + insertion.length + (needsSpace ? 0 : 1);
+    return {
+      nextSql: `${sql.slice(0, replaceStart)}${insertion}${after}`,
+      nextCursorPos: Math.min(nextPos, replaceStart + insertion.length + after.length),
+      reopenAutocomplete: true,
+    };
+  }
+
   return {
     nextSql: `${sql.slice(0, replaceStart)}${baseInsertion}${after}`,
     nextCursorPos: replaceStart + baseInsertion.length,
     reopenAutocomplete: false,
+  };
+}
+
+/**
+ * Calcula a inserção de uma sugestão `ON` / `ON <condição>` exibida logo após escolher uma
+ * tabela em `JOIN`, preservando intactos a tabela e o alias recém-inseridos (mesmo se selecionado).
+ */
+export function computePendingJoinOnInsertion(params: {
+  sql: string;
+  insertPos: number;
+  item: AutocompleteItem;
+}): AutocompleteInsertionResult {
+  const { sql, insertPos, item } = params;
+  const prefix = sql.slice(0, insertPos);
+  const after = sql.slice(insertPos);
+  const rawInsert = item.insertText ?? item.label;
+
+  if (item.kind === 'keyword' && item.label.toUpperCase() === 'ON') {
+    const needsTrailingSpace = !/^[ \t]/.test(after);
+    const insertion = ` ${rawInsert}${needsTrailingSpace ? ' ' : ''}`;
+    const nextCursorPos = insertPos + insertion.length + (needsTrailingSpace ? 0 : 1);
+    return {
+      nextSql: `${prefix}${insertion}${after}`,
+      nextCursorPos: Math.min(nextCursorPos, prefix.length + insertion.length + after.length),
+      reopenAutocomplete: true,
+    };
+  }
+
+  const insertion = ` ${rawInsert}`;
+  return {
+    nextSql: `${prefix}${insertion}${after}`,
+    nextCursorPos: insertPos + insertion.length,
+    reopenAutocomplete: false,
+  };
+}
+
+/**
+ * Monta sugestões `ON <condição>` (e a palavra-chave `ON`) imediatamente após selecionar uma
+ * tabela em `JOIN`, avaliando um contexto virtual ` on ` sem alterar o texto real do editor.
+ */
+export function getPostJoinOnAutocompleteResult(
+  sql: string,
+  insertPos: number,
+  contextItems: readonly AutocompleteItem[],
+  activeContext?: AutocompleteContextFilter,
+): AutocompleteResult {
+  const clampedPos = Math.max(0, Math.min(insertPos, sql.length));
+  const virtualSql = `${sql.slice(0, clampedPos)} on ${sql.slice(clampedPos)}`;
+  const virtualCursor = clampedPos + 4;
+  const base = getAutocompleteResult(virtualSql, virtualCursor, contextItems, activeContext);
+  const effectiveKeywordCase: 'upper' | 'lower' = activeContext?.keywordCase ?? 'upper';
+  const onKeyword = applyKeywordCase('ON', effectiveKeywordCase);
+
+  const joinItems: AutocompleteItem[] = base.items
+    .filter((item) => item.kind === 'join_condition')
+    .map((item) => ({
+      ...item,
+      label: `${onKeyword} ${item.label}`,
+      insertText: `${onKeyword} ${item.insertText ?? item.label}`,
+    }));
+
+  const onKeywordItem: AutocompleteItem = {
+    label: onKeyword,
+    insertText: onKeyword,
+    kind: 'keyword',
+    detail: 'Palavra-chave',
+  };
+
+  return {
+    items: [...joinItems, onKeywordItem],
+    analysis: base.analysis,
   };
 }
 
@@ -3230,6 +3754,17 @@ export function getAutocompleteResult(
 
       if (a.matchScore !== b.matchScore) return b.matchScore - a.matchScore;
 
+      // Entre sugestões de condição ON, preserva prioridade: FK explícita > heurística *_id/id_* > coluna em comum
+      if (a.item.kind === 'join_condition' && b.item.kind === 'join_condition') {
+        const joinPriority = (detail?: string): number => {
+          if (detail?.startsWith('FK →')) return 0;
+          if (detail?.startsWith('Sugestão por coluna →')) return 1;
+          return 2;
+        };
+        const joinDiff = joinPriority(a.item.detail) - joinPriority(b.item.detail);
+        if (joinDiff !== 0) return joinDiff;
+      }
+
       // Colunas PK/FK têm ligeira prioridade em ON/WHERE
       if (a.item.kind === 'column' && b.item.kind === 'column') {
         const keyBoostA = a.item.columnMeta?.isPrimaryKey ? 0 : a.item.columnMeta?.isForeignKey ? 1 : 2;
@@ -3486,8 +4021,18 @@ export function getAutocompleteResult(
     }
 
     case 'post_join': {
+      const ranked = rankAndTrim(makeKeywords(POST_JOIN_KEYWORDS), { keyword: 0 });
+      if (!prefix) {
+        const onIdx = ranked.findIndex(
+          (item) => item.kind === 'keyword' && item.label.toUpperCase() === 'ON',
+        );
+        if (onIdx > 0) {
+          const [onItem] = ranked.splice(onIdx, 1);
+          ranked.unshift(onItem);
+        }
+      }
       return {
-        items: rankAndTrim(makeKeywords(POST_JOIN_KEYWORDS), { keyword: 0 }),
+        items: ranked,
         analysis,
       };
     }

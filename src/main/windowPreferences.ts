@@ -184,12 +184,38 @@ export function shouldMinimizeToTrayOnClose(params: {
  */
 export function buildTrayMenuTemplate(params: {
   activeConnections: readonly ActiveTrayConnection[];
+  pendingTransactionCount?: number;
+  hasProductionPendingTransaction?: boolean;
   onFocus: () => void;
   onDisconnectAll: () => void;
   onQuit: () => void;
 }): TrayMenuTemplateItem[] {
-  const { activeConnections, onFocus, onDisconnectAll, onQuit } = params;
+  const {
+    activeConnections,
+    pendingTransactionCount = 0,
+    hasProductionPendingTransaction = false,
+    onFocus,
+    onDisconnectAll,
+    onQuit,
+  } = params;
   const items: TrayMenuTemplateItem[] = [];
+
+  if (pendingTransactionCount > 0) {
+    const label =
+      pendingTransactionCount === 1
+        ? hasProductionPendingTransaction
+          ? '⚠ 1 transação pendente em Produção'
+          : '⚠ 1 transação pendente de confirmação'
+        : hasProductionPendingTransaction
+          ? `⚠ ${pendingTransactionCount} transações pendentes (inclui Produção)`
+          : `⚠ ${pendingTransactionCount} transações pendentes de confirmação`;
+    items.push({
+      label,
+      enabled: true,
+      click: onFocus,
+    });
+    items.push({ type: 'separator' });
+  }
 
   if (activeConnections.length === 0) {
     items.push({

@@ -217,6 +217,51 @@ export interface QueryTabDatabaseContext {
   schema?: string;
 }
 
+export type ScriptErrorMode = 'stop-on-error' | 'continue-on-error';
+export type ScriptTransactionPolicy = 'default' | 'all-or-nothing' | 'dry-run';
+export type ScriptStepStatus =
+  | 'pending'
+  | 'running'
+  | 'success'
+  | 'error'
+  | 'skipped'
+  | 'cancelled';
+
+export interface ScriptStepState {
+  index: number;
+  sql: string;
+  commandPreview: string;
+  startOffset: number;
+  endOffset: number;
+  startLine: number;
+  endLine: number;
+  status: ScriptStepStatus;
+  executionTimeMs?: number;
+  rowCount?: number;
+  affectedRows?: number;
+  message?: string;
+  error?: string;
+  result?: QueryExecutionResult;
+  useDatabaseTarget?: string;
+}
+
+export interface ScriptExecutionState {
+  isRunning: boolean;
+  totalSteps: number;
+  completedSteps: number;
+  currentStepIndex: number | null;
+  failedStepIndex: number | null;
+  selectedStepIndex: number | null;
+  errorMode: ScriptErrorMode;
+  transactionPolicy: ScriptTransactionPolicy;
+  startedAtMs: number;
+  finishedAtMs: number | null;
+  wasCancelled: boolean;
+  rolledBackAutomatically: boolean;
+  dryRunPendingCommit: boolean;
+  steps: ScriptStepState[];
+}
+
 export interface QueryTab<TPendingConfirmation = unknown> extends QueryTabDatabaseContext {
   id: string;
   connectionId: string;
@@ -229,6 +274,7 @@ export interface QueryTab<TPendingConfirmation = unknown> extends QueryTabDataba
   error: string | null;
   pendingConfirmation: TPendingConfirmation | null;
   transaction: QueryTabTransactionState;
+  scriptExecution?: ScriptExecutionState | null;
 }
 
 export interface QueryExecutionRequest extends QueryTabDatabaseContext {

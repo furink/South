@@ -8,6 +8,10 @@ import type {
   QueryTab as SharedQueryTab,
   QueryTabDatabaseContext,
   QueryTabTransactionState,
+  ScriptErrorMode,
+  ScriptExecutionState,
+  ScriptStepState,
+  ScriptTransactionPolicy,
   TransactionIsolationLevel,
   TransactionLogEntry,
   TransactionMode,
@@ -15,15 +19,24 @@ import type {
 import type { ConnectionEnvironment, DatabaseEngine } from '../../shared/ipc';
 import {
   buildTableColumnsCacheKey,
+  clampAutoRefreshInterval,
   classifySqlForTransaction,
   detectDestructiveSql,
   formatSql,
+  sliceStatementsFromCursor,
+  splitSqlScript,
+  validateSqlForAutoRefresh,
   type AutocompleteItem,
   type DestructiveFinding,
   type DestructiveSeverity,
   type SqlFormatterOptions,
   type SqlFormatterStyle,
+  type SqlScriptStatement,
 } from '../utils/sqlTools';
+import {
+  computeResultsDiff,
+  type ResultsDiffSummary,
+} from '../utils/resultsDiff';
 import {
   createSqlHistoryStack,
   pushSqlHistoryEntry,
@@ -50,6 +63,36 @@ function getBridge() {
   return window.southApi;
 }
 
+export type AutoRefreshStatus = 'idle' | 'active' | 'paused';
+export type AutoRefreshPauseReason =
+  | 'manual'
+  | 'visibility'
+  | 'backpressure'
+  | 'error'
+  | 'cancelled'
+  | 'disconnected'
+  | null;
+
+export interface TabAutoRefreshState {
+  status: AutoRefreshStatus;
+  intervalSeconds: number;
+  snapshotSql: string;
+  secondsRemaining: number;
+  lastRefreshedAtMs: number | null;
+  lastError: string | null;
+  pauseReason: AutoRefreshPauseReason;
+  isProductionWarning: boolean;
+}
+
+export interface StartAutoRefreshOptions {
+  intervalSeconds: number;
+  sql?: string;
+  environment?: ConnectionEnvironment;
+  connectionPolicyOverride?: DestructiveActionPolicy;
+  connectionName?: string;
+  isProduction?: boolean;
+}
+
 export interface ExecuteTabQueryOptions {
   selectedSql?: string;
   environment?: ConnectionEnvironment;
@@ -57,7 +100,23 @@ export interface ExecuteTabQueryOptions {
   connectionName?: string;
   isProduction?: boolean;
   confirmed?: boolean;
+  isAutoRefresh?: boolean;
 }
+
+export interface ExecuteTabScriptOptions {
+  engine?: DatabaseEngine;
+  errorMode?: ScriptErrorMode;
+  transactionPolicy?: ScriptTransactionPolicy;
+  startFromStepIndex?: number;
+  cursorOffset?: number;
+  environment?: ConnectionEnvironment;
+  connectionPolicyOverride?: DestructiveActionPolicy;
+  connectionName?: string;
+  isProduction?: boolean;
+  confirmed?: boolean;
+}
+
+const cancelledScriptTabs = new Set<string>();
 
 export interface FindingEstimateResult {
   statementIndex: number;
@@ -84,11 +143,13 @@ export interface PendingQueryConfirmation {
   findings: DestructiveFinding[];
   canEstimate: boolean;
   estimate: PendingQueryEstimate;
+  scriptRequest?: ExecuteTabScriptOptions;
 }
 
 export type QueryTab = SharedQueryTab<PendingQueryConfirmation>;
 
 export const MAX_TRANSACTION_LOG_ENTRIES = 500;
+export const COLUMN_FETCH_FAILURE_COOLDOWN_MS = 30_000;
 
 export function createInitialTransactionState(
   mode: TransactionMode = 'auto',
@@ -388,6 +449,8 @@ interface QueryTabsState {
   activeTabId: string | null;
   historyByTabId: Record<string, SqlHistoryStack>;
   layoutOverrideByTabId: Record<string, SqlWorkspaceLayoutMode>;
+  autoRefreshByTabId: Record<string, TabAutoRefreshState>;
+  resultsDiffByTabId: Record<string, ResultsDiffSummary | null>;
   databasesByConnection: Record<string, string[]>;
   loadingDatabasesByConnection: Record<string, boolean>;
   databaseListErrorByConnection: Record<string, string | null>;
@@ -397,6 +460,7 @@ interface QueryTabsState {
   loadingObjectsByScope: Record<string, boolean>;
   columnsByTableKey: Record<string, ColumnMetadata[]>;
   loadingColumnsByTableKey: Record<string, boolean>;
+  columnLoadRetryAfterByTableKey: Record<string, number>;
 
   openNewTab: (
     connectionId: string,
@@ -439,6 +503,25 @@ interface QueryTabsState {
   clearAutocompleteColumnsCache: (connectionId?: string) => void;
   formatTabSql: (tabId: string, styleOrOptions?: SqlFormatterStyle | SqlFormatterOptions) => void;
   executeTabQuery: (tabId: string, options?: ExecuteTabQueryOptions) => Promise<void>;
+  executeTabScript: (tabId: string, options?: ExecuteTabScriptOptions) => Promise<void>;
+  selectScriptStepResult: (tabId: string, stepIndex: number) => void;
+  clearScriptExecution: (tabId: string) => void;
+  clearTabResults: (tabId: string) => boolean;
+  startTabAutoRefresh: (
+    tabId: string,
+    options: StartAutoRefreshOptions,
+  ) => { ok: boolean; reason?: string };
+  pauseTabAutoRefresh: (tabId: string, reason?: AutoRefreshPauseReason) => void;
+  resumeTabAutoRefresh: (tabId: string) => { ok: boolean; reason?: string };
+  stopTabAutoRefresh: (tabId: string) => void;
+  setTabAutoRefreshInterval: (tabId: string, intervalSeconds: number) => void;
+  tickTabAutoRefresh: (
+    tabId: string,
+    options?: Omit<ExecuteTabQueryOptions, 'selectedSql' | 'isAutoRefresh'>,
+  ) => Promise<void>;
+  pauseAllAutoRefreshByVisibility: () => void;
+  resumeAutoRefreshAfterVisibility: () => void;
+  pauseAutoRefreshForConnection: (connectionId: string, reason?: AutoRefreshPauseReason) => void;
   estimateAffectedRows: (tabId: string) => Promise<void>;
   cancelTabQuery: (tabId: string) => Promise<void>;
   dismissConfirmation: (tabId: string) => void;
@@ -482,6 +565,8 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   activeTabId: null,
   historyByTabId: {},
   layoutOverrideByTabId: {},
+  autoRefreshByTabId: {},
+  resultsDiffByTabId: {},
   databasesByConnection: {},
   loadingDatabasesByConnection: {},
   databaseListErrorByConnection: {},
@@ -491,6 +576,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   loadingObjectsByScope: {},
   columnsByTableKey: {},
   loadingColumnsByTableKey: {},
+  columnLoadRetryAfterByTableKey: {},
 
   openNewTab: (connectionId, initialSql = '', title, initialContext) => {
     const existingForConn = get().tabs.filter((t) => t.connectionId === connectionId);
@@ -579,12 +665,18 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       delete nextHistoryByTabId[tabId];
       const nextLayoutOverrideByTabId = { ...state.layoutOverrideByTabId };
       delete nextLayoutOverrideByTabId[tabId];
+      const nextAutoRefreshByTabId = { ...state.autoRefreshByTabId };
+      delete nextAutoRefreshByTabId[tabId];
+      const nextResultsDiffByTabId = { ...state.resultsDiffByTabId };
+      delete nextResultsDiffByTabId[tabId];
 
       return {
         tabs: nextTabs,
         activeTabId: nextActiveId,
         historyByTabId: nextHistoryByTabId,
         layoutOverrideByTabId: nextLayoutOverrideByTabId,
+        autoRefreshByTabId: nextAutoRefreshByTabId,
+        resultsDiffByTabId: nextResultsDiffByTabId,
       };
     });
   },
@@ -973,6 +1065,11 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       return existing;
     }
 
+    const retryAfter = get().columnLoadRetryAfterByTableKey[cacheKey];
+    if (!force && retryAfter && retryAfter > Date.now()) {
+      return [];
+    }
+
     const inFlight = inFlightColumnRequests.get(cacheKey);
     if (!force && inFlight) {
       return inFlight;
@@ -1011,12 +1108,15 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         set((state) => {
           const nextLoading = { ...state.loadingColumnsByTableKey };
           delete nextLoading[cacheKey];
+          const nextRetryAfter = { ...state.columnLoadRetryAfterByTableKey };
+          delete nextRetryAfter[cacheKey];
           return {
             columnsByTableKey: {
               ...state.columnsByTableKey,
               [cacheKey]: columns,
             },
             loadingColumnsByTableKey: nextLoading,
+            columnLoadRetryAfterByTableKey: nextRetryAfter,
           };
         });
         return columns;
@@ -1026,6 +1126,10 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
           delete nextLoading[cacheKey];
           return {
             loadingColumnsByTableKey: nextLoading,
+            columnLoadRetryAfterByTableKey: {
+              ...state.columnLoadRetryAfterByTableKey,
+              [cacheKey]: Date.now() + COLUMN_FETCH_FAILURE_COOLDOWN_MS,
+            },
           };
         });
         return [];
@@ -1041,7 +1145,11 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   clearAutocompleteColumnsCache: (connectionId) => {
     if (!connectionId) {
       inFlightColumnRequests.clear();
-      set({ columnsByTableKey: {}, loadingColumnsByTableKey: {} });
+      set({
+        columnsByTableKey: {},
+        loadingColumnsByTableKey: {},
+        columnLoadRetryAfterByTableKey: {},
+      });
       return;
     }
     const prefix = `${connectionId}::`;
@@ -1059,9 +1167,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       for (const [k, v] of Object.entries(state.loadingColumnsByTableKey)) {
         if (!k.startsWith(prefix)) nextLoading[k] = v;
       }
+      const nextRetryAfter: Record<string, number> = {};
+      for (const [k, v] of Object.entries(state.columnLoadRetryAfterByTableKey)) {
+        if (!k.startsWith(prefix)) nextRetryAfter[k] = v;
+      }
       return {
         columnsByTableKey: nextCols,
         loadingColumnsByTableKey: nextLoading,
+        columnLoadRetryAfterByTableKey: nextRetryAfter,
       };
     });
   },
@@ -1106,7 +1219,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       return;
     }
 
-    const sqlToRun = (options?.selectedSql ?? tab.sql).trim();
+    let sqlToRun = (options?.selectedSql ?? tab.sql).trim();
     if (!sqlToRun) {
       set((state) => ({
         tabs: state.tabs.map((t) =>
@@ -1116,6 +1229,45 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         ),
       }));
       return;
+    }
+
+    const editorSettings = useSettingsStore.getState().settings.editor;
+    if (!options?.isAutoRefresh && editorSettings.autoFormatOnExecute) {
+      const style = editorSettings.formatterStyle;
+      try {
+        if (options?.selectedSql) {
+          const formattedSelection = formatSql(options.selectedSql, { style });
+          if (formattedSelection && formattedSelection !== options.selectedSql) {
+            const matchIdx = tab.sql.indexOf(options.selectedSql);
+            if (matchIdx !== -1) {
+              const nextFullSql =
+                tab.sql.slice(0, matchIdx) +
+                formattedSelection +
+                tab.sql.slice(matchIdx + options.selectedSql.length);
+              if (nextFullSql !== tab.sql) {
+                get().updateTabSql(tabId, nextFullSql, {
+                  selectionStart: matchIdx,
+                  selectionEnd: matchIdx + formattedSelection.length,
+                  kind: 'format',
+                  label: 'formatação ao executar',
+                });
+              }
+            }
+            sqlToRun = formattedSelection.trim() || sqlToRun;
+          }
+        } else {
+          const formattedFull = formatSql(tab.sql, { style });
+          if (formattedFull && formattedFull !== tab.sql) {
+            get().updateTabSql(tabId, formattedFull, {
+              kind: 'format',
+              label: 'formatação ao executar',
+            });
+            sqlToRun = formattedFull.trim() || sqlToRun;
+          }
+        }
+      } catch {
+        // Mantém o SQL original como fallback se a formatação falhar
+      }
     }
 
     const classification = classifySqlForTransaction(sqlToRun);
@@ -1274,12 +1426,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
               activeQueryId: queryId,
               error: null,
               pendingConfirmation: null,
+              scriptExecution: null,
             }
           : t,
       ),
     }));
 
     try {
+      const previousResult = tab.result;
       const result = await api.executeQuery({
         queryId,
         connectionId: tab.connectionId,
@@ -1296,25 +1450,650 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         ...(tab.schema ? { schema: tab.schema } : {}),
       });
 
+      const finishedAtMs = Date.now();
+      const computedDiff = options?.isAutoRefresh
+        ? computeResultsDiff(previousResult, result, { nowMs: finishedAtMs })
+        : null;
+
+      set((state) => {
+        const currentAutoRefresh = state.autoRefreshByTabId[tabId];
+        const nextAutoRefreshByTabId =
+          options?.isAutoRefresh && currentAutoRefresh
+            ? {
+                ...state.autoRefreshByTabId,
+                [tabId]: {
+                  ...currentAutoRefresh,
+                  lastRefreshedAtMs: finishedAtMs,
+                  lastError: null,
+                  pauseReason:
+                    currentAutoRefresh.pauseReason === 'backpressure'
+                      ? null
+                      : currentAutoRefresh.pauseReason,
+                  secondsRemaining: currentAutoRefresh.intervalSeconds,
+                },
+              }
+            : state.autoRefreshByTabId;
+
+        const nextResultsDiffByTabId = { ...state.resultsDiffByTabId };
+        if (options?.isAutoRefresh) {
+          nextResultsDiffByTabId[tabId] = computedDiff;
+        } else {
+          delete nextResultsDiffByTabId[tabId];
+        }
+
+        return {
+          autoRefreshByTabId: nextAutoRefreshByTabId,
+          resultsDiffByTabId: nextResultsDiffByTabId,
+          tabs: state.tabs.map((t) => {
+            if (t.id !== tabId || t.activeQueryId !== queryId) return t;
+
+            const tx = t.transaction;
+            const nextTxNumber = willStartNewTransaction
+              ? tx.transactionNumber + 1
+              : shouldUseTransaction
+                ? Math.max(1, tx.transactionNumber)
+                : 0;
+            const incrementsPending =
+              shouldUseTransaction && (tx.mode === 'manual' || classification.isWriteOperation);
+
+            const addedEntries: TransactionLogEntry[] = [];
+            if (willStartNewTransaction) {
+              addedEntries.push({
+                id: createId('txlog'),
+                transactionNumber: nextTxNumber,
+                timestamp: startedAtIso,
+                type: 'BEGIN',
+                sql: 'Início de transação',
+                durationMs: 0,
+                status: 'success',
+                resultMessage: 'Transação aberta',
+                isModifying: false,
+              });
+            }
+
+            const resultSummary =
+              result.message ??
+              (result.affectedRows !== undefined
+                ? `${result.affectedRows} ${result.affectedRows === 1 ? 'linha afetada' : 'linhas afetadas'}`
+                : `${result.rowCount} ${result.rowCount === 1 ? 'registro retornado' : 'registros retornados'}`);
+
+            addedEntries.push({
+              id: createId('txlog'),
+              transactionNumber: nextTxNumber,
+              timestamp: new Date().toISOString(),
+              type: classification.entryType,
+              sql: sqlToRun,
+              durationMs: result.executionTimeMs,
+              ...(result.affectedRows !== undefined ? { affectedRows: result.affectedRows } : {}),
+              ...(result.columns.length > 0 ? { rowCount: result.rowCount } : {}),
+              status: 'success',
+              resultMessage: resultSummary,
+              isModifying: classification.isWriteOperation,
+            });
+
+            return {
+              ...t,
+              isRunning: false,
+              activeQueryId: null,
+              result,
+              error: null,
+              transaction: {
+                ...tx,
+                inTransaction: shouldUseTransaction ? true : tx.inTransaction,
+                transactionNumber: shouldUseTransaction ? nextTxNumber : tx.transactionNumber,
+                pendingCount: incrementsPending ? tx.pendingCount + 1 : tx.pendingCount,
+                startedAt: willStartNewTransaction ? startedAtIso : tx.startedAt,
+                log: appendLogEntries(tx.log, addedEntries),
+              },
+            };
+          }),
+        };
+      });
+    } catch (error) {
+      const msg = cleanErrorMessage(error, 'Não foi possível executar a consulta SQL.');
+      const durationMs = Date.now() - startedAtMs;
+      const isCancelled = msg.toLowerCase().includes('cancelada');
+
+      set((state) => {
+        const currentAutoRefresh = state.autoRefreshByTabId[tabId];
+        const nextAutoRefreshByTabId =
+          options?.isAutoRefresh && currentAutoRefresh
+            ? {
+                ...state.autoRefreshByTabId,
+                [tabId]: {
+                  ...currentAutoRefresh,
+                  status: 'paused' as const,
+                  pauseReason: isCancelled ? ('cancelled' as const) : ('error' as const),
+                  lastError: msg,
+                },
+              }
+            : state.autoRefreshByTabId;
+
+        return {
+          autoRefreshByTabId: nextAutoRefreshByTabId,
+          tabs: state.tabs.map((t) => {
+            if (t.id !== tabId || t.activeQueryId !== queryId) return t;
+
+            const tx = t.transaction;
+            const nextTxNumber = willStartNewTransaction
+              ? tx.transactionNumber + 1
+              : shouldUseTransaction
+                ? Math.max(1, tx.transactionNumber)
+                : 0;
+
+            const addedEntries: TransactionLogEntry[] = [];
+            if (willStartNewTransaction) {
+              addedEntries.push({
+                id: createId('txlog'),
+                transactionNumber: nextTxNumber,
+                timestamp: startedAtIso,
+                type: 'BEGIN',
+                sql: 'Início de transação',
+                durationMs: 0,
+                status: 'success',
+                resultMessage: 'Transação aberta',
+                isModifying: false,
+              });
+            }
+
+            addedEntries.push({
+              id: createId('txlog'),
+              transactionNumber: nextTxNumber,
+              timestamp: new Date().toISOString(),
+              type: classification.entryType,
+              sql: sqlToRun,
+              durationMs,
+              status: isCancelled ? 'cancelled' : 'error',
+              resultMessage: msg,
+              isModifying: classification.isWriteOperation,
+            });
+
+            return {
+              ...t,
+              isRunning: false,
+              activeQueryId: null,
+              error: msg,
+              transaction: {
+                ...tx,
+                inTransaction: shouldUseTransaction ? true : tx.inTransaction,
+                transactionNumber: shouldUseTransaction ? nextTxNumber : tx.transactionNumber,
+                startedAt: willStartNewTransaction ? startedAtIso : tx.startedAt,
+                log: appendLogEntries(tx.log, addedEntries),
+              },
+            };
+          }),
+        };
+      });
+    }
+  },
+
+  executeTabScript: async (tabId, options) => {
+    const initialTab = get().tabs.find((t) => t.id === tabId);
+    if (
+      !initialTab ||
+      initialTab.isRunning ||
+      initialTab.transaction.isCommitting ||
+      initialTab.transaction.isRollingBack
+    ) {
+      return;
+    }
+
+    const allStatements = splitSqlScript(initialTab.sql, options?.engine);
+    if (allStatements.length === 0) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Digite uma ou mais instruções SQL para executar em modo script.' }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    let targetStatements: SqlScriptStatement[] = allStatements;
+    if (options?.cursorOffset !== undefined) {
+      targetStatements = sliceStatementsFromCursor(allStatements, options.cursorOffset);
+    } else if (options?.startFromStepIndex !== undefined) {
+      targetStatements = allStatements.filter((s) => s.index >= options.startFromStepIndex!);
+    }
+
+    if (targetStatements.length === 0) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? { ...t, error: 'Nenhuma instrução SQL encontrada a partir do ponto selecionado.' }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    const environment: ConnectionEnvironment =
+      options?.environment ?? (options?.isProduction ? 'production' : 'development');
+    const policies = useSettingsStore.getState().settings.security.destructivePolicies;
+    const effectivePolicy = resolveEffectiveDestructivePolicy(
+      environment,
+      policies,
+      options?.connectionPolicyOverride,
+    );
+
+    const combinedSql = targetStatements.map((s) => s.sql).join(';\n');
+    if (effectivePolicy !== 'disabled') {
+      const check = detectDestructiveSql(combinedSql);
+      if (check.isDestructive && check.reason && (effectivePolicy === 'block' || !options?.confirmed)) {
+        const canEstimate = check.findings.some((finding) => Boolean(finding.estimateSql));
+        const unavailableCount = check.findings.filter((finding) => !finding.estimateSql).length;
+
+        set((state) => ({
+          tabs: state.tabs.map((t) =>
+            t.id === tabId
+              ? {
+                  ...t,
+                  error: null,
+                  pendingConfirmation: {
+                    sql: combinedSql,
+                    reason: check.reason!,
+                    policy: effectivePolicy,
+                    environment,
+                    connectionName: options?.connectionName,
+                    severity: check.severity ?? 'high',
+                    findings: check.findings,
+                    canEstimate,
+                    estimate: {
+                      status: 'idle',
+                      totalEstimatedRows: null,
+                      items: [],
+                      unavailableCount,
+                    },
+                    scriptRequest: { ...options },
+                  },
+                }
+              : t,
+          ),
+        }));
+        return;
+      }
+    }
+
+    const api = getBridge();
+    if (!api) {
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                error: 'Serviço de execução SQL indisponível fora do aplicativo desktop.',
+                pendingConfirmation: null,
+              }
+            : t,
+        ),
+      }));
+      return;
+    }
+
+    const errorMode: ScriptErrorMode = options?.errorMode ?? 'stop-on-error';
+    const transactionPolicy: ScriptTransactionPolicy = options?.transactionPolicy ?? 'default';
+
+    // Para modos transacionais automáticos, abre transação antes do loop quando ainda não há uma ativa
+    const needsAutoTx = transactionPolicy === 'all-or-nothing' || transactionPolicy === 'dry-run';
+    let autoStartedTx = false;
+    if (needsAutoTx && !initialTab.transaction.inTransaction) {
+      const started = await get().beginTabTransaction(tabId);
+      if (!started) {
+        return;
+      }
+      autoStartedTx = true;
+    }
+
+    cancelledScriptTabs.delete(tabId);
+
+    const startedAtMs = Date.now();
+    const initialSteps: ScriptStepState[] = targetStatements.map((stmt) => ({
+      index: stmt.index,
+      sql: stmt.sql,
+      commandPreview: stmt.commandPreview,
+      startOffset: stmt.startOffset,
+      endOffset: stmt.endOffset,
+      startLine: stmt.startLine,
+      endLine: stmt.endLine,
+      status: 'pending',
+      ...(stmt.useDatabaseTarget ? { useDatabaseTarget: stmt.useDatabaseTarget } : {}),
+    }));
+
+    const initialScriptState: ScriptExecutionState = {
+      isRunning: true,
+      totalSteps: initialSteps.length,
+      completedSteps: 0,
+      currentStepIndex: initialSteps[0].index,
+      failedStepIndex: null,
+      selectedStepIndex: null,
+      errorMode,
+      transactionPolicy,
+      startedAtMs,
+      finishedAtMs: null,
+      wasCancelled: false,
+      rolledBackAutomatically: false,
+      dryRunPendingCommit: false,
+      steps: initialSteps,
+    };
+
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId
+          ? {
+              ...t,
+              isRunning: true,
+              error: null,
+              pendingConfirmation: null,
+              scriptExecution: initialScriptState,
+            }
+          : t,
+      ),
+    }));
+
+    let activeDatabase = get().tabs.find((t) => t.id === tabId)?.database;
+    let hasFailure = false;
+    let firstFailedStepIndex: number | null = null;
+    let wasCancelled = false;
+    let latestTabularStepIndex: number | null = null;
+    let latestTabularResult: QueryExecutionResult | null = null;
+    let latestAnyStepIndex: number | null = null;
+    let latestAnyResult: QueryExecutionResult | null = null;
+    let completedCount = 0;
+
+    const updateScriptState = (
+      updater: (prev: ScriptExecutionState, tab: QueryTab) => Partial<QueryTab>,
+    ) => {
       set((state) => ({
         tabs: state.tabs.map((t) => {
-          if (t.id !== tabId || t.activeQueryId !== queryId) return t;
+          if (t.id !== tabId || !t.scriptExecution) return t;
+          return { ...t, ...updater(t.scriptExecution, t) };
+        }),
+      }));
+    };
 
-          const tx = t.transaction;
+    for (let pos = 0; pos < targetStatements.length; pos += 1) {
+      const currentTab = get().tabs.find((t) => t.id === tabId);
+      if (!currentTab) {
+        cancelledScriptTabs.delete(tabId);
+        return;
+      }
+
+      if (cancelledScriptTabs.has(tabId)) {
+        wasCancelled = true;
+        updateScriptState((prev) => ({
+          scriptExecution: {
+            ...prev,
+            steps: prev.steps.map((s, idx) => (idx >= pos ? { ...s, status: 'cancelled' } : s)),
+          },
+        }));
+        break;
+      }
+
+      const stmt = targetStatements[pos];
+      const classification = classifySqlForTransaction(stmt.sql);
+      const stepStartedAtIso = new Date().toISOString();
+      const stepStartedAtMs = Date.now();
+      const queryId = createId('qry');
+
+      updateScriptState((prev) => ({
+        activeQueryId: queryId,
+        scriptExecution: {
+          ...prev,
+          currentStepIndex: stmt.index,
+          steps: prev.steps.map((s, idx) => (idx === pos ? { ...s, status: 'running' } : s)),
+        },
+      }));
+
+      // Sincroniza comandos explícitos BEGIN/COMMIT/ROLLBACK com a sessão dedicada da aba
+      const runTxActionWhileScriptActive = async (
+        action: () => Promise<boolean>,
+      ): Promise<boolean> => {
+        updateScriptState(() => ({ isRunning: false, activeQueryId: null }));
+        try {
+          return await action();
+        } finally {
+          updateScriptState(() => ({ isRunning: true }));
+        }
+      };
+
+      if (classification.controlCommand === 'begin') {
+        const ok = currentTab.transaction.inTransaction
+          ? true
+          : await runTxActionWhileScriptActive(() => get().beginTabTransaction(tabId));
+        const durationMs = Date.now() - stepStartedAtMs;
+        if (!ok) {
+          hasFailure = true;
+          if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+          const errMsg = get().tabs.find((t) => t.id === tabId)?.error ?? 'Falha ao iniciar transação.';
+          updateScriptState((prev) => ({
+            activeQueryId: null,
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos ? { ...s, status: 'error', executionTimeMs: durationMs, error: errMsg } : s,
+              ),
+            },
+          }));
+          if (errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing') {
+            updateScriptState((prev) => ({
+              scriptExecution: {
+                ...prev,
+                steps: prev.steps.map((s, idx) => (idx > pos ? { ...s, status: 'skipped' } : s)),
+              },
+            }));
+            break;
+          }
+          continue;
+        }
+        completedCount += 1;
+        const msgResult: QueryExecutionResult = {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          executionTimeMs: durationMs,
+          truncated: false,
+          message: 'Transação iniciada com sucesso.',
+        };
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = msgResult;
+        updateScriptState((prev) => ({
+          activeQueryId: null,
+          scriptExecution: {
+            ...prev,
+            completedSteps: completedCount,
+            steps: prev.steps.map((s, idx) =>
+              idx === pos
+                ? {
+                    ...s,
+                    status: 'success',
+                    executionTimeMs: durationMs,
+                    message: msgResult.message,
+                    result: msgResult,
+                  }
+                : s,
+            ),
+          },
+        }));
+        continue;
+      }
+
+      if (classification.controlCommand === 'commit' && currentTab.transaction.inTransaction) {
+        const ok = await runTxActionWhileScriptActive(() => get().commitTabTransaction(tabId));
+        const durationMs = Date.now() - stepStartedAtMs;
+        if (!ok) {
+          hasFailure = true;
+          if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+          const errMsg = get().tabs.find((t) => t.id === tabId)?.error ?? 'Falha ao confirmar transação.';
+          updateScriptState((prev) => ({
+            activeQueryId: null,
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos ? { ...s, status: 'error', executionTimeMs: durationMs, error: errMsg } : s,
+              ),
+            },
+          }));
+          if (errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing') {
+            updateScriptState((prev) => ({
+              scriptExecution: {
+                ...prev,
+                steps: prev.steps.map((s, idx) => (idx > pos ? { ...s, status: 'skipped' } : s)),
+              },
+            }));
+            break;
+          }
+          continue;
+        }
+        completedCount += 1;
+        const msgResult: QueryExecutionResult = {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          executionTimeMs: durationMs,
+          truncated: false,
+          message: 'Transação confirmada com sucesso.',
+        };
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = msgResult;
+        updateScriptState((prev) => ({
+          activeQueryId: null,
+          scriptExecution: {
+            ...prev,
+            completedSteps: completedCount,
+            steps: prev.steps.map((s, idx) =>
+              idx === pos
+                ? {
+                    ...s,
+                    status: 'success',
+                    executionTimeMs: durationMs,
+                    message: msgResult.message,
+                    result: msgResult,
+                  }
+                : s,
+            ),
+          },
+        }));
+        continue;
+      }
+
+      if (classification.controlCommand === 'rollback' && currentTab.transaction.inTransaction) {
+        const ok = await runTxActionWhileScriptActive(() => get().rollbackTabTransaction(tabId));
+        const durationMs = Date.now() - stepStartedAtMs;
+        if (!ok) {
+          hasFailure = true;
+          if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+          const errMsg = get().tabs.find((t) => t.id === tabId)?.error ?? 'Falha ao reverter transação.';
+          updateScriptState((prev) => ({
+            activeQueryId: null,
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos ? { ...s, status: 'error', executionTimeMs: durationMs, error: errMsg } : s,
+              ),
+            },
+          }));
+          if (errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing') {
+            updateScriptState((prev) => ({
+              scriptExecution: {
+                ...prev,
+                steps: prev.steps.map((s, idx) => (idx > pos ? { ...s, status: 'skipped' } : s)),
+              },
+            }));
+            break;
+          }
+          continue;
+        }
+        completedCount += 1;
+        const msgResult: QueryExecutionResult = {
+          columns: [],
+          rows: [],
+          rowCount: 0,
+          executionTimeMs: durationMs,
+          truncated: false,
+          message: 'Transação revertida com sucesso.',
+        };
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = msgResult;
+        updateScriptState((prev) => ({
+          activeQueryId: null,
+          scriptExecution: {
+            ...prev,
+            completedSteps: completedCount,
+            steps: prev.steps.map((s, idx) =>
+              idx === pos
+                ? {
+                    ...s,
+                    status: 'success',
+                    executionTimeMs: durationMs,
+                    message: msgResult.message,
+                    result: msgResult,
+                  }
+                : s,
+            ),
+          },
+        }));
+        continue;
+      }
+
+      const tx = currentTab.transaction;
+      const shouldUseTransaction =
+        tx.inTransaction ||
+        tx.mode === 'manual' ||
+        (tx.mode === 'smart' && classification.requiresTransactionInSmartMode);
+      const willStartNewTransaction = shouldUseTransaction && !tx.inTransaction;
+
+      try {
+        const result = await api.executeQuery({
+          queryId,
+          connectionId: currentTab.connectionId,
+          tabId: currentTab.id,
+          sql: stmt.sql,
+          maxRows: currentTab.maxRows,
+          ...(shouldUseTransaction
+            ? {
+                useTransaction: true,
+                isolationLevel: tx.isolationLevel,
+              }
+            : {}),
+          ...(activeDatabase ? { database: activeDatabase } : {}),
+          ...(currentTab.schema ? { schema: currentTab.schema } : {}),
+        });
+
+        completedCount += 1;
+        if (stmt.useDatabaseTarget) {
+          activeDatabase = stmt.useDatabaseTarget;
+        }
+
+        if (result.columns.length > 0) {
+          latestTabularStepIndex = stmt.index;
+          latestTabularResult = result;
+        }
+        latestAnyStepIndex = stmt.index;
+        latestAnyResult = result;
+
+        const nextSelectedIdx = latestTabularStepIndex ?? latestAnyStepIndex;
+        const nextDisplayResult = latestTabularResult ?? latestAnyResult;
+
+        updateScriptState((prev, t) => {
+          const curTx = t.transaction;
           const nextTxNumber = willStartNewTransaction
-            ? tx.transactionNumber + 1
+            ? curTx.transactionNumber + 1
             : shouldUseTransaction
-              ? Math.max(1, tx.transactionNumber)
+              ? Math.max(1, curTx.transactionNumber)
               : 0;
           const incrementsPending =
-            shouldUseTransaction && (tx.mode === 'manual' || classification.isWriteOperation);
+            shouldUseTransaction && (curTx.mode === 'manual' || classification.isWriteOperation);
 
           const addedEntries: TransactionLogEntry[] = [];
           if (willStartNewTransaction) {
             addedEntries.push({
               id: createId('txlog'),
               transactionNumber: nextTxNumber,
-              timestamp: startedAtIso,
+              timestamp: stepStartedAtIso,
               type: 'BEGIN',
               sql: 'Início de transação',
               durationMs: 0,
@@ -1335,7 +2114,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
             transactionNumber: nextTxNumber,
             timestamp: new Date().toISOString(),
             type: classification.entryType,
-            sql: sqlToRun,
+            sql: stmt.sql,
             durationMs: result.executionTimeMs,
             ...(result.affectedRows !== undefined ? { affectedRows: result.affectedRows } : {}),
             ...(result.columns.length > 0 ? { rowCount: result.rowCount } : {}),
@@ -1345,82 +2124,477 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
           });
 
           return {
-            ...t,
-            isRunning: false,
             activeQueryId: null,
-            result,
-            error: null,
+            result: nextDisplayResult,
+            ...(stmt.useDatabaseTarget ? { database: stmt.useDatabaseTarget } : {}),
             transaction: {
-              ...tx,
-              inTransaction: shouldUseTransaction ? true : tx.inTransaction,
-              transactionNumber: shouldUseTransaction ? nextTxNumber : tx.transactionNumber,
-              pendingCount: incrementsPending ? tx.pendingCount + 1 : tx.pendingCount,
-              startedAt: willStartNewTransaction ? startedAtIso : tx.startedAt,
-              log: appendLogEntries(tx.log, addedEntries),
+              ...curTx,
+              inTransaction: shouldUseTransaction ? true : curTx.inTransaction,
+              transactionNumber: shouldUseTransaction ? nextTxNumber : curTx.transactionNumber,
+              pendingCount: incrementsPending ? curTx.pendingCount + 1 : curTx.pendingCount,
+              startedAt: willStartNewTransaction ? stepStartedAtIso : curTx.startedAt,
+              log: appendLogEntries(curTx.log, addedEntries),
+            },
+            scriptExecution: {
+              ...prev,
+              completedSteps: completedCount,
+              selectedStepIndex: nextSelectedIdx,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos
+                  ? {
+                      ...s,
+                      status: 'success',
+                      executionTimeMs: result.executionTimeMs,
+                      rowCount: result.rowCount,
+                      ...(result.affectedRows !== undefined
+                        ? { affectedRows: result.affectedRows }
+                        : {}),
+                      ...(result.message ? { message: result.message } : {}),
+                      result,
+                    }
+                  : s,
+              ),
             },
           };
-        }),
-      }));
-    } catch (error) {
-      const msg = cleanErrorMessage(error, 'Não foi possível executar a consulta SQL.');
-      const durationMs = Date.now() - startedAtMs;
-      const isCancelled = msg.toLowerCase().includes('cancelada');
+        });
+      } catch (error) {
+        const msg = cleanErrorMessage(error, 'Não foi possível executar a instrução SQL.');
+        const durationMs = Date.now() - stepStartedAtMs;
+        const stepCancelled = cancelledScriptTabs.has(tabId) || msg.toLowerCase().includes('cancelada');
 
-      set((state) => ({
-        tabs: state.tabs.map((t) => {
-          if (t.id !== tabId || t.activeQueryId !== queryId) return t;
+        if (stepCancelled) {
+          wasCancelled = true;
+          updateScriptState((prev, t) => ({
+            activeQueryId: null,
+            transaction: {
+              ...t.transaction,
+              log: appendLogEntries(t.transaction.log, [
+                {
+                  id: createId('txlog'),
+                  transactionNumber: shouldUseTransaction ? Math.max(1, t.transaction.transactionNumber) : 0,
+                  timestamp: new Date().toISOString(),
+                  type: classification.entryType,
+                  sql: stmt.sql,
+                  durationMs,
+                  status: 'cancelled',
+                  resultMessage: msg,
+                  isModifying: classification.isWriteOperation,
+                },
+              ]),
+            },
+            scriptExecution: {
+              ...prev,
+              steps: prev.steps.map((s, idx) =>
+                idx === pos
+                  ? { ...s, status: 'cancelled', executionTimeMs: durationMs, error: msg }
+                  : idx > pos
+                    ? { ...s, status: 'cancelled' }
+                    : s,
+              ),
+            },
+          }));
+          break;
+        }
 
-          const tx = t.transaction;
+        hasFailure = true;
+        if (firstFailedStepIndex === null) firstFailedStepIndex = stmt.index;
+        const shouldStop = errorMode === 'stop-on-error' || transactionPolicy === 'all-or-nothing';
+
+        updateScriptState((prev, t) => {
+          const curTx = t.transaction;
           const nextTxNumber = willStartNewTransaction
-            ? tx.transactionNumber + 1
+            ? curTx.transactionNumber + 1
             : shouldUseTransaction
-              ? Math.max(1, tx.transactionNumber)
+              ? Math.max(1, curTx.transactionNumber)
               : 0;
 
-          const addedEntries: TransactionLogEntry[] = [];
-          if (willStartNewTransaction) {
-            addedEntries.push({
-              id: createId('txlog'),
-              transactionNumber: nextTxNumber,
-              timestamp: startedAtIso,
-              type: 'BEGIN',
-              sql: 'Início de transação',
-              durationMs: 0,
-              status: 'success',
-              resultMessage: 'Transação aberta',
-              isModifying: false,
-            });
-          }
-
-          addedEntries.push({
-            id: createId('txlog'),
-            transactionNumber: nextTxNumber,
-            timestamp: new Date().toISOString(),
-            type: classification.entryType,
-            sql: sqlToRun,
-            durationMs,
-            status: isCancelled ? 'cancelled' : 'error',
-            resultMessage: msg,
-            isModifying: classification.isWriteOperation,
-          });
-
           return {
-            ...t,
-            isRunning: false,
             activeQueryId: null,
-            error: msg,
             transaction: {
-              ...tx,
-              inTransaction: shouldUseTransaction ? true : tx.inTransaction,
-              transactionNumber: shouldUseTransaction ? nextTxNumber : tx.transactionNumber,
-              startedAt: willStartNewTransaction ? startedAtIso : tx.startedAt,
-              log: appendLogEntries(tx.log, addedEntries),
+              ...curTx,
+              inTransaction: shouldUseTransaction ? true : curTx.inTransaction,
+              transactionNumber: shouldUseTransaction ? nextTxNumber : curTx.transactionNumber,
+              startedAt: willStartNewTransaction ? stepStartedAtIso : curTx.startedAt,
+              log: appendLogEntries(curTx.log, [
+                {
+                  id: createId('txlog'),
+                  transactionNumber: shouldUseTransaction ? nextTxNumber : 0,
+                  timestamp: new Date().toISOString(),
+                  type: classification.entryType,
+                  sql: stmt.sql,
+                  durationMs,
+                  status: 'error',
+                  resultMessage: msg,
+                  isModifying: classification.isWriteOperation,
+                },
+              ]),
+            },
+            scriptExecution: {
+              ...prev,
+              failedStepIndex: prev.failedStepIndex ?? stmt.index,
+              steps: prev.steps.map((s, idx) => {
+                if (idx === pos) {
+                  return { ...s, status: 'error', executionTimeMs: durationMs, error: msg };
+                }
+                if (shouldStop && idx > pos) {
+                  return { ...s, status: 'skipped' };
+                }
+                return s;
+              }),
             },
           };
-        }),
-      }));
+        });
+
+        if (shouldStop) {
+          break;
+        }
+      }
     }
+
+    cancelledScriptTabs.delete(tabId);
+
+    let rolledBackAutomatically = false;
+    let dryRunPendingCommit = false;
+
+    const endTab = get().tabs.find((t) => t.id === tabId);
+    if (endTab && needsAutoTx && endTab.transaction.inTransaction) {
+      // Libera flag isRunning temporariamente para permitir commit/rollback pela própria store
+      set((state) => ({
+        tabs: state.tabs.map((t) =>
+          t.id === tabId ? { ...t, isRunning: false, activeQueryId: null } : t,
+        ),
+      }));
+      if (transactionPolicy === 'all-or-nothing') {
+        if (hasFailure || wasCancelled) {
+          rolledBackAutomatically = await get().rollbackTabTransaction(tabId);
+        } else if (autoStartedTx || endTab.transaction.pendingCount > 0) {
+          await get().commitTabTransaction(tabId);
+        }
+      } else if (transactionPolicy === 'dry-run' && !wasCancelled) {
+        dryRunPendingCommit = true;
+      }
+    }
+
+    set((state) => ({
+      tabs: state.tabs.map((t) => {
+        if (t.id !== tabId || !t.scriptExecution) return t;
+        return {
+          ...t,
+          isRunning: false,
+          activeQueryId: null,
+          scriptExecution: {
+            ...t.scriptExecution,
+            isRunning: false,
+            currentStepIndex: null,
+            failedStepIndex: firstFailedStepIndex,
+            finishedAtMs: Date.now(),
+            wasCancelled,
+            rolledBackAutomatically,
+            dryRunPendingCommit,
+          },
+        };
+      }),
+    }));
   },
+
+  selectScriptStepResult: (tabId, stepIndex) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) => {
+        if (t.id !== tabId || !t.scriptExecution) return t;
+        const step = t.scriptExecution.steps.find((s) => s.index === stepIndex);
+        if (!step) return t;
+        return {
+          ...t,
+          ...(step.result ? { result: step.result } : {}),
+          scriptExecution: {
+            ...t.scriptExecution,
+            selectedStepIndex: stepIndex,
+          },
+        };
+      }),
+    })),
+
+  clearScriptExecution: (tabId) =>
+    set((state) => ({
+      tabs: state.tabs.map((t) =>
+        t.id === tabId ? { ...t, scriptExecution: null } : t,
+      ),
+    })),
+
+  clearTabResults: (tabId) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (!tab || tab.isRunning) return false;
+    const hasAnything =
+      tab.result !== null ||
+      tab.error !== null ||
+      Boolean(tab.scriptExecution) ||
+      Boolean(get().autoRefreshByTabId[tabId]);
+    if (!hasAnything) return false;
+
+    set((state) => {
+      const nextAutoRefreshByTabId = { ...state.autoRefreshByTabId };
+      delete nextAutoRefreshByTabId[tabId];
+      const nextResultsDiffByTabId = { ...state.resultsDiffByTabId };
+      delete nextResultsDiffByTabId[tabId];
+
+      return {
+        autoRefreshByTabId: nextAutoRefreshByTabId,
+        resultsDiffByTabId: nextResultsDiffByTabId,
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                result: null,
+                error: null,
+                scriptExecution: null,
+              }
+            : t,
+        ),
+      };
+    });
+    return true;
+  },
+
+  startTabAutoRefresh: (tabId, options) => {
+    const tab = get().tabs.find((t) => t.id === tabId);
+    if (!tab) {
+      return { ok: false, reason: 'A aba selecionada não está mais disponível.' };
+    }
+    const candidateSql = (options.sql ?? tab.sql).trim();
+    const validation = validateSqlForAutoRefresh(candidateSql);
+    if (!validation.allowed) {
+      return { ok: false, reason: validation.reason };
+    }
+
+    const intervalSeconds = clampAutoRefreshInterval(options.intervalSeconds);
+    const isProductionWarning = Boolean(
+      options.isProduction || options.environment === 'production',
+    );
+
+    set((state) => ({
+      autoRefreshByTabId: {
+        ...state.autoRefreshByTabId,
+        [tabId]: {
+          status: 'active',
+          intervalSeconds,
+          snapshotSql: candidateSql,
+          secondsRemaining: intervalSeconds,
+          lastRefreshedAtMs: state.autoRefreshByTabId[tabId]?.lastRefreshedAtMs ?? null,
+          lastError: null,
+          pauseReason: null,
+          isProductionWarning,
+        },
+      },
+    }));
+    return { ok: true };
+  },
+
+  pauseTabAutoRefresh: (tabId, reason = 'manual') =>
+    set((state) => {
+      const current = state.autoRefreshByTabId[tabId];
+      if (!current || current.status === 'idle') return state;
+      return {
+        autoRefreshByTabId: {
+          ...state.autoRefreshByTabId,
+          [tabId]: {
+            ...current,
+            status: 'paused',
+            pauseReason: reason,
+          },
+        },
+      };
+    }),
+
+  resumeTabAutoRefresh: (tabId) => {
+    const current = get().autoRefreshByTabId[tabId];
+    if (!current || !current.snapshotSql) {
+      return { ok: false, reason: 'Nenhuma consulta aprovada para retomar.' };
+    }
+    const validation = validateSqlForAutoRefresh(current.snapshotSql);
+    if (!validation.allowed) {
+      set((state) => {
+        const nextAutoRefreshByTabId = { ...state.autoRefreshByTabId };
+        delete nextAutoRefreshByTabId[tabId];
+        return { autoRefreshByTabId: nextAutoRefreshByTabId };
+      });
+      return { ok: false, reason: validation.reason };
+    }
+
+    set((state) => ({
+      autoRefreshByTabId: {
+        ...state.autoRefreshByTabId,
+        [tabId]: {
+          ...current,
+          status: 'active',
+          pauseReason: null,
+          lastError: null,
+          secondsRemaining: current.intervalSeconds,
+        },
+      },
+    }));
+    return { ok: true };
+  },
+
+  stopTabAutoRefresh: (tabId) =>
+    set((state) => {
+      if (!(tabId in state.autoRefreshByTabId)) return state;
+      const nextAutoRefreshByTabId = { ...state.autoRefreshByTabId };
+      delete nextAutoRefreshByTabId[tabId];
+      return { autoRefreshByTabId: nextAutoRefreshByTabId };
+    }),
+
+  setTabAutoRefreshInterval: (tabId, intervalSeconds) =>
+    set((state) => {
+      const current = state.autoRefreshByTabId[tabId];
+      if (!current) return state;
+      const safe = clampAutoRefreshInterval(intervalSeconds);
+      return {
+        autoRefreshByTabId: {
+          ...state.autoRefreshByTabId,
+          [tabId]: {
+            ...current,
+            intervalSeconds: safe,
+            secondsRemaining: current.status === 'active' ? safe : current.secondsRemaining,
+          },
+        },
+      };
+    }),
+
+  tickTabAutoRefresh: async (tabId, options) => {
+    const state = get();
+    const current = state.autoRefreshByTabId[tabId];
+    const tab = state.tabs.find((t) => t.id === tabId);
+    if (!current || current.status !== 'active' || !tab) return;
+
+    // Backpressure: aguarda a execução anterior concluir antes de iniciar o próximo ciclo.
+    if (tab.isRunning) {
+      if (current.pauseReason !== 'backpressure') {
+        set((prev) => {
+          const entry = prev.autoRefreshByTabId[tabId];
+          if (!entry || entry.status !== 'active') return prev;
+          return {
+            autoRefreshByTabId: {
+              ...prev.autoRefreshByTabId,
+              [tabId]: { ...entry, pauseReason: 'backpressure', secondsRemaining: 0 },
+            },
+          };
+        });
+      }
+      return;
+    }
+
+    if (current.secondsRemaining > 1) {
+      set((prev) => {
+        const entry = prev.autoRefreshByTabId[tabId];
+        if (!entry || entry.status !== 'active') return prev;
+        return {
+          autoRefreshByTabId: {
+            ...prev.autoRefreshByTabId,
+            [tabId]: {
+              ...entry,
+              pauseReason: null,
+              secondsRemaining: entry.secondsRemaining - 1,
+            },
+          },
+        };
+      });
+      return;
+    }
+
+    const validation = validateSqlForAutoRefresh(current.snapshotSql);
+    if (!validation.allowed) {
+      set((prev) => {
+        const entry = prev.autoRefreshByTabId[tabId];
+        if (!entry) return prev;
+        return {
+          autoRefreshByTabId: {
+            ...prev.autoRefreshByTabId,
+            [tabId]: {
+              ...entry,
+              status: 'paused',
+              pauseReason: 'error',
+              lastError: validation.reason ?? 'A consulta salva deixou de ser permitida.',
+            },
+          },
+        };
+      });
+      return;
+    }
+
+    set((prev) => {
+      const entry = prev.autoRefreshByTabId[tabId];
+      if (!entry || entry.status !== 'active') return prev;
+      return {
+        autoRefreshByTabId: {
+          ...prev.autoRefreshByTabId,
+          [tabId]: {
+            ...entry,
+            pauseReason: null,
+            secondsRemaining: entry.intervalSeconds,
+          },
+        },
+      };
+    });
+
+    await get().executeTabQuery(tabId, {
+      ...options,
+      selectedSql: current.snapshotSql,
+      isAutoRefresh: true,
+    });
+  },
+
+  pauseAllAutoRefreshByVisibility: () =>
+    set((state) => {
+      let changed = false;
+      const next: Record<string, TabAutoRefreshState> = {};
+      for (const [id, entry] of Object.entries(state.autoRefreshByTabId)) {
+        if (entry.status === 'active') {
+          changed = true;
+          next[id] = { ...entry, status: 'paused', pauseReason: 'visibility' };
+        } else {
+          next[id] = entry;
+        }
+      }
+      return changed ? { autoRefreshByTabId: next } : state;
+    }),
+
+  resumeAutoRefreshAfterVisibility: () =>
+    set((state) => {
+      let changed = false;
+      const next: Record<string, TabAutoRefreshState> = {};
+      for (const [id, entry] of Object.entries(state.autoRefreshByTabId)) {
+        if (entry.status === 'paused' && entry.pauseReason === 'visibility') {
+          changed = true;
+          next[id] = {
+            ...entry,
+            status: 'active',
+            pauseReason: null,
+            secondsRemaining: entry.intervalSeconds,
+          };
+        } else {
+          next[id] = entry;
+        }
+      }
+      return changed ? { autoRefreshByTabId: next } : state;
+    }),
+
+  pauseAutoRefreshForConnection: (connectionId, reason = 'disconnected') =>
+    set((state) => {
+      const connTabIds = new Set(
+        state.tabs.filter((t) => t.connectionId === connectionId).map((t) => t.id),
+      );
+      let changed = false;
+      const next: Record<string, TabAutoRefreshState> = {};
+      for (const [id, entry] of Object.entries(state.autoRefreshByTabId)) {
+        if (connTabIds.has(id) && entry.status === 'active') {
+          changed = true;
+          next[id] = { ...entry, status: 'paused', pauseReason: reason };
+        } else {
+          next[id] = entry;
+        }
+      }
+      return changed ? { autoRefreshByTabId: next } : state;
+    }),
 
   estimateAffectedRows: async (tabId) => {
     const tab = get().tabs.find((t) => t.id === tabId);
@@ -1578,7 +2752,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
 
   cancelTabQuery: async (tabId) => {
     const tab = get().tabs.find((t) => t.id === tabId);
-    if (!tab?.isRunning || !tab.activeQueryId) return;
+    if (!tab?.isRunning) return;
+    if (get().autoRefreshByTabId[tabId]?.status === 'active') {
+      get().pauseTabAutoRefresh(tabId, 'cancelled');
+    }
+    if (tab.scriptExecution?.isRunning) {
+      cancelledScriptTabs.add(tabId);
+    }
+    if (!tab.activeQueryId) return;
 
     const api = getBridge();
     if (!api) return;
@@ -1640,6 +2821,10 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       for (const [k, v] of Object.entries(state.loadingColumnsByTableKey)) {
         if (!k.startsWith(prefix)) nextLoadingColumns[k] = v;
       }
+      const nextRetryAfterColumns: Record<string, number> = {};
+      for (const [k, v] of Object.entries(state.columnLoadRetryAfterByTableKey)) {
+        if (!k.startsWith(prefix)) nextRetryAfterColumns[k] = v;
+      }
 
       for (const key of Array.from(inFlightColumnRequests.keys())) {
         if (key.startsWith(prefix)) {
@@ -1658,12 +2843,22 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       for (const [k, v] of Object.entries(state.layoutOverrideByTabId)) {
         if (!closedTabIds.has(k)) nextLayoutOverrideByTabId[k] = v;
       }
+      const nextAutoRefreshByTabId: Record<string, TabAutoRefreshState> = {};
+      for (const [k, v] of Object.entries(state.autoRefreshByTabId)) {
+        if (!closedTabIds.has(k)) nextAutoRefreshByTabId[k] = v;
+      }
+      const nextResultsDiffByTabId: Record<string, ResultsDiffSummary | null> = {};
+      for (const [k, v] of Object.entries(state.resultsDiffByTabId)) {
+        if (!closedTabIds.has(k)) nextResultsDiffByTabId[k] = v;
+      }
 
       return {
         tabs: nextTabs,
         activeTabId: activeStillExists ? state.activeTabId : (nextTabs[0]?.id ?? null),
         historyByTabId: nextHistoryByTabId,
         layoutOverrideByTabId: nextLayoutOverrideByTabId,
+        autoRefreshByTabId: nextAutoRefreshByTabId,
+        resultsDiffByTabId: nextResultsDiffByTabId,
         databasesByConnection: nextDatabases,
         loadingDatabasesByConnection: nextLoadingDbs,
         databaseListErrorByConnection: nextDbErrors,
@@ -1673,6 +2868,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         loadingObjectsByScope: nextLoadingObjects,
         columnsByTableKey: nextColumns,
         loadingColumnsByTableKey: nextLoadingColumns,
+        columnLoadRetryAfterByTableKey: nextRetryAfterColumns,
       };
     });
   },
@@ -1883,6 +3079,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
           return {
             ...t,
             error: null,
+            ...(t.scriptExecution?.dryRunPendingCommit
+              ? {
+                  scriptExecution: {
+                    ...t.scriptExecution,
+                    dryRunPendingCommit: false,
+                  },
+                }
+              : {}),
             transaction: {
               ...t.transaction,
               inTransaction: false,
@@ -1990,6 +3194,14 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
           return {
             ...t,
             error: null,
+            ...(t.scriptExecution?.dryRunPendingCommit
+              ? {
+                  scriptExecution: {
+                    ...t.scriptExecution,
+                    dryRunPendingCommit: false,
+                  },
+                }
+              : {}),
             transaction: {
               ...t.transaction,
               inTransaction: false,

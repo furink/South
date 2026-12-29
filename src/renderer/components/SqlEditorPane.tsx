@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Code2,
   Columns3,
+  CornerDownRight,
   Database,
   Eye,
   FolderTree,
@@ -15,13 +16,16 @@ import {
   KeyRound,
   Layers,
   Link2,
+  ListOrdered,
   Loader2,
+  Pause,
   Play,
   Plus,
   Redo2,
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldCheck,
   Sparkles,
   Square,
   Table2,
@@ -49,7 +53,10 @@ import {
   canRollbackTabTransaction,
   resolveIntrospectionSchema,
   type ExecuteTabQueryOptions,
+  type ExecuteTabScriptOptions,
   type QueryTab,
+  type StartAutoRefreshOptions,
+  type TabAutoRefreshState,
   type UpdateTabSqlMeta,
 } from '../stores/useQueryTabsStore';
 import type { SqlHistoryEntry } from '../utils/sqlEditorHistory';
@@ -75,19 +82,33 @@ import {
   toggleSqlBlockComment,
   toggleSqlLineComment,
 } from '../utils/sqlCommentToggle';
+import {
+  applySqlLineAction,
+  computeSmartIndentBackspace,
+  detectSqlLineActionShortcut,
+} from '../utils/sqlLineActions';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
   applyCursorOccurrenceHighlight,
   buildTableColumnsCacheKey,
+  AUTO_REFRESH_MAX_SECONDS,
+  AUTO_REFRESH_MIN_SECONDS,
+  AUTO_REFRESH_PRESET_SECONDS,
+  clampAutoRefreshInterval,
   collectUndeclaredAliases,
   computeAutocompleteInsertion,
+  computePendingJoinOnInsertion,
   computeEnterIndent,
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
+  findStatementAtCursor,
+  formatAutoRefreshIntervalLabel,
   getAutocompleteResult,
+  getPostJoinOnAutocompleteResult,
   isMetadataDependentContext,
   resolveAutocompleteEmptyState,
   resolveSqlFormatterOptions,
+  splitSqlScript,
   tokenizeSqlByMode,
   type AutocompleteItem,
   type SqlFormatterStyle,
@@ -166,6 +187,7 @@ interface SqlEditorPaneProps {
   autocompleteItems: AutocompleteItem[];
   columnsByTableKey?: Readonly<Record<string, readonly ColumnMetadata[]>>;
   loadingColumnsByTableKey?: Readonly<Record<string, boolean>>;
+  columnLoadRetryAfterByTableKey?: Readonly<Record<string, number>>;
   isLoadingDatabaseObjects?: boolean;
   onRequestDatabaseObjects?: (database: string) => void;
   onRequestTableColumns?: (
@@ -190,6 +212,13 @@ interface SqlEditorPaneProps {
   onFormat: (tabId: string) => void;
   onFormatterStyleChange: (style: SqlFormatterStyle) => void;
   onExecute: (tabId: string, options?: ExecuteTabQueryOptions) => void;
+  onExecuteScript?: (tabId: string, options?: ExecuteTabScriptOptions) => void;
+  jumpToTarget?: {
+    line: number;
+    startOffset: number;
+    endOffset: number;
+    nonce: number;
+  } | null;
   onEstimateAffectedRows: (tabId: string) => void;
   onCancel: (tabId: string) => void;
   onDismissConfirmation: (tabId: string) => void;
@@ -198,7 +227,17 @@ interface SqlEditorPaneProps {
   onCommitTransaction?: (tabId: string) => void;
   onRollbackTransaction?: (tabId: string) => void;
   onClearTransactionLog?: (tabId: string) => void;
+  highlightTxActions?: boolean;
   onEditorFontSizeZoom?: (fontSize: number) => void;
+  autoRefreshState?: TabAutoRefreshState | null;
+  onStartAutoRefresh?: (
+    tabId: string,
+    options: StartAutoRefreshOptions,
+  ) => { ok: boolean; reason?: string };
+  onPauseAutoRefresh?: (tabId: string) => void;
+  onResumeAutoRefresh?: (tabId: string) => { ok: boolean; reason?: string };
+  onStopAutoRefresh?: (tabId: string) => void;
+  onChangeAutoRefreshInterval?: (tabId: string, intervalSeconds: number) => void;
 }
 
 const ROW_LIMIT_OPTIONS = [100, 500, 1000, 5000] as const;
@@ -316,6 +355,7 @@ export function SqlEditorPane({
   autocompleteItems,
   columnsByTableKey,
   loadingColumnsByTableKey,
+  columnLoadRetryAfterByTableKey,
   isLoadingDatabaseObjects = false,
   onRequestDatabaseObjects,
   onRequestTableColumns,
@@ -338,6 +378,8 @@ export function SqlEditorPane({
   onFormat,
   onFormatterStyleChange,
   onExecute,
+  onExecuteScript,
+  jumpToTarget = null,
   onEstimateAffectedRows,
   onCancel,
   onDismissConfirmation,
@@ -346,7 +388,14 @@ export function SqlEditorPane({
   onCommitTransaction,
   onRollbackTransaction,
   onClearTransactionLog,
+  highlightTxActions = false,
   onEditorFontSizeZoom,
+  autoRefreshState = null,
+  onStartAutoRefresh,
+  onPauseAutoRefresh,
+  onResumeAutoRefresh,
+  onStopAutoRefresh,
+  onChangeAutoRefreshInterval,
 }: SqlEditorPaneProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
@@ -357,6 +406,7 @@ export function SqlEditorPane({
   const dbSelectorRef = useRef<HTMLDivElement | null>(null);
   const dbSearchInputRef = useRef<HTMLInputElement | null>(null);
   const txMenuRef = useRef<HTMLDivElement | null>(null);
+  const execMenuRef = useRef<HTMLDivElement | null>(null);
   const codeAreaRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLElement | null>(null);
   const lastInputWasPasteRef = useRef(false);
@@ -420,6 +470,7 @@ export function SqlEditorPane({
   const [caretMetrics, setCaretMetrics] = useState<LocalCaretMetrics | null>(null);
   const [showAutocomplete, setShowAutocomplete] = useState(false);
   const [autocompleteTrigger, setAutocompleteTrigger] = useState<'auto' | 'manual'>('auto');
+  const [pendingJoinOnInsertPos, setPendingJoinOnInsertPos] = useState<number | null>(null);
   const [selectedSuggestionIdx, setSelectedSuggestionIdx] = useState(0);
   const [selectedInlineDbIdx, setSelectedInlineDbIdx] = useState(0);
   const [autocompletePos, setAutocompletePos] = useState<AutocompletePopupPosition | null>(null);
@@ -428,7 +479,13 @@ export function SqlEditorPane({
   const [dbFilterQuery, setDbFilterQuery] = useState('');
   const [highlightedContextIdx, setHighlightedContextIdx] = useState(0);
   const [isTxMenuOpen, setIsTxMenuOpen] = useState(false);
+  const [isExecMenuOpen, setIsExecMenuOpen] = useState(false);
+  const [continueScriptOnError, setContinueScriptOnError] = useState(false);
   const [isTxLogOpen, setIsTxLogOpen] = useState(false);
+  const [isAutoRefreshMenuOpen, setIsAutoRefreshMenuOpen] = useState(false);
+  const [autoRefreshIntervalInput, setAutoRefreshIntervalInput] = useState('10');
+  const [autoRefreshError, setAutoRefreshError] = useState<string | null>(null);
+  const autoRefreshMenuRef = useRef<HTMLDivElement | null>(null);
 
   const syntaxHighlightMode = useSettingsStore((s) => s.settings.editor.syntaxHighlightMode);
   const editorFontFamily = useSettingsStore((s) => s.settings.editor.fontFamily);
@@ -620,7 +677,9 @@ export function SqlEditorPane({
     setDbFilterQuery('');
     setDbSelectorSection('database');
     setIsTxMenuOpen(false);
+    setIsExecMenuOpen(false);
     setShowAutocomplete(false);
+    setPendingJoinOnInsertPos(null);
     setSelectedSuggestionIdx(0);
   }, [activeTab?.id]);
 
@@ -650,6 +709,53 @@ export function SqlEditorPane({
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isTxMenuOpen]);
+
+  useEffect(() => {
+    if (!isExecMenuOpen) return;
+
+    const handleOutsideMouseDown = (event: MouseEvent) => {
+      if (
+        execMenuRef.current &&
+        event.target instanceof Node &&
+        !execMenuRef.current.contains(event.target)
+      ) {
+        setIsExecMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsExecMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isExecMenuOpen]);
+
+  useEffect(() => {
+    if (!jumpToTarget) return;
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    const maxLen = textarea.value.length;
+    const start = Math.max(0, Math.min(jumpToTarget.startOffset, maxLen));
+    const end = Math.max(start, Math.min(jumpToTarget.endOffset, maxLen));
+    textarea.setSelectionRange(start, end);
+    setSelectionRange({ start, end });
+    setHasSelection(start !== end);
+    setCursorPos(start);
+
+    const computed = window.getComputedStyle(textarea);
+    const lineHeight = parseFloat(computed.lineHeight) || 20;
+    const targetTop = Math.max(0, (jumpToTarget.line - 3) * lineHeight);
+    textarea.scrollTop = targetTop;
+    syncScroll();
+  }, [jumpToTarget]);
 
   useEffect(() => {
     if (!activeTab) return;
@@ -699,6 +805,42 @@ export function SqlEditorPane({
   }, [isDbSelectorOpen]);
 
   useEffect(() => {
+    if (!isAutoRefreshMenuOpen) return;
+
+    const handleOutsideMouseDown = (event: MouseEvent) => {
+      if (
+        autoRefreshMenuRef.current &&
+        event.target instanceof Node &&
+        !autoRefreshMenuRef.current.contains(event.target)
+      ) {
+        setIsAutoRefreshMenuOpen(false);
+        setAutoRefreshError(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAutoRefreshMenuOpen(false);
+        setAutoRefreshError(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAutoRefreshMenuOpen]);
+
+  useEffect(() => {
+    setAutoRefreshError(null);
+    if (autoRefreshState?.intervalSeconds) {
+      setAutoRefreshIntervalInput(String(autoRefreshState.intervalSeconds));
+    }
+  }, [activeTab?.id, autoRefreshState?.intervalSeconds]);
+
+  useEffect(() => {
     if (!isDbSelectorOpen) return;
     const currentSelected =
       activeSection === 'schema' ? effectiveActiveSchema : effectiveActiveDatabase;
@@ -716,6 +858,8 @@ export function SqlEditorPane({
 
   const autoIndentContextual = useSettingsStore((s) => s.settings.editor.autoIndentContextual);
   const autoCloseEnabled = useSettingsStore((s) => s.settings.editor.autoCloseEnabled);
+  const autoTableAliasEnabled = useSettingsStore((s) => s.settings.editor.autoTableAliasEnabled);
+  const autoTableAliasStyle = useSettingsStore((s) => s.settings.editor.autoTableAliasStyle);
   const keywordCase = useMemo(
     () => resolveSqlFormatterOptions(formatterStyle).keywordCase,
     [formatterStyle],
@@ -723,17 +867,27 @@ export function SqlEditorPane({
 
   const autocompleteResult = useMemo(() => {
     if (!showAutocomplete || !activeTab) return null;
-    return getAutocompleteResult(activeTab.sql, cursorPos, autocompleteItems, {
+    const contextFilter = {
       activeDatabase: effectiveActiveDatabase || undefined,
       activeSchema: effectiveActiveSchema || undefined,
       connectionId,
       availableDatabases,
       columnsByTableKey,
       keywordCase,
-    });
+    };
+    if (pendingJoinOnInsertPos !== null && pendingJoinOnInsertPos <= activeTab.sql.length) {
+      return getPostJoinOnAutocompleteResult(
+        activeTab.sql,
+        pendingJoinOnInsertPos,
+        autocompleteItems,
+        contextFilter,
+      );
+    }
+    return getAutocompleteResult(activeTab.sql, cursorPos, autocompleteItems, contextFilter);
   }, [
     showAutocomplete,
     activeTab,
+    pendingJoinOnInsertPos,
     cursorPos,
     autocompleteItems,
     effectiveActiveDatabase,
@@ -794,14 +948,23 @@ export function SqlEditorPane({
     referencedTables,
   ]);
 
+  const onRequestTableColumnsRef = useRef(onRequestTableColumns);
+  onRequestTableColumnsRef.current = onRequestTableColumns;
+
   // Carrega colunas sob demanda apenas para as tabelas referenciadas na consulta atual,
-  // descartando efeitos obsoletos quando o cursor ou a consulta mudam.
+  // descartando efeitos obsoletos quando o cursor ou a consulta mudam e respeitando cooldown após falha.
   useEffect(() => {
-    if (!showAutocomplete || !onRequestTableColumns || !connectionId || referencedTables.length === 0) {
+    if (
+      !showAutocomplete ||
+      !onRequestTableColumnsRef.current ||
+      !connectionId ||
+      referencedTables.length === 0
+    ) {
       return;
     }
 
     const seq = ++autocompleteRequestSeqRef.current;
+    const nowMs = Date.now();
     const missing = referencedTables.filter((ref) => {
       const targetSchema = resolveIntrospectionSchema(
         connectionEngine,
@@ -818,9 +981,11 @@ export function SqlEditorPane({
         schema: targetSchema,
         table: ref.table,
       });
+      const retryAfter = columnLoadRetryAfterByTableKey?.[key] ?? 0;
       return (
         columnsByTableKey?.[key] === undefined &&
-        !loadingColumnsByTableKey?.[key]
+        !loadingColumnsByTableKey?.[key] &&
+        retryAfter <= nowMs
       );
     });
 
@@ -828,7 +993,7 @@ export function SqlEditorPane({
 
     const timerId = window.setTimeout(() => {
       if (autocompleteRequestSeqRef.current !== seq) return;
-      onRequestTableColumns(missing);
+      onRequestTableColumnsRef.current?.(missing);
     }, 60);
 
     return () => {
@@ -836,7 +1001,6 @@ export function SqlEditorPane({
     };
   }, [
     showAutocomplete,
-    onRequestTableColumns,
     connectionId,
     connectionEngine,
     effectiveActiveDatabase,
@@ -844,6 +1008,7 @@ export function SqlEditorPane({
     referencedTables,
     columnsByTableKey,
     loadingColumnsByTableKey,
+    columnLoadRetryAfterByTableKey,
   ]);
 
   const qualifiedDatabaseToLoad = useMemo(() => {
@@ -988,6 +1153,7 @@ export function SqlEditorPane({
         return;
       }
       setShowAutocomplete(false);
+      setPendingJoinOnInsertPos(null);
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
@@ -1007,6 +1173,7 @@ export function SqlEditorPane({
   const openDbSelector = () => {
     if (!activeTab || activeTab.isRunning || activeTab.transaction.inTransaction) return;
     setShowAutocomplete(false);
+    setPendingJoinOnInsertPos(null);
     setDbFilterQuery('');
     setIsDbSelectorOpen(true);
     onOpenDatabaseSelector?.();
@@ -1132,8 +1299,27 @@ export function SqlEditorPane({
       const selected = activeTab.sql.slice(textarea.selectionStart, textarea.selectionEnd).trim();
       return selected || undefined;
     }
+    const statements = splitSqlScript(activeTab.sql, connectionEngine);
+    if (statements.length > 0) {
+      const underCursor = findStatementAtCursor(statements, textarea.selectionStart);
+      if (underCursor) return underCursor.sql;
+    }
     const statement = extractStatementAtCursor(activeTab.sql, textarea.selectionStart);
     return statement || undefined;
+  };
+
+  const triggerScriptExecution = (extra?: Partial<ExecuteTabScriptOptions>) => {
+    if (!activeTab || !onExecuteScript) return;
+    setIsExecMenuOpen(false);
+    onExecuteScript(activeTab.id, {
+      engine: connectionEngine,
+      errorMode: continueScriptOnError ? 'continue-on-error' : 'stop-on-error',
+      transactionPolicy: 'default',
+      environment: connectionEnvironment,
+      connectionPolicyOverride,
+      connectionName,
+      ...extra,
+    });
   };
 
   const applySuggestion = (item: AutocompleteItem) => {
@@ -1145,36 +1331,62 @@ export function SqlEditorPane({
     const replaceStart = analysis ? analysis.replaceStart : pos;
     const openDelimiter = analysis?.openDelimiter ?? null;
 
-    const { nextSql, nextCursorPos, reopenAutocomplete } = computeAutocompleteInsertion({
-      sql: activeTab.sql,
-      cursorPos: pos,
-      replaceStart,
-      openDelimiter,
-      item,
-    });
+    const usePendingJoinOn =
+      pendingJoinOnInsertPos !== null && pendingJoinOnInsertPos <= activeTab.sql.length;
+
+    const {
+      nextSql,
+      nextCursorPos,
+      nextSelectionStart,
+      nextSelectionEnd,
+      reopenAutocomplete,
+      pendingJoinOn,
+    } = usePendingJoinOn
+      ? computePendingJoinOnInsertion({
+          sql: activeTab.sql,
+          insertPos: pendingJoinOnInsertPos,
+          item,
+        })
+      : computeAutocompleteInsertion({
+          sql: activeTab.sql,
+          cursorPos: pos,
+          replaceStart,
+          openDelimiter,
+          item,
+          analysis,
+          autoTableAliasEnabled,
+          autoTableAliasStyle,
+        });
+
+    const selStart = nextSelectionStart ?? nextCursorPos;
+    const selEnd = nextSelectionEnd ?? nextCursorPos;
 
     if (item.kind === 'database' && onRequestDatabaseObjects) {
       onRequestDatabaseObjects(item.label);
     }
 
     onSqlChange(activeTab.id, nextSql, {
-      selectionStart: nextCursorPos,
-      selectionEnd: nextCursorPos,
+      selectionStart: selStart,
+      selectionEnd: selEnd,
       kind: 'autocomplete',
       label: `sugestão ${item.label}`,
     });
-    setCursorPos(nextCursorPos);
+    setHasSelection(selStart !== selEnd);
+    setSelectionRange({ start: selStart, end: selEnd });
+    setCursorPos(selEnd);
     setSelectedSuggestionIdx(0);
     setAutocompleteTrigger('auto');
     setShowAutocomplete(reopenAutocomplete);
+    setPendingJoinOnInsertPos(reopenAutocomplete && pendingJoinOn ? selEnd : null);
 
     window.requestAnimationFrame(() => {
       if (textareaRef.current) {
         textareaRef.current.focus();
-        textareaRef.current.setSelectionRange(nextCursorPos, nextCursorPos);
-        setCursorPos(nextCursorPos);
+        textareaRef.current.setSelectionRange(selStart, selEnd);
+        setCursorPos(selEnd);
+        refreshCaretMetrics(selEnd);
         if (reopenAutocomplete) {
-          updateAutocompleteCoordinates(nextCursorPos);
+          updateAutocompleteCoordinates(selEnd);
         }
       }
     });
@@ -1215,6 +1427,7 @@ export function SqlEditorPane({
   const restoreHistorySelection = (entry: SqlHistoryEntry | null) => {
     if (!entry) return;
     setShowAutocomplete(false);
+    setPendingJoinOnInsertPos(null);
     setHasSelection(entry.selectionStart !== entry.selectionEnd);
     setSelectionRange({ start: entry.selectionStart, end: entry.selectionEnd });
     setCursorPos(entry.selectionStart);
@@ -1248,6 +1461,10 @@ export function SqlEditorPane({
 
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
+      if (e.shiftKey && onExecuteScript) {
+        triggerScriptExecution();
+        return;
+      }
       onExecute(activeTab.id, {
         selectedSql: getSqlToExecute(),
         environment: connectionEnvironment,
@@ -1263,6 +1480,49 @@ export function SqlEditorPane({
       return;
     }
 
+    const lineAction = detectSqlLineActionShortcut(e);
+    if (lineAction) {
+      e.preventDefault();
+      const textarea = e.currentTarget;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const value = textarea.value;
+      const result = applySqlLineAction(value, start, end, lineAction, {
+        indentStep: indentRainbowStep,
+      });
+
+      setShowAutocomplete(false);
+      setPendingJoinOnInsertPos(null);
+      if (!result.changed) {
+        return;
+      }
+
+      const isIndentAction = lineAction === 'indent_line' || lineAction === 'outdent_line';
+      onSqlChange(activeTab.id, result.nextSql, {
+        selectionStart: result.nextSelectionStart,
+        selectionEnd: result.nextSelectionEnd,
+        kind: isIndentAction ? 'indent' : 'line_action',
+        label: isIndentAction ? 'indentação' : 'ação de linha',
+      });
+      setHasSelection(result.nextSelectionStart !== result.nextSelectionEnd);
+      setSelectionRange({
+        start: result.nextSelectionStart,
+        end: result.nextSelectionEnd,
+      });
+      setCursorPos(result.nextSelectionStart);
+      window.requestAnimationFrame(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.setSelectionRange(
+            result.nextSelectionStart,
+            result.nextSelectionEnd,
+          );
+          refreshCaretMetrics(result.nextSelectionStart);
+        }
+      });
+      return;
+    }
+
     if (isBlockCommentShortcut(e) || isLineCommentShortcut(e)) {
       e.preventDefault();
       const textarea = e.currentTarget;
@@ -1274,6 +1534,7 @@ export function SqlEditorPane({
         : toggleSqlLineComment(value, start, end);
 
       setShowAutocomplete(false);
+      setPendingJoinOnInsertPos(null);
       if (!result.changed) {
         return;
       }
@@ -1305,6 +1566,7 @@ export function SqlEditorPane({
 
     if ((e.ctrlKey || e.metaKey) && e.code === 'Space') {
       e.preventDefault();
+      setPendingJoinOnInsertPos(null);
       setCursorPos(e.currentTarget.selectionStart);
       setSelectedSuggestionIdx(0);
       setSelectedInlineDbIdx(0);
@@ -1317,7 +1579,15 @@ export function SqlEditorPane({
       if (e.key === 'Escape') {
         e.preventDefault();
         setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
         return;
+      }
+      if (
+        pendingJoinOnInsertPos !== null &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End')
+      ) {
+        setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
       }
       if (showInlineDatabasePicker && availableDatabases.length > 0 && onDatabaseContextChange) {
         if (e.key === 'ArrowDown') {
@@ -1449,22 +1719,116 @@ export function SqlEditorPane({
       }
     }
 
-    if (e.key === 'Tab') {
+    if (
+      e.key === 'Backspace' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      !isComposing &&
+      !e.nativeEvent.isComposing
+    ) {
+      const textarea = e.currentTarget;
+      const result = computeSmartIndentBackspace(
+        textarea.value,
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        indentRainbowStep,
+      );
+      if (result.changed) {
+        e.preventDefault();
+        setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
+        onSqlChange(activeTab.id, result.nextSql, {
+          selectionStart: result.nextSelectionStart,
+          selectionEnd: result.nextSelectionEnd,
+          kind: 'indent',
+          label: 'indentação',
+        });
+        setHasSelection(false);
+        setSelectionRange({
+          start: result.nextSelectionStart,
+          end: result.nextSelectionEnd,
+        });
+        setCursorPos(result.nextSelectionStart);
+        window.requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+            textareaRef.current.setSelectionRange(
+              result.nextSelectionStart,
+              result.nextSelectionEnd,
+            );
+            refreshCaretMetrics(result.nextSelectionStart);
+          }
+        });
+        return;
+      }
+    }
+
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       const textarea = e.currentTarget;
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
-      const nextSql = `${activeTab.sql.slice(0, start)}  ${activeTab.sql.slice(end)}`;
-      const nextPos = start + 2;
+      const value = textarea.value;
+      const hasMultiLineSelection = value
+        .slice(Math.min(start, end), Math.max(start, end))
+        .includes('\n');
+
+      if (e.shiftKey || hasMultiLineSelection) {
+        const result = applySqlLineAction(
+          value,
+          start,
+          end,
+          e.shiftKey ? 'outdent_line' : 'indent_line',
+          { indentStep: indentRainbowStep },
+        );
+        setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
+        if (!result.changed) {
+          return;
+        }
+        onSqlChange(activeTab.id, result.nextSql, {
+          selectionStart: result.nextSelectionStart,
+          selectionEnd: result.nextSelectionEnd,
+          kind: 'indent',
+          label: 'indentação',
+        });
+        setHasSelection(result.nextSelectionStart !== result.nextSelectionEnd);
+        setSelectionRange({
+          start: result.nextSelectionStart,
+          end: result.nextSelectionEnd,
+        });
+        setCursorPos(result.nextSelectionStart);
+        window.requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+            textareaRef.current.setSelectionRange(
+              result.nextSelectionStart,
+              result.nextSelectionEnd,
+            );
+            refreshCaretMetrics(result.nextSelectionStart);
+          }
+        });
+        return;
+      }
+
+      const spaces = ' '.repeat(Math.max(1, Math.round(indentRainbowStep || 2)));
+      const nextSql = `${value.slice(0, start)}${spaces}${value.slice(end)}`;
+      const nextPos = start + spaces.length;
       onSqlChange(activeTab.id, nextSql, {
         selectionStart: nextPos,
         selectionEnd: nextPos,
         kind: 'indent',
         label: 'indentação',
       });
+      setHasSelection(false);
+      setSelectionRange({ start: nextPos, end: nextPos });
+      setCursorPos(nextPos);
       window.requestAnimationFrame(() => {
         if (textareaRef.current) {
           textareaRef.current.setSelectionRange(nextPos, nextPos);
+          refreshCaretMetrics(nextPos);
         }
       });
     }
@@ -1552,23 +1916,114 @@ export function SqlEditorPane({
                   <span>Cancelar</span>
                 </button>
               ) : (
-                <Tooltip content="Executar consulta no cursor ou seleção (Ctrl+Enter)">
-                  <button
-                    type="button"
-                    className="south-btn south-btn-primary south-btn-compact"
-                    onClick={() =>
-                      onExecute(activeTab.id, {
-                        selectedSql: getSqlToExecute(),
-                        environment: connectionEnvironment,
-                        connectionPolicyOverride,
-                        connectionName,
-                      })
-                    }
-                  >
-                    <Play size={12} />
-                    <span>{hasSelection ? 'Executar Seleção' : 'Executar'}</span>
-                  </button>
-                </Tooltip>
+                <div className="south-split-btn" ref={execMenuRef}>
+                  <Tooltip content="Executar instrução no cursor ou seleção (Ctrl+Enter)">
+                    <button
+                      type="button"
+                      className="south-btn south-btn-primary south-btn-compact south-split-btn-main"
+                      onClick={() =>
+                        onExecute(activeTab.id, {
+                          selectedSql: getSqlToExecute(),
+                          environment: connectionEnvironment,
+                          connectionPolicyOverride,
+                          connectionName,
+                        })
+                      }
+                    >
+                      <Play size={12} />
+                      <span>{hasSelection ? 'Executar Seleção' : 'Executar'}</span>
+                    </button>
+                  </Tooltip>
+                  {onExecuteScript && (
+                    <Tooltip content="Opções de execução em modo script (Ctrl+Shift+Enter)">
+                      <button
+                        type="button"
+                        className={`south-btn south-btn-primary south-btn-compact south-split-btn-toggle ${
+                          isExecMenuOpen ? 'is-open' : ''
+                        }`}
+                        onClick={() => setIsExecMenuOpen((prev) => !prev)}
+                        aria-haspopup="menu"
+                        aria-expanded={isExecMenuOpen}
+                        aria-label="Opções de execução em modo script"
+                      >
+                        <ChevronDown size={12} />
+                      </button>
+                    </Tooltip>
+                  )}
+                  {onExecuteScript && isExecMenuOpen && (
+                    <div className="south-exec-menu" role="menu" aria-label="Modos de execução de script">
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() => triggerScriptExecution()}
+                      >
+                        <ListOrdered size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Executar Script Completo</strong>
+                          <small>Executa cada instrução em sequência (Ctrl+Shift+Enter)</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() =>
+                          triggerScriptExecution({
+                            cursorOffset: textareaRef.current?.selectionStart ?? cursorPos,
+                          })
+                        }
+                      >
+                        <CornerDownRight size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Executar a partir do Cursor</strong>
+                          <small>Inicia na instrução atual e segue até o final</small>
+                        </span>
+                      </button>
+                      <div className="south-exec-menu-divider" />
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() => triggerScriptExecution({ transactionPolicy: 'all-or-nothing' })}
+                      >
+                        <ShieldCheck size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Tudo-ou-Nada (Transação Automática)</strong>
+                          <small>Reverte todas as etapas automaticamente se alguma falhar</small>
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className="south-exec-menu-item"
+                        role="menuitem"
+                        onClick={() => triggerScriptExecution({ transactionPolicy: 'dry-run' })}
+                      >
+                        <Eye size={14} />
+                        <span className="south-exec-menu-item-text">
+                          <strong>Prévia Segura (Dry-Run)</strong>
+                          <small>Executa em transação aberta para conferência antes de confirmar</small>
+                        </span>
+                      </button>
+                      <div className="south-exec-menu-divider" />
+                      <button
+                        type="button"
+                        className="south-exec-menu-item south-exec-menu-toggle"
+                        role="menuitemcheckbox"
+                        aria-checked={continueScriptOnError}
+                        onClick={() => setContinueScriptOnError((prev) => !prev)}
+                      >
+                        <span className={`south-exec-menu-check ${continueScriptOnError ? 'is-checked' : ''}`}>
+                          {continueScriptOnError ? <Check size={11} /> : null}
+                        </span>
+                        <span className="south-exec-menu-item-text">
+                          <strong>Continuar ao encontrar erro</strong>
+                          <small>Padrão: interromper na primeira falha</small>
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               <div className="south-format-control">
@@ -1647,6 +2102,7 @@ export function SqlEditorPane({
                     setSelectedSuggestionIdx(0);
                     setSelectedInlineDbIdx(0);
                     setAutocompleteTrigger('manual');
+                    setPendingJoinOnInsertPos(null);
                     setShowAutocomplete((prev) => !prev);
                     textareaRef.current?.focus();
                   }}
@@ -2065,7 +2521,9 @@ export function SqlEditorPane({
                 >
                   <button
                     type="button"
-                    className="south-btn south-btn-compact south-tx-btn-commit"
+                    className={`south-btn south-btn-compact south-tx-btn-commit ${
+                      highlightTxActions ? 'is-tx-alert-pulse' : ''
+                    }`}
                     disabled={!canCommitTabTransaction(activeTab)}
                     onClick={() => onCommitTransaction?.(activeTab.id)}
                   >
@@ -2087,7 +2545,9 @@ export function SqlEditorPane({
                 >
                   <button
                     type="button"
-                    className="south-btn south-btn-compact south-tx-btn-rollback"
+                    className={`south-btn south-btn-compact south-tx-btn-rollback ${
+                      highlightTxActions ? 'is-tx-alert-pulse' : ''
+                    }`}
                     disabled={!canRollbackTabTransaction(activeTab)}
                     onClick={() => onRollbackTransaction?.(activeTab.id)}
                   >
@@ -2160,6 +2620,258 @@ export function SqlEditorPane({
                 dropdownMinWidth={170}
                 onChange={(val) => onMaxRowsChange(activeTab.id, Number(val))}
               />
+
+              {onStartAutoRefresh && (
+                <div className="south-autorefresh-control" ref={autoRefreshMenuRef}>
+                  {autoRefreshState?.status === 'active' ? (
+                    <div
+                      className="south-autorefresh-pill is-active"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <Tooltip content="Ajustar intervalo da atualização automática">
+                        <button
+                          type="button"
+                          className="south-autorefresh-trigger"
+                          onClick={() => setIsAutoRefreshMenuOpen((prev) => !prev)}
+                          aria-expanded={isAutoRefreshMenuOpen}
+                          aria-label={`Atualização automática ativa. Próxima em ${autoRefreshState.secondsRemaining} segundos`}
+                        >
+                          <RefreshCw
+                            size={12}
+                            className={
+                              activeTab.isRunning ||
+                              autoRefreshState.pauseReason === 'backpressure'
+                                ? 'south-spin'
+                                : undefined
+                            }
+                          />
+                          <span>
+                            {autoRefreshState.pauseReason === 'backpressure'
+                              ? 'Aguardando...'
+                              : `${autoRefreshState.secondsRemaining}s`}
+                          </span>
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Pausar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => onPauseAutoRefresh?.(activeTab.id)}
+                          aria-label="Pausar atualização automática"
+                        >
+                          <Pause size={11} />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Encerrar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => onStopAutoRefresh?.(activeTab.id)}
+                          aria-label="Encerrar atualização automática"
+                        >
+                          <X size={11} />
+                        </button>
+                      </Tooltip>
+                    </div>
+                  ) : autoRefreshState?.status === 'paused' ? (
+                    <div className="south-autorefresh-pill is-paused" role="status">
+                      <Tooltip
+                        content={
+                          autoRefreshState.pauseReason === 'visibility'
+                            ? 'Pausado automaticamente enquanto a janela está oculta'
+                            : autoRefreshState.pauseReason === 'cancelled'
+                              ? 'Pausado após cancelamento manual da consulta'
+                              : autoRefreshState.pauseReason === 'disconnected'
+                                ? 'Pausado porque a conexão foi encerrada'
+                                : autoRefreshState.pauseReason === 'error'
+                                  ? autoRefreshState.lastError ||
+                                    'Pausado após falha na execução da consulta'
+                                  : 'Atualização automática pausada'
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="south-autorefresh-trigger"
+                          onClick={() => setIsAutoRefreshMenuOpen((prev) => !prev)}
+                          aria-expanded={isAutoRefreshMenuOpen}
+                          aria-label="Atualização automática pausada"
+                        >
+                          <Pause size={11} />
+                          <span>Pausado</span>
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Retomar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => {
+                            const res = onResumeAutoRefresh?.(activeTab.id);
+                            if (res && !res.ok) {
+                              setAutoRefreshError(
+                                res.reason ?? 'Não foi possível retomar a atualização automática.',
+                              );
+                              setIsAutoRefreshMenuOpen(true);
+                            }
+                          }}
+                          aria-label="Retomar atualização automática"
+                        >
+                          <Play size={11} />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Encerrar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => onStopAutoRefresh?.(activeTab.id)}
+                          aria-label="Encerrar atualização automática"
+                        >
+                          <X size={11} />
+                        </button>
+                      </Tooltip>
+                    </div>
+                  ) : (
+                    <Tooltip
+                      disabled={isAutoRefreshMenuOpen}
+                      content="Atualização automática de consultas de leitura"
+                    >
+                      <button
+                        type="button"
+                        className={`south-btn south-btn-compact ${
+                          isAutoRefreshMenuOpen ? 'is-open' : ''
+                        }`}
+                        onClick={() => {
+                          setAutoRefreshError(null);
+                          setIsAutoRefreshMenuOpen((prev) => !prev);
+                        }}
+                        aria-haspopup="dialog"
+                        aria-expanded={isAutoRefreshMenuOpen}
+                        aria-label="Configurar atualização automática"
+                      >
+                        <RefreshCw size={12} />
+                        <span>Auto</span>
+                      </button>
+                    </Tooltip>
+                  )}
+
+                  {isAutoRefreshMenuOpen && (
+                    <div
+                      className="south-autorefresh-popover"
+                      role="dialog"
+                      aria-label="Configurar atualização automática da aba"
+                    >
+                      <div className="south-autorefresh-popover-head">
+                        <strong>Atualização automática</strong>
+                        <span>
+                          Reexecuta a última consulta de leitura aprovada sem alterar o editor.
+                        </span>
+                      </div>
+
+                      <div className="south-autorefresh-presets" role="group" aria-label="Intervalos rápidos">
+                        {AUTO_REFRESH_PRESET_SECONDS.map((seconds) => {
+                          const selected = Number(autoRefreshIntervalInput) === seconds;
+                          return (
+                            <button
+                              key={seconds}
+                              type="button"
+                              className={`south-autorefresh-preset-btn ${
+                                selected ? 'is-active' : ''
+                              }`}
+                              onClick={() => {
+                                setAutoRefreshIntervalInput(String(seconds));
+                                setAutoRefreshError(null);
+                                if (autoRefreshState?.status === 'active') {
+                                  onChangeAutoRefreshInterval?.(activeTab.id, seconds);
+                                }
+                              }}
+                            >
+                              {formatAutoRefreshIntervalLabel(seconds)}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="south-autorefresh-custom-row">
+                        <input
+                          type="number"
+                          min={AUTO_REFRESH_MIN_SECONDS}
+                          max={AUTO_REFRESH_MAX_SECONDS}
+                          value={autoRefreshIntervalInput}
+                          aria-label="Intervalo personalizado em segundos"
+                          onChange={(event) => {
+                            setAutoRefreshIntervalInput(event.target.value);
+                            setAutoRefreshError(null);
+                          }}
+                        />
+                        <span>segundos ({AUTO_REFRESH_MIN_SECONDS}–{AUTO_REFRESH_MAX_SECONDS})</span>
+                      </div>
+
+                      {connectionEnvironment === 'production' && (
+                        <div className="south-autorefresh-alert is-warning" role="status">
+                          <AlertCircle size={13} />
+                          <span>
+                            Conexão de <strong>Produção</strong>: a consulta será repetida no
+                            servidor durante o monitoramento.
+                          </span>
+                        </div>
+                      )}
+
+                      {autoRefreshError && (
+                        <div className="south-autorefresh-alert is-error" role="alert">
+                          <AlertCircle size={13} />
+                          <span>{autoRefreshError}</span>
+                        </div>
+                      )}
+
+                      <div className="south-autorefresh-actions">
+                        {autoRefreshState && autoRefreshState.status !== 'idle' && (
+                          <button
+                            type="button"
+                            className="south-btn south-btn-compact"
+                            onClick={() => {
+                              onStopAutoRefresh?.(activeTab.id);
+                              setIsAutoRefreshMenuOpen(false);
+                              setAutoRefreshError(null);
+                            }}
+                          >
+                            <span>Parar</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="south-btn south-btn-primary south-btn-compact"
+                          onClick={() => {
+                            const parsed = Number(autoRefreshIntervalInput);
+                            const clamped = clampAutoRefreshInterval(parsed);
+                            setAutoRefreshIntervalInput(String(clamped));
+                            const result = onStartAutoRefresh(activeTab.id, {
+                              intervalSeconds: clamped,
+                              sql: getSqlToExecute(),
+                              environment: connectionEnvironment,
+                              connectionPolicyOverride,
+                              connectionName,
+                            });
+                            if (!result.ok) {
+                              setAutoRefreshError(
+                                result.reason ??
+                                  'Não foi possível iniciar a atualização automática para esta consulta.',
+                              );
+                              return;
+                            }
+                            setAutoRefreshError(null);
+                            setIsAutoRefreshMenuOpen(false);
+                          }}
+                        >
+                          <RefreshCw size={12} />
+                          <span>
+                            {autoRefreshState?.status === 'active' ? 'Aplicar' : 'Iniciar'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
@@ -2167,15 +2879,23 @@ export function SqlEditorPane({
             pendingConfirmation={activeTab.pendingConfirmation}
             onDismiss={() => onDismissConfirmation(activeTab.id)}
             onEstimate={() => onEstimateAffectedRows(activeTab.id)}
-            onConfirm={() =>
+            onConfirm={() => {
+              const scriptRequest = activeTab.pendingConfirmation?.scriptRequest;
+              if (scriptRequest && onExecuteScript) {
+                onExecuteScript(activeTab.id, {
+                  ...scriptRequest,
+                  confirmed: true,
+                });
+                return;
+              }
               onExecute(activeTab.id, {
                 selectedSql: activeTab.pendingConfirmation?.sql,
                 environment: connectionEnvironment,
                 connectionPolicyOverride,
                 connectionName,
                 confirmed: true,
-              })
-            }
+              });
+            }}
           />
 
           <TransactionLogModal
@@ -2196,10 +2916,32 @@ export function SqlEditorPane({
                   highlightActiveLineByEnvironment &&
                   isEditorFocused &&
                   cursorLineInfo.line === lineNum;
+                const scriptExec = activeTab.scriptExecution;
+                const runningStep =
+                  scriptExec?.isRunning && scriptExec.currentStepIndex !== null
+                    ? scriptExec.steps.find((s) => s.index === scriptExec.currentStepIndex)
+                    : undefined;
+                const failedStep =
+                  scriptExec && scriptExec.failedStepIndex !== null
+                    ? scriptExec.steps.find((s) => s.index === scriptExec.failedStepIndex)
+                    : undefined;
+                const isScriptRunningLine = Boolean(
+                  runningStep && lineNum >= runningStep.startLine && lineNum <= runningStep.endLine,
+                );
+                const isScriptErrorLine = Boolean(
+                  failedStep && lineNum >= failedStep.startLine && lineNum <= failedStep.endLine,
+                );
                 return (
                   <div
                     key={lineNum}
-                    className={`south-sql-gutter-line ${isActiveLine ? 'is-active-line' : ''}`}
+                    className={[
+                      'south-sql-gutter-line',
+                      isActiveLine ? 'is-active-line' : '',
+                      isScriptRunningLine ? 'is-script-running-line' : '',
+                      isScriptErrorLine ? 'is-script-error-line' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                   >
                     {lineNum}
                   </div>
@@ -2325,6 +3067,7 @@ export function SqlEditorPane({
                   setHasSelection(nextStart !== nextEnd);
                   setSelectionRange({ start: nextStart, end: nextEnd });
                   setCursorPos(nextStart);
+                  setPendingJoinOnInsertPos(null);
                   const before = nextVal.slice(0, nextStart);
                   if (shouldAutoOpenAutocomplete(before)) {
                     setSelectedSuggestionIdx(0);
@@ -2340,6 +3083,7 @@ export function SqlEditorPane({
                   updateSelectionState();
                   if (showAutocomplete) {
                     setShowAutocomplete(false);
+                    setPendingJoinOnInsertPos(null);
                   }
                 }}
                 onKeyUp={updateSelectionState}
