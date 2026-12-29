@@ -1,3 +1,5 @@
+import { normalizeIndentRainbowStep } from './sqlIndentRainbow';
+
 export interface LineActionShortcutEventLike {
   ctrlKey: boolean;
   metaKey: boolean;
@@ -12,7 +14,13 @@ export type SqlLineActionType =
   | 'duplicate_down'
   | 'move_up'
   | 'move_down'
-  | 'delete_line';
+  | 'delete_line'
+  | 'indent_line'
+  | 'outdent_line';
+
+export interface SqlLineActionOptions {
+  indentStep?: number;
+}
 
 export interface SqlLineActionResult {
   nextSql: string;
@@ -22,10 +30,11 @@ export interface SqlLineActionResult {
 }
 
 /**
- * Reconhece os atalhos de teclado para clonar, mover e excluir linhas no Editor SQL:
+ * Reconhece os atalhos de teclado para clonar, mover, excluir e indentar linhas no Editor SQL:
  * - Clonar acima/abaixo: `Ctrl+Alt+↑/↓` (ou `Cmd+Alt+↑/↓`) e `Shift+Alt+↑/↓`
  * - Mover acima/abaixo: `Alt+↑/↓` (`Option+↑/↓` no macOS)
  * - Excluir linha/bloco: `Ctrl+D` (`Cmd+D` no macOS)
+ * - Avançar/recuar indentação: `Ctrl+]` / `Ctrl+[` (`Cmd+]` / `Cmd+[` no macOS), com fallback ABNT2 (`BracketRight`/`BracketLeft`)
  */
 export function detectSqlLineActionShortcut(
   event: LineActionShortcutEventLike,
@@ -51,6 +60,13 @@ export function detectSqlLineActionShortcut(
     (event.key === 'd' || event.key === 'D' || event.code === 'KeyD')
   ) {
     return 'delete_line';
+  }
+
+  if (hasPrimaryMod && !event.altKey && !event.shiftKey) {
+    if (event.key === ']') return 'indent_line';
+    if (event.key === '[') return 'outdent_line';
+    if (event.code === 'BracketRight') return 'indent_line';
+    if (event.code === 'BracketLeft') return 'outdent_line';
   }
 
   return null;
@@ -284,6 +300,223 @@ export function deleteSqlLines(
   };
 }
 
+function getLeadingIndentColumnWidth(line: string, step: number): number {
+  let width = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (ch === ' ') {
+      width += 1;
+    } else if (ch === '\t') {
+      const rem = width % step;
+      width += rem === 0 ? step : step - rem;
+    } else {
+      break;
+    }
+  }
+  return width;
+}
+
+/**
+ * Avança a indentação da linha atual ou do bloco de linhas selecionadas
+ * usando espaços conforme `indentStep` (com snap à grade do Indent-Rainbow).
+ * Linhas vazias em blocos multi-linha são preservadas sem trailing whitespace.
+ */
+export function indentSqlLines(
+  sql: string,
+  selectionStart: number,
+  selectionEnd: number,
+  indentStep = 2,
+): SqlLineActionResult {
+  const step = normalizeIndentRainbowStep(indentStep);
+  const range = getLineBlockRange(sql, selectionStart, selectionEnd);
+  const blockText = sql.slice(range.blockStart, range.blockContentEnd);
+  const rawLines = blockText.split('\n');
+  const isMultiLineBlock = rawLines.length > 1;
+  const endsAtNextLineStart = range.end > range.start && sql[range.end - 1] === '\n';
+  const hasSelection = range.start !== range.end;
+
+  let lineStart = range.blockStart;
+  let cumulativeDelta = 0;
+  let nextStart = range.start;
+  let nextEnd = range.end;
+  const updatedLines: string[] = [];
+
+  for (const rawLine of rawLines) {
+    const hasCr = rawLine.endsWith('\r');
+    const content = hasCr ? rawLine.slice(0, -1) : rawLine;
+    const eol = hasCr ? '\r' : '';
+    const lineEnd = lineStart + content.length;
+
+    let editDelta = 0;
+    let updatedContent = content;
+
+    if (!isMultiLineBlock || content.trim().length > 0) {
+      const currentWidth = getLeadingIndentColumnWidth(content, step);
+      const remainder = currentWidth % step;
+      const insertSpaces = remainder === 0 ? step : step - remainder;
+      updatedContent = `${' '.repeat(insertSpaces)}${content}`;
+      editDelta = insertSpaces;
+    }
+
+    if (range.start >= lineStart && range.start <= lineEnd) {
+      const shiftStart = hasSelection ? range.start > lineStart : true;
+      nextStart = range.start + cumulativeDelta + (shiftStart ? editDelta : 0);
+    }
+
+    if (!endsAtNextLineStart && range.end >= lineStart && range.end <= lineEnd) {
+      nextEnd = range.end + cumulativeDelta + editDelta;
+    }
+
+    cumulativeDelta += editDelta;
+    updatedLines.push(`${updatedContent}${eol}`);
+    lineStart += rawLine.length + 1;
+  }
+
+  if (endsAtNextLineStart) {
+    nextEnd = range.end + cumulativeDelta;
+  }
+
+  const nextSql = `${sql.slice(0, range.blockStart)}${updatedLines.join('\n')}${sql.slice(range.blockContentEnd)}`;
+  const clampedStart = clamp(nextStart, 0, nextSql.length);
+  const clampedEnd = clamp(Math.max(clampedStart, nextEnd), clampedStart, nextSql.length);
+
+  return {
+    nextSql,
+    nextSelectionStart: clampedStart,
+    nextSelectionEnd: clampedEnd,
+    changed: nextSql !== sql,
+  };
+}
+
+/**
+ * Recua a indentação da linha atual ou do bloco de linhas selecionadas
+ * usando espaços conforme `indentStep` (com snap à grade e remoção de `\t` inicial).
+ */
+export function outdentSqlLines(
+  sql: string,
+  selectionStart: number,
+  selectionEnd: number,
+  indentStep = 2,
+): SqlLineActionResult {
+  const step = normalizeIndentRainbowStep(indentStep);
+  const range = getLineBlockRange(sql, selectionStart, selectionEnd);
+  const blockText = sql.slice(range.blockStart, range.blockContentEnd);
+  const rawLines = blockText.split('\n');
+  const endsAtNextLineStart = range.end > range.start && sql[range.end - 1] === '\n';
+
+  let lineStart = range.blockStart;
+  let cumulativeDelta = 0;
+  let nextStart = range.start;
+  let nextEnd = range.end;
+  const updatedLines: string[] = [];
+
+  for (const rawLine of rawLines) {
+    const hasCr = rawLine.endsWith('\r');
+    const content = hasCr ? rawLine.slice(0, -1) : rawLine;
+    const eol = hasCr ? '\r' : '';
+    const lineEnd = lineStart + content.length;
+
+    let removeCount = 0;
+    if (content.startsWith(' ')) {
+      let spaceCount = 0;
+      while (spaceCount < content.length && content[spaceCount] === ' ') {
+        spaceCount += 1;
+      }
+      const remainder = spaceCount % step;
+      removeCount = remainder === 0 ? step : remainder;
+    } else if (content.startsWith('\t')) {
+      removeCount = 1;
+    }
+
+    const updatedContent = removeCount > 0 ? content.slice(removeCount) : content;
+    const editDelta = -removeCount;
+
+    if (range.start >= lineStart && range.start <= lineEnd) {
+      const col = range.start - lineStart;
+      nextStart =
+        col <= removeCount
+          ? lineStart + cumulativeDelta
+          : range.start + cumulativeDelta + editDelta;
+    }
+
+    if (!endsAtNextLineStart && range.end >= lineStart && range.end <= lineEnd) {
+      const col = range.end - lineStart;
+      nextEnd =
+        col <= removeCount
+          ? lineStart + cumulativeDelta
+          : range.end + cumulativeDelta + editDelta;
+    }
+
+    cumulativeDelta += editDelta;
+    updatedLines.push(`${updatedContent}${eol}`);
+    lineStart += rawLine.length + 1;
+  }
+
+  if (endsAtNextLineStart) {
+    nextEnd = range.end + cumulativeDelta;
+  }
+
+  const nextSql = `${sql.slice(0, range.blockStart)}${updatedLines.join('\n')}${sql.slice(range.blockContentEnd)}`;
+  const clampedStart = clamp(nextStart, 0, nextSql.length);
+  const clampedEnd = clamp(Math.max(clampedStart, nextEnd), clampedStart, nextSql.length);
+
+  return {
+    nextSql,
+    nextSelectionStart: clampedStart,
+    nextSelectionEnd: clampedEnd,
+    changed: nextSql !== sql,
+  };
+}
+
+/**
+ * Smart Backspace na área de indentação: quando não há seleção e antes do cursor
+ * na linha atual existem apenas espaços, recua diretamente para o múltiplo anterior
+ * de `indentStep`.
+ */
+export function computeSmartIndentBackspace(
+  sql: string,
+  selectionStart: number,
+  selectionEnd: number,
+  indentStep = 2,
+): SqlLineActionResult {
+  const pos = clamp(selectionStart, 0, sql.length);
+  const end = clamp(selectionEnd, 0, sql.length);
+
+  if (pos !== end) {
+    return {
+      nextSql: sql,
+      nextSelectionStart: pos,
+      nextSelectionEnd: end,
+      changed: false,
+    };
+  }
+
+  const lineStart = sql.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+  const beforeCursor = sql.slice(lineStart, pos);
+
+  if (beforeCursor.length === 0 || !/^ +$/.test(beforeCursor)) {
+    return {
+      nextSql: sql,
+      nextSelectionStart: pos,
+      nextSelectionEnd: end,
+      changed: false,
+    };
+  }
+
+  const step = normalizeIndentRainbowStep(indentStep);
+  const remainder = beforeCursor.length % step;
+  const removeCount = remainder === 0 ? step : remainder;
+  const cutFrom = Math.max(lineStart, pos - removeCount);
+  const nextSql = `${sql.slice(0, cutFrom)}${sql.slice(pos)}`;
+
+  return {
+    nextSql,
+    nextSelectionStart: cutFrom,
+    nextSelectionEnd: cutFrom,
+    changed: true,
+  };
+}
+
 /**
  * Executa a ação de linha correspondente ao tipo informado.
  */
@@ -292,6 +525,7 @@ export function applySqlLineAction(
   selectionStart: number,
   selectionEnd: number,
   action: SqlLineActionType,
+  options?: SqlLineActionOptions,
 ): SqlLineActionResult {
   switch (action) {
     case 'duplicate_up':
@@ -304,5 +538,9 @@ export function applySqlLineAction(
       return moveSqlLines(sql, selectionStart, selectionEnd, 'down');
     case 'delete_line':
       return deleteSqlLines(sql, selectionStart, selectionEnd);
+    case 'indent_line':
+      return indentSqlLines(sql, selectionStart, selectionEnd, options?.indentStep ?? 2);
+    case 'outdent_line':
+      return outdentSqlLines(sql, selectionStart, selectionEnd, options?.indentStep ?? 2);
   }
 }

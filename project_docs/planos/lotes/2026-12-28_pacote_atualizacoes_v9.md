@@ -3,7 +3,7 @@ tipo: plano_lotes
 titulo: Pacote de Atualizações v9 — Modo Script e Autocomplete Assistido de JOIN
 branch: feature/pacote-atualizacoes-v9
 criado: 2026-12-28
-atualizado: 2026-12-28
+atualizado: 2026-12-29
 ---
 
 # Pacote de Atualizações v9 — Modo Script e Autocomplete Assistido de JOIN
@@ -174,5 +174,38 @@ Implementar o Lote 5 do pacote v9 composto por IDEIA-057 (Aviso de Conexão Ativ
    - Atualizar `project_docs/especificacao_geral_sistema.md` (RF e seção 8.2 para `Em Testes`; histórico de versão).
    - Atualizar `project_docs/glossario.md` se novos termos técnicos forem introduzidos.
 6. NÃO marcar nenhum recurso como `✅ Concluído`, NÃO criar arquivos em `project_docs/recursos_implementados/` e NÃO alterar o status das ideias de origem (permanecem `🚀 Promovida`). Encerrar apresentando o roteiro de testes de cada recurso e aguardar a homologação do usuário.
+7. Executar `npm run harness:lotes -- listar` e informar o progresso do plano e os próximos passos.
+```
+
+## Lote 6 — Ergonomia de Indentação no Editor SQL (Avançar/Recuar e Smart Backspace)
+
+- **Itens:** IDEIA-060
+- **Depende de:** Lote 5
+- **Iniciado em:** 29-12-2026
+- **Concluído em:** —
+
+### Prompt
+
+```text
+Implementar o Lote 6 do pacote v9 composto por IDEIA-060 (Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL):
+0. Executar `npm run harness:lotes -- iniciar project_docs/planos/lotes/2026-12-28_pacote_atualizacoes_v9.md --lote 6`. Se o comando recusar, parar e informar o motivo ao usuário; nunca usar `--retomar` ou `--reexecutar` sem pedido ou confirmação explícita dele.
+1. Promover IDEIA-060 na branch `feature/pacote-atualizacoes-v9` usando `npm run rec:promover` e preencher `especificacao.md` e `plano_desenvolvimento.md`.
+2. Implementar as alterações nas camadas necessárias seguindo o Design System (tokens CSS Clean/Dark, sem `<select>` nativo e sem `title` nativo) e as convenções do projeto:
+   - Estender diretamente `src/renderer/utils/sqlLineActions.ts` (`indent_line` e `outdent_line` em `applySqlLineAction(..., { indentStep })`) reutilizando `getLineBlockRange()`, preservação de `\r\n`/`\n` e reposicionamento de `selectionStart`/`selectionEnd`, usando sempre espaços conforme `editor.indentRainbowStep` (`normalizeIndentRainbowStep` de `src/renderer/utils/sqlIndentRainbow.ts`, `2`, `3` ou `4` espaços).
+   - Substituir o `Tab` hardcoded de 2 espaços em `src/renderer/components/SqlEditorPane.tsx` pelo mesmo fluxo (`kind: 'indent'`, histórico atômico `REC-031` em `src/renderer/utils/sqlEditorHistory.ts`), respeitando `indentRainbowStep` e sem apagar texto selecionado em blocos multi-linha.
+   - Atalhos universais com compatibilidade nativa ABNT2: `Ctrl+]` / `Ctrl+[` (`Cmd+]` / `Cmd+[` no macOS) priorizando `e.key === ']'` / `e.key === '['` com fallback para `e.code === 'BracketRight'` / `'BracketLeft'` (padrão do `REC-033`) em linha única ou bloco, além de `Tab` (bloco multi-linha com autocomplete fechado) e `Shift+Tab` (linha única ou bloco), evitando `Alt+←/→`.
+   - **Snap to Indent Grid:** ao avançar ou recuar linhas desalinhadas (`isMisaligned` no *Indent-Rainbow* `REC-029`), ajustar automaticamente para o múltiplo mais próximo de `indentRainbowStep` (ao recuar, também remover `1` caractere `\t` quando a linha tiver origem em SQL colado/formatado com tabulação).
+   - **Preservação de linhas vazias:** ao avançar blocos multi-linha, não inserir espaços soltos (*trailing whitespace*) em linhas vazias entre cláusulas, mantendo o comportamento normal quando o cursor estiver em uma única linha vazia.
+   - **Smart Backspace na Área de Indentação:** adicionar função pura `computeSmartIndentBackspace` em `src/renderer/utils/sqlLineActions.ts` conectada ao `handleKeyDown` de `src/renderer/components/SqlEditorPane.tsx`; quando houver apenas espaços antes do cursor na linha (sem seleção), `Backspace` recua diretamente para o nível anterior de `indentRainbowStep`, sem empilhar entrada no histórico quando `changed: false`.
+   - Cobrir `indent_line`, `outdent_line`, detecção ABNT2, snap to grid, preservação de linhas vazias em bloco, recuo de `\t` e `computeSmartIndentBackspace` com testes unitários em `tests/`.
+3. Validar a compilação/build com `npm run build` e os testes com `npm test`.
+4. Executar o linter com `npm run lint` e garantir 0 erros.
+5. Levar o recurso para a fase de testes (`🧪 Em Testes`), seguindo a Fase 2.5 da skill `ciclo-vida-recursos`:
+   - Executar `npm run rec:testar -- --rec REC-XXX`.
+   - Preencher `project_docs/novos_recursos/<recurso>/testes.md` com o roteiro de testes.
+   - Confirmar que `project_docs/checklist_master.md` (status `🧪` em `Recursos — Em Desenvolvimento`) e `status: em_testes` em `especificacao.md` estão sincronizados (`npm run sync:status`), além do campo `atualizado` (ISO).
+   - Atualizar `project_docs/especificacao_geral_sistema.md` (RF e seção 8.2 para `Em Testes`; histórico de versão).
+   - Atualizar `project_docs/glossario.md` se novos termos técnicos forem introduzidos.
+6. NÃO marcar o recurso como `✅ Concluído`, NÃO criar arquivos em `project_docs/recursos_implementados/` e NÃO alterar o status da ideia de origem (permanece `🚀 Promovida`). Encerrar apresentando o roteiro de testes e aguardar a homologação do usuário.
 7. Executar `npm run harness:lotes -- listar` e informar o progresso do plano e os próximos passos.
 ```

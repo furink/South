@@ -61,6 +61,7 @@
 | IDEIA-057 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` (REC-043) |
 | IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
 | IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
+| IDEIA-060 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | Baixa | 29-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` (REC-045) |
 
 ## Registro Detalhado de Ideias
 
@@ -1918,6 +1919,39 @@ Melhor percepção visual de alterações em consultas monitoradas periodicament
   - `#4` Alternância rápida em 1 clique no micro-indicador do Live Diff na barra da `ResultsGrid.tsx`, sincronizada com `useSettingsStore.ts`.
   - `#5` Acessibilidade automática via `@media (prefers-reduced-motion: reduce)` em `src/renderer/styles/global.css`, degradando `smooth` e `flash` para `solid` quando movimento reduzido estiver ativo no SO.
   - **✨ Me Surpreenda!! #1 (Incorporada):** **Tooltip "Antes → Depois" nas Células Alteradas** — guardar o valor anterior apenas das células alteradas em `resultsDiff` (`useQueryTabsStore.ts`) e exibir o comparativo (incluindo delta numérico quando aplicável) na tooltip delegada já existente em `ResultsGrid.tsx` (`readCellTooltipContent` via `data-cell-prev`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-060: Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar ações no Editor SQL para avançar (*indent*) e recuar (*outdent*) a indentação da linha atual ou de um bloco de linhas selecionadas usando os atalhos universais sem conflito entre sistemas operacionais: `Ctrl+]` / `Ctrl+[` (`Cmd+]` / `Cmd+[` no macOS) a partir de qualquer posição do cursor na linha, além de `Tab` (em seleção multi-linha com autocomplete fechado) e `Shift+Tab` (em linha única ou bloco). A quantidade de espaços aplicada seguirá sempre o valor configurado em `indentRainbowStep` (`2` ou `4` espaços) na aba de Configurações do Editor.
+
+**Motivação:**
+Complementar os atalhos de produtividade de linha já existentes (`REC-039` — clonar, mover e excluir linhas), eliminando o ajuste manual espaço a espaço ao alinhar cláusulas, subconsultas e blocos SQL, com comportamento previsível e sem conflitar com atalhos nativos de navegação de texto do SO.
+
+**Impacto Esperado:**
+Edição mais ágil e fluida de scripts SQL complexos, alinhamento consistente com a régua visual do *Indent-Rainbow* (`REC-029`) e experiência familiar a editores modernos em Windows, macOS e Linux.
+
+**Notas da Discussão:**
+- Reaproveitar integralmente `src/renderer/utils/sqlLineActions.ts` (`getLineBlockRange`, preservação de `\r\n`/`\n` e reposicionamento de `selectionStart`/`selectionEnd`) adicionando as ações `indent_line` e `outdent_line`.
+- Decisão fechada pelo usuário (28-12-2026):
+  - **Unidade de indentação:** usar sempre espaços conforme `editor.indentRainbowStep` (`src/renderer/stores/useSettingsStore.ts`), independentemente do padrão do formatador ativo; ao recuar, remover até `indentRainbowStep` espaços iniciais ou `1` caractere de tabulação (`\t`) caso a linha tenha origem em SQL colado/formatado com tab.
+  - **Atalhos universais:** `Ctrl+]` / `Ctrl+[` (`Cmd+]` / `Cmd+[` no macOS) em linha única ou bloco, e `Tab` / `Shift+Tab` (com autocomplete fechado: `Tab` em bloco multi-linha e `Shift+Tab` em linha única ou bloco), evitando `Alt+←/→` para não conflitar com a navegação por palavra no macOS.
+- Integrar no `src/renderer/components/SqlEditorPane.tsx` mantendo registro atômico no histórico de Desfazer/Refazer (`REC-031`, `src/renderer/utils/sqlEditorHistory.ts`), sem empilhar entrada quando a linha já estiver na coluna 0 ao recuar (`changed: false`).
+- **Refinamento de ROI (29-12-2026):** aprovados os itens `#1`, `#2`, `#3`, `#4` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-060`:
+  - `#1` Estender diretamente `sqlLineActions.ts` (`indent_line` e `outdent_line` em `applySqlLineAction(..., { indentStep })` com `normalizeIndentRainbowStep` de `src/renderer/utils/sqlIndentRainbow.ts`) e substituir o `Tab` hardcoded de 2 espaços em `SqlEditorPane.tsx` pelo mesmo fluxo (`kind: 'indent'`, histórico atômico `REC-031`), respeitando `indentRainbowStep` (`2`, `3` ou `4`) e sem apagar blocos selecionados.
+  - `#2` Compatibilidade nativa com teclado ABNT2 em `Ctrl+]` / `Ctrl+[`: priorizar `e.key === ']'` / `e.key === '['` com fallback para `e.code === 'BracketRight'` / `'BracketLeft'` (padrão do `REC-033`), funcionando em layouts ABNT2, norte-americano e macOS (`Cmd+]` / `Cmd+[`).
+  - `#3` Alinhamento à grade ("Snap to Indent Grid"): ao avançar ou recuar linhas desalinhadas (`isMisaligned` no *Indent-Rainbow* `REC-029`), ajustar automaticamente para o múltiplo mais próximo de `indentRainbowStep`.
+  - `#4` Preservar linhas em branco em blocos multi-linha sem inserir espaços soltos (*trailing whitespace*), mantendo o avanço normal quando o cursor estiver em uma única linha vazia.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Smart Backspace na Área de Indentação** — função pura `computeSmartIndentBackspace` em `src/renderer/utils/sqlLineActions.ts` conectada ao `handleKeyDown` de `SqlEditorPane.tsx`: quando houver apenas espaços antes do cursor na linha (sem seleção), `Backspace` recua diretamente para o nível anterior de `indentRainbowStep`.
 
 **Próximos Passos:**
 - Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).

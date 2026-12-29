@@ -84,6 +84,7 @@ import {
 } from '../utils/sqlCommentToggle';
 import {
   applySqlLineAction,
+  computeSmartIndentBackspace,
   detectSqlLineActionShortcut,
 } from '../utils/sqlLineActions';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
@@ -1486,7 +1487,9 @@ export function SqlEditorPane({
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
       const value = textarea.value;
-      const result = applySqlLineAction(value, start, end, lineAction);
+      const result = applySqlLineAction(value, start, end, lineAction, {
+        indentStep: indentRainbowStep,
+      });
 
       setShowAutocomplete(false);
       setPendingJoinOnInsertPos(null);
@@ -1494,11 +1497,12 @@ export function SqlEditorPane({
         return;
       }
 
+      const isIndentAction = lineAction === 'indent_line' || lineAction === 'outdent_line';
       onSqlChange(activeTab.id, result.nextSql, {
         selectionStart: result.nextSelectionStart,
         selectionEnd: result.nextSelectionEnd,
-        kind: 'line_action',
-        label: 'ação de linha',
+        kind: isIndentAction ? 'indent' : 'line_action',
+        label: isIndentAction ? 'indentação' : 'ação de linha',
       });
       setHasSelection(result.nextSelectionStart !== result.nextSelectionEnd);
       setSelectionRange({
@@ -1513,6 +1517,7 @@ export function SqlEditorPane({
             result.nextSelectionStart,
             result.nextSelectionEnd,
           );
+          refreshCaretMetrics(result.nextSelectionStart);
         }
       });
       return;
@@ -1714,22 +1719,116 @@ export function SqlEditorPane({
       }
     }
 
-    if (e.key === 'Tab') {
+    if (
+      e.key === 'Backspace' &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.shiftKey &&
+      !isComposing &&
+      !e.nativeEvent.isComposing
+    ) {
+      const textarea = e.currentTarget;
+      const result = computeSmartIndentBackspace(
+        textarea.value,
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        indentRainbowStep,
+      );
+      if (result.changed) {
+        e.preventDefault();
+        setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
+        onSqlChange(activeTab.id, result.nextSql, {
+          selectionStart: result.nextSelectionStart,
+          selectionEnd: result.nextSelectionEnd,
+          kind: 'indent',
+          label: 'indentação',
+        });
+        setHasSelection(false);
+        setSelectionRange({
+          start: result.nextSelectionStart,
+          end: result.nextSelectionEnd,
+        });
+        setCursorPos(result.nextSelectionStart);
+        window.requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+            textareaRef.current.setSelectionRange(
+              result.nextSelectionStart,
+              result.nextSelectionEnd,
+            );
+            refreshCaretMetrics(result.nextSelectionStart);
+          }
+        });
+        return;
+      }
+    }
+
+    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       const textarea = e.currentTarget;
       const start = textarea.selectionStart;
       const end = textarea.selectionEnd;
-      const nextSql = `${activeTab.sql.slice(0, start)}  ${activeTab.sql.slice(end)}`;
-      const nextPos = start + 2;
+      const value = textarea.value;
+      const hasMultiLineSelection = value
+        .slice(Math.min(start, end), Math.max(start, end))
+        .includes('\n');
+
+      if (e.shiftKey || hasMultiLineSelection) {
+        const result = applySqlLineAction(
+          value,
+          start,
+          end,
+          e.shiftKey ? 'outdent_line' : 'indent_line',
+          { indentStep: indentRainbowStep },
+        );
+        setShowAutocomplete(false);
+        setPendingJoinOnInsertPos(null);
+        if (!result.changed) {
+          return;
+        }
+        onSqlChange(activeTab.id, result.nextSql, {
+          selectionStart: result.nextSelectionStart,
+          selectionEnd: result.nextSelectionEnd,
+          kind: 'indent',
+          label: 'indentação',
+        });
+        setHasSelection(result.nextSelectionStart !== result.nextSelectionEnd);
+        setSelectionRange({
+          start: result.nextSelectionStart,
+          end: result.nextSelectionEnd,
+        });
+        setCursorPos(result.nextSelectionStart);
+        window.requestAnimationFrame(() => {
+          if (textareaRef.current) {
+            textareaRef.current.focus();
+            textareaRef.current.setSelectionRange(
+              result.nextSelectionStart,
+              result.nextSelectionEnd,
+            );
+            refreshCaretMetrics(result.nextSelectionStart);
+          }
+        });
+        return;
+      }
+
+      const spaces = ' '.repeat(Math.max(1, Math.round(indentRainbowStep || 2)));
+      const nextSql = `${value.slice(0, start)}${spaces}${value.slice(end)}`;
+      const nextPos = start + spaces.length;
       onSqlChange(activeTab.id, nextSql, {
         selectionStart: nextPos,
         selectionEnd: nextPos,
         kind: 'indent',
         label: 'indentação',
       });
+      setHasSelection(false);
+      setSelectionRange({ start: nextPos, end: nextPos });
+      setCursorPos(nextPos);
       window.requestAnimationFrame(() => {
         if (textareaRef.current) {
           textareaRef.current.setSelectionRange(nextPos, nextPos);
+          refreshCaretMetrics(nextPos);
         }
       });
     }

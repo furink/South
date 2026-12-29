@@ -54,6 +54,7 @@
 | REC-042 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` |
 | REC-043 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
 | REC-044 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
+| REC-045 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -123,6 +124,7 @@
 | IDEIA-057 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` (REC-043) |
 | IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
 | IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
+| IDEIA-060 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` (REC-045) |
 
 ## Correções e Melhorias (Bugs)
 

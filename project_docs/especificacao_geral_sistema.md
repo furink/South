@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
 **Versão do Documento:** 1.2  
-**Última atualização:** 28-12-2026  
+**Última atualização:** 29-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -140,6 +140,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-047 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | Alta | Concluído | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura (REC-042) |
 | RF-048 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Alta | Concluído | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO (REC-043) |
 | RF-049 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Alta | Concluído | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) (REC-044) |
+| RF-050 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Alta | Concluído | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL (REC-045) |
 
 ---
 
@@ -190,6 +191,7 @@ project_docs/       # Documentação canônica do projeto
 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | Implementação de Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura. | 28-12-2026 | `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` |
 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Implementação de Aviso de Conexão Ativa com Transação Pendente via Notificação do SO. | 28-12-2026 | `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Implementação de Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes). | 28-12-2026 | `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
+| Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Implementação de Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL. | 29-12-2026 | `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -237,4 +239,4 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v6` | `REC-018` a `REC-025` (`IDEIA-031` a `IDEIA-037`, `IDEIA-039`) | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v8` | `REC-026` a `REC-035` (`IDEIA-041` a `IDEIA-050`) | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | ✅ Concluído |
-| `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053, IDEIA-054, IDEIA-055, IDEIA-056, IDEIA-057, IDEIA-058, IDEIA-059 | Execução Sequencial de Instruções (Modo Script no Editor SQL), Autocomplete Assistido de `JOIN` (Alias Automático e Condição `ON`), Atalhos de Linha (Clonar/Mover/Excluir), Formatação Automática ao Executar, Auto-Refresh Somente Leitura, Aviso de Transação Pendente via Notificação do SO, Botão Limpar/Recolher Grade de Resultados e Modos de Efeito Visual do Live Diff | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053, IDEIA-054, IDEIA-055, IDEIA-056, IDEIA-057, IDEIA-058, IDEIA-059, IDEIA-060 | Execução Sequencial de Instruções (Modo Script no Editor SQL), Autocomplete Assistido de `JOIN` (Alias Automático e Condição `ON`), Atalhos de Linha (Clonar/Mover/Excluir), Formatação Automática ao Executar, Auto-Refresh Somente Leitura, Aviso de Transação Pendente via Notificação do SO, Botão Limpar/Recolher Grade de Resultados, Modos de Efeito Visual do Live Diff e Avançar/Recuar Indentação por Atalhos | 🔄 Em Andamento |
