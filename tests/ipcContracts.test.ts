@@ -56,6 +56,20 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.UPDATE_STATUS_CHANGED).toBe('south:update:status-changed');
   });
 
+  it('expõe os canais IPC do widget destacável de cálculo', () => {
+    expect(IPC_CHANNELS.CALC_WIDGET_OPEN).toBe('south:calc-widget:open');
+    expect(IPC_CHANNELS.CALC_WIDGET_CLOSE).toBe('south:calc-widget:close');
+    expect(IPC_CHANNELS.CALC_WIDGET_DOCK).toBe('south:calc-widget:dock');
+    expect(IPC_CHANNELS.CALC_WIDGET_DOCK_REQUESTED).toBe('south:calc-widget:dock-requested');
+    expect(IPC_CHANNELS.CALC_WIDGET_PUSH_STATE).toBe('south:calc-widget:push-state');
+    expect(IPC_CHANNELS.CALC_WIDGET_GET_STATE).toBe('south:calc-widget:get-state');
+    expect(IPC_CHANNELS.CALC_WIDGET_STATE_UPDATED).toBe('south:calc-widget:state-updated');
+    expect(IPC_CHANNELS.CALC_WIDGET_SET_ALWAYS_ON_TOP).toBe('south:calc-widget:set-always-on-top');
+    expect(IPC_CHANNELS.CALC_WIDGET_STATUS_CHANGED).toBe('south:calc-widget:status-changed');
+    expect(IPC_CHANNELS.CALC_WIDGET_UPDATE_OPTIONS).toBe('south:calc-widget:update-options');
+    expect(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED).toBe('south:calc-widget:options-updated');
+  });
+
   it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {
     const preloadSource = readFileSync(resolve(__dirname, '../src/preload/index.ts'), 'utf-8');
     const relativeImportRegex = /^\s*import\s+(?!type\b)[^;]+from\s+['"]\.\.?\/[^'"]+['"];?/gm;

@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Braces,
+  Calculator,
   CheckCircle2,
   Clock,
   Columns2,
@@ -34,8 +35,10 @@ import type {
   ScriptExecutionState,
   ScriptStepState,
 } from '../../shared/database';
+import type { CalcInterpretMode, CalcMetricId, CalcWidgetSnapshot } from '../../shared/ipc';
 import type { LayoutPresetKey, SqlWorkspaceLayoutMode } from '../utils/panelLayout';
 import { useSettingsStore } from '../stores/useSettingsStore';
+import { useThemeStore } from '../stores/useThemeStore';
 import {
   getLiveDiffEffectLabel,
   getNextLiveDiffEffectMode,
@@ -66,7 +69,19 @@ import {
   formatCellPlainText,
   type GridCopyFormat,
 } from '../utils/gridCopy';
+import {
+  calculateGridMetrics,
+  DEFAULT_VISIBLE_CALC_METRICS,
+  loadCalcPanelPrefs,
+  saveCalcPanelPrefs,
+  type CalcPanelPreferences,
+} from '../utils/gridCalculations';
 import { computeTooltipPosition, type TooltipCoordinates } from '../utils/tooltipPosition';
+import {
+  ResultsAuxPanel,
+  toggleVisibleMetricId,
+  type AuxPanelTabKey,
+} from './ResultsAuxPanel';
 import { Tooltip } from './Tooltip';
 
 const CELL_TOOLTIP_DELAY_MS = 280;
@@ -188,6 +203,7 @@ interface ResultsGridProps {
   resultsDiff?: ResultsDiffSummary | null;
   autoRefreshIntervalSeconds?: number | null;
   hasPendingTransaction?: boolean;
+  isDev?: boolean;
   activePreset?: LayoutPresetKey | null;
   isMaximized?: boolean;
   workspaceLayoutMode?: SqlWorkspaceLayoutMode;
@@ -280,6 +296,7 @@ export const ResultsGrid = memo(function ResultsGrid({
   resultsDiff = null,
   autoRefreshIntervalSeconds = null,
   hasPendingTransaction = false,
+  isDev = false,
   activePreset = null,
   isMaximized = false,
   workspaceLayoutMode = 'vertical',
@@ -325,8 +342,17 @@ export const ResultsGrid = memo(function ResultsGrid({
   const [contextMenuCellCount, setContextMenuCellCount] = useState(0);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
+  // Painel auxiliar de cálculo acoplado e widget destacável (REC-048 / IDEIA-012)
+  const [calcPrefs, setCalcPrefs] = useState<CalcPanelPreferences>(() => loadCalcPanelPrefs());
+  const [auxPanelTab, setAuxPanelTab] = useState<AuxPanelTabKey>('calc');
+  const [isWidgetDetached, setIsWidgetDetached] = useState(false);
+
   const liveDiffEffectMode = useSettingsStore((s) => s.settings.editor.liveDiffEffectMode);
   const updateEditor = useSettingsStore((s) => s.updateEditor);
+  const activeTheme = useThemeStore((s) => s.theme);
+  const canDetachWidget = Boolean(
+    window.southApi && typeof window.southApi.openCalcWidget === 'function',
+  );
 
   const effectiveResult = useMemo<QueryExecutionResult | null>(() => {
     if (scriptExecution) {
@@ -448,6 +474,155 @@ export const ResultsGrid = memo(function ResultsGrid({
     if (activeMatchKey === null) return 0;
     return countMatchingCells(activeRows, activeColumns, activeMatchKey);
   }, [activeRows, activeColumns, activeMatchKey]);
+
+  const updateCalcPrefs = useCallback(
+    (updater: (prev: CalcPanelPreferences) => CalcPanelPreferences) => {
+      setCalcPrefs((prev) => {
+        const next = updater(prev);
+        saveCalcPanelPrefs(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const calcSelectionMatrix = useMemo(() => {
+    if ((!calcPrefs.isOpen && !isWidgetDetached) || activeRows.length === 0 || activeColumns.length === 0) {
+      return null;
+    }
+    const keys =
+      selectedCells.size > 0
+        ? selectedCells
+        : activeCell
+          ? new Set([getCellKey(activeCell.rowIdx, activeCell.colIdx)])
+          : new Set<string>();
+    if (keys.size === 0) return null;
+    return getSelectedMatrix(activeRows, activeColumns, keys);
+  }, [calcPrefs.isOpen, isWidgetDetached, activeRows, activeColumns, selectedCells, activeCell]);
+
+  const calcSummary = useMemo(
+    () =>
+      calculateGridMetrics(calcSelectionMatrix?.flatValues ?? [], {
+        interpretMode: calcPrefs.interpretMode,
+      }),
+    [calcSelectionMatrix, calcPrefs.interpretMode],
+  );
+
+  const calcColumnHint = calcSelectionMatrix?.isSingleColumn
+    ? calcSelectionMatrix.columns[0]
+    : undefined;
+
+  const buildCalcWidgetSnapshot = useCallback((): CalcWidgetSnapshot => {
+    return {
+      cellCount: calcSummary.cellCount,
+      nonNullCount: calcSummary.nonNullCount,
+      nullCount: calcSummary.nullCount,
+      dataKind: calcSummary.dataKind,
+      effectiveKind: calcSummary.effectiveKind,
+      interpretMode: calcSummary.interpretMode,
+      numericEligibleCount: calcSummary.numericEligibleCount,
+      metrics: calcSummary.metrics,
+      visibleMetricIds: calcPrefs.visibleMetricIds,
+      theme: activeTheme,
+      isDev,
+      alwaysOnTop: calcPrefs.alwaysOnTop,
+      columnHint: calcColumnHint,
+    };
+  }, [calcSummary, calcPrefs.visibleMetricIds, calcPrefs.alwaysOnTop, activeTheme, isDev, calcColumnHint]);
+
+  // Sincronização em tempo real com o widget flutuante destacável
+  useEffect(() => {
+    if (!isWidgetDetached || !window.southApi?.pushCalcWidgetState) return;
+    void window.southApi.pushCalcWidgetState(buildCalcWidgetSnapshot());
+  }, [isWidgetDetached, buildCalcWidgetSnapshot]);
+
+  // Eventos vindos da janela secundária do widget
+  useEffect(() => {
+    const api = window.southApi;
+    if (!api) return undefined;
+
+    const unsubStatus =
+      typeof api.onCalcWidgetStatusChanged === 'function'
+        ? api.onCalcWidgetStatusChanged((status) => {
+            setIsWidgetDetached(status.isOpen);
+            updateCalcPrefs((prev) => ({ ...prev, alwaysOnTop: status.alwaysOnTop }));
+          })
+        : () => undefined;
+
+    const unsubDock =
+      typeof api.onCalcWidgetDockRequested === 'function'
+        ? api.onCalcWidgetDockRequested(() => {
+            setIsWidgetDetached(false);
+            setAuxPanelTab('calc');
+            updateCalcPrefs((prev) => ({ ...prev, isOpen: true }));
+          })
+        : () => undefined;
+
+    const unsubOptions =
+      typeof api.onCalcWidgetOptionsUpdated === 'function'
+        ? api.onCalcWidgetOptionsUpdated((patch) => {
+            updateCalcPrefs((prev) => ({
+              ...prev,
+              interpretMode: patch.interpretMode ?? prev.interpretMode,
+              visibleMetricIds: patch.visibleMetricIds ?? prev.visibleMetricIds,
+            }));
+          })
+        : () => undefined;
+
+    return () => {
+      unsubStatus();
+      unsubDock();
+      unsubOptions();
+    };
+  }, [updateCalcPrefs]);
+
+  const handleToggleAuxPanel = useCallback(() => {
+    updateCalcPrefs((prev) => ({ ...prev, isOpen: !prev.isOpen }));
+  }, [updateCalcPrefs]);
+
+  const handleChangeCalcInterpretMode = useCallback(
+    (interpretMode: CalcInterpretMode) => {
+      updateCalcPrefs((prev) => ({ ...prev, interpretMode }));
+    },
+    [updateCalcPrefs],
+  );
+
+  const handleToggleCalcMetric = useCallback(
+    (id: CalcMetricId) => {
+      updateCalcPrefs((prev) => ({
+        ...prev,
+        visibleMetricIds: toggleVisibleMetricId(prev.visibleMetricIds, id),
+      }));
+    },
+    [updateCalcPrefs],
+  );
+
+  const handleResetCalcMetrics = useCallback(() => {
+    updateCalcPrefs((prev) => ({
+      ...prev,
+      visibleMetricIds: [...DEFAULT_VISIBLE_CALC_METRICS],
+    }));
+  }, [updateCalcPrefs]);
+
+  const handleDetachCalcWidget = useCallback(() => {
+    if (!window.southApi?.openCalcWidget) return;
+    setIsWidgetDetached(true);
+    void window.southApi.openCalcWidget(buildCalcWidgetSnapshot()).then((status) => {
+      setIsWidgetDetached(status.isOpen);
+      updateCalcPrefs((prev) => ({ ...prev, alwaysOnTop: status.alwaysOnTop }));
+    });
+  }, [buildCalcWidgetSnapshot, updateCalcPrefs]);
+
+  const handleDockCalcWidget = useCallback(() => {
+    setIsWidgetDetached(false);
+    setAuxPanelTab('calc');
+    updateCalcPrefs((prev) => ({ ...prev, isOpen: true }));
+    void window.southApi?.closeCalcWidget();
+  }, [updateCalcPrefs]);
+
+  const handleCloseAuxPanel = useCallback(() => {
+    updateCalcPrefs((prev) => ({ ...prev, isOpen: false }));
+  }, [updateCalcPrefs]);
 
   const handleCopySelection = useCallback(
     async (format: GridCopyFormat, overrideKeys?: ReadonlySet<string> | null) => {
@@ -966,6 +1141,52 @@ export const ResultsGrid = memo(function ResultsGrid({
     </div>
   );
 
+  const auxPanelToggleControl = (
+    <Tooltip
+      content={
+        calcPrefs.isOpen
+          ? 'Ocultar painel de cálculo e valor'
+          : isWidgetDetached
+            ? 'Widget de cálculo destacado ativo — clique para exibir o painel lateral'
+            : 'Exibir painel de cálculo e valor das células selecionadas'
+      }
+      placement="top"
+    >
+      <button
+        type="button"
+        className={`south-icon-btn south-icon-btn-sm ${
+          calcPrefs.isOpen || isWidgetDetached ? 'is-active' : ''
+        }`}
+        aria-label="Alternar painel de cálculo"
+        aria-pressed={calcPrefs.isOpen || isWidgetDetached}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleToggleAuxPanel();
+        }}
+      >
+        <Calculator size={12} />
+      </button>
+    </Tooltip>
+  );
+
+  const auxPanelNode = calcPrefs.isOpen ? (
+    <ResultsAuxPanel
+      activeTab={auxPanelTab}
+      onChangeTab={setAuxPanelTab}
+      summary={calcSummary}
+      visibleMetricIds={calcPrefs.visibleMetricIds}
+      columnHint={calcColumnHint}
+      isWidgetDetached={isWidgetDetached}
+      canDetachWidget={canDetachWidget}
+      onChangeInterpretMode={handleChangeCalcInterpretMode}
+      onToggleMetric={handleToggleCalcMetric}
+      onResetMetrics={handleResetCalcMetrics}
+      onDetachWidget={handleDetachCalcWidget}
+      onDockWidget={handleDockCalcWidget}
+      onClose={handleCloseAuxPanel}
+    />
+  ) : null;
+
   const selectionAndMatchBadges = (
     <>
       {selectedCells.size > 1 && (
@@ -1252,6 +1473,7 @@ export const ResultsGrid = memo(function ResultsGrid({
           <div className="south-results-statusbar-right">
             {hasTabularData && selectionAndMatchBadges}
             {hasTabularData && cursorModeControl}
+            {hasTabularData && auxPanelToggleControl}
             {layoutControls}
           </div>
         </div>
@@ -1309,89 +1531,92 @@ export const ResultsGrid = memo(function ResultsGrid({
             <span>{selectedStep.error}</span>
           </div>
         ) : hasTabularData && displayResult ? (
-          <div
-            ref={tableWrapRef}
-            className={`south-results-table-wrap ${tableWrapModeClass}`}
-            onMouseDown={handleTableWrapMouseDown}
-            onMouseMove={handleTableWrapMouseMove}
-          >
-            <table className="south-results-table">
-              <thead>
-                <tr>
-                  <th className="south-results-row-index">#</th>
-                  {displayResult.columns.map((col, colIdx) => (
-                    <th
-                      key={`${col.name}-${colIdx}`}
-                      className={[
-                        cursorMode === 'select' ? 'is-selectable-col' : '',
-                        selectedColumnIdx === colIdx ? 'is-selected-col' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ') || undefined}
-                      onClick={() => handleHeaderClick(colIdx)}
-                    >
-                      {col.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody
-                ref={tableBodyRef}
-                onMouseOver={handleTableBodyMouseOver}
-                onMouseOut={handleTableBodyMouseOut}
-                onFocus={handleTableBodyFocus}
-                onBlur={handleTableBodyBlur}
-                onContextMenu={handleTableContextMenu}
-              >
-                {displayResult.rows.length === 0 ? (
+          <div className="south-results-body">
+            <div
+              ref={tableWrapRef}
+              className={`south-results-table-wrap ${tableWrapModeClass}`}
+              onMouseDown={handleTableWrapMouseDown}
+              onMouseMove={handleTableWrapMouseMove}
+            >
+              <table className="south-results-table">
+                <thead>
                   <tr>
-                    <td colSpan={displayResult.columns.length + 1} className="south-meta-empty">
-                      A consulta foi executada com sucesso, mas não retornou registros.
-                    </td>
-                  </tr>
-                ) : (
-                  displayResult.rows.map((row, rowIdx) => (
-                    <tr key={rowIdx}>
-                      <td className="south-results-row-index">{rowIdx + 1}</td>
-                      {displayResult.columns.map((col, colIdx) => {
-                        const rawVal = row[col.name];
-                        const formatted = formatCellValue(rawVal);
-                        const selKey = getCellKey(rowIdx, colIdx);
-                        const isActiveCell =
-                          activeCell?.rowIdx === rowIdx && activeCell?.colIdx === colIdx;
-                        const isSelectedCell = !isActiveCell && selectedCells.has(selKey);
-                        const isMatchCell =
-                          !isActiveCell &&
-                          !isSelectedCell &&
-                          isCellValueMatch(rawVal, activeMatchKey);
-                        const cellClass = [
-                          formatted.isEmpty ? 'south-cell-empty' : '',
-                          isMatchCell ? 'is-match-cell' : '',
-                          isSelectedCell ? 'is-selected-cell' : '',
-                          isActiveCell ? 'is-active-cell' : '',
+                    <th className="south-results-row-index">#</th>
+                    {displayResult.columns.map((col, colIdx) => (
+                      <th
+                        key={`${col.name}-${colIdx}`}
+                        className={[
+                          cursorMode === 'select' ? 'is-selectable-col' : '',
+                          selectedColumnIdx === colIdx ? 'is-selected-col' : '',
                         ]
                           .filter(Boolean)
-                          .join(' ');
-                        return (
-                          <td
-                            key={`${rowIdx}-${col.name}-${colIdx}`}
-                            className={cellClass || undefined}
-                            data-row-idx={rowIdx}
-                            data-col-idx={colIdx}
-                            data-cell-empty={formatted.isEmpty ? 'true' : undefined}
-                            data-cell-has-tooltip={formatted.isEmpty ? undefined : 'true'}
-                            onMouseDown={(e) => handleCellMouseDown(e, rowIdx, colIdx)}
-                            onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
-                          >
-                            {formatted.text}
-                          </td>
-                        );
-                      })}
+                          .join(' ') || undefined}
+                        onClick={() => handleHeaderClick(colIdx)}
+                      >
+                        {col.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody
+                  ref={tableBodyRef}
+                  onMouseOver={handleTableBodyMouseOver}
+                  onMouseOut={handleTableBodyMouseOut}
+                  onFocus={handleTableBodyFocus}
+                  onBlur={handleTableBodyBlur}
+                  onContextMenu={handleTableContextMenu}
+                >
+                  {displayResult.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={displayResult.columns.length + 1} className="south-meta-empty">
+                        A consulta foi executada com sucesso, mas não retornou registros.
+                      </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    displayResult.rows.map((row, rowIdx) => (
+                      <tr key={rowIdx}>
+                        <td className="south-results-row-index">{rowIdx + 1}</td>
+                        {displayResult.columns.map((col, colIdx) => {
+                          const rawVal = row[col.name];
+                          const formatted = formatCellValue(rawVal);
+                          const selKey = getCellKey(rowIdx, colIdx);
+                          const isActiveCell =
+                            activeCell?.rowIdx === rowIdx && activeCell?.colIdx === colIdx;
+                          const isSelectedCell = !isActiveCell && selectedCells.has(selKey);
+                          const isMatchCell =
+                            !isActiveCell &&
+                            !isSelectedCell &&
+                            isCellValueMatch(rawVal, activeMatchKey);
+                          const cellClass = [
+                            formatted.isEmpty ? 'south-cell-empty' : '',
+                            isMatchCell ? 'is-match-cell' : '',
+                            isSelectedCell ? 'is-selected-cell' : '',
+                            isActiveCell ? 'is-active-cell' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ');
+                          return (
+                            <td
+                              key={`${rowIdx}-${col.name}-${colIdx}`}
+                              className={cellClass || undefined}
+                              data-row-idx={rowIdx}
+                              data-col-idx={colIdx}
+                              data-cell-empty={formatted.isEmpty ? 'true' : undefined}
+                              data-cell-has-tooltip={formatted.isEmpty ? undefined : 'true'}
+                              onMouseDown={(e) => handleCellMouseDown(e, rowIdx, colIdx)}
+                              onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
+                            >
+                              {formatted.text}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {auxPanelNode}
           </div>
         ) : displayResult && displayResult.message ? (
           <div className="south-feedback south-feedback-success">
@@ -1528,127 +1753,131 @@ export const ResultsGrid = memo(function ResultsGrid({
           )}
           {hasTabularData && selectionAndMatchBadges}
           {hasTabularData && cursorModeControl}
+          {hasTabularData && auxPanelToggleControl}
           {layoutControls}
         </div>
       </div>
 
       {hasTabularData ? (
-        <div
-          ref={tableWrapRef}
-          className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''} ${tableWrapModeClass}`}
-          data-live-diff-effect={liveDiffEffectMode}
-          onMouseDown={handleTableWrapMouseDown}
-          onMouseMove={handleTableWrapMouseMove}
-          style={
-            diffFlashDurationMs !== null
-              ? ({ '--diff-flash-duration': `${diffFlashDurationMs}ms` } as React.CSSProperties)
-              : undefined
-          }
-        >
-          <table className="south-results-table">
-            <thead>
-              <tr>
-                <th className="south-results-row-index">#</th>
-                {result.columns.map((col, colIdx) => (
-                  <th
-                    key={`${col.name}-${colIdx}`}
-                    className={[
-                      cursorMode === 'select' ? 'is-selectable-col' : '',
-                      selectedColumnIdx === colIdx ? 'is-selected-col' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || undefined}
-                    onClick={() => handleHeaderClick(colIdx)}
-                  >
-                    {col.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody
-              ref={tableBodyRef}
-              onMouseOver={handleTableBodyMouseOver}
-              onMouseOut={handleTableBodyMouseOut}
-              onFocus={handleTableBodyFocus}
-              onBlur={handleTableBodyBlur}
-              onContextMenu={handleTableContextMenu}
-            >
-              {result.rows.length === 0 ? (
+        <div className="south-results-body">
+          <div
+            ref={tableWrapRef}
+            className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''} ${tableWrapModeClass}`}
+            data-live-diff-effect={liveDiffEffectMode}
+            onMouseDown={handleTableWrapMouseDown}
+            onMouseMove={handleTableWrapMouseMove}
+            style={
+              diffFlashDurationMs !== null
+                ? ({ '--diff-flash-duration': `${diffFlashDurationMs}ms` } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <table className="south-results-table">
+              <thead>
                 <tr>
-                  <td colSpan={result.columns.length + 1} className="south-meta-empty">
-                    A consulta foi executada com sucesso, mas não retornou registros.
-                  </td>
-                </tr>
-              ) : (
-                result.rows.map((row, rowIdx) => {
-                  const isAddedRow =
-                    isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(rowIdx));
-                  return (
-                    <tr
-                      key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${rowIdx}` : rowIdx}
-                      className={isAddedRow ? 'is-diff-added' : undefined}
+                  <th className="south-results-row-index">#</th>
+                  {result.columns.map((col, colIdx) => (
+                    <th
+                      key={`${col.name}-${colIdx}`}
+                      className={[
+                        cursorMode === 'select' ? 'is-selectable-col' : '',
+                        selectedColumnIdx === colIdx ? 'is-selected-col' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined}
+                      onClick={() => handleHeaderClick(colIdx)}
                     >
-                      <td className="south-results-row-index">{rowIdx + 1}</td>
-                      {result.columns.map((col, colIdx) => {
-                        const rawVal = row[col.name];
-                        const formatted = formatCellValue(rawVal);
-                        const cellKey = `${rowIdx}:${col.name}`;
-                        const selKey = getCellKey(rowIdx, colIdx);
-                        const isChangedCell =
-                          isDiffFlashActive &&
-                          !isAddedRow &&
-                          Boolean(resultsDiff?.changedCells.has(cellKey));
-                        const isActiveCell =
-                          activeCell?.rowIdx === rowIdx && activeCell?.colIdx === colIdx;
-                        const isSelectedCell = !isActiveCell && selectedCells.has(selKey);
-                        const isMatchCell =
-                          !isActiveCell &&
-                          !isSelectedCell &&
-                          isCellValueMatch(rawVal, activeMatchKey);
-                        const prevValueTooltip =
-                          isChangedCell && resultsDiff?.previousValues?.has(cellKey)
-                            ? formatDiffCellTooltip(
-                                resultsDiff.previousValues.get(cellKey),
-                                rawVal,
-                              )
-                            : undefined;
-                        const cellClass = [
-                          formatted.isEmpty ? 'south-cell-empty' : '',
-                          isChangedCell ? 'is-diff-changed' : '',
-                          isMatchCell ? 'is-match-cell' : '',
-                          isSelectedCell ? 'is-selected-cell' : '',
-                          isActiveCell ? 'is-active-cell' : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ');
-                        return (
-                          <td
-                            key={
-                              isChangedCell
-                                ? `chg-${resultsDiff?.updatedAtMs}-${rowIdx}-${col.name}-${colIdx}`
-                                : `${rowIdx}-${col.name}-${colIdx}`
-                            }
-                            className={cellClass || undefined}
-                            data-row-idx={rowIdx}
-                            data-col-idx={colIdx}
-                            data-cell-empty={formatted.isEmpty ? 'true' : undefined}
-                            data-cell-prev={prevValueTooltip}
-                            data-cell-has-tooltip={
-                              formatted.isEmpty && !prevValueTooltip ? undefined : 'true'
-                            }
-                            onMouseDown={(e) => handleCellMouseDown(e, rowIdx, colIdx)}
-                            onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
-                          >
-                            {formatted.text}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                      {col.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody
+                ref={tableBodyRef}
+                onMouseOver={handleTableBodyMouseOver}
+                onMouseOut={handleTableBodyMouseOut}
+                onFocus={handleTableBodyFocus}
+                onBlur={handleTableBodyBlur}
+                onContextMenu={handleTableContextMenu}
+              >
+                {result.rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={result.columns.length + 1} className="south-meta-empty">
+                      A consulta foi executada com sucesso, mas não retornou registros.
+                    </td>
+                  </tr>
+                ) : (
+                  result.rows.map((row, rowIdx) => {
+                    const isAddedRow =
+                      isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(rowIdx));
+                    return (
+                      <tr
+                        key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${rowIdx}` : rowIdx}
+                        className={isAddedRow ? 'is-diff-added' : undefined}
+                      >
+                        <td className="south-results-row-index">{rowIdx + 1}</td>
+                        {result.columns.map((col, colIdx) => {
+                          const rawVal = row[col.name];
+                          const formatted = formatCellValue(rawVal);
+                          const cellKey = `${rowIdx}:${col.name}`;
+                          const selKey = getCellKey(rowIdx, colIdx);
+                          const isChangedCell =
+                            isDiffFlashActive &&
+                            !isAddedRow &&
+                            Boolean(resultsDiff?.changedCells.has(cellKey));
+                          const isActiveCell =
+                            activeCell?.rowIdx === rowIdx && activeCell?.colIdx === colIdx;
+                          const isSelectedCell = !isActiveCell && selectedCells.has(selKey);
+                          const isMatchCell =
+                            !isActiveCell &&
+                            !isSelectedCell &&
+                            isCellValueMatch(rawVal, activeMatchKey);
+                          const prevValueTooltip =
+                            isChangedCell && resultsDiff?.previousValues?.has(cellKey)
+                              ? formatDiffCellTooltip(
+                                  resultsDiff.previousValues.get(cellKey),
+                                  rawVal,
+                                )
+                              : undefined;
+                          const cellClass = [
+                            formatted.isEmpty ? 'south-cell-empty' : '',
+                            isChangedCell ? 'is-diff-changed' : '',
+                            isMatchCell ? 'is-match-cell' : '',
+                            isSelectedCell ? 'is-selected-cell' : '',
+                            isActiveCell ? 'is-active-cell' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ');
+                          return (
+                            <td
+                              key={
+                                isChangedCell
+                                  ? `chg-${resultsDiff?.updatedAtMs}-${rowIdx}-${col.name}-${colIdx}`
+                                  : `${rowIdx}-${col.name}-${colIdx}`
+                              }
+                              className={cellClass || undefined}
+                              data-row-idx={rowIdx}
+                              data-col-idx={colIdx}
+                              data-cell-empty={formatted.isEmpty ? 'true' : undefined}
+                              data-cell-prev={prevValueTooltip}
+                              data-cell-has-tooltip={
+                                formatted.isEmpty && !prevValueTooltip ? undefined : 'true'
+                              }
+                              onMouseDown={(e) => handleCellMouseDown(e, rowIdx, colIdx)}
+                              onMouseEnter={() => handleCellMouseEnter(rowIdx, colIdx)}
+                            >
+                              {formatted.text}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          {auxPanelNode}
         </div>
       ) : (
         <div className="south-feedback south-feedback-success">

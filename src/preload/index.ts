@@ -19,6 +19,9 @@ import type {
 } from '../shared/database';
 import type {
   AppInfo,
+  CalcWidgetOptionsPatch,
+  CalcWidgetSnapshot,
+  CalcWidgetStatusSnapshot,
   FocusPendingTransactionPayload,
   IPC_CHANNELS as SharedIpcChannels,
   SouthApi,
@@ -67,6 +70,17 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   UPDATE_DOWNLOAD: 'south:update:download',
   UPDATE_INSTALL: 'south:update:install',
   UPDATE_STATUS_CHANGED: 'south:update:status-changed',
+  CALC_WIDGET_OPEN: 'south:calc-widget:open',
+  CALC_WIDGET_CLOSE: 'south:calc-widget:close',
+  CALC_WIDGET_DOCK: 'south:calc-widget:dock',
+  CALC_WIDGET_DOCK_REQUESTED: 'south:calc-widget:dock-requested',
+  CALC_WIDGET_PUSH_STATE: 'south:calc-widget:push-state',
+  CALC_WIDGET_GET_STATE: 'south:calc-widget:get-state',
+  CALC_WIDGET_STATE_UPDATED: 'south:calc-widget:state-updated',
+  CALC_WIDGET_SET_ALWAYS_ON_TOP: 'south:calc-widget:set-always-on-top',
+  CALC_WIDGET_STATUS_CHANGED: 'south:calc-widget:status-changed',
+  CALC_WIDGET_UPDATE_OPTIONS: 'south:calc-widget:update-options',
+  CALC_WIDGET_OPTIONS_UPDATED: 'south:calc-widget:options-updated',
 };
 
 const southApi: SouthApi = {
@@ -180,6 +194,64 @@ const southApi: SouthApi = {
     ipcRenderer.on(IPC_CHANNELS.UPDATE_STATUS_CHANGED, handler);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.UPDATE_STATUS_CHANGED, handler);
+    };
+  },
+  openCalcWidget: (initialState: CalcWidgetSnapshot): Promise<CalcWidgetStatusSnapshot> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_OPEN, initialState),
+  closeCalcWidget: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_CLOSE),
+  dockCalcWidget: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_DOCK),
+  pushCalcWidgetState: (state: CalcWidgetSnapshot): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_PUSH_STATE, state),
+  getCalcWidgetState: (): Promise<CalcWidgetSnapshot | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_GET_STATE),
+  setCalcWidgetAlwaysOnTop: (alwaysOnTop: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_SET_ALWAYS_ON_TOP, alwaysOnTop),
+  updateCalcWidgetOptions: (patch: CalcWidgetOptionsPatch): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CALC_WIDGET_UPDATE_OPTIONS, patch),
+  onCalcWidgetStateUpdated: (listener: (state: CalcWidgetSnapshot) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: CalcWidgetSnapshot): void => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.CALC_WIDGET_STATE_UPDATED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.CALC_WIDGET_STATE_UPDATED, handler);
+    };
+  },
+  onCalcWidgetStatusChanged: (
+    listener: (status: CalcWidgetStatusSnapshot) => void,
+  ): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      status: CalcWidgetStatusSnapshot,
+    ): void => {
+      listener(status);
+    };
+    ipcRenderer.on(IPC_CHANNELS.CALC_WIDGET_STATUS_CHANGED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.CALC_WIDGET_STATUS_CHANGED, handler);
+    };
+  },
+  onCalcWidgetDockRequested: (listener: () => void): (() => void) => {
+    const handler = (): void => {
+      listener();
+    };
+    ipcRenderer.on(IPC_CHANNELS.CALC_WIDGET_DOCK_REQUESTED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.CALC_WIDGET_DOCK_REQUESTED, handler);
+    };
+  },
+  onCalcWidgetOptionsUpdated: (
+    listener: (patch: CalcWidgetOptionsPatch) => void,
+  ): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      patch: CalcWidgetOptionsPatch,
+    ): void => {
+      listener(patch);
+    };
+    ipcRenderer.on(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED, handler);
     };
   },
 };

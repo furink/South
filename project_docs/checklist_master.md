@@ -57,6 +57,7 @@
 | REC-045 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
 | REC-046 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` |
 | REC-047 | Destaque de Valores Iguais na Grade de Resultados | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` |
+| REC-048 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | ✅ | 🧠 High | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -78,7 +79,7 @@
 | IDEIA-009 | Indicadores Visuais de Ambiente de Desenvolvimento (Modo Dev) | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_003_modo_dev_indicadores.md` (REC-003) |
 | IDEIA-010 | Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_014_controle_transacoes_por_aba.md` (REC-014) |
 | IDEIA-011 | Proteção Avançada contra Comandos Destrutivos e Alterações em Massa | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_015_protecao_comandos_destrutivos.md` (REC-015) |
-| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 📋 Planejada | Média | 17-12-2026 | Estatísticas em tempo real sobre células selecionadas com destaque em widget flutuante |
+| IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` (REC-048) |
 | IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` (REC-046) |
 | IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 🚀 Promovida | Baixa | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` (REC-047) |
 | IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 📋 Planejada | Média | 17-12-2026 | Visualizador JSON/Texto (com busca interna), Data (formatos brasileiros/Ymd), XML, HTML e Binário |

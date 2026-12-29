@@ -42,7 +42,7 @@ Implementar o Lote 1 do pacote v3 composto por IDEIA-013 (Modos de Operação do
 
 - **Itens:** IDEIA-012
 - **Depende de:** Lote 1
-- **Iniciado em:** —
+- **Iniciado em:** 29-12-2026
 - **Concluído em:** —
 
 ### Prompt

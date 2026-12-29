@@ -1656,6 +1656,7 @@ export function App() {
                           isRunning={activeQueryTab?.isRunning ?? false}
                           error={activeQueryTab?.error ?? null}
                           scriptExecution={activeQueryTab?.scriptExecution ?? null}
+                          isDev={appInfo?.isDev ?? false}
                           resultsDiff={
                             activeQueryTab
                               ? (resultsDiffByTabId[activeQueryTab.id] ?? null)

@@ -25,6 +25,8 @@ import type {
 import {
   IPC_CHANNELS,
   type AppInfo,
+  type CalcWidgetOptionsPatch,
+  type CalcWidgetSnapshot,
   type TransactionAlertPreferencesPayload,
   type UpdateStatusSnapshot,
   type WindowPreferences,
@@ -37,6 +39,7 @@ import {
   resolveIconAssetPath,
 } from './appEnvironment';
 import { AutoUpdaterService } from './autoUpdater';
+import { CalcWidgetManager } from './calcWidgetManager';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
 import { MysqlAdapter } from './adapters/mysqlAdapter';
@@ -74,6 +77,8 @@ if (devUserDataPath) {
 
 let connectionManager: ConnectionManager | null = null;
 let autoUpdaterService: AutoUpdaterService | null = null;
+let calcWidgetManager: CalcWidgetManager | null = null;
+let mainWindowRef: BrowserWindow | null = null;
 let unsubscribeAutoUpdater: (() => void) | null = null;
 let appTray: Tray | null = null;
 let allowWindowClose = false;
@@ -105,7 +110,7 @@ function showPendingTransactionOsNotification(
     });
     notification.on('click', () => {
       focusMainWindow();
-      const targetWin = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+      const targetWin = getActiveMainWindow();
       if (targetWin) {
         targetWin.webContents.send(IPC_CHANNELS.TRANSACTION_FOCUS_PENDING, {
           connectionId: payload.targetConnectionId,
@@ -138,7 +143,7 @@ function updateTaskbarBadge(): void {
   const hasProd = pending.some((item) => item.environment === 'production');
 
   if (process.platform === 'win32') {
-    const win = BrowserWindow.getAllWindows().find((item) => !item.isDestroyed());
+    const win = getActiveMainWindow();
     if (!win) return;
     if (count === 0) {
       win.setOverlayIcon(null, '');
@@ -186,12 +191,36 @@ function persistCurrentWindowPreferences(): void {
   }
 }
 
-function applyZoomFactorToAllWindows(zoomFactor: number): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.setZoomFactor(zoomFactor);
-    }
+function getActiveMainWindow(): BrowserWindow | null {
+  if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+    return mainWindowRef;
   }
+  return null;
+}
+
+function getCalcWidgetManager(): CalcWidgetManager {
+  if (!calcWidgetManager) {
+    const iconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+    calcWidgetManager = new CalcWidgetManager({
+      prefsPath: path.join(app.getPath('userData'), 'storage', 'calc-widget-prefs.json'),
+      preloadPath: path.join(__dirname, '..', 'preload', 'index.js'),
+      iconPath: resolveAppIcon(iconFilename),
+      isDev,
+      devServerUrl: DEV_SERVER_URL,
+      rendererHtmlPath: path.join(__dirname, '..', '..', 'dist', 'index.html'),
+      getZoomFactor: () => windowPreferences.zoomFactor,
+      getMainWindow: getActiveMainWindow,
+    });
+  }
+  return calcWidgetManager;
+}
+
+function applyZoomFactorToAllWindows(zoomFactor: number): void {
+  const mainWin = getActiveMainWindow();
+  if (mainWin) {
+    mainWin.webContents.setZoomFactor(zoomFactor);
+  }
+  calcWidgetManager?.applyZoomFactor(zoomFactor);
 }
 
 function captureAndSaveWindowBounds(win: BrowserWindow, immediate = false): void {
@@ -254,10 +283,9 @@ function refreshTrayMenu(): void {
       }
       void connectionManager.disconnectAll().finally(() => {
         syncTransactionAlertsState();
-        for (const win of BrowserWindow.getAllWindows()) {
-          if (!win.isDestroyed()) {
-            win.webContents.send(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED);
-          }
+        const mainWin = getActiveMainWindow();
+        if (mainWin) {
+          mainWin.webContents.send(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED);
         }
       });
     },
@@ -312,10 +340,9 @@ function getAutoUpdaterService(): AutoUpdaterService {
     });
 
     unsubscribeAutoUpdater = autoUpdaterService.onStatusChange((snapshot: UpdateStatusSnapshot) => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        if (!win.isDestroyed()) {
-          win.webContents.send(IPC_CHANNELS.UPDATE_STATUS_CHANGED, snapshot);
-        }
+      const mainWin = getActiveMainWindow();
+      if (mainWin) {
+        mainWin.webContents.send(IPC_CHANNELS.UPDATE_STATUS_CHANGED, snapshot);
       }
     });
   }
@@ -528,6 +555,42 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.UPDATE_INSTALL, () => {
     return updater.installUpdate();
   });
+
+  const widgetManager = getCalcWidgetManager();
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_OPEN, (_event, initialState: CalcWidgetSnapshot) => {
+    return widgetManager.open(initialState);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_CLOSE, (): void => {
+    widgetManager.close();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_DOCK, (): void => {
+    widgetManager.dockToMain();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_PUSH_STATE, (_event, state: CalcWidgetSnapshot): void => {
+    widgetManager.pushState(state);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_GET_STATE, (): CalcWidgetSnapshot | null => {
+    return widgetManager.getLastState();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CALC_WIDGET_SET_ALWAYS_ON_TOP,
+    (_event, alwaysOnTop: boolean): boolean => {
+      return widgetManager.setAlwaysOnTop(alwaysOnTop);
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.CALC_WIDGET_UPDATE_OPTIONS,
+    (_event, patch: CalcWidgetOptionsPatch): void => {
+      widgetManager.forwardOptionsToMain(patch);
+    },
+  );
 }
 
 function createMainWindow(): BrowserWindow {
@@ -631,6 +694,15 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
+  mainWindow.on('closed', () => {
+    if (mainWindowRef === mainWindow) {
+      mainWindowRef = null;
+    }
+    calcWidgetManager?.dispose();
+  });
+
+  mainWindowRef = mainWindow;
+
   if (isDev) {
     void mainWindow.loadURL(DEV_SERVER_URL);
   } else {
@@ -641,8 +713,8 @@ function createMainWindow(): BrowserWindow {
 }
 
 function focusMainWindow(): void {
-  const existing = BrowserWindow.getAllWindows()[0];
-  if (restoreAndFocusWindow(existing)) {
+  const existing = getActiveMainWindow();
+  if (restoreAndFocusWindow(existing ?? undefined)) {
     return;
   }
   if (app.isReady()) {
@@ -691,7 +763,7 @@ if (hasSingleInstanceLock) {
     getAutoUpdaterService().start();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
+      if (!getActiveMainWindow()) {
         createMainWindow();
       }
     });
@@ -699,7 +771,7 @@ if (hasSingleInstanceLock) {
 
   app.on('before-quit', (event) => {
     quitRequested = true;
-    const activeWindow = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+    const activeWindow = getActiveMainWindow();
     if (activeWindow) {
       captureAndSaveWindowBounds(activeWindow, true);
     }
@@ -752,6 +824,10 @@ if (hasSingleInstanceLock) {
     }
     if (autoUpdaterService) {
       autoUpdaterService.dispose();
+    }
+    if (calcWidgetManager) {
+      calcWidgetManager.dispose();
+      calcWidgetManager = null;
     }
     if (appTray) {
       appTray.destroy();

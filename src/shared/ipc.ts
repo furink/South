@@ -72,6 +72,17 @@ export const IPC_CHANNELS = {
   UPDATE_DOWNLOAD: 'south:update:download',
   UPDATE_INSTALL: 'south:update:install',
   UPDATE_STATUS_CHANGED: 'south:update:status-changed',
+  CALC_WIDGET_OPEN: 'south:calc-widget:open',
+  CALC_WIDGET_CLOSE: 'south:calc-widget:close',
+  CALC_WIDGET_DOCK: 'south:calc-widget:dock',
+  CALC_WIDGET_DOCK_REQUESTED: 'south:calc-widget:dock-requested',
+  CALC_WIDGET_PUSH_STATE: 'south:calc-widget:push-state',
+  CALC_WIDGET_GET_STATE: 'south:calc-widget:get-state',
+  CALC_WIDGET_STATE_UPDATED: 'south:calc-widget:state-updated',
+  CALC_WIDGET_SET_ALWAYS_ON_TOP: 'south:calc-widget:set-always-on-top',
+  CALC_WIDGET_STATUS_CHANGED: 'south:calc-widget:status-changed',
+  CALC_WIDGET_UPDATE_OPTIONS: 'south:calc-widget:update-options',
+  CALC_WIDGET_OPTIONS_UPDATED: 'south:calc-widget:options-updated',
 } as const;
 
 export interface WindowBounds {
@@ -138,6 +149,56 @@ export interface TransactionAlertPreferencesPayload {
   reminderMinutes: number;
 }
 
+export type CalcMetricId =
+  | 'count'
+  | 'distinct'
+  | 'sum'
+  | 'min'
+  | 'max'
+  | 'avg'
+  | 'nulls'
+  | 'median'
+  | 'mode';
+
+export type CalcInterpretMode = 'auto' | 'numeric' | 'text';
+
+export type CalcDataKind = 'empty' | 'numeric' | 'datetime' | 'text' | 'mixed';
+
+export interface CalcMetricItem {
+  id: CalcMetricId;
+  label: string;
+  description: string;
+  value: string;
+  copyValue: string;
+  rawKind: 'number' | 'text' | 'datetime';
+}
+
+export interface CalcWidgetSnapshot {
+  cellCount: number;
+  nonNullCount: number;
+  nullCount: number;
+  dataKind: CalcDataKind;
+  effectiveKind: CalcDataKind;
+  interpretMode: CalcInterpretMode;
+  numericEligibleCount: number;
+  metrics: CalcMetricItem[];
+  visibleMetricIds: CalcMetricId[];
+  theme: ThemeMode;
+  isDev: boolean;
+  alwaysOnTop: boolean;
+  columnHint?: string;
+}
+
+export interface CalcWidgetOptionsPatch {
+  interpretMode?: CalcInterpretMode;
+  visibleMetricIds?: CalcMetricId[];
+}
+
+export interface CalcWidgetStatusSnapshot {
+  isOpen: boolean;
+  alwaysOnTop: boolean;
+}
+
 export interface SouthApi {
   getAppInfo: () => Promise<AppInfo>;
   onBeforeAppClose: (listener: () => void) => () => void;
@@ -182,4 +243,19 @@ export interface SouthApi {
   downloadUpdate: () => Promise<UpdateStatusSnapshot>;
   installUpdate: () => Promise<UpdateStatusSnapshot>;
   onUpdateStatus: (listener: (snapshot: UpdateStatusSnapshot) => void) => () => void;
+  openCalcWidget: (initialState: CalcWidgetSnapshot) => Promise<CalcWidgetStatusSnapshot>;
+  closeCalcWidget: () => Promise<void>;
+  dockCalcWidget: () => Promise<void>;
+  pushCalcWidgetState: (state: CalcWidgetSnapshot) => Promise<void>;
+  getCalcWidgetState: () => Promise<CalcWidgetSnapshot | null>;
+  setCalcWidgetAlwaysOnTop: (alwaysOnTop: boolean) => Promise<boolean>;
+  updateCalcWidgetOptions: (patch: CalcWidgetOptionsPatch) => Promise<void>;
+  onCalcWidgetStateUpdated: (listener: (state: CalcWidgetSnapshot) => void) => () => void;
+  onCalcWidgetStatusChanged: (
+    listener: (status: CalcWidgetStatusSnapshot) => void,
+  ) => () => void;
+  onCalcWidgetDockRequested: (listener: () => void) => () => void;
+  onCalcWidgetOptionsUpdated: (
+    listener: (patch: CalcWidgetOptionsPatch) => void,
+  ) => () => void;
 }

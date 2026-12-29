@@ -1,0 +1,350 @@
+# Arquivo de Ideias — GruppeDesktop (Faixa 051 a 075)
+
+> **Criado em:** 09-11-2026  
+> **Última atualização:** 2026-12-29  
+> **Versão:** 1.0  
+> **Status das Ideias:** Ideias concluídas ou descartadas (histórico consolidado)
+
+---
+
+### IDEIA-051: Execução Sequencial de Instruções (Modo Script no Editor SQL)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Implementar a execução sequencial de múltiplas instruções SQL em modo script no Editor SQL, complementando os modos já existentes de execução única e execução por seleção.
+
+Escopo aprovado para a entrega inicial (`v1`), priorizando alto retorno sobre o esforço (`ROI`):
+1. **Orquestração sequencial no store (`useQueryTabsStore.ts`):** iterar as instruções do script reutilizando `api.executeQuery` e `cancelTabQuery` sobre a sessão dedicada da aba, sem exigir novos canais IPC ou reescrita dos adaptadores (`postgresAdapter.ts`, `mysqlAdapter.ts`, `mssqlAdapter.ts`) na `v1`. Herda automaticamente cancelamento em andamento, controle transacional (`BEGIN`/`COMMIT`/`ROLLBACK` dentro do script — `REC-014`) e proteção contra comandos destrutivos (`REC-015`, via análise prévia em passada única com `detectDestructiveSql`).
+2. **Divisor puro unificado (`splitSqlScript(sql, engine)`):** reaproveitar `lexSqlForFormat` e `splitSignificantStatements` (`src/renderer/utils/sqlTools.ts`) junto com `analyzeSqlStatements` (`src/renderer/utils/sqlAutocomplete.ts`), que já segmentam instruções com offsets (`startOffset`/`endOffset`) ignorando strings e comentários. Adicionar apenas suporte a blocos delimitados por `$$` (PostgreSQL) e ao separador `GO` (MSSQL).
+3. **Botão split e atalhos dedicados:** `Ctrl+Enter` executa apenas a instrução atual sob o cursor (quando não há texto selecionado), enquanto `Ctrl+Shift+Enter` (ou o botão secundário **Executar Script**) dispara a execução sequencial completa — eliminando a necessidade de selecionar blocos manualmente.
+4. **Destaque visual e salto automático para erro:** aproveitar os offsets calculados para destacar no overlay do `SqlEditorPane.tsx` a instrução em execução em tempo real e, em caso de falha na etapa `N`, destacar o trecho com erro e permitir clicar no resumo para posicionar o cursor diretamente na linha problemática.
+5. **Sincronização automática de `USE <banco>` entre etapas:** reaproveitando a lógica de `detectUseDatabaseAboveCursor` (`src/renderer/utils/sqlAutocomplete.ts`), detectar instruções `USE <banco>` durante o loop e propagar a base de dados ativa para as etapas seguintes do script, evitando falhas silenciosas em scripts multi-banco.
+6. **Resumo consolidado clicável na grade (`ResultsGrid.tsx`):** exibir durante e após a execução o progresso e o resumo por instrução (etapa, comando, status, linhas afetadas, tempo e eventual mensagem de erro), com tratamento configurável de erro (interromper na primeira falha por padrão ou continuar) e seleção de qual resultado de `SELECT` visualizar na grade existente.
+7. **Modo Tudo-ou-Nada e Prévia Segura (*Dry-Run*):** opção no menu de execução de script para envolver toda a fila em uma transação automática reaproveitando `beginTabTransaction`, `commitTabTransaction` e `rollbackTabTransaction` (`REC-014`). No modo Tudo-ou-Nada, qualquer falha reverte automaticamente todas as etapas anteriores; no modo Prévia Segura, o script é executado exibindo linhas afetadas e resultados intermediários, mantendo a transação pendente (ou revertendo ao final) para conferência antes da confirmação.
+8. **Retomar a partir da etapa com falha ou do cursor:** ao falhar na etapa `N`, oferecer ação **Retomar da etapa N** diretamente no painel de resumo (além de **Executar a partir do cursor**), fatiando o array de instruções a partir dos offsets já mapeados sem reexecutar etapas anteriores já aplicadas.
+
+**Recorte para evolução futura (`v2`):**
+- Suporte a `DELIMITER` customizado do MySQL (procedures e triggers complexas).
+- Exportação de relatório consolidado da execução do script.
+
+**Motivação:**
+Atualmente o South permite apenas a execução única ou por seleção, exigindo que o usuário selecione e execute manualmente cada instrução quando trabalha com scripts compostos (migrações, cargas de dados, ajustes em lote ou rotinas operacionais).
+
+**Impacto Esperado:**
+Ganho expressivo de produtividade na execução de scripts SQL com múltiplas instruções, maior previsibilidade com acompanhamento etapa por etapa e paridade funcional com clientes SGBD completos, mantendo a leveza, responsividade e segurança do South.
+
+**Notas da Discussão:**
+- Contexto informado pelo usuário: hoje o South suporta execução única ou por seleção, mas ainda não oferece execução sequencial por script.
+- Sinergia direta com `REC-014` (controle de transações por aba), `REC-015` (proteção contra comandos destrutivos), `IDEIA-017` (histórico automático de consultas) e `IDEIA-038` (gerenciador interno de scripts SQL).
+- **Refinamento de ROI (28-12-2026):** todas as 6 recomendações da análise `/elevar-roi` e as 2 propostas do bloco **✨ Me Surpreenda!!** foram aprovadas e incorporadas diretamente na `IDEIA-051`:
+  - `#1` Orquestração sequencial no `useQueryTabsStore.ts` reutilizando `api.executeQuery`, `cancelTabQuery`, `REC-014` e `REC-015`.
+  - `#2` Divisor puro `splitSqlScript(sql, engine)` unificando `sqlTools.ts` e `sqlAutocomplete.ts` (com adição de `$$` e `GO`).
+  - `#3` Botão split com atalhos `Ctrl+Enter` (instrução sob o cursor) e `Ctrl+Shift+Enter` (script completo).
+  - `#4` Destaque em tempo real da instrução em execução no overlay do `SqlEditorPane.tsx` e salto para o erro ao clicar no resumo.
+  - `#5` Sincronização automática de `USE <banco>` entre etapas do script.
+  - `#6` Fatiamento enxuto `v1` (reuso da `ResultsGrid.tsx`) deixando `DELIMITER` customizado e exportação de relatório para `v2`.
+  - **✨ Me Surpreenda!! #1:** Modo Tudo-ou-Nada / Prévia Segura (*Dry-Run*) reaproveitando `beginTabTransaction` / `commitTabTransaction` / `rollbackTabTransaction` (`REC-014`).
+  - **✨ Me Surpreenda!! #2:** Retomar script a partir da etapa com falha (**Retomar da etapa N**) e **Executar a partir do cursor**.
+
+**Próximos Passos:**
+- Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-052: Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Ao aceitar uma sugestão de tabela no pop-up de autocomplete do Editor SQL (em cláusulas `FROM` e `JOIN`), inserir automaticamente um alias curto formado pelas iniciais dos segmentos do nome da tabela (ex.: `ordens_de_servico` → `ordens_de_servico ods`). Caso o alias gerado já esteja em uso na mesma instrução SQL (como em um auto-relacionamento ou `JOIN` repetido com a mesma tabela), desambiguar automaticamente com sufixo numérico sequencial (`ods2`, `ods3`, e assim por diante).
+
+**Motivação:**
+Clientes SQL consolidados como DBeaver e MySQL Workbench oferecem geração automática de aliases ao selecionar tabelas pelo autocomplete. Incluir esse comportamento no South acelera a escrita de consultas com `JOIN` e reforça a padronização das queries no dia a dia.
+
+**Impacto Esperado:**
+Redução de digitação repetitiva ao construir consultas multi-tabela e sinergia imediata com a sugestão contextual de aliases (`REC-027`) e o destaque semântico (`REC-028`), pois o alias criado já fica disponível para uso e autocompletar de colunas logo em seguida.
+
+**Notas da Discussão:**
+- Exemplos visuais fornecidos pelo usuário: seleção de `ordens_de_servico` no pop-up de sugestão em `select * from ordens_de_servico` resulta em `select * from ordens_de_servico ods`.
+- Em `JOIN` com a mesma tabela (ou colisão com alias já existente na instrução), incrementar sufixo numérico (`ods2`, `ods3`, ...).
+- Avaliar no planejamento a inclusão de uma opção nas Configurações do Editor para ativar/desativar a geração automática de alias.
+- Reaproveitar a análise de aliases declarados na instrução (`REC-027`, em `src/renderer/utils/sqlAutocomplete.ts`) e a integração com o histórico de Desfazer/Refazer (`REC-031`) para que a inserção da tabela + alias seja desfeita de forma atômica.
+- **Refinamento de ROI (28-12-2026):** todas as 5 recomendações da análise `/elevar-roi` e a proposta `#1` do bloco **✨ Me Surpreenda!!** foram aprovadas e incorporadas diretamente na `IDEIA-052` (e a proposta `#2` foi desdobrada em `IDEIA-053`):
+  - `#1` Reaproveitar o extrator de aliases de `REC-027` (`sqlAutocomplete.ts`) para detectar colisões e gerar alias somente em cláusulas `FROM`/`JOIN` (nunca após `SELECT`, `WHERE`, `ON`, `UPDATE` ou quando já existe alias/subconsulta).
+  - `#2` Função pura `generateTableAlias(tableName, existingAliases, reservedKeywords)` testada com Vitest, evitando palavras reservadas SQL (`as`, `on`, `in`, `or`, `is`).
+  - `#3` Integração atômica com o histórico de Desfazer/Refazer (`REC-031`, `sqlEditorHistory.ts`).
+  - `#4` Toggle nas Configurações do Editor (`useSettingsStore.ts`, `SettingsModal.tsx`, `settingsSearch.ts`): **Gerar alias automático ao selecionar tabela** + formato (**Iniciais** `ods` vs **Prefixo curto** `ord`).
+  - `#5` Respeitar modo South/Clássico (`REC-017` / `REC-021`) e evitar duplicar espaço ou sobrescrever alias já escrito após o cursor.
+  - **✨ Me Surpreenda!! #1:** Ao inserir `ordens_de_servico ods`, deixar `ods` selecionado (`selectionStart`/`selectionEnd` em `SqlEditorPane.tsx`) para troca instantânea ou confirmação com `→`/`Espaço`/`Enter`.
+
+**Próximos Passos:**
+- Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-053: Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Quando o usuário escrever uma cláusula `JOIN` seguida de `ON` no Editor SQL, o autocomplete deve sugerir automaticamente a condição de junção (ex.: `ON ods.cliente_id = c.id`) utilizando os aliases já declarados na instrução e metadados conhecidos do banco (chaves estrangeiras quando disponíveis ou heurística de colunas correspondentes `*_id` / `id_*`).
+
+**Motivação:**
+Desdobrada da análise `/elevar-roi` da `IDEIA-052` (**✨ Me Surpreenda!! #2**). Completa a experiência de escrita assistida de `JOIN` iniciada com a criação automática de aliases, reduzindo erros de digitação em consultas multi-tabela.
+
+**Impacto Esperado:**
+Aceleração significativa na escrita de `JOIN`s em consultas diárias, aproveitando diretamente o mapa de aliases de `REC-027` e o cache de colunas/metadados já mantido em `src/renderer/utils/sqlAutocomplete.ts`.
+
+**Notas da Discussão:**
+- Origem: desdobramento aprovado da `IDEIA-052` em 28-12-2026.
+- Ordem ótima de implementação: após a `IDEIA-052`, pois os aliases já estarão gerados e padronizados na instrução.
+
+**Próximos Passos:**
+- Alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-054: Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar atalhos de teclado no Editor SQL para clonar (duplicar) a linha atual ou o bloco de linhas selecionado (para cima ou para baixo) e para mover a linha atual ou o bloco selecionado para cima ou para baixo, reproduzindo o fluxo de edição produtiva já consagrado no DBeaver (ex.: `Ctrl+Alt+↑` / `Ctrl+Alt+↓` para clonar e `Alt+↑` / `Alt+↓` para mover, com equivalentes nativos no macOS quando aplicável).
+
+**Motivação:**
+Durante a escrita e o refinamento de consultas SQL (especialmente listas de colunas em `SELECT`, cláusulas `WHERE`, `CASE WHEN`, `UNION` e `INSERT`), é muito frequente duplicar expressões similares ou reordenar linhas. Hoje essa tarefa exige selecionar, copiar/recortar e colar manualmente, gerando atrito frente a ferramentas consolidadas como o DBeaver.
+
+**Impacto Esperado:**
+Ganho imediato de agilidade e ergonomia na edição diária de scripts SQL no South, mantendo a posição do cursor/seleção de forma previsível e permitindo desfazer/refazer cada operação em um único passo.
+
+**Notas da Discussão:**
+- Referência de comportamento solicitada pelo usuário: recurso equivalente ao disponível no DBeaver (clonar linha e mover linha de posição via teclado).
+- Contemplar tanto a linha onde o cursor está posicionado (sem seleção) quanto blocos multi-linha selecionados, preservando a seleção e o deslocamento relativo do cursor após a ação.
+- Garantir integração atômica com o histórico de Desfazer/Refazer do Editor SQL (`REC-031`) para que cada clonagem ou movimentação seja revertida em um único `Ctrl+Z`.
+- Verificar eventuais conflitos de atalho no Windows/Linux/macOS e manter compatibilidade futura com a customização de atalhos (`IDEIA-028`).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#3`, `#6`, `#7` e a proposta **✨ Me Surpreenda!! #2** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-054`:
+  - `#3` Criar utilitário puro `src/renderer/utils/sqlLineActions.ts` espelhando o padrão de `src/renderer/utils/sqlCommentToggle.ts` (preservação de `\r\n`/`\n`, seleção multi-linha e integração atômica via `pushSqlHistoryEntry` de `REC-031` em `SqlEditorPane.tsx`), coberto por testes unitários Vitest.
+  - `#6` Ordem ótima recomendada no conjunto (`IDEIA-054` → `IDEIA-055` → `IDEIA-056`).
+  - `#7` Compatibilidade multiplataforma de atalhos: `Ctrl+Alt+↑/↓` (DBeaver) e `Shift+Alt+↑/↓` (Visual Studio Code) para clonar, e `Alt+↑/↓` para mover (com `Option` no macOS), exibidos em tooltips estilizadas e preparados para futura customização (`IDEIA-028`).
+  - **✨ Me Surpreenda!! #2 (Incorporada):** incluir no mesmo motor de linhas a ação **Excluir Linha/Bloco** (`Ctrl+D` / `Cmd+D` no macOS), preservando a coluna do cursor e integrando ao histórico atômico de Desfazer/Refazer (`REC-031`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-055: Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar um recurso opcional no Editor SQL que aplica automaticamente o padrão de formatação SQL ativo (Clássico ou South, conforme `REC-017`) no momento em que o usuário executa uma consulta, dispensando o acionamento manual prévio do atalho de formatação (`Ctrl+F` / atalho configurável) ou do botão **Formatar**. O comportamento será controlado por uma opção de ativar/desativar na página de Configurações do Sistema (`REC-009`, seção Editor/Formatador).
+
+**Motivação:**
+No fluxo diário de trabalho com consultas SQL, o usuário frequentemente escreve ou ajusta queries rapidamente e dispara a execução em seguida, esquecendo ou precisando repetir o passo extra de formatar manualmente. Automatizar a formatação na execução mantém o código sempre limpo, legível e padronizado com zero esforço adicional.
+
+**Impacto Esperado:**
+Maior fluidez na rotina de consultas, redução de cliques/atalhos repetitivos e padronização automática das instruções SQL mantidas nas abas do editor, respeitando sempre a escolha individual do usuário via Configurações.
+
+**Notas da Discussão:**
+- Reaproveitar integralmente o motor e o padrão de formatação SQL atualmente configurado (`REC-017`, modos Clássico e South) e integrar o controle de ativação/desativação à página de Configurações (`REC-009`, incluindo busca de configurações).
+- Avaliar na especificação o comportamento quando apenas um trecho do script estiver selecionado para execução (formatar apenas o trecho selecionado preservando o restante ou formatar o conteúdo conforme preferência) e garantir que a formatação não impeça a execução caso o texto contenha sintaxe parcial.
+- Integrar com o histórico de Desfazer/Refazer (`REC-031`) para que o usuário possa reverter a formatação automática com um único `Ctrl+Z`, se desejar.
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#2`, `#5` e `#6` da análise `/elevar-roi`, incorporados diretamente na `IDEIA-055`:
+  - `#2` Formatação inteligente em execução parcial (formatar apenas o trecho selecionado preservando `selectionStart`/`selectionEnd` quando houver seleção), sem empilhar entrada redundante em `sqlEditorHistory.ts` se o texto não mudar, e fallback seguro executando o SQL original caso a formatação falhe em sintaxe incompleta.
+  - `#5` Reaproveitar integralmente `EditorSettings` (`src/renderer/stores/useSettingsStore.ts`), `SettingsModal.tsx` e `settingsSearch.ts` com um único booleano `autoFormatOnExecute` (padrão `false`), herdando automaticamente persistência, backup/exportação e busca interna nas Configurações.
+  - `#6` Integração limpa com `IDEIA-056`: o ciclo automático de auto-refresh deve passar flag `isAutoRefresh: true` em `executeTabQuery` (`useQueryTabsStore.ts`) para não disparar formatação automática nem poluir o histórico de Desfazer/Refazer a cada ciclo.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-056: Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Disponibilizar no Editor SQL um controle de atualização automática (auto-refresh) por aba que reexecuta periodicamente a última consulta executada pelo usuário a cada `N` segundos. O seletor deve oferecer intervalos pré-definidos (ex.: `5s`, `10s`, `30s`, `60s`, `5 min`) além da opção de valor personalizado informado pelo usuário. Como trava obrigatória de segurança, o recurso deve aceitar exclusivamente instruções de leitura/consulta (como `SELECT`, `WITH ... SELECT`, `SHOW`, consultas de inspeção), bloqueando qualquer instrução de alteração de dados ou estrutura (`INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `EXEC` e demais comandos de escrita ou DDL).
+
+**Motivação:**
+Ao acompanhar filas de processamento, logs, cargas em andamento ou monitoramento operacional em tempo real, o usuário precisa clicar repetidamente em **Executar** para ver a evolução dos dados. Automatizar a reexecução em intervalo configurável elimina esse esforço repetitivo, enquanto a trava somente leitura impede que uma instrução de escrita ou destrutiva seja disparada em loop acidentalmente.
+
+**Impacto Esperado:**
+Ganho prático no acompanhamento de dados em tempo real diretamente no South, com controle claro de início/pausa, transparência visual do ciclo de atualização e proteção rigorosa contra execuções repetidas de comandos que modificam o banco.
+
+**Notas da Discussão:**
+- Reaproveitar a camada de análise/classificação de instruções SQL já existente em `REC-015` (proteção contra comandos destrutivos) para validar estritamente se a última instrução é somente consulta antes de iniciar e a cada disparo do temporizador.
+- Exibir alerta amigável na interface (sem jargões técnicos) caso o usuário tente ativar o auto-refresh sobre uma instrução que não seja de consulta.
+- Prevenir sobreposição de execuções (aguardar a conclusão da execução anterior antes de agendar o próximo ciclo, evitando acúmulo de queries em consultas lentas).
+- Pausar ou encerrar automaticamente o temporizador ao desconectar, fechar a aba, cancelar manualmente a consulta ou ocorrer erro crítico de conexão.
+- Seguir as regras do Design System (tokens CSS Clean/Dark, tooltips estilizadas e seletor `SearchableSelect` ou menu estilizado, sem `<select>` nativo).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#1`, `#4`, `#6` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-056`:
+  - `#1` Reaproveitar `classifySqlForTransaction()` de `src/renderer/utils/sqlTools.ts` em política estrita de allowlist (`category === 'read'`), que já ignora comentários/strings e inspeciona corpos de CTEs, complementada por trava explícita contra `SELECT ... INTO` e comandos `EXEC`/procedimentos (`category === 'other'`).
+  - `#4` Congelar o snapshot da última consulta aprovada ao ativar o auto-refresh (evitando disparar edições pela metade), exibir contagem regressiva discreta com pausa/parada rápida, pausar quando a aba perder visibilidade ou quando o tempo da query exceder o intervalo (backpressure), e exibir aviso adicional em conexões de Produção.
+  - `#6` Enviar `isAutoRefresh: true` em `executeTabQuery` (`useQueryTabsStore.ts`) para ignorar `IDEIA-055` e não registrar entradas no histórico de Desfazer/Refazer a cada tick.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Destaque Visual de Alterações entre Ciclos ("Live Diff Flash")** — comparar em memória o resultado atual com o do ciclo anterior em `useQueryTabsStore.ts`/`ResultsGrid.tsx`, destacando temporariamente via tokens CSS Clean/Dark as células alteradas e linhas novas, com micro-indicador na barra da grade (ex.: `Atualizado há 4s • 3 alterações`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-057: Aviso de Conexão Ativa com Transação Pendente via Notificação do SO
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Notificação nativa do sistema operacional (via API `Notification` do Electron no processo `main`) alertando o usuário quando houver conexão ativa com transação em aberto contendo instruções pendentes de `COMMIT` ou `ROLLBACK`. O aviso não tem efeito quando o modo *autocommit* estiver habilitado na aba/conexão, evitando alertas desnecessários em operações confirmadas automaticamente. Integra-se ao controle de transações por aba (`REC-014`) e ao comportamento de janela/bandeja (`REC-018`).
+
+**Motivação:**
+Ao trabalhar com controle manual de transações (*autocommit* desabilitado), é comum o usuário executar alterações, alternar para outro aplicativo ou minimizar o South para a bandeja e esquecer a transação aberta, mantendo bloqueios (*locks*) ativos no banco de dados e elevando o risco de perda de alterações ou impacto de concorrência em ambientes compartilhados e de Produção.
+
+**Impacto Esperado:**
+Redução de transações esquecidas em aberto e bloqueios prolongados no SGBD, maior segurança operacional e retorno rápido à conexão/aba pendente a partir da notificação nativa do SO.
+
+**Notas da Discussão:**
+- Reaproveitar o estado de transação pendente por aba mantido em `REC-014` e o ciclo de janela/bandeja de `REC-018` para disparar notificações nativas multiplataforma (Windows, macOS e Linux) pelo processo principal do Electron.
+- Regra estrita: não disparar nenhuma notificação quando o modo *autocommit* estiver habilitado ou quando não existirem instruções pendentes de `COMMIT`/`ROLLBACK`.
+- Avaliar na especificação (ou via `/elevar-roi`): gatilhos de disparo (perda de foco da janela, minimização para a bandeja e/ou lembrete periódico configurável após tempo de inatividade), opção de ativação/desativação na página de Configurações (`REC-009`), e clique na notificação focando o South diretamente na aba pendente.
+- Garantir blindagem de detalhes técnicos no texto da notificação (exibir nome amigável da conexão, ambiente e status funcional, sem jargões ou identificadores internos).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#1`, `#3`, `#4`, `#6` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-057`:
+  - `#1` Centralizar a fonte de verdade no `ConnectionManager` (`src/main/connections/connectionManager.ts`), enriquecendo `openTabTransactions` com metadados (`startedAt`, nome da conexão, ambiente e indicador de alteração pendente), garantindo disparo confiável no processo `main` mesmo com a janela minimizada para a bandeja (`REC-018`).
+  - `#3` Clique na `Notification` nativa reutiliza `focusMainWindow()` (`src/main/index.ts`) + evento IPC para focar diretamente a aba com transação pendente, reforçado por atualização do tooltip e menu da Bandeja em `refreshTrayMenu()`.
+  - `#4` Gatilhos anti-spam ao perder foco (`blur`) ou minimizar/ocultar para a bandeja com *debounce* curto (5–10s) + lembrete periódico opcional configurável em `SecuritySettings` (`useSettingsStore.ts`, `SettingsModal.tsx` e `settingsSearch.ts`), com destaque prioritário para conexões de **Produção**.
+  - `#6` Rede de segurança complementar à `IDEIA-058`: garante alerta no SO caso o usuário limpe/feche a grade de resultados e saia da janela mantendo uma transação pendente.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Badge Persistente na Barra de Tarefas/Dock + Destaque Guiado de Ação** — usar `BrowserWindow.setOverlayIcon()` (Windows) e `app.setBadgeCount()` (macOS/Linux) enquanto houver transação pendente, e ao retornar pela notificação destacar visualmente por ~2s os botões **Confirmar** e **Reverter** da aba via token CSS em `tokens.css`.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-058: Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar uma opção/botão na barra da grade de resultados de cada aba do Editor SQL que permita limpar/resetar o resultado atualmente exibido (retornando a aba ao estado inicial sem dados/métricas de execução anterior) e/ou fechar/recolher o painel da grade após a execução de uma instrução, liberando espaço visual para a edição das consultas.
+
+**Motivação:**
+Após executar uma instrução no Editor SQL, os dados e mensagens da execução permanecem visíveis na aba mesmo quando o usuário já concluiu a análise ou deseja mais área útil para escrever novas consultas, podendo também causar confusão visual entre resultados antigos e novas instruções ainda não executadas.
+
+**Impacto Esperado:**
+Maior clareza visual na aba de trabalho, redução de ruído com resultados obsoletos, melhor aproveitamento do espaço do editor em qualquer orientação de layout (`REC-032`) e liberação de memória de grandes conjuntos de resultados mantidos em tela.
+
+**Notas da Discussão:**
+- A ação de limpar/fechar deve atuar apenas sobre o estado de resultados da aba ativa (linhas, colunas, métricas, mensagens de retorno e seleção da grade), preservando integralmente o texto do Editor SQL, a conexão/base ativa e eventual transação aberta (`REC-014`).
+- Ao fechar/recolher o painel da grade, garantir reabertura automática ao executar uma nova instrução e botão discreto para reexibir manualmente quando desejado, mantendo compatibilidade com o layout vertical/horizontal/invertido (`REC-032`) e redimensionamento por arraste (`REC-025`).
+- Avaliar na especificação (ou via `/elevar-roi`) se haverá distinção entre **Limpar resultados** (resetar estado) e **Fechar/Recolher painel**, além do comportamento quando houver execução em andamento ou auto-refresh ativo (`IDEIA-056`).
+- Seguir integralmente o Design System: tokens CSS (modos Clean e Dark), componente oficial de Tooltip estilizada (proibido `title="..."`) e linguagem funcional sem termos técnicos na interface.
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#2`, `#5`, `#6` e a proposta **✨ Me Surpreenda!! #2** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-058`:
+  - `#2` Ação atômica `clearTabResults(tabId)` em `useQueryTabsStore.ts` limpando `result`, `error` e `scriptExecution` (incluindo resultados do Modo Script `REC-038`) e recolhimento do painel seguindo o padrão `resultsMaximized` / `previousVerticalRatio` / `previousHorizontalRatio` de `src/renderer/utils/panelLayout.ts`, preservando compatibilidade com `REC-025` e `REC-032`.
+  - `#5` Botão discreto na barra de `ResultsGrid.tsx` (com `Tooltip` estilizada) + atalho rápido (`Ctrl+Shift+L`), desabilitado durante execução (`isRunning`) ou quando não houver resultado, e com parada limpa de auto-refresh (`IDEIA-056`) antes do reset.
+  - `#6` Proteção cruzada com `IDEIA-057`: ao limpar a grade de uma aba com transação aberta (`REC-014`), exibir aviso discreto no estado vazio lembrando que a transação continua pendente de confirmação ou reversão. Ordem recomendada de entrega: `IDEIA-058` primeiro, depois `IDEIA-057`.
+  - **✨ Me Surpreenda!! #2 (Incorporada):** **Modo "Foco Total no Editor" com Auto-Revelação da Grade** — opção configurável em `EditorSettings` (`useSettingsStore.ts`) para recolher automaticamente a grade quando a aba estiver limpa (100% editor), reabrindo suavemente na proporção salva ao executar uma instrução.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-059: Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Permitir que o usuário selecione o modo de efeito visual aplicado às células e linhas alteradas pelo *Live Diff* do Auto-Refresh (`REC-042`), indo além do realce fixo atual. O recurso deve disponibilizar estilos configuráveis — como **Realce fixo** (atual), **Piscar suave** (pulso contínuo/suave), **Flash com esmaecimento gradual** (fade) ou **Apenas borda/indicador discreto** — seguindo a mesma experiência de personalização adotada na customização do cursor do Editor SQL (`REC-030`).
+
+**Motivação:**
+Durante o QA do cenário `CT-05` do `REC-042`, observou-se que o realce fixo nas células alteradas entre ciclos funciona bem para inspeção estática, mas diferentes rotinas de monitoramento em tempo real se beneficiam de efeitos visuais distintos (como um piscar suave que chama atenção imediata para mudanças recentes sem cansar a vista).
+
+**Impacto Esperado:**
+Melhor percepção visual de alterações em consultas monitoradas periodicamente, maior conforto ergonômico em sessões prolongadas de acompanhamento e consistência de personalização entre o Editor SQL e a Grade de Resultados.
+
+**Notas da Discussão:**
+- Ideia originada durante o QA do `CT-05` do `REC-042` (`IDEIA-056`).
+- Espelhar o padrão arquitetural e de UX consolidado em `REC-030` (`cursorBlinkStyle` em `src/renderer/utils/sqlEditorCursor.ts`, `EditorSettings` em `src/renderer/stores/useSettingsStore.ts`, `SettingsModal.tsx` e `settingsSearch.ts`), herdando automaticamente persistência, exportação/backup e busca interna nas Configurações.
+- Avaliar na especificação (ou via `/elevar-roi`): prévia animada interativa nas Configurações, controle rápido opcional na própria barra do Auto-Refresh/Grade, respeito automático à preferência de acessibilidade do sistema (`prefers-reduced-motion`) fazendo fallback para realce fixo, e uso estrito de tokens CSS Clean/Dark em `tokens.css`/`global.css` (sem `<select>` nativo nem `title="..."` nativo).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#1`, `#2`, `#3`, `#4`, `#5` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-059`:
+  - `#1` Implementação 100% guiada por CSS via atributo `data-live-diff-effect` em `.south-results-table-wrap` (`src/renderer/components/ResultsGrid.tsx`) e `@keyframes` puros em `src/renderer/styles/global.css` reaproveitando `td.is-diff-changed`, `tr.is-diff-added > td` e os tokens `--grid-diff-cell-bg`, `--grid-diff-cell-border` e `--grid-diff-row-bg`, sem loops de animação nem re-renderizações extras.
+  - `#2` Espelhar `sqlEditorCursor.ts` (`REC-030`) definindo `LiveDiffEffectMode` (`'solid' | 'smooth' | 'flash' | 'border' | 'off'` — **Fixo**, **Piscar suave**, **Flash gradual**, **Borda discreta** e **Desativado**) em `EditorSettings` (`src/renderer/stores/useSettingsStore.ts`, `SettingsModal.tsx` e `settingsSearch.ts`), herdando persistência, exportação/backup e busca interna nas Configurações.
+  - `#3` Mini-prévia animada ao vivo na página de Configurações (`SettingsModal.tsx`): micro-grade ilustrativa (2×2 células) usando as classes reais `is-diff-changed` e `is-diff-added` no tema ativo (Clean/Dark).
+  - `#4` Alternância rápida em 1 clique no micro-indicador do Live Diff na barra da `ResultsGrid.tsx`, sincronizada com `useSettingsStore.ts`.
+  - `#5` Acessibilidade automática via `@media (prefers-reduced-motion: reduce)` em `src/renderer/styles/global.css`, degradando `smooth` e `flash` para `solid` quando movimento reduzido estiver ativo no SO.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Tooltip "Antes → Depois" nas Células Alteradas** — guardar o valor anterior apenas das células alteradas em `resultsDiff` (`useQueryTabsStore.ts`) e exibir o comparativo (incluindo delta numérico quando aplicável) na tooltip delegada já existente em `ResultsGrid.tsx` (`readCellTooltipContent` via `data-cell-prev`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-060: Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar ações no Editor SQL para avançar (*indent*) e recuar (*outdent*) a indentação da linha atual ou de um bloco de linhas selecionadas usando os atalhos universais sem conflito entre sistemas operacionais: `Ctrl+]` / `Ctrl+[` (`Cmd+]` / `Cmd+[` no macOS) a partir de qualquer posição do cursor na linha, além de `Tab` (em seleção multi-linha com autocomplete fechado) e `Shift+Tab` (em linha única ou bloco). A quantidade de espaços aplicada seguirá sempre o valor configurado em `indentRainbowStep` (`2` ou `4` espaços) na aba de Configurações do Editor.
+
+**Motivação:**
+Complementar os atalhos de produtividade de linha já existentes (`REC-039` — clonar, mover e excluir linhas), eliminando o ajuste manual espaço a espaço ao alinhar cláusulas, subconsultas e blocos SQL, com comportamento previsível e sem conflitar com atalhos nativos de navegação de texto do SO.
+
+**Impacto Esperado:**
+Edição mais ágil e fluida de scripts SQL complexos, alinhamento consistente com a régua visual do *Indent-Rainbow* (`REC-029`) e experiência familiar a editores modernos em Windows, macOS e Linux.
+
+**Notas da Discussão:**
+- Reaproveitar integralmente `src/renderer/utils/sqlLineActions.ts` (`getLineBlockRange`, preservação de `\r\n`/`\n` e reposicionamento de `selectionStart`/`selectionEnd`) adicionando as ações `indent_line` e `outdent_line`.
+- Decisão fechada pelo usuário (28-12-2026):
+  - **Unidade de indentação:** usar sempre espaços conforme `editor.indentRainbowStep` (`src/renderer/stores/useSettingsStore.ts`), independentemente do padrão do formatador ativo; ao recuar, remover até `indentRainbowStep` espaços iniciais ou `1` caractere de tabulação (`\t`) caso a linha tenha origem em SQL colado/formatado com tab.
+  - **Atalhos universais:** `Ctrl+]` / `Ctrl+[` (`Cmd+]` / `Cmd+[` no macOS) em linha única ou bloco, e `Tab` / `Shift+Tab` (com autocomplete fechado: `Tab` em bloco multi-linha e `Shift+Tab` em linha única ou bloco), evitando `Alt+←/→` para não conflitar com a navegação por palavra no macOS.
+- Integrar no `src/renderer/components/SqlEditorPane.tsx` mantendo registro atômico no histórico de Desfazer/Refazer (`REC-031`, `src/renderer/utils/sqlEditorHistory.ts`), sem empilhar entrada quando a linha já estiver na coluna 0 ao recuar (`changed: false`).
+- **Refinamento de ROI (29-12-2026):** aprovados os itens `#1`, `#2`, `#3`, `#4` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-060`:
+  - `#1` Estender diretamente `sqlLineActions.ts` (`indent_line` e `outdent_line` em `applySqlLineAction(..., { indentStep })` com `normalizeIndentRainbowStep` de `src/renderer/utils/sqlIndentRainbow.ts`) e substituir o `Tab` hardcoded de 2 espaços em `SqlEditorPane.tsx` pelo mesmo fluxo (`kind: 'indent'`, histórico atômico `REC-031`), respeitando `indentRainbowStep` (`2`, `3` ou `4`) e sem apagar blocos selecionados.
+  - `#2` Compatibilidade nativa com teclado ABNT2 em `Ctrl+]` / `Ctrl+[`: priorizar `e.key === ']'` / `e.key === '['` com fallback para `e.code === 'BracketRight'` / `'BracketLeft'` (padrão do `REC-033`), funcionando em layouts ABNT2, norte-americano e macOS (`Cmd+]` / `Cmd+[`).
+  - `#3` Alinhamento à grade ("Snap to Indent Grid"): ao avançar ou recuar linhas desalinhadas (`isMisaligned` no *Indent-Rainbow* `REC-029`), ajustar automaticamente para o múltiplo mais próximo de `indentRainbowStep`.
+  - `#4` Preservar linhas em branco em blocos multi-linha sem inserir espaços soltos (*trailing whitespace*), mantendo o avanço normal quando o cursor estiver em uma única linha vazia.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Smart Backspace na Área de Indentação** — função pura `computeSmartIndentBackspace` em `src/renderer/utils/sqlLineActions.ts` conectada ao `handleKeyDown` de `SqlEditorPane.tsx`: quando houver apenas espaços antes do cursor na linha (sem seleção), `Backspace` recua diretamente para o nível anterior de `indentRainbowStep`.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
