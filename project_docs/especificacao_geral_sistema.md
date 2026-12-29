@@ -230,7 +230,6 @@ project_docs/       # Documentação canônica do projeto
 | Recurso | Descrição | Status |
 |---|---|---|
 | — | Nenhum recurso em desenvolvimento no momento | — | — | — |
-| Destaque de Valores Iguais na Grade de Resultados (`REC-047` / `RF-052`) | Destaque automático de células com valor igual à célula ativa na Grade de Resultados (Clean/Dark). | 🧪 Em Testes |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
