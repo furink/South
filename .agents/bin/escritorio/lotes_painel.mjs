@@ -57,11 +57,8 @@ export function criarGerenciadorLotes({
   const disparos = new Map();
   const timersTrava = new Set();
   let watcher = null;
-  let rootWatcher = null;
-  let watchFileAtivo = false;
   let debounce = null;
   let cache = null;
-  const checklistPath = path.join(cfg.docsAbs || '', 'checklist_master.md');
 
   const assinatura = (lote) => `${lote.status}|${lote.iniciadoEm}|${lote.concluidoEm}`;
 
@@ -150,44 +147,18 @@ export function criarGerenciadorLotes({
     return { ...envio, prompt: lote.instrucao };
   }
 
-  function agendarNotificacao() {
-    clearTimeout(debounce);
-    debounce = setTimeout(notificar, 200);
-  }
-
-  function onChecklistStat(curr, prev) {
-    if (curr.mtimeMs !== prev.mtimeMs || curr.ino !== prev.ino || curr.size !== prev.size) {
-      agendarNotificacao();
-    }
-  }
-
   if (enableWatchers && cfg.habilitado && fs.existsSync(cfg.docsAbs)) {
     try {
       // Observa o diretório: gravações atômicas trocam o arquivo e encerrariam um watcher por arquivo.
       watcher = fs.watch(cfg.docsAbs, { recursive: true }, (_ev, nome) => {
         if (nome && !RE_ARQUIVO_RELEVANTE.test(String(nome).replace(/\\/g, '/'))) return;
-        agendarNotificacao();
+        clearTimeout(debounce);
+        debounce = setTimeout(notificar, 200);
       });
       watcher.on('error', () => {});
     } catch {
       watcher = null;
     }
-
-    if (process.platform === 'linux') {
-      try {
-        // No Linux, o watch recursivo em user-space pode perder renomeações atômicas no diretório raiz.
-        rootWatcher = fs.watch(cfg.docsAbs, (_ev, nome) => {
-          if (nome && !RE_ARQUIVO_RELEVANTE.test(String(nome).replace(/\\/g, '/'))) return;
-          agendarNotificacao();
-        });
-        rootWatcher.on('error', () => {});
-      } catch {
-        rootWatcher = null;
-      }
-    }
-
-    fs.watchFile(checklistPath, { interval: 400 }, onChecklistStat);
-    watchFileAtivo = true;
   }
 
   return {
@@ -198,12 +169,6 @@ export function criarGerenciadorLotes({
       for (const t of timersTrava) clearTimeout(t);
       watcher?.close();
       watcher = null;
-      rootWatcher?.close();
-      rootWatcher = null;
-      if (watchFileAtivo) {
-        fs.unwatchFile(checklistPath, onChecklistStat);
-        watchFileAtivo = false;
-      }
     },
   };
 }

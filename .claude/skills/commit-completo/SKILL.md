@@ -33,8 +33,10 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 
 ## Passo 1 — Stage dos arquivos
 
-- Acione `AGT-007` (`Dante Scout`) no escritório virtual **antes** dos comandos Git:
-  `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Preparando stage e analisando diff"`
+- **Antes** dos comandos Git, acione `AGT-007` (`Dante Scout`) no escritório virtual:
+  ```bash
+  npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Preparando stage e analisando diff"
+  ```
 - Rode `git status` para ver o que está modificado.
 - Rode `git add -A` (ou, se o usuário tiver indicado arquivos específicos na mensagem, use `git add <arquivos>`).
 
@@ -48,7 +50,10 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 
 - **No modo `+ push`:** mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior, **não pergunte nada** e siga direto para o Passo 4.
 - **No modo normal (sem `+ push`):**
-  - Atualize `AGT-007` com `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Aguardando confirmação do commit pelo usuário"` e **mantenha-o ativo na bancada** (não executar `--liberar` nesta pausa).
+  - Atualize `AGT-007` para aguardar confirmação e **mantenha-o ativo na bancada** (não executar `--liberar` nesta pausa):
+    ```bash
+    npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Aguardando confirmação do commit pelo usuário"
+    ```
   - Mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior.
   - Pergunte explicitamente: **"Posso commitar com essa mensagem?"**
   - **NÃO execute `git commit` até receber uma confirmação clara do usuário** (ex: "sim", "pode", "confirmado").
@@ -65,16 +70,22 @@ git commit -m "<título gerado>" -m "<corpo gerado>"
 ## Passo 5 — Push (somente no modo `+ push`)
 
 - Só execute se o commit do Passo 4 foi criado com sucesso.
-- Atualize `AGT-007` com `npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Enviando commit para o repositório remoto"`.
+- **Antes** do `git push`, atualize `AGT-007`:
+  ```bash
+  npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Enviando commit para o repositório remoto"
+  ```
 - Envie apenas a branch atual com `git push`; se ela não tiver upstream configurado, use `git push -u origin <branch atual>`.
 - **Nunca** use `--force`, nem faça `pull`, `merge` ou `rebase` por conta própria.
-- Se o push for rejeitado, pare imediatamente, mostre o erro do Git e avise que o commit ficou apenas no repositório local.
+- Se o push for rejeitado, pare imediatamente, mostre o erro do Git, avise que o commit ficou apenas no repositório local e siga para o Passo 6 apenas para liberar `AGT-007`.
 
 ## Passo 6 — Confirmação final
 
 - Rode `git log -1 --stat` e mostre o resumo do commit criado ao usuário.
 - No modo `+ push`, informe também o remoto e a branch enviados (ou que o push falhou e o commit permaneceu apenas no repositório local).
-- Obrigatório em ambos os modos (normal e `+ push`, mesmo se o push falhar): libere Dante Scout para a área de lazer com `npm run agt:status -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."`.
+- **Obrigatório em ambos os modos (normal e `+ push`, inclusive em caso de falha no push):** libere Dante Scout para a área de lazer:
+  ```bash
+  npm run agt:status -- --liberar-id AGT-007 --mensagem "Commit concluído por Dante Scout."
+  ```
 
 ---
 

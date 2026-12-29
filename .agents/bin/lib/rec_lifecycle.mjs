@@ -22,7 +22,7 @@ import { calcularProximosIds } from '../proximo_id.mjs';
 import { hojeISO, carregarChecklist, carregarIdeias, lerRecurso } from './recursos.mjs';
 import { serializeFrontmatter, parseFrontmatter } from './yaml_subset.mjs';
 import { splitFrontmatter } from './recurso_markdown.mjs';
-import { classificarEsforco } from './esforco_classificador.mjs';
+import { classificarEsforco, limparReferenciasCruzadas } from './esforco_classificador.mjs';
 
 const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -140,34 +140,195 @@ export function projetoUsaTrello(raizDocs) {
   }
 }
 
+const PERSONAS_CICLO_VIDA = {
+  'AGT-001': { nome: 'Alex Builder', avatar: '🛠️', cargo: 'Engenheiro Construtor Full-Stack', localPadrao: 'mesa_trabalho_1' },
+  'AGT-002': { nome: 'Sofia Auditore', avatar: '🔍', cargo: 'Analista de Qualidade e Governança', localPadrao: 'mesa_trabalho_2' },
+  'AGT-003': { nome: 'Helena Spec', avatar: '📋', cargo: 'Engenheira de Requisitos & PO', localPadrao: 'mesa_trabalho_3' },
+  'AGT-004': { nome: 'Marcus Arch', avatar: '🏛️', cargo: 'Arquiteto de Software & Dados', localPadrao: 'mesa_trabalho_4' },
+  'AGT-005': { nome: 'Maya Design', avatar: '🎨', cargo: 'Especialista em UX/UI & Acessibilidade', localPadrao: 'mesa_trabalho_5' }
+};
+
+function escaparRegex(texto) {
+  return String(texto).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Obtém o diretório fonte de UI configurado em .agents/nexus.config.json.
+ * @param {string} raizDocs
+ * @returns {string | null}
+ */
+export function obterUiSourceDir(raizDocs) {
+  try {
+    const repoRoot = path.resolve(raizDocs || path.resolve('project_docs'), '..');
+    const configPath = path.join(repoRoot, '.agents', 'nexus.config.json');
+    if (!fs.existsSync(configPath)) return null;
+    const cfg = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    if (typeof cfg?.uiSourceDir === 'string' && cfg.uiSourceDir.trim()) {
+      return cfg.uiSourceDir.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+    }
+    if (cfg?.uiSourceDir === undefined) {
+      const defUi = cfg?.stackAdapters?.[cfg?.projectStack]?.defaultUiSourceDir;
+      if (typeof defUi === 'string' && defUi.trim()) {
+        return defUi.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+const REGEX_DESIGN_TOKENS = /\b(design\s*system|tokens?\s*(de\s*)?(ui|design|cor(es)?|tema|css|visua(l|is))|tema\s*(clean|dark)|modo\s*(claro|escuro)|dark\s*mode|acessibilidade|wcag|tailwind|estilizaç[aã]o|css|paleta\s*de\s*cores?)\b/i;
+const REGEX_DESIGN_COMPONENTES = /\b(ux\/ui|ui\/ux|ux\b|ui\b|interface\s*(do\s*usu[aá]rio|gr[aá]fica|visual)|componentes?\s*(de\s*ui|visua(l|is)|react|de\s*interface)|layout|modal|modais|toast|toasts|tooltip|tooltips|badge|badges|drawer|sidebar|dashboard|widget|formul[aá]rio|tela\b|telas\b|bot[aã]o|bot[oõ]es|[ií]cone|[ií]cones|animaç[aã]o|animaç[oõ]es|responsiv(o|a|idade))\b/i;
+
+const REGEX_ARQ_IPC = /\b(contratos?\s*(de\s*)?(ipc|api|dados|integraç[aã]o)?|canais?\s*ipc|handlers?\s*ipc|contextbridge|preload|ipc\b|main\s*(↔|<->|e)\s*preload|multi-?processo|electron\s*main)\b/i;
+const REGEX_ARQ_DADOS = /\b(adaptador(es)?\s*(de\s*dados|de\s*stack|de\s*integraç[aã]o)?|persist[eê]ncia|sqlite|better-sqlite3|banco\s*de\s*dados|migraç[aã]o\s*(de\s*)?(schema|banco|dados)|schema\s*(de\s*dados|sqlite|sql|json)|modelagem\s*(de\s*dados|arquitetural)|reposit[oó]rio\s*de\s*dados|transaç[aã]o\s*at[oô]mica|cache\s*local)\b/i;
+const REGEX_ARQ_SEGURANCA = /\b(segurança|autenticaç[aã]o|autorizaç[aã]o|oauth|jwt|criptografia|sanitizaç[aã]o|guardrails?|permiss[oõ]es|isolamento\s*de\s*processos?|blindagem|sast)\b/i;
+const REGEX_ARQ_PLANO = /\b(plano\s*arquitetural|arquitetura\b|arquitetural|adr\b|refatoraç[aã]o\s*estrutural|orquestraç[aã]o|motor\s*de\s*(conciliaç[aã]o|execuç[aã]o|regras)|mensageria|websocket|sincronizaç[aã]o\s*bidirecional)\b/i;
+
+/**
+ * Avalia deterministicamente a ativação de AGT-004 (arquitetura) e AGT-005 (UX/UI)
+ * a partir de flags explícitas ou heurística leve sobre o escopo real do recurso.
+ * @param {object} params
+ * @returns {{
+ *   uiSourceDir: string | null,
+ *   arq: { ativar: boolean, origem: 'flag' | 'heuristica' | 'nenhuma', motivos: string[] },
+ *   design: { ativar: boolean, origem: 'flag' | 'heuristica' | 'nenhuma', motivos: string[] }
+ * }}
+ */
+export function avaliarPersonasRecurso({
+  titulo = '',
+  descricao = '',
+  textoExtra = '',
+  comArq = false,
+  comDesign = false,
+  uiSourceDir = undefined,
+  raizDocs = null
+} = {}) {
+  const uiDir = uiSourceDir !== undefined ? uiSourceDir : obterUiSourceDir(raizDocs);
+  const texto = [titulo, limparReferenciasCruzadas(descricao), limparReferenciasCruzadas(textoExtra)]
+    .filter(Boolean)
+    .join('\n');
+  const textoPosix = texto.replace(/\\/g, '/');
+
+  let design;
+  if (comDesign === true) {
+    design = { ativar: true, origem: 'flag', motivos: ['Flag explícita --com-design'] };
+  } else {
+    const motivosDesign = [];
+    if (uiDir) {
+      const reUiDir = new RegExp(`(^|[^a-zA-Z0-9_./-])${escaparRegex(uiDir)}(?=$|[^a-zA-Z0-9_-])`, 'i');
+      if (reUiDir.test(textoPosix)) {
+        motivosDesign.push(`Referência ao diretório de UI (${uiDir})`);
+      }
+    }
+    const mTokens = texto.match(REGEX_DESIGN_TOKENS);
+    if (mTokens) {
+      motivosDesign.push(`Tokens/tema/acessibilidade ("${mTokens[0]}")`);
+    }
+    const mComp = texto.match(REGEX_DESIGN_COMPONENTES);
+    if (mComp) {
+      motivosDesign.push(`Componentes/fluxo de UI ("${mComp[0]}")`);
+    }
+    design = {
+      ativar: motivosDesign.length > 0,
+      origem: motivosDesign.length > 0 ? 'heuristica' : 'nenhuma',
+      motivos: motivosDesign
+    };
+  }
+
+  let arq;
+  if (comArq === true) {
+    arq = { ativar: true, origem: 'flag', motivos: ['Flag explícita --com-arq'] };
+  } else {
+    const motivosArq = [];
+    const mIpc = texto.match(REGEX_ARQ_IPC);
+    if (mIpc) {
+      motivosArq.push(`Contratos IPC/multi-processo ("${mIpc[0]}")`);
+    }
+    const mDados = texto.match(REGEX_ARQ_DADOS);
+    if (mDados) {
+      motivosArq.push(`Adaptadores/persistência de dados ("${mDados[0]}")`);
+    }
+    const mSeg = texto.match(REGEX_ARQ_SEGURANCA);
+    if (mSeg) {
+      motivosArq.push(`Segurança/guardrails ("${mSeg[0]}")`);
+    }
+    const mPlano = texto.match(REGEX_ARQ_PLANO);
+    if (mPlano) {
+      motivosArq.push(`Plano/estrutura arquitetural ("${mPlano[0]}")`);
+    }
+    arq = {
+      ativar: motivosArq.length > 0,
+      origem: motivosArq.length > 0 ? 'heuristica' : 'nenhuma',
+      motivos: motivosArq
+    };
+  }
+
+  return { uiSourceDir: uiDir, arq, design };
+}
+
 /**
  * Atualiza o estado visual dos agentes no ecossistema GruppeNexus (.agents/estado.json).
  */
-export function notificarEstadoAgente({ id, status, local, tarefa, progresso, mensagem, raizDocs }) {
+export function notificarEstadoAgente({
+  id,
+  status,
+  local,
+  tarefa,
+  progresso,
+  mensagem,
+  raizDocs,
+  somenteSeAtivo = false
+}) {
   try {
     const repoRoot = path.resolve(raizDocs || path.resolve('project_docs'), '..');
     const estadoPath = path.join(repoRoot, '.agents', 'estado.json');
-    if (!fs.existsSync(estadoPath)) return;
+    if (!fs.existsSync(estadoPath)) return false;
     const raw = fs.readFileSync(estadoPath, 'utf8');
     const estado = JSON.parse(raw);
     if (!estado.colaboradores) estado.colaboradores = {};
+
+    const existente = estado.colaboradores[id];
+    if (somenteSeAtivo) {
+      if (!existente || (existente.status === 'ocioso' && existente.local === 'area_lazer')) {
+        return false;
+      }
+    }
+
     if (!estado.colaboradores[id]) {
+      const base = PERSONAS_CICLO_VIDA[id] || {
+        nome: `Agente ${id}`,
+        avatar: '🤖',
+        cargo: 'Especialista GruppeNexus',
+        localPadrao: 'mesa_trabalho_1'
+      };
       estado.colaboradores[id] = {
-        nome: id === 'AGT-001' ? 'Alex Builder' : 'Sofia Auditore',
-        avatar: id === 'AGT-001' ? '🛠️' : '🔍',
-        cargo: id === 'AGT-001' ? 'Engenheiro Construtor Full-Stack' : 'Analista de Qualidade e Governança'
+        nome: base.nome,
+        avatar: base.avatar,
+        cargo: base.cargo,
+        localPadrao: base.localPadrao
       };
     }
+
     const a = estado.colaboradores[id];
     if (status) a.status = status;
     if (local) a.local = local;
     if (tarefa !== undefined) a.tarefa_atual = tarefa;
     if (progresso !== undefined) a.progresso = progresso;
+    if (status === 'ocioso') {
+      delete a.hold_ate;
+      delete a.modo_execucao;
+      delete a.instancia_id;
+      delete a.parent_id;
+      delete a.tarefa;
+    }
+
     estado.ultima_atualizacao = new Date().toISOString();
     if (!Array.isArray(estado.historico_atividades)) estado.historico_atividades = [];
     if (mensagem) {
       estado.historico_atividades.unshift({
-        timestamp: new Date().toISOString(),
+        timestamp: estado.ultima_atualizacao,
         agente: id,
         mensagem
       });
@@ -175,9 +336,28 @@ export function notificarEstadoAgente({ id, status, local, tarefa, progresso, me
         estado.historico_atividades = estado.historico_atividades.slice(0, 50);
       }
     }
-    fs.writeFileSync(estadoPath, JSON.stringify(estado, null, 2) + '\n', 'utf8');
+
+    const payload = JSON.stringify(estado, null, 2) + '\n';
+    const tmpPath = path.join(
+      path.dirname(estadoPath),
+      `.estado.json.tmp.${process.pid}.${Math.random().toString(16).slice(2, 8)}`
+    );
+    try {
+      fs.writeFileSync(tmpPath, payload, 'utf8');
+      fs.renameSync(tmpPath, estadoPath);
+    } catch {
+      fs.writeFileSync(estadoPath, payload, 'utf8');
+    } finally {
+      if (fs.existsSync(tmpPath)) {
+        try {
+          fs.unlinkSync(tmpPath);
+        } catch {}
+      }
+    }
+    return true;
   } catch {
     // Falha silenciosa para não quebrar fluxos em ambientes isolados
+    return false;
   }
 }
 
@@ -379,6 +559,8 @@ export function promoverRecurso({
   slug,
   titulo,
   esforco,
+  comArq = false,
+  comDesign = false,
   raiz = path.resolve('project_docs'),
   forceBranch = false,
   dryRun = false,
@@ -513,9 +695,23 @@ ${dadosIdeia.descricao || `Implementação do recurso baseado na ${ideiaId}.`}
 - Recurso iniciado a partir da ${ideiaId}.
 `;
 
+  const personas = avaliarPersonasRecurso({
+    titulo: finalTitulo,
+    descricao: dadosIdeia.descricao,
+    comArq,
+    comDesign,
+    raizDocs
+  });
+
   if (dryRun) {
     logger(`[DRY-RUN] Promoveria ${ideiaId} -> ${recId} (${rfId}) em novos_recursos/${nomePasta}`);
-    return { recId, rfId, pasta: nomePasta, dryRun: true };
+    const previstas = [];
+    if (personas.arq.ativar) previstas.push(`AGT-004/arquitetando (${personas.arq.motivos.join('; ')})`);
+    if (personas.design.ativar) previstas.push(`AGT-005/desenhando (${personas.design.motivos.join('; ')})`);
+    if (previstas.length > 0) {
+      logger(`[DRY-RUN] Personas adicionais previstas: ${previstas.join(' | ')}`);
+    }
+    return { recId, rfId, pasta: nomePasta, dryRun: true, personas };
   }
 
   // Grava pasta e templates
@@ -687,6 +883,7 @@ ${dadosIdeia.descricao || `Implementação do recurso baseado na ${ideiaId}.`}
   // 8. Remover ideia do .alerta.yaml
   removerIdeiaDoAlerta(alertaPath, ideiaId);
 
+  const personasAtivadas = [];
   if (!dryRun) {
     sincronizarPosTransicao({ raizDocs, sincronizarIdeias: false, logger });
     notificarEstadoAgente({
@@ -698,19 +895,46 @@ ${dadosIdeia.descricao || `Implementação do recurso baseado na ${ideiaId}.`}
       mensagem: `Alex Builder assumiu a implementação de ${recId} (${finalTitulo}).`,
       raizDocs
     });
+    if (personas.arq.ativar) {
+      notificarEstadoAgente({
+        id: 'AGT-004',
+        status: 'arquitetando',
+        local: 'mesa_trabalho_4',
+        tarefa: `${recId}: ${finalTitulo}`,
+        progresso: 'Definindo arquitetura, contratos e plano técnico',
+        mensagem: `Marcus Arch assumiu a arquitetura de ${recId} (${personas.arq.motivos.join('; ')}).`,
+        raizDocs
+      });
+      personasAtivadas.push(`AGT-004 (${personas.arq.origem})`);
+    }
+    if (personas.design.ativar) {
+      notificarEstadoAgente({
+        id: 'AGT-005',
+        status: 'desenhando',
+        local: 'mesa_trabalho_5',
+        tarefa: `${recId}: ${finalTitulo}`,
+        progresso: 'Projetando interface, tokens e acessibilidade',
+        mensagem: `Maya Design assumiu UX/UI de ${recId} (${personas.design.motivos.join('; ')}).`,
+        raizDocs
+      });
+      personasAtivadas.push(`AGT-005 (${personas.design.origem})`);
+    }
   }
 
   logger(`✔ ${ideiaId} promovida com sucesso!`);
   logger(`  Recurso:    ${recId}`);
   logger(`  Requisito:  ${rfId}`);
   logger(`  Diretório:  novos_recursos/${nomePasta}/`);
+  if (personasAtivadas.length > 0) {
+    logger(`  Personas:   ${personasAtivadas.join(', ')}`);
+  }
 
   const trelloSyncPendente = projetoUsaTrello(raizDocs);
   if (trelloSyncPendente) {
     logger(`⚠ Próximo passo obrigatório (Trello): acione /sincronizar-trello para sincronizar ${recId} na lista "Em Andamento".`);
   }
 
-  return { recId, rfId, pasta: nomePasta, titulo: finalTitulo, trelloSyncPendente };
+  return { recId, rfId, pasta: nomePasta, titulo: finalTitulo, trelloSyncPendente, personas };
 }
 
 /**
@@ -834,6 +1058,7 @@ export function testarRecurso({
     fs.writeFileSync(espGeralPath, Buffer.from(linhas.join(eol), 'utf8'));
   }
 
+  const personasLiberadas = [];
   if (!dryRun) {
     sincronizarPosTransicao({ raizDocs, sincronizarIdeias: false, logger });
     notificarEstadoAgente({
@@ -845,6 +1070,30 @@ export function testarRecurso({
       mensagem: `Alex Builder finalizou a implementação de ${recId} e retornou à área de lazer.`,
       raizDocs
     });
+    if (notificarEstadoAgente({
+      id: 'AGT-004',
+      status: 'ocioso',
+      local: 'area_lazer',
+      tarefa: 'Aguardando novas demandas',
+      progresso: 'Disponível',
+      mensagem: `Marcus Arch concluiu a etapa arquitetural de ${recId} e retornou à área de lazer.`,
+      raizDocs,
+      somenteSeAtivo: true
+    })) {
+      personasLiberadas.push('AGT-004');
+    }
+    if (notificarEstadoAgente({
+      id: 'AGT-005',
+      status: 'ocioso',
+      local: 'area_lazer',
+      tarefa: 'Aguardando novas demandas',
+      progresso: 'Disponível',
+      mensagem: `Maya Design concluiu a etapa de UX/UI de ${recId} e retornou à área de lazer.`,
+      raizDocs,
+      somenteSeAtivo: true
+    })) {
+      personasLiberadas.push('AGT-005');
+    }
     notificarEstadoAgente({
       id: 'AGT-002',
       status: 'auditando',
@@ -859,19 +1108,12 @@ export function testarRecurso({
   logger(`✔ ${recId} movido para a fase de testes (🧪 Em Testes)!`);
   logger(`  Arquivo gerado: novos_recursos/${dirNome}/testes.md`);
 
-  if (fs.existsSync(testesPath)) {
-    const conteudoTestes = fs.readFileSync(testesPath, 'utf8');
-    if (conteudoTestes.includes('Validação dos fluxos principais do recurso')) {
-      logger(`⚠ Próximo passo obrigatório (QA): substitua o placeholder CT-01 em novos_recursos/${dirNome}/testes.md pelos cenários detalhados (CT-01..CT-XX) antes de solicitar homologação ao usuário.`);
-    }
-  }
-
   const trelloSyncPendente = projetoUsaTrello(raizDocs);
   if (trelloSyncPendente) {
     logger(`⚠ Próximo passo obrigatório (Trello): acione /sincronizar-trello para mover ${recId} para a lista "Em Testes".`);
   }
 
-  return { recId, dirNome, status: 'em_testes', trelloSyncPendente };
+  return { recId, dirNome, status: 'em_testes', trelloSyncPendente, personasLiberadas };
 }
 
 /**
@@ -1162,6 +1404,7 @@ Recurso totalmente funcional e integrado ao sistema.
     fs.writeFileSync(regPath, Buffer.from(linhas.join(eol), 'utf8'));
   }
 
+  const personasLiberadas = [];
   if (!dryRun) {
     sincronizarPosTransicao({ raizDocs, sincronizarIdeias: true, logger });
     notificarEstadoAgente({
@@ -1182,6 +1425,30 @@ Recurso totalmente funcional e integrado ao sistema.
       mensagem: `Sofia Auditore aprovou ${recId} e voltou para o status ocioso na área de lazer.`,
       raizDocs
     });
+    if (notificarEstadoAgente({
+      id: 'AGT-004',
+      status: 'ocioso',
+      local: 'area_lazer',
+      tarefa: 'Aguardando novas demandas',
+      progresso: 'Disponível',
+      mensagem: `Marcus Arch encerrou o acompanhamento arquitetural de ${recId} e voltou para a área de lazer.`,
+      raizDocs,
+      somenteSeAtivo: true
+    })) {
+      personasLiberadas.push('AGT-004');
+    }
+    if (notificarEstadoAgente({
+      id: 'AGT-005',
+      status: 'ocioso',
+      local: 'area_lazer',
+      tarefa: 'Aguardando novas demandas',
+      progresso: 'Disponível',
+      mensagem: `Maya Design encerrou o acompanhamento de UX/UI de ${recId} e voltou para a área de lazer.`,
+      raizDocs,
+      somenteSeAtivo: true
+    })) {
+      personasLiberadas.push('AGT-005');
+    }
   }
 
   logger(`✔ ${recId} concluído com sucesso!`);
@@ -1192,5 +1459,5 @@ Recurso totalmente funcional e integrado ao sistema.
     logger(`⚠ Próximo passo obrigatório (Trello): acione /sincronizar-trello para mover ${recId} para a lista "Concluído".`);
   }
 
-  return { recId, arqImplementadoNome, status: 'concluido', trelloSyncPendente };
+  return { recId, arqImplementadoNome, status: 'concluido', trelloSyncPendente, personasLiberadas };
 }

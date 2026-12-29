@@ -20,6 +20,10 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 
 ### Passo 1 — Identificar a Branch Atual e Estado de Trabalho
 
+0. **Antes** dos comandos Git, acione `AGT-007` (`Dante Scout`) no escritório virtual:
+   ```bash
+   {{cmd:status}} -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Sincronização de branches e tags (push)" --progresso "Verificando branch atual e estado de trabalho"
+   ```
 1. Guarde o nome da branch atualmente ativa:
    ```bash
    git rev-parse --abbrev-ref HEAD
@@ -80,6 +84,11 @@ Apresente um resumo claro e conciso contendo:
 - **Branches enviadas:** Lista das branches que foram sincronizadas com o remoto e quantidade de commits/hashes.
 - **Tags sincronizadas:** Status do envio das tags locais (`git push origin --tags`).
 - **Branch ativa:** Confirmação da branch atual.
+
+**Obrigatório ao concluir (inclusive em caso de erro ou cancelamento):** libere `AGT-007` (`Dante Scout`) para a área de lazer:
+```bash
+{{cmd:status}} -- --liberar-id AGT-007 --mensagem "Sincronização de branches e tags concluída por Dante Scout."
+```
 
 ---
 

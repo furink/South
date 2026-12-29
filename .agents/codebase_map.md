@@ -20,9 +20,9 @@
 - **Pastas de UI / Layouts / Componentes:** `src/renderer/`, `src/renderer/components/`
 
 ### Inventário Estrutural
-- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 16 arquivo(s)
+- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 17 arquivo(s)
 - **Componentes React/Vue (`src/` / `resources/`):** 20 arquivo(s)
-- **Testes (`tests/`):** 37 arquivo(s)
+- **Testes (`tests/`):** 47 arquivo(s)
 
 ## Scripts npm
 
@@ -43,7 +43,10 @@
 - `harness:loop`
 - `harness:lotes`
 - `harness:map`
+- `harness:outline`
 - `harness:safepoint`
+- `harness:search`
+- `harness:snapshot`
 - `icons:generate`
 - `lint`
 - `migrar:titulo`
@@ -75,8 +78,8 @@
 
 ## Estrutura
 
-- `src/` (66 arq.)
-  - `main/` (16 arq.)
+- `src/` (74 arq.)
+  - `main/` (17 arq.)
     - `adapters/` (7 arq.)
       - adapterRegistry.ts
       - ddlBuilder.ts
@@ -96,10 +99,11 @@
     - autoUpdater.ts
     - index.ts
     - singleInstance.ts
+    - transactionAlerts.ts
     - windowPreferences.ts
   - `preload/` (1 arq.)
     - index.ts
-  - `renderer/` (45 arq.)
+  - `renderer/` (52 arq.)
     - `components/` (19 arq.)
       - `SplashScreen/` (1 arq.)
       - `WhatsNewModal/` (2 arq.)
@@ -111,8 +115,8 @@
       - useSettingsStore.ts
       - useThemeStore.ts
     - `styles/` (0 arq.)
-    - `utils/` (18 arq.)
-      - (18 arquivos)
+    - `utils/` (25 arq.)
+      - (25 arquivos)
     - App.tsx
     - env.d.ts
     - main.tsx
@@ -121,16 +125,16 @@
     - ipc.ts
     - releases.ts
     - zoom.ts
-- `tests/` (37 arq.)
-  - (37 arquivos)
-- `project_docs/` (136 arq.)
+- `tests/` (47 arq.)
+  - (47 arquivos)
+- `project_docs/` (199 arq.)
   - `correcoes/` (1 arq.)
-  - `historico_harness/` (1 arq.)
+  - `historico_harness/` (4 arq.)
   - `novas_ideias/` (1 arq.)
-  - `novos_recursos/` (90 arq.)
-  - `planos/` (3 arq.)
-  - `recursos_implementados/` (30 arq.)
-  - `releases/` (5 arq.)
+  - `novos_recursos/` (135 arq.)
+  - `planos/` (1 arq.)
+  - `recursos_implementados/` (45 arq.)
+  - `releases/` (7 arq.)
   - checklist_master.md
   - convencoes.md
   - especificacao_geral_sistema.md

@@ -22,6 +22,10 @@ Automatiza a extração e estruturação do histórico de alterações entre ver
 
 ### Passo 1 — Identificar Versão Alvo e Intervalo Git
 
+0. **Antes** dos comandos Git, acione `AGT-007` (`Dante Scout`) no escritório virtual:
+   ```bash
+   npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Geração de Changelog e Release Notes" --progresso "Identificando versão alvo e intervalo Git"
+   ```
 1. Consultar a última tag lançada:
    ```bash
    git describe --tags --abbrev=0
@@ -155,6 +159,11 @@ Exibir o resumo gerado e fornecer o comando pronto para criar a release no GitHu
 
 ```bash
 gh release create v<versao> -F project_docs/releases/v<versao>.md --title "v<versao> — <Destaque>"
+```
+
+**Obrigatório ao concluir (inclusive em caso de erro ou interrupção):** liberar `AGT-007` (`Dante Scout`) para a área de lazer:
+```bash
+npm run agt:status -- --liberar-id AGT-007 --mensagem "Geração de changelog concluída por Dante Scout."
 ```
 
 ---

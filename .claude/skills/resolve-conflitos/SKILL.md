@@ -15,6 +15,10 @@ Ajude o usuário a resolver conflitos de merge seguindo um processo em etapas. N
 
 ## Fase 1 — Levantamento
 
+0. **Antes** dos comandos Git, acione `AGT-007` (`Dante Scout`) no escritório virtual:
+   ```bash
+   npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Resolução de conflitos de merge Git" --progresso "Levantando arquivos em conflito"
+   ```
 1. Rode `git status` e `git diff --name-only --diff-filter=U` para identificar todos os arquivos em conflito.
 2. Para cada arquivo, abra e liste:
    - O trecho em conflito (marcadores `<<<<<<<`, `=======`, `>>>>>>>`)
@@ -51,6 +55,10 @@ Após todos os arquivos em conflito terem sido resolvidos e stageados:
 4. **Pergunte explicitamente ao usuário se ele quer que o commit seja feito agora.** Não assuma uma resposta positiva nem prossiga automaticamente.
 5. Se o usuário confirmar, pergunte também se ele prefere informar a mensagem de commit ou se o agente deve sugerir uma — só então execute `git commit`.
 6. Se o usuário não quiser commitar agora, encerre o fluxo e deixe as mudanças apenas stageadas, aguardando a ação manual do usuário.
+7. **Obrigatório ao concluir (com ou sem commit, ou em caso de cancelamento/erro):** libere `AGT-007` (`Dante Scout`) para a área de lazer:
+   ```bash
+   npm run agt:status -- --liberar-id AGT-007 --mensagem "Resolução de conflitos concluída por Dante Scout."
+   ```
 
 ---
 

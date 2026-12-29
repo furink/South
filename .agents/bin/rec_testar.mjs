@@ -4,6 +4,8 @@
  * 
  * Transiciona um recurso para a fase de testes (🧪 Em Testes) de forma atômica e transacional.
  * Cria ou atualiza testes.md e ajusta os status no checklist e especificação geral.
+ * Libera automaticamente AGT-004 (Marcus Arch) e AGT-005 (Maya Design) quando ativos,
+ * mantendo a invariante de nenhum colaborador preso em estado ativo.
  * 
  * Uso:
  *   node scripts/rec_testar.mjs --rec REC-XXX [--dry-run] [--root <dir>]
