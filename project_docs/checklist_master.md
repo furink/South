@@ -125,6 +125,7 @@
 | IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
 | IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
 | IDEIA-060 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` (REC-045) |
+| IDEIA-061 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | 📋 Planejada | Alta | 29-12-2026 | Fase 2 da IDEIA-021: inserir (+), duplicar e excluir linhas na grade com staging e preview SQL |
 
 ## Correções e Melhorias (Bugs)
 

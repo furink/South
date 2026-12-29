@@ -6,6 +6,7 @@ branches:
     - IDEIA-015
     - IDEIA-018
     - IDEIA-021
+    - IDEIA-061
   feature/pacote-atualizacoes-v4:
     - IDEIA-022
     - IDEIA-023

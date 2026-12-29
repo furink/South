@@ -62,6 +62,7 @@
 | IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
 | IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
 | IDEIA-060 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | Baixa | 29-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` (REC-045) |
+| IDEIA-061 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Fase 2 da edição inline (IDEIA-021): inserir nova linha (+), duplicar linha e excluir linha com staging, preview SQL e proteção transacional/destrutiva |
 
 ## Registro Detalhado de Ideias
 
@@ -567,6 +568,7 @@ Diferencial de alto valor para validação rápida entre ambientes (Desenvolvime
 - Pareamento flexível: por índice de linha (padrão imediato) ou por uma ou mais colunas-chave escolhidas pelo usuário (ex.: `id`, `protocolo`).
 - Cálculo em memória sobre os resultados já carregados na Grade de Resultados, usando cores semânticas exclusivas via tokens CSS (Clean e Dark) para adições, remoções e alterações.
 - Exportação opcional do resumo de divergências e integração com o Painel de Valor (`IDEIA-015`) para inspecionar campos divergentes longos (como textos e JSON).
+- **Alinhamento (29-12-2026):** exibição aprovada em **Modal amplo (overlay)** acionado por botão na barra da grade ou da aba, mantendo as abas SQL intactas.
 
 **Próximos Passos:**
 - Projetar algoritmo puro de comparação em `src/renderer/utils/` com testes unitários para tipos variados e colunas ausentes.
@@ -674,6 +676,7 @@ Ganho expressivo de produtividade na manutenção diária de registros, reduçã
   - *Fase 1:* indicador Editável/Somente leitura, edição inline de células, `NULL` explícito, **Ver SQL**, **Salvar/Cancelar** (com reversão granular) e integração com `IDEIA-010` e `IDEIA-015`.
   - *Fase 2:* inserção de nova linha (`+`), duplicação de linha e exclusão de linha diretamente na barra de ações da Grade de Resultados.
 - **Sinergias:** `IDEIA-010` (Controle de Transações), `IDEIA-011` (Proteção Destrutiva), `IDEIA-013` (Modos de Cursor na Grade) e `IDEIA-015` (Painel de Valor).
+- **Alinhamento (29-12-2026):** escopo aprovado para o pacote `feature/pacote-atualizacoes-v3` restrito à **Fase 1** (indicador Editável/Somente Leitura, edição inline de células existentes, `NULL` explícito, reversão granular por célula, **Ver SQL**, **Salvar/Cancelar** parametrizado nos 3 SGBDs, guarda contra perda acidental e edição bidirecional no Painel de Valor). A Fase 2 (inserção, duplicação e exclusão de linhas) foi desmembrada na `IDEIA-061` e incluída como Lote 6 do próprio pacote `feature/pacote-atualizacoes-v3`.
 
 **Próximos Passos:**
 - Definir metadados de editabilidade no retorno de execução de consulta (`src/shared/database.ts`) e canal IPC para aplicação atômica de alterações parametrizadas nos adaptadores PostgreSQL, MySQL/MariaDB e MSSQL.
@@ -1955,3 +1958,37 @@ Edição mais ágil e fluida de scripts SQL complexos, alinhamento consistente c
 
 **Próximos Passos:**
 - Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-061: Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Alta
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Expandir a edição inline da Grade de Resultados (`IDEIA-021`, Fase 1) com operações completas de ciclo de vida de registros diretamente na barra de ações e no menu de contexto da grade:
+- **Inserir nova linha (`+`):** cria uma linha rascunho em *staging* local ao final ou logo após a linha selecionada, com suporte explícito a valores `DEFAULT`, autoincremento/`IDENTITY`/`SERIAL` e `NULL`.
+- **Duplicar linha:** clona os valores da linha selecionada em uma nova linha rascunho em *staging*, limpando automaticamente colunas de chave primária autoincrementais ou marcadas como únicas quando aplicável.
+- **Excluir linha:** marca uma ou mais linhas selecionadas para exclusão lógica em *staging* (destaque visual de remoção pendente via tokens CSS nos modos Clean e Dark), permitindo desmarcar/reverter antes da persistência.
+
+**Motivação:**
+Com a Fase 1 (`IDEIA-021`) cobrindo apenas alterações (`UPDATE`) em registros existentes, usuários que precisam cadastrar novos registros, clonar cenários de teste ou remover linhas pontuais ainda precisariam recorrer a comandos manuais `INSERT`/`DELETE`. Completar o ciclo CRUD diretamente na grade fecha o fluxo de manutenção rápida de dados.
+
+**Impacto Esperado:**
+Produtividade completa de manutenção de tabelas diretamente na Grade de Resultados, reaproveitando integralmente a fundação de segurança, transações, *staging* e preview SQL entregue na Fase 1 (`IDEIA-021`), além de deixar a base pronta para a aba **Dados** do Inspetor de Tabela (`IDEIA-022` no pacote `v4`).
+
+**Notas da Discussão:**
+- **Origem:** desmembramento da Fase 2 prevista na `IDEIA-021` (alinhamento de 29-12-2026), alocada como **Lote 6** do próprio pacote `feature/pacote-atualizacoes-v3` (dependente do Lote 4).
+- **Reaproveitamento arquitetural:** reutilizar o motor de editabilidade (`SELECT` de tabela única com `PK`/`UNIQUE`), o estado de *staging* local, o contador de pendências nos botões **Salvar/Cancelar**, o modal **Ver SQL** (incluindo comandos `INSERT` e `DELETE` gerados) e a guarda contra perda acidental ao fechar aba, re-executar ou trocar de base.
+- **Persistência segura nos 3 SGBDs (PostgreSQL, MySQL/MariaDB e MSSQL):**
+  - Execução 100% parametrizada (`$1`, `?`, `@p1`) com validação `affectedRows === 1` por operação (`INSERT` e `DELETE`).
+  - Integração nativa com `REC-014` (executa na transação aberta da aba em modo Manual/Inteligente; em Auto-commit, envolve o lote inteiro em transação atômica própria com rollback integral em caso de falha).
+  - Integração com `REC-015` (confirmação reforçada em conexões de Produção quando houver exclusões pendentes).
+- **Tratamento de valores padrão e chaves:** colunas com valor padrão/autoincremento omitidas na linha nova são excluídas do `INSERT` para respeitar a geração nativa do SGBD (com leitura opcional dos valores gerados quando suportado, ou orientação clara para atualizar a grade após salvar).
+- **Interface e Design System:** botões com ícones e tooltips estilizadas (`Tooltip.tsx`, sem `title` nativo), destaque visual semântico via tokens CSS para linhas novas, duplicadas e marcadas para exclusão (Clean e Dark) e mensagens em linguagem funcional clara (sem vazamento de termos técnicos).
+
+**Próximos Passos:**
+- Promover e implementar no **Lote 6** do plano `project_docs/planos/lotes/2026-12-29_pacote_atualizacoes_v3.md`, após o Lote 4 (`IDEIA-021`) atingir `🧪 Em Testes`.
+- Cobrir geração de `INSERT`/`DELETE`, duplicação com limpeza de PK/UNIQUE, *staging*/reversão granular e validações dos adaptadores com testes unitários no Vitest.
