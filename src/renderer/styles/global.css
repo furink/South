@@ -7604,3 +7604,365 @@ body.south-is-resizing-row * {
   border-left: 1px solid var(--color-border);
   padding-left: 8px;
 }
+
+/* ── Edição Inline na Grade de Resultados (REC-050 / IDEIA-021) ─────────────── */
+
+.south-grid-edit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.south-grid-edit-badge.is-editable {
+  background: var(--grid-editable-badge-bg);
+  color: var(--grid-editable-badge-text);
+  border: 1px solid var(--grid-editable-badge-border);
+}
+
+.south-grid-edit-badge.is-readonly {
+  background: var(--grid-readonly-badge-bg);
+  color: var(--grid-readonly-badge-text);
+  border: 1px solid var(--grid-readonly-badge-border);
+}
+
+.south-results-th-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.south-results-th-lock {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.south-grid-staging-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--grid-edited-cell-border);
+  background: var(--grid-edited-cell-bg);
+  flex-wrap: wrap;
+}
+
+.south-grid-staging-bar.is-success {
+  border-color: var(--grid-editable-badge-border);
+  background: var(--color-success-bg);
+}
+
+.south-grid-staging-bar.is-error {
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+.south-grid-staging-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-primary);
+  min-width: 0;
+}
+
+.south-grid-staging-summary strong {
+  font-weight: 600;
+}
+
+.south-grid-staging-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.south-results-table tbody tr.is-staged-row {
+  background: var(--grid-edited-row-bg);
+}
+
+.south-results-table tbody tr.is-staged-row > td.south-results-row-index {
+  box-shadow: inset 3px 0 0 var(--grid-edited-marker);
+  color: var(--grid-edited-marker);
+  font-weight: 600;
+}
+
+.south-results-table td.is-staged-edit {
+  position: relative;
+  background: var(--grid-edited-cell-bg);
+  box-shadow: inset 0 0 0 1px var(--grid-edited-cell-border);
+}
+
+.south-results-table td.is-staged-edit.is-active-cell {
+  box-shadow: inset 0 0 0 2px var(--grid-active-cell-border);
+}
+
+.south-results-table td.is-editing-cell {
+  padding: 2px 4px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-brand);
+  overflow: visible;
+}
+
+.south-results-table td.is-editable-cell:not(.is-editing-cell) {
+  cursor: text;
+}
+
+.south-results-table-wrap.is-mode-pan .south-results-table td.is-editable-cell:not(.is-editing-cell) {
+  cursor: grab;
+}
+
+.south-results-table-wrap.is-mode-select .south-results-table td.is-editable-cell:not(.is-editing-cell) {
+  cursor: crosshair;
+}
+
+.south-cell-content-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.south-cell-value-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.south-cell-null-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--grid-null-pill-bg);
+  color: var(--grid-null-text);
+  font-style: italic;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+}
+
+.south-cell-empty-str {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--grid-empty-str-bg);
+  color: var(--grid-empty-str-text);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.south-cell-revert-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--grid-edited-cell-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--grid-edited-marker);
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.78;
+  transition: opacity var(--transition-fast) var(--ease-in-out-smooth),
+    background var(--transition-fast) var(--ease-in-out-smooth),
+    color var(--transition-fast) var(--ease-in-out-smooth);
+}
+
+.south-cell-revert-btn:hover {
+  opacity: 1;
+  background: var(--color-warning-bg);
+  color: var(--color-text-primary);
+}
+
+.south-cell-inline-editor {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 120px;
+}
+
+.south-cell-inline-input {
+  flex: 1;
+  min-width: 72px;
+  height: 22px;
+  padding: 2px 6px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--editor-font-family);
+  font-size: var(--grid-font-size);
+}
+
+.south-cell-inline-null-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-family: var(--font-family-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition-fast) var(--ease-in-out-smooth),
+    border-color var(--transition-fast) var(--ease-in-out-smooth),
+    color var(--transition-fast) var(--ease-in-out-smooth);
+}
+
+.south-cell-inline-null-btn:hover {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+}
+
+/* Modal Ver SQL / Confirmação Produção (REC-050) */
+.south-guard-icon.is-info {
+  background: var(--color-brand-bg);
+  color: var(--color-brand);
+}
+
+.south-grid-sql-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.south-grid-sql-safety-note {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  line-height: 1.45;
+}
+
+/* Edição bidirecional no Painel de Valor (REC-049 + REC-050) */
+.south-val-meta-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.south-val-edited-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  background: var(--grid-edited-cell-bg);
+  border: 1px solid var(--grid-edited-cell-border);
+  color: var(--grid-edited-marker);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.south-val-edit-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+}
+
+.south-val-edit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.south-val-edit-toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.south-val-edit-textarea {
+  flex: 1;
+  min-height: 140px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+}
+
+.south-val-edit-textarea:focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px var(--color-brand-bg);
+}
+
+.south-val-edit-date-input {
+  width: 100%;
+  height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  outline: none;
+}
+
+.south-val-edit-date-input:focus {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px var(--color-brand-bg);
+}
+
+.south-val-edit-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+}
+
+.south-val-edit-status.is-valid {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.south-val-edit-status.is-invalid {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.south-val-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}

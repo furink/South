@@ -295,6 +295,83 @@ export interface QueryExecutionOptions extends QueryTabDatabaseContext {
   isolationLevel?: TransactionIsolationLevel;
 }
 
+export type GridEditabilityKeyKind = 'primary_key' | 'unique_index';
+
+export type GridReadOnlyReasonCode =
+  | 'not_select'
+  | 'multiple_statements'
+  | 'multiple_tables_or_join'
+  | 'set_operation'
+  | 'aggregation_or_group_by'
+  | 'distinct_query'
+  | 'derived_or_cte_source'
+  | 'view_or_non_base_table'
+  | 'missing_key_column'
+  | 'key_columns_not_selected'
+  | 'duplicate_column_names'
+  | 'unresolvable_source';
+
+export interface GridEditableTableRef {
+  table: string;
+  schema?: string;
+  database?: string;
+}
+
+export interface GridEditableColumnBinding {
+  resultColumnName: string;
+  sourceColumnName: string;
+  editable: boolean;
+  readOnlyReason?: string;
+  isKeyColumn: boolean;
+  dataType?: string;
+  nullable?: boolean;
+}
+
+export interface QueryEditabilityMetadata {
+  editable: boolean;
+  reason?: string;
+  reasonCode?: GridReadOnlyReasonCode;
+  target?: GridEditableTableRef;
+  keyKind?: GridEditabilityKeyKind;
+  keyConstraintName?: string;
+  keyColumns: string[];
+  keyResultColumns: string[];
+  columns: GridEditableColumnBinding[];
+}
+
+export interface GridCellChangePayload {
+  column: string;
+  value: unknown;
+}
+
+export interface GridKeyMatchValue {
+  column: string;
+  value: unknown;
+}
+
+export interface GridRowUpdatePayload {
+  rowIndex: number;
+  keys: GridKeyMatchValue[];
+  changes: GridCellChangePayload[];
+}
+
+export interface GridApplyEditsRequest extends QueryTabDatabaseContext {
+  connectionId: string;
+  tabId?: string;
+  target: GridEditableTableRef;
+  updates: GridRowUpdatePayload[];
+  useTransaction?: boolean;
+  isolationLevel?: TransactionIsolationLevel;
+}
+
+export interface GridApplyEditsResult {
+  updatedRows: number;
+  updatedCells: number;
+  executionTimeMs: number;
+  inTabTransaction: boolean;
+  message: string;
+}
+
 export interface QueryExecutionResult {
   columns: QueryColumn[];
   rows: Record<string, unknown>[];
@@ -303,6 +380,7 @@ export interface QueryExecutionResult {
   truncated: boolean;
   affectedRows?: number;
   message?: string;
+  editability?: QueryEditabilityMetadata;
 }
 
 export type DatabaseObjectKind =
@@ -432,6 +510,10 @@ export interface DatabaseAdapter {
     sql: string,
     options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult>;
+  applyGridEdits?(
+    connectionId: string,
+    request: Omit<GridApplyEditsRequest, 'connectionId'>,
+  ): Promise<GridApplyEditsResult>;
   beginTransaction?(
     connectionId: string,
     tabId: string,

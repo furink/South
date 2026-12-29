@@ -9,19 +9,25 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  AlertTriangle,
+  Ban,
   Braces,
   Calendar,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Clock,
   Code2,
   Copy,
+  Eye,
   FileSearch,
   FileText,
+  Pencil,
   Route,
   Search,
   ShieldCheck,
+  Undo2,
   WrapText,
   X,
 } from 'lucide-react';
@@ -54,6 +60,11 @@ import {
   type JsonSearchMatch,
   type JsonViewMode,
 } from '../utils/cellValueFormatter';
+import {
+  coerceInlineInputValue,
+  formatOriginalValueTooltip,
+  formatValueForInlineEditor,
+} from '../utils/gridInlineEdit';
 import { SearchableSelect } from './SearchableSelect';
 import { Tooltip } from './Tooltip';
 
@@ -65,6 +76,13 @@ export interface CellValuePanelProps {
   value: unknown;
   columnName?: string;
   rowNumber?: number;
+  isEditable?: boolean;
+  readOnlyReason?: string;
+  isEdited?: boolean;
+  originalValue?: unknown;
+  columnDataType?: string;
+  onChangeValue?: (nextValue: unknown) => void;
+  onRevertValue?: () => void;
 }
 
 function collectAncestorPaths(jsonPath: string): string[] {
@@ -520,6 +538,13 @@ export const CellValuePanel = memo(function CellValuePanel({
   value,
   columnName,
   rowNumber,
+  isEditable = false,
+  readOnlyReason,
+  isEdited = false,
+  originalValue,
+  columnDataType,
+  onChangeValue,
+  onRevertValue,
 }: CellValuePanelProps) {
   const [prefs, setPrefs] = useState<CellValuePreferences>(() => loadCellValuePrefs());
   const [selectedFormat, setSelectedFormat] = useState<CellValueFormat>('auto');
@@ -528,10 +553,56 @@ export const CellValuePanel = memo(function CellValuePanel({
   const [activeMatchIdx, setActiveMatchIdx] = useState(0);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(['$']));
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editDraft, setEditDraft] = useState('');
 
   const copyTimerRef = useRef<number | null>(null);
   const activeMarkRef = useRef<HTMLElement | null>(null);
   const activeTreeNodeRef = useRef<HTMLDivElement | null>(null);
+  const localEditRef = useRef(false);
+
+  const canEdit = Boolean(isEditable && onChangeValue);
+
+  // Sai do modo de edição apenas ao trocar a célula selecionada ou perder permissão
+  useEffect(() => {
+    setIsEditMode(false);
+    setEditDraft(formatValueForInlineEditor(value));
+  }, [columnName, rowNumber, canEdit]);
+
+  // Sincroniza rascunho quando o valor muda externamente (ex.: edição inline na grade ou reversão)
+  useEffect(() => {
+    if (localEditRef.current) {
+      localEditRef.current = false;
+      return;
+    }
+    setEditDraft(formatValueForInlineEditor(value));
+  }, [value]);
+
+  const emitEditedDraft = useCallback(
+    (nextText: string) => {
+      if (!onChangeValue) return;
+      setEditDraft(nextText);
+      localEditRef.current = true;
+      const coerced = coerceInlineInputValue(nextText, originalValue, columnDataType);
+      onChangeValue(coerced);
+    },
+    [onChangeValue, originalValue, columnDataType],
+  );
+
+  const handleSetNullFromPanel = useCallback(() => {
+    if (!onChangeValue) return;
+    localEditRef.current = false;
+    setEditDraft('');
+    setIsEditMode(false);
+    onChangeValue(null);
+  }, [onChangeValue]);
+
+  const handleSetEmptyStringFromPanel = useCallback(() => {
+    if (!onChangeValue) return;
+    setEditDraft('');
+    localEditRef.current = true;
+    onChangeValue('');
+  }, [onChangeValue]);
 
   useEffect(() => {
     return () => {
@@ -585,6 +656,60 @@ export const CellValuePanel = memo(function CellValuePanel({
         : null,
     [effectiveFormat, value, prefs.dateMask],
   );
+
+  const editDraftDatePreview = useMemo(
+    () =>
+      isEditMode && effectiveFormat === 'date' && editDraft.trim()
+        ? formatDateWithMask(editDraft, prefs.dateMask, { allowNumericTimestamp: true })
+        : null,
+    [isEditMode, effectiveFormat, editDraft, prefs.dateMask],
+  );
+
+  const editDraftJsonValidation = useMemo(() => {
+    if (!isEditMode || effectiveFormat !== 'json') return null;
+    if (!editDraft.trim()) return { ok: false, error: 'Conteúdo vazio.' };
+    try {
+      JSON.parse(editDraft);
+      return { ok: true, error: null };
+    } catch {
+      return { ok: false, error: 'Sintaxe JSON incompleta ou inválida.' };
+    }
+  }, [isEditMode, effectiveFormat, editDraft]);
+
+  const handleEnterEditMode = useCallback(() => {
+    if (!canEdit) return;
+    if (effectiveFormat === 'json' && parsedJson.ok) {
+      setEditDraft(formatJsonPretty(value, 2));
+    } else if (effectiveFormat === 'xml') {
+      setEditDraft(formatXmlPretty(rawText, 2));
+    } else {
+      setEditDraft(formatValueForInlineEditor(value));
+    }
+    setIsEditMode(true);
+  }, [canEdit, effectiveFormat, parsedJson.ok, value, rawText]);
+
+  const handleFormatDraftJson = useCallback(
+    (compact: boolean) => {
+      try {
+        const parsed = JSON.parse(editDraft);
+        const formatted = compact ? JSON.stringify(parsed) : JSON.stringify(parsed, null, 2);
+        emitEditedDraft(formatted);
+      } catch {
+        // Mantém rascunho atual quando JSON ainda não é válido
+      }
+    },
+    [editDraft, emitEditedDraft],
+  );
+
+  const handleFormatDraftXml = useCallback(() => {
+    const formatted = formatXmlPretty(editDraft, 2);
+    emitEditedDraft(formatted);
+  }, [editDraft, emitEditedDraft]);
+
+  const handleInsertNowIso = useCallback(() => {
+    const nowIso = new Date().toISOString().replace('T', ' ').slice(0, 19);
+    emitEditedDraft(nowIso);
+  }, [emitEditedDraft]);
 
   // Reinicia expansão padrão da árvore ao trocar o conteúdo inspecionado
   useEffect(() => {
@@ -642,6 +767,7 @@ export const CellValuePanel = memo(function CellValuePanel({
   const isJsonTreeMode =
     effectiveFormat === 'json' && prefs.jsonViewMode === 'tree' && parsedJson.ok;
   const showSearchBar =
+    !isEditMode &&
     hasSelection &&
     !isNullOrUndefinedValue(value) &&
     (effectiveFormat === 'text' ||
@@ -817,26 +943,91 @@ export const CellValuePanel = memo(function CellValuePanel({
             </span>
           </Tooltip>
           <span className="south-val-size">{sizeLabel}</span>
+          {isEdited && (
+            <Tooltip
+              content={formatOriginalValueTooltip(originalValue, value)}
+              placement="top"
+            >
+              <span className="south-val-edited-pill">Alterado</span>
+            </Tooltip>
+          )}
         </div>
 
-        <Tooltip
-          content={copiedToken === 'main' ? 'Copiado!' : 'Copiar valor no formato selecionado'}
-          placement="top"
-        >
-          <button
-            type="button"
-            className={`south-val-copy-main ${copiedToken === 'main' ? 'is-copied' : ''}`}
-            disabled={!canCopyMain}
-            aria-label="Copiar valor formatado"
-            onClick={handleCopyMain}
+        <div className="south-val-meta-actions">
+          {isEdited && onRevertValue && (
+            <Tooltip
+              content={`Reverter célula • ${formatOriginalValueTooltip(originalValue, value)}`}
+              placement="top"
+            >
+              <button
+                type="button"
+                className="south-icon-btn south-icon-btn-sm"
+                aria-label="Reverter valor desta célula"
+                onClick={() => {
+                  setIsEditMode(false);
+                  onRevertValue();
+                }}
+              >
+                <Undo2 size={11} />
+              </button>
+            </Tooltip>
+          )}
+
+          {canEdit && (
+            <Tooltip
+              content={
+                isEditMode
+                  ? 'Voltar para visualização formatada'
+                  : 'Editar valor desta célula (reflete em tempo real na grade)'
+              }
+              placement="top"
+            >
+              <button
+                type="button"
+                className={`south-val-copy-main ${isEditMode ? 'is-active' : ''}`}
+                aria-label={isEditMode ? 'Visualizar valor' : 'Editar valor da célula'}
+                aria-pressed={isEditMode}
+                onClick={() => {
+                  if (isEditMode) {
+                    setIsEditMode(false);
+                  } else {
+                    handleEnterEditMode();
+                  }
+                }}
+              >
+                {isEditMode ? <Eye size={11} /> : <Pencil size={11} />}
+                <span>{isEditMode ? 'Visualizar' : 'Editar'}</span>
+              </button>
+            </Tooltip>
+          )}
+
+          {!canEdit && readOnlyReason && (
+            <Tooltip content={readOnlyReason} placement="top">
+              <span className="south-val-size" aria-label="Célula somente leitura">
+                Somente leitura
+              </span>
+            </Tooltip>
+          )}
+
+          <Tooltip
+            content={copiedToken === 'main' ? 'Copiado!' : 'Copiar valor no formato selecionado'}
+            placement="top"
           >
-            {copiedToken === 'main' ? <Check size={11} /> : <Copy size={11} />}
-            <span>{copiedToken === 'main' ? 'Copiado' : 'Copiar'}</span>
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              className={`south-val-copy-main ${copiedToken === 'main' ? 'is-copied' : ''}`}
+              disabled={!canCopyMain}
+              aria-label="Copiar valor formatado"
+              onClick={handleCopyMain}
+            >
+              {copiedToken === 'main' ? <Check size={11} /> : <Copy size={11} />}
+              <span>{copiedToken === 'main' ? 'Copiado' : 'Copiar'}</span>
+            </button>
+          </Tooltip>
+        </div>
       </div>
 
-      {!isNullValue && (
+      {(!isNullValue || isEditMode) && (
         <div className="south-val-toolbar">
           <div className="south-val-format-select">
             <SearchableSelect<CellValueFormat>
@@ -995,11 +1186,184 @@ export const CellValuePanel = memo(function CellValuePanel({
       )}
 
       <div className="south-val-viewer">
-        {isNullValue ? (
+        {isEditMode && canEdit ? (
+          <div className="south-val-edit-wrap">
+            <div className="south-val-edit-toolbar">
+              <div className="south-val-edit-toolbar-group">
+                {effectiveFormat === 'json' && (
+                  <>
+                    <Tooltip content="Formatar JSON com indentação" placement="top">
+                      <button
+                        type="button"
+                        className="south-val-mini-btn"
+                        disabled={!editDraftJsonValidation?.ok}
+                        onClick={() => handleFormatDraftJson(false)}
+                      >
+                        Formatar JSON
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="Compactar JSON em uma única linha" placement="top">
+                      <button
+                        type="button"
+                        className="south-val-mini-btn"
+                        disabled={!editDraftJsonValidation?.ok}
+                        onClick={() => handleFormatDraftJson(true)}
+                      >
+                        Compactar
+                      </button>
+                    </Tooltip>
+                  </>
+                )}
+                {effectiveFormat === 'xml' && (
+                  <Tooltip content="Formatar XML com indentação" placement="top">
+                    <button
+                      type="button"
+                      className="south-val-mini-btn"
+                      onClick={handleFormatDraftXml}
+                    >
+                      Formatar XML
+                    </button>
+                  </Tooltip>
+                )}
+                {effectiveFormat === 'date' && (
+                  <Tooltip content="Preencher com data e hora atual em formato ISO" placement="top">
+                    <button
+                      type="button"
+                      className="south-val-mini-btn"
+                      onClick={handleInsertNowIso}
+                    >
+                      <Clock size={10} />
+                      <span>Agora</span>
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+
+              <div className="south-val-edit-toolbar-group">
+                <Tooltip content='Definir como texto vazio ("") — diferente de NULL' placement="top">
+                  <button
+                    type="button"
+                    className="south-val-mini-btn"
+                    onClick={handleSetEmptyStringFromPanel}
+                  >
+                    Texto vazio ("")
+                  </button>
+                </Tooltip>
+                <Tooltip content="Definir valor ausente (NULL)" placement="top">
+                  <button
+                    type="button"
+                    className="south-val-mini-btn"
+                    onClick={handleSetNullFromPanel}
+                  >
+                    <Ban size={10} />
+                    <span>Definir NULL</span>
+                  </button>
+                </Tooltip>
+              </div>
+            </div>
+
+            {effectiveFormat === 'date' ? (
+              <div className="south-val-date-view">
+                <div className="south-val-date-field">
+                  <label className="south-val-field-label">
+                    <Calendar size={11} />
+                    <span>Valor da data / hora</span>
+                  </label>
+                  <input
+                    type="text"
+                    className="south-val-edit-date-input"
+                    value={editDraft}
+                    placeholder="AAAA-MM-DD HH:mm:ss"
+                    aria-label="Editar valor de data da célula"
+                    onChange={(e) => emitEditedDraft(e.target.value)}
+                  />
+                </div>
+
+                <div className="south-val-date-field">
+                  <label className="south-val-field-label">
+                    <Calendar size={11} />
+                    <span>Máscara de pré-visualização</span>
+                  </label>
+                  <SearchableSelect<DateMaskKey>
+                    value={prefs.dateMask}
+                    options={DATE_MASK_OPTIONS}
+                    onChange={(mask) => updatePrefs((prev) => ({ ...prev, dateMask: mask }))}
+                    ariaLabel="Máscara de formatação de data"
+                    variant="compact"
+                    searchPlaceholder="Filtrar máscara..."
+                    dropdownMinWidth={210}
+                  />
+                </div>
+
+                {editDraftDatePreview ? (
+                  <div className="south-val-date-result">
+                    <span className="south-val-date-value">{editDraftDatePreview}</span>
+                  </div>
+                ) : editDraft.trim() ? (
+                  <div className="south-val-notice">
+                    Formato não reconhecido para pré-visualização de data; o valor será enviado exatamente como digitado.
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <textarea
+                  className="south-val-edit-textarea"
+                  value={editDraft}
+                  placeholder="Digite o novo valor da célula..."
+                  aria-label={`Editar conteúdo de ${columnName || 'célula'}`}
+                  spellCheck={false}
+                  onChange={(e) => emitEditedDraft(e.target.value)}
+                />
+                {effectiveFormat === 'json' && editDraftJsonValidation && (
+                  <div
+                    className={`south-val-edit-status ${
+                      editDraftJsonValidation.ok ? 'is-valid' : 'is-invalid'
+                    }`}
+                    role="status"
+                  >
+                    {editDraftJsonValidation.ok ? (
+                      <>
+                        <Check size={12} />
+                        <span>JSON válido</span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle size={12} />
+                        <span>{editDraftJsonValidation.error}</span>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        ) : isNullValue ? (
           <div className="south-calc-empty">
             <FileText size={18} />
-            <strong>Valor vazio</strong>
+            <strong>NULL (valor ausente)</strong>
             <span>Esta célula não possui conteúdo preenchido.</span>
+            {canEdit && (
+              <div className="south-val-empty-actions">
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact south-btn-primary"
+                  onClick={handleEnterEditMode}
+                >
+                  <Pencil size={11} />
+                  <span>Preencher valor</span>
+                </button>
+                <Tooltip content='Gravar texto vazio ("") diferente de NULL' placement="top">
+                  <button
+                    type="button"
+                    className="south-btn south-btn-compact"
+                    onClick={handleSetEmptyStringFromPanel}
+                  >
+                    <span>Texto vazio ("")</span>
+                  </button>
+                </Tooltip>
+              </div>
+            )}
           </div>
         ) : effectiveFormat === 'date' ? (
           <div className="south-val-date-view">

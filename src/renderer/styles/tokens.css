@@ -144,6 +144,19 @@
   --grid-selected-cell-bg: rgba(0, 71, 187, 0.1);
   --grid-match-cell-bg: rgba(217, 119, 6, 0.18);
   --grid-match-cell-border: rgba(180, 83, 9, 0.55);
+  --grid-edited-cell-bg: rgba(217, 119, 6, 0.14);
+  --grid-edited-cell-border: rgba(217, 119, 6, 0.68);
+  --grid-edited-row-bg: rgba(217, 119, 6, 0.05);
+  --grid-edited-marker: #D97706;
+  --grid-editable-badge-bg: rgba(22, 163, 74, 0.12);
+  --grid-editable-badge-text: #15803D;
+  --grid-editable-badge-border: rgba(22, 163, 74, 0.38);
+  --grid-readonly-badge-bg: rgba(100, 116, 139, 0.1);
+  --grid-readonly-badge-text: #475569;
+  --grid-readonly-badge-border: rgba(100, 116, 139, 0.28);
+  --grid-null-pill-bg: rgba(148, 163, 184, 0.16);
+  --grid-empty-str-bg: rgba(0, 71, 187, 0.08);
+  --grid-empty-str-text: #475569;
   --tx-alert-pulse-ring: rgba(217, 119, 6, 0.65);
 
   /* Ambientes de conexão */
@@ -299,6 +312,19 @@
   --grid-selected-cell-bg: rgba(77, 142, 255, 0.14);
   --grid-match-cell-bg: rgba(251, 191, 36, 0.2);
   --grid-match-cell-border: rgba(251, 191, 36, 0.62);
+  --grid-edited-cell-bg: rgba(251, 191, 36, 0.18);
+  --grid-edited-cell-border: rgba(251, 191, 36, 0.72);
+  --grid-edited-row-bg: rgba(251, 191, 36, 0.06);
+  --grid-edited-marker: #FBBF24;
+  --grid-editable-badge-bg: rgba(74, 222, 128, 0.14);
+  --grid-editable-badge-text: #4ADE80;
+  --grid-editable-badge-border: rgba(74, 222, 128, 0.4);
+  --grid-readonly-badge-bg: rgba(148, 163, 184, 0.12);
+  --grid-readonly-badge-text: #94A3B8;
+  --grid-readonly-badge-border: rgba(148, 163, 184, 0.28);
+  --grid-null-pill-bg: rgba(100, 116, 139, 0.22);
+  --grid-empty-str-bg: rgba(77, 142, 255, 0.14);
+  --grid-empty-str-text: #94A3B8;
   --tx-alert-pulse-ring: rgba(251, 191, 36, 0.72);
 
   --env-dev: #4ADE80;

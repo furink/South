@@ -6,11 +6,14 @@ import type {
   ConnectionTestResult,
   DatabaseAdapter,
   DatabaseObjectNode,
+  GridApplyEditsRequest,
+  GridApplyEditsResult,
   IndexMetadata,
   ListObjectsParent,
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryColumn,
+  QueryEditabilityMetadata,
   QueryExecutionOptions,
   QueryExecutionResult,
   QueryTabDatabaseContext,
@@ -20,6 +23,11 @@ import type {
   TransactionIsolationLevel,
   TriggerMetadata,
 } from '../../shared/database';
+import {
+  analyzeSqlForGridEditability,
+  evaluateGridEditability,
+  type GridTableEditabilityContext,
+} from '../../shared/gridEditability';
 import { sanitizeDatabaseError } from './adapterRegistry';
 import {
   buildIndexDdl,
@@ -29,6 +37,12 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
+import {
+  assertSingleAffectedRow,
+  buildParameterizedGridUpdateBatch,
+  formatGridApplyEditsMessage,
+  GridEditValidationError,
+} from './gridUpdateBuilder';
 import { clampMaxRows, normalizeQueryRows } from './querySerializer';
 import {
   buildTabTransactionKey,
@@ -81,6 +95,12 @@ interface SchemaRow extends RowDataPacket {
 
 interface TableNameRow extends RowDataPacket {
   table_name: string;
+}
+
+interface MysqlTableTypeRow extends RowDataPacket {
+  table_name?: string;
+  table_schema?: string;
+  table_type?: string;
 }
 
 interface MysqlColumnRow extends RowDataPacket {
@@ -227,6 +247,9 @@ export class MysqlAdapter implements DatabaseAdapter {
 
     const grouped = new Map<string, IndexMetadata>();
     for (const row of rows) {
+      if (!row.column_name) {
+        continue;
+      }
       const existing = grouped.get(row.index_name);
       if (existing) {
         existing.columns.push(row.column_name);
@@ -241,6 +264,75 @@ export class MysqlAdapter implements DatabaseAdapter {
     }
 
     return Array.from(grouped.values());
+  }
+
+  private async resolveQueryEditability(
+    pool: Pool,
+    effectiveDatabase: string,
+    sqlText: string,
+    resultColumns: QueryColumn[],
+  ): Promise<QueryEditabilityMetadata> {
+    const parsed = analyzeSqlForGridEditability(sqlText);
+    if (!parsed.eligible) {
+      return evaluateGridEditability({ sql: sqlText, resultColumns });
+    }
+
+    let tableMeta: GridTableEditabilityContext | null = null;
+    try {
+      const targetSchema =
+        parsed.target.schema?.trim() || parsed.target.database?.trim() || effectiveDatabase;
+
+      if (targetSchema && typeof pool.query === 'function') {
+        const [tableRows] = await pool.query<MysqlTableTypeRow[]>(
+          `SELECT TABLE_NAME AS table_name, TABLE_SCHEMA AS table_schema, TABLE_TYPE AS table_type
+           FROM information_schema.tables
+           WHERE LOWER(TABLE_SCHEMA) = LOWER(?) AND LOWER(TABLE_NAME) = LOWER(?)
+           ORDER BY CASE WHEN TABLE_NAME = ? THEN 0 ELSE 1 END
+           LIMIT 1`,
+          [targetSchema, parsed.target.table, parsed.target.table],
+        );
+
+        const row = tableRows?.[0];
+        const rawType = typeof row?.table_type === 'string' ? row.table_type.toUpperCase() : '';
+        if (row?.table_name && row?.table_schema && (rawType === 'BASE TABLE' || rawType === 'VIEW')) {
+          const objectKind: GridTableEditabilityContext['objectKind'] =
+            rawType === 'BASE TABLE' ? 'table' : 'view';
+          const resolvedTarget = {
+            database: row.table_schema,
+            schema: row.table_schema,
+            table: row.table_name,
+          };
+
+          if (objectKind === 'table') {
+            const [tableColumns, indexes] = await Promise.all([
+              this.fetchColumns(pool, row.table_schema, row.table_name),
+              this.fetchIndexes(pool, row.table_schema, row.table_name),
+            ]);
+            tableMeta = {
+              objectKind,
+              target: resolvedTarget,
+              tableColumns,
+              indexes,
+            };
+          } else {
+            tableMeta = {
+              objectKind,
+              target: resolvedTarget,
+              tableColumns: [],
+              indexes: [],
+            };
+          }
+        }
+      }
+    } catch {
+      tableMeta = null;
+    }
+
+    return evaluateGridEditability({
+      sql: sqlText,
+      resultColumns,
+      tableMeta,
+    });
   }
 
   private async fetchTriggers(
@@ -949,12 +1041,19 @@ export class MysqlAdapter implements DatabaseAdapter {
                   : [];
 
             const { rows, truncated } = normalizeQueryRows(rawRows, maxRows);
+            const editability = await this.resolveQueryEditability(
+              pool,
+              effectiveDatabase,
+              sqlText,
+              columns,
+            );
             return {
               columns,
               rows,
               rowCount: rows.length,
               executionTimeMs,
               truncated,
+              editability,
             };
           }
 
@@ -998,6 +1097,126 @@ export class MysqlAdapter implements DatabaseAdapter {
         } else {
           conn.release();
         }
+      }
+    }
+  }
+
+  async applyGridEdits(
+    connectionId: string,
+    request: Omit<GridApplyEditsRequest, 'connectionId'>,
+  ): Promise<GridApplyEditsResult> {
+    const statements = buildParameterizedGridUpdateBatch('mysql', request);
+    const updatedCells = statements.reduce((sum, stmt) => sum + stmt.changeCount, 0);
+    const startedAt = Date.now();
+
+    const pool = this.getPool(connectionId);
+    const defaultDatabase = this.sessions.get(connectionId)?.defaultDatabase ?? '';
+    const requestedDatabase =
+      request.target.database?.trim() ||
+      request.target.schema?.trim() ||
+      request.database?.trim() ||
+      request.schema?.trim() ||
+      '';
+    const effectiveDatabase = requestedDatabase || defaultDatabase;
+
+    const tabId = request.tabId?.trim();
+    const txKey = tabId ? buildTabTransactionKey(connectionId, tabId) : null;
+    let activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+    let startedNewTabTx = false;
+
+    if (!activeTx && tabId && request.useTransaction) {
+      await this.beginTransaction(connectionId, tabId, {
+        database: effectiveDatabase || undefined,
+        schema: request.schema,
+        isolationLevel: request.isolationLevel,
+      });
+      activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+      startedNewTabTx = Boolean(activeTx);
+    }
+
+    if (activeTx) {
+      const savepoint = '_south_grid_edit';
+      try {
+        await activeTx.conn.query(`SAVEPOINT ${savepoint}`);
+        for (const stmt of statements) {
+          const [header] = await activeTx.conn.query<ResultSetHeader>(stmt.sql, stmt.params);
+          const affected = typeof header?.affectedRows === 'number' ? header.affectedRows : 0;
+          assertSingleAffectedRow(affected, stmt.rowIndex);
+        }
+        await activeTx.conn.query(`RELEASE SAVEPOINT ${savepoint}`);
+
+        const executionTimeMs = Date.now() - startedAt;
+        return {
+          updatedRows: statements.length,
+          updatedCells,
+          executionTimeMs,
+          inTabTransaction: true,
+          message: formatGridApplyEditsMessage(statements.length, updatedCells, true),
+        };
+      } catch (error) {
+        if (startedNewTabTx && tabId) {
+          await this.rollbackTransaction(connectionId, tabId).catch(() => undefined);
+        } else {
+          await activeTx.conn.query(`ROLLBACK TO SAVEPOINT ${savepoint}`).catch(() => undefined);
+          await activeTx.conn.query(`RELEASE SAVEPOINT ${savepoint}`).catch(() => undefined);
+        }
+        if (error instanceof GridEditValidationError) {
+          throw error;
+        }
+        throw new Error(sanitizeDatabaseError(error));
+      }
+    }
+
+    const conn = await pool.getConnection();
+    let needsDefaultRestore = false;
+    let destroyOnRelease = false;
+
+    try {
+      if (effectiveDatabase) {
+        await conn.query(`USE ${quoteMysqlDatabaseIdentifier(effectiveDatabase)}`);
+        if (!defaultDatabase && requestedDatabase) {
+          destroyOnRelease = true;
+        } else if (defaultDatabase && requestedDatabase && requestedDatabase !== defaultDatabase) {
+          needsDefaultRestore = true;
+        }
+      }
+
+      await conn.query('START TRANSACTION');
+      for (const stmt of statements) {
+        const [header] = await conn.query<ResultSetHeader>(stmt.sql, stmt.params);
+        const affected = typeof header?.affectedRows === 'number' ? header.affectedRows : 0;
+        assertSingleAffectedRow(affected, stmt.rowIndex);
+      }
+      await conn.query('COMMIT');
+
+      const executionTimeMs = Date.now() - startedAt;
+      return {
+        updatedRows: statements.length,
+        updatedCells,
+        executionTimeMs,
+        inTabTransaction: false,
+        message: formatGridApplyEditsMessage(statements.length, updatedCells, false),
+      };
+    } catch (error) {
+      await conn.query('ROLLBACK').catch(() => {
+        destroyOnRelease = true;
+      });
+      if (error instanceof GridEditValidationError) {
+        throw error;
+      }
+      throw new Error(sanitizeDatabaseError(error));
+    } finally {
+      if (!destroyOnRelease && needsDefaultRestore && defaultDatabase) {
+        try {
+          await conn.query(`USE ${quoteMysqlDatabaseIdentifier(defaultDatabase)}`);
+        } catch {
+          destroyOnRelease = true;
+        }
+      }
+      if (destroyOnRelease && typeof conn.destroy === 'function') {
+        conn.destroy();
+      } else {
+        conn.release();
       }
     }
   }

@@ -36,6 +36,11 @@ import {
 } from '../shared/zoom';
 import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar, readInitialSidebarCollapsed } from './components/ConnectionsSidebar';
+import {
+  GridPendingEditsModal,
+  type GridPendingEditsDialogState,
+  type GridPendingEditsReason,
+} from './components/GridPendingEditsModal';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
 import { PanelResizer } from './components/PanelResizer';
@@ -105,6 +110,7 @@ import {
   getUndoTooltip,
 } from './utils/sqlEditorHistory';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
+import { getGridStagingStats, hasPendingGridEdits } from './utils/gridInlineEdit';
 import { readSplashEnabled } from './utils/splashUtils';
 import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
 
@@ -192,6 +198,10 @@ export function App() {
   const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
     null,
   );
+  const [pendingGridEditsDialog, setPendingGridEditsDialog] = useState<{
+    dialog: GridPendingEditsDialogState;
+    onConfirmDiscard: () => void;
+  } | null>(null);
   const [editorJumpTarget, setEditorJumpTarget] = useState<{
     line: number;
     startOffset: number;
@@ -221,6 +231,7 @@ export function App() {
     layoutOverrideByTabId,
     autoRefreshByTabId,
     resultsDiffByTabId,
+    gridStagingByTabId,
     databasesByConnection,
     loadingDatabasesByConnection,
     databaseListErrorByConnection,
@@ -268,6 +279,11 @@ export function App() {
     commitTabTransaction,
     rollbackTabTransaction,
     clearTabTransactionLog,
+    stageGridCellEdit,
+    revertGridCellEdit,
+    discardGridEdits,
+    clearGridStagingFeedback,
+    saveGridEdits,
   } = useQueryTabsStore();
 
   useEffect(() => {
@@ -342,27 +358,62 @@ export function App() {
       if (typeof window.southApi.onBeforeAppClose === 'function') {
         unsubscribeBeforeClose = window.southApi.onBeforeAppClose(() => {
           if (!active) return;
-          const allTabs = useQueryTabsStore.getState().tabs;
+          const storeState = useQueryTabsStore.getState();
+          const allTabs = storeState.tabs;
           const allConns = useConnectionsStore.getState().connections;
           const pendingTabs = allTabs.filter((t) => hasTabPendingTransaction(t));
-          if (pendingTabs.length === 0) {
-            void window.southApi?.confirmAppClose();
+          if (pendingTabs.length > 0) {
+            const items: PendingTransactionItem[] = pendingTabs.map((t) => ({
+              tabId: t.id,
+              tabTitle: t.title,
+              connectionId: t.connectionId,
+              connectionName:
+                allConns.find((c) => c.id === t.connectionId)?.name ?? 'Conexão ativa',
+              pendingCount: t.transaction.pendingCount,
+            }));
+            setPendingTxDialog({
+              reason: 'close-app',
+              items,
+              isProcessing: false,
+              errorMessage: null,
+            });
             return;
           }
-          const items: PendingTransactionItem[] = pendingTabs.map((t) => ({
-            tabId: t.id,
-            tabTitle: t.title,
-            connectionId: t.connectionId,
-            connectionName:
-              allConns.find((c) => c.id === t.connectionId)?.name ?? 'Conexão ativa',
-            pendingCount: t.transaction.pendingCount,
-          }));
-          setPendingTxDialog({
-            reason: 'close-app',
-            items,
-            isProcessing: false,
-            errorMessage: null,
-          });
+
+          let totalEditedCells = 0;
+          let totalEditedRows = 0;
+          const editedTabTitles: string[] = [];
+          for (const t of allTabs) {
+            const staging = storeState.gridStagingByTabId[t.id];
+            if (hasPendingGridEdits(staging)) {
+              const stats = getGridStagingStats(staging);
+              totalEditedCells += stats.editedCellCount;
+              totalEditedRows += stats.editedRowCount;
+              editedTabTitles.push(t.title);
+            }
+          }
+          if (totalEditedCells > 0) {
+            setPendingGridEditsDialog({
+              dialog: {
+                reason: 'close-app',
+                tabTitle:
+                  editedTabTitles.length === 1
+                    ? editedTabTitles[0]
+                    : `${editedTabTitles.length} abas com alterações`,
+                editedCellCount: totalEditedCells,
+                editedRowCount: totalEditedRows,
+              },
+              onConfirmDiscard: () => {
+                for (const t of allTabs) {
+                  discardGridEdits(t.id);
+                }
+                void window.southApi?.confirmAppClose();
+              },
+            });
+            return;
+          }
+
+          void window.southApi?.confirmAppClose();
         });
       }
     }
@@ -720,16 +771,49 @@ export function App() {
     );
   }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
 
+  const guardPendingGridEdits = useCallback(
+    (tabId: string, reason: GridPendingEditsReason, proceed: () => void) => {
+      const storeState = useQueryTabsStore.getState();
+      const staging = storeState.gridStagingByTabId[tabId];
+      if (!hasPendingGridEdits(staging)) {
+        proceed();
+        return;
+      }
+      const tab = storeState.tabs.find((t) => t.id === tabId);
+      const stats = getGridStagingStats(staging);
+      setPendingGridEditsDialog({
+        dialog: {
+          reason,
+          tabTitle: tab?.title,
+          editedCellCount: stats.editedCellCount,
+          editedRowCount: stats.editedRowCount,
+        },
+        onConfirmDiscard: () => {
+          discardGridEdits(tabId);
+          proceed();
+        },
+      });
+    },
+    [discardGridEdits],
+  );
+
   const handleClearTabResults = useCallback(
     (tabId?: string) => {
       const targetId = tabId ?? activeQueryTabRef.current?.id;
       if (!targetId) return;
-      const cleared = clearTabResults(targetId);
-      if (cleared && settings.editor.autoFocusEditorWhenResultsEmpty) {
-        handleCollapseResults();
-      }
+      guardPendingGridEdits(targetId, 'clear-results', () => {
+        const cleared = clearTabResults(targetId);
+        if (cleared && settings.editor.autoFocusEditorWhenResultsEmpty) {
+          handleCollapseResults();
+        }
+      });
     },
-    [clearTabResults, settings.editor.autoFocusEditorWhenResultsEmpty, handleCollapseResults],
+    [
+      guardPendingGridEdits,
+      clearTabResults,
+      settings.editor.autoFocusEditorWhenResultsEmpty,
+      handleCollapseResults,
+    ],
   );
 
   useEffect(() => {
@@ -873,9 +957,9 @@ export function App() {
 
   const handleDisconnect = useCallback(
     async (id: string) => {
-      const pendingTabs = useQueryTabsStore
-        .getState()
-        .tabs.filter((t) => t.connectionId === id && hasTabPendingTransaction(t));
+      const storeState = useQueryTabsStore.getState();
+      const connTabs = storeState.tabs.filter((t) => t.connectionId === id);
+      const pendingTabs = connTabs.filter((t) => hasTabPendingTransaction(t));
       if (pendingTabs.length > 0) {
         const connName =
           useConnectionsStore.getState().connections.find((c) => c.id === id)?.name ??
@@ -894,37 +978,74 @@ export function App() {
         });
         return;
       }
+
+      let editedCells = 0;
+      let editedRows = 0;
+      for (const tab of connTabs) {
+        const staging = storeState.gridStagingByTabId[tab.id];
+        if (hasPendingGridEdits(staging)) {
+          const stats = getGridStagingStats(staging);
+          editedCells += stats.editedCellCount;
+          editedRows += stats.editedRowCount;
+        }
+      }
+      if (editedCells > 0) {
+        const connName =
+          useConnectionsStore.getState().connections.find((c) => c.id === id)?.name ??
+          'Conexão ativa';
+        setPendingGridEditsDialog({
+          dialog: {
+            reason: 'disconnect',
+            tabTitle: connName,
+            editedCellCount: editedCells,
+            editedRowCount: editedRows,
+          },
+          onConfirmDiscard: () => {
+            for (const tab of connTabs) {
+              discardGridEdits(tab.id);
+            }
+            void executeDisconnectNow(id);
+          },
+        });
+        return;
+      }
+
       await executeDisconnectNow(id);
     },
-    [executeDisconnectNow],
+    [executeDisconnectNow, discardGridEdits],
   );
 
   const requestCloseTab = useCallback(
     (tabId: string) => {
-      const tab = useQueryTabsStore.getState().tabs.find((t) => t.id === tabId);
-      if (tab && hasTabPendingTransaction(tab)) {
-        const connName =
-          useConnectionsStore.getState().connections.find((c) => c.id === tab.connectionId)
-            ?.name ?? 'Conexão ativa';
-        setPendingTxDialog({
-          reason: 'close-tab',
-          items: [
-            {
-              tabId: tab.id,
-              tabTitle: tab.title,
-              connectionId: tab.connectionId,
-              connectionName: connName,
-              pendingCount: tab.transaction.pendingCount,
-            },
-          ],
-          isProcessing: false,
-          errorMessage: null,
-        });
-        return;
-      }
-      closeTab(tabId);
+      const storeState = useQueryTabsStore.getState();
+      const tab = storeState.tabs.find((t) => t.id === tabId);
+      const proceedAfterGridCheck = () => {
+        if (tab && hasTabPendingTransaction(tab)) {
+          const connName =
+            useConnectionsStore.getState().connections.find((c) => c.id === tab.connectionId)
+              ?.name ?? 'Conexão ativa';
+          setPendingTxDialog({
+            reason: 'close-tab',
+            items: [
+              {
+                tabId: tab.id,
+                tabTitle: tab.title,
+                connectionId: tab.connectionId,
+                connectionName: connName,
+                pendingCount: tab.transaction.pendingCount,
+              },
+            ],
+            isProcessing: false,
+            errorMessage: null,
+          });
+          return;
+        }
+        closeTab(tabId);
+      };
+
+      guardPendingGridEdits(tabId, 'close-tab', proceedAfterGridCheck);
     },
-    [closeTab],
+    [closeTab, guardPendingGridEdits],
   );
 
   const requestTransactionModeChange = useCallback(
@@ -1197,6 +1318,55 @@ export function App() {
       void rollbackTabTransaction(tab.id);
     }
   }, [rollbackTabTransaction]);
+
+  const handleClearActiveTabResults = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      handleClearTabResults(tab.id);
+    }
+  }, [handleClearTabResults]);
+
+  const handleStageGridCellEdit = useCallback(
+    (rowIdx: number, colName: string, newVal: unknown) => {
+      const tab = activeQueryTabRef.current;
+      if (!tab) return false;
+      return stageGridCellEdit(tab.id, rowIdx, colName, newVal);
+    },
+    [stageGridCellEdit],
+  );
+
+  const handleRevertGridCellEdit = useCallback(
+    (rowIdx: number, colName: string) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        revertGridCellEdit(tab.id, rowIdx, colName);
+      }
+    },
+    [revertGridCellEdit],
+  );
+
+  const handleDiscardGridEdits = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      discardGridEdits(tab.id);
+    }
+  }, [discardGridEdits]);
+
+  const handleClearGridStagingFeedback = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      clearGridStagingFeedback(tab.id);
+    }
+  }, [clearGridStagingFeedback]);
+
+  const handleSaveGridEdits = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    const conn = selectedConnectionRef.current;
+    if (!tab || !conn) {
+      return Promise.resolve({ ok: false, error: 'Nenhuma conexão ativa.' });
+    }
+    return saveGridEdits(tab.id, { engine: conn.engine });
+  }, [saveGridEdits]);
 
   const activeTabDatabase = useMemo(() => {
     if (!selectedConnection) return '';
@@ -1553,7 +1723,24 @@ export function App() {
                       onUndo={undoTabSql}
                       onRedo={redoTabSql}
                       onMaxRowsChange={setTabMaxRows}
-                      onDatabaseContextChange={setTabDatabaseContext}
+                      onDatabaseContextChange={(tabId, context) => {
+                        const target = useQueryTabsStore
+                          .getState()
+                          .tabs.find((t) => t.id === tabId);
+                        const dbChanged =
+                          Object.prototype.hasOwnProperty.call(context, 'database') &&
+                          (context.database?.trim() || undefined) !== target?.database;
+                        const schemaChanged =
+                          Object.prototype.hasOwnProperty.call(context, 'schema') &&
+                          (context.schema?.trim() || undefined) !== target?.schema;
+                        if (dbChanged || schemaChanged) {
+                          guardPendingGridEdits(tabId, 'change-database', () => {
+                            setTabDatabaseContext(tabId, context);
+                          });
+                        } else {
+                          setTabDatabaseContext(tabId, context);
+                        }
+                      }}
                       onRefreshDatabases={() => {
                         void loadConnectionDatabases(selectedConnection.id, true);
                       }}
@@ -1569,16 +1756,20 @@ export function App() {
                       onFormat={formatTabSql}
                       onFormatterStyleChange={(formatterStyle) => updateEditor({ formatterStyle })}
                       onExecute={(tabId, opts) => {
-                        if (panelLayout.resultsCollapsed) {
-                          handleExpandResults();
-                        }
-                        void executeTabQuery(tabId, opts);
+                        guardPendingGridEdits(tabId, 're-execute', () => {
+                          if (panelLayout.resultsCollapsed) {
+                            handleExpandResults();
+                          }
+                          void executeTabQuery(tabId, opts);
+                        });
                       }}
                       onExecuteScript={(tabId, opts) => {
-                        if (panelLayout.resultsCollapsed) {
-                          handleExpandResults();
-                        }
-                        void executeTabScript(tabId, opts);
+                        guardPendingGridEdits(tabId, 're-execute', () => {
+                          if (panelLayout.resultsCollapsed) {
+                            handleExpandResults();
+                          }
+                          void executeTabScript(tabId, opts);
+                        });
                       }}
                       jumpToTarget={editorJumpTarget}
                       onEstimateAffectedRows={(tabId) => {
@@ -1657,6 +1848,17 @@ export function App() {
                           error={activeQueryTab?.error ?? null}
                           scriptExecution={activeQueryTab?.scriptExecution ?? null}
                           isDev={appInfo?.isDev ?? false}
+                          engine={selectedConnection.engine}
+                          connectionEnvironment={selectedConnection.environment}
+                          connectionPolicyOverride={selectedConnection.destructivePolicy}
+                          connectionName={selectedConnection.name}
+                          transactionMode={activeQueryTab?.transaction.mode ?? 'auto'}
+                          inTransaction={activeQueryTab?.transaction.inTransaction ?? false}
+                          gridStaging={
+                            activeQueryTab
+                              ? (gridStagingByTabId[activeQueryTab.id] ?? null)
+                              : null
+                          }
                           resultsDiff={
                             activeQueryTab
                               ? (resultsDiffByTabId[activeQueryTab.id] ?? null)
@@ -1673,11 +1875,7 @@ export function App() {
                           workspaceLayoutMode={currentPreferredLayout}
                           effectiveLayoutMode={effectiveWorkspaceLayout.mode}
                           isAutoStacked={effectiveWorkspaceLayout.isAutoStacked}
-                          onClearResults={
-                            activeQueryTab
-                              ? () => handleClearTabResults(activeQueryTab.id)
-                              : undefined
-                          }
+                          onClearResults={activeQueryTab ? handleClearActiveTabResults : undefined}
                           onCollapseResults={handleCollapseResults}
                           onApplyPreset={handleApplyLayoutPreset}
                           onToggleMaximize={handleToggleMaximizeResults}
@@ -1688,6 +1886,13 @@ export function App() {
                           onResumeScriptFromStep={handleResumeScriptFromStep}
                           onCommitDryRun={handleCommitDryRun}
                           onRollbackDryRun={handleRollbackDryRun}
+                          onStageCellEdit={activeQueryTab ? handleStageGridCellEdit : undefined}
+                          onRevertCellEdit={activeQueryTab ? handleRevertGridCellEdit : undefined}
+                          onDiscardGridEdits={activeQueryTab ? handleDiscardGridEdits : undefined}
+                          onClearGridStagingFeedback={
+                            activeQueryTab ? handleClearGridStagingFeedback : undefined
+                          }
+                          onSaveGridEdits={activeQueryTab ? handleSaveGridEdits : undefined}
                         />
                       </>
                     )}
@@ -1957,6 +2162,16 @@ export function App() {
         }}
         onRollbackAndProceed={() => {
           void resolvePendingTransactionDialog('rollback');
+        }}
+      />
+
+      <GridPendingEditsModal
+        dialog={pendingGridEditsDialog?.dialog ?? null}
+        onCancel={() => setPendingGridEditsDialog(null)}
+        onDiscardAndProceed={() => {
+          const action = pendingGridEditsDialog?.onConfirmDiscard;
+          setPendingGridEditsDialog(null);
+          action?.();
         }}
       />
 

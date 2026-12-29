@@ -103,7 +103,7 @@ Implementar o Lote 3 do pacote v3 composto por IDEIA-015 (Painel de Visualizaç�
 
 - **Itens:** IDEIA-021
 - **Depende de:** Lote 3
-- **Iniciado em:** —
+- **Iniciado em:** 29-12-2026
 - **Concluído em:** —
 
 ### Prompt

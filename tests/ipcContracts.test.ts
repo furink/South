@@ -39,6 +39,7 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.OBJECTS_GET_COLUMNS).toBe('south:objects:get-columns');
     expect(IPC_CHANNELS.QUERY_EXECUTE).toBe('south:query:execute');
     expect(IPC_CHANNELS.QUERY_CANCEL).toBe('south:query:cancel');
+    expect(IPC_CHANNELS.QUERY_APPLY_GRID_EDITS).toBe('south:query:apply-grid-edits');
     expect(IPC_CHANNELS.TRANSACTION_BEGIN).toBe('south:transaction:begin');
     expect(IPC_CHANNELS.TRANSACTION_COMMIT).toBe('south:transaction:commit');
     expect(IPC_CHANNELS.TRANSACTION_ROLLBACK).toBe('south:transaction:rollback');

@@ -6,6 +6,8 @@ import type {
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseObjectNode,
+  GridApplyEditsRequest,
+  GridApplyEditsResult,
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
@@ -60,6 +62,7 @@ export const IPC_CHANNELS = {
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  QUERY_APPLY_GRID_EDITS: 'south:query:apply-grid-edits',
   TRANSACTION_BEGIN: 'south:transaction:begin',
   TRANSACTION_COMMIT: 'south:transaction:commit',
   TRANSACTION_ROLLBACK: 'south:transaction:rollback',
@@ -249,6 +252,7 @@ export interface SouthApi {
   getTableColumns: (request: TableColumnsRequest) => Promise<ColumnMetadata[]>;
   executeQuery: (request: QueryExecutionRequest) => Promise<QueryExecutionResult>;
   cancelQuery: (queryId: string) => Promise<boolean>;
+  applyGridEdits: (request: GridApplyEditsRequest) => Promise<GridApplyEditsResult>;
   beginTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
   commitTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
   rollbackTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;

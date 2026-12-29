@@ -410,6 +410,13 @@ export function SqlEditorPane({
   const codeAreaRef = useRef<HTMLDivElement | null>(null);
   const paneRef = useRef<HTMLElement | null>(null);
   const lastInputWasPasteRef = useRef(false);
+  const pendingSelectionRef = useRef<{
+    expectedSql: string;
+    start: number;
+    end: number;
+    caretPos?: number;
+    focus?: boolean;
+  } | null>(null);
   const [isCompactToolbar, setIsCompactToolbar] = useState(false);
   const dbListboxId = useId();
 
@@ -590,12 +597,72 @@ export function SqlEditorPane({
     setCaretMetrics(measureTextareaCaretLocal(textarea, targetPos));
   }, []);
 
+  const queueSelectionAfterSqlChange = useCallback(
+    (
+      nextSql: string,
+      currentSql: string,
+      selection: { start: number; end: number; caretPos?: number; focus?: boolean },
+    ) => {
+      if (nextSql === currentSql) {
+        pendingSelectionRef.current = null;
+        const textarea = textareaRef.current;
+        if (textarea) {
+          const maxLen = textarea.value.length;
+          const start = Math.max(0, Math.min(selection.start, maxLen));
+          const end = Math.max(start, Math.min(selection.end, maxLen));
+          const nextCaret = Math.max(0, Math.min(selection.caretPos ?? start, maxLen));
+          if (selection.focus && document.activeElement !== textarea) {
+            textarea.focus();
+          }
+          textarea.setSelectionRange(start, end);
+          refreshCaretMetrics(nextCaret);
+        }
+        return;
+      }
+
+      pendingSelectionRef.current = {
+        expectedSql: nextSql,
+        start: selection.start,
+        end: selection.end,
+        caretPos: selection.caretPos,
+        focus: selection.focus,
+      };
+    },
+    [refreshCaretMetrics],
+  );
+
   useLayoutEffect(() => {
-    if (!isEditorFocused || !activeTab) return;
+    const textarea = textareaRef.current;
+    if (!textarea || !activeTab) return;
+
+    const pending = pendingSelectionRef.current;
+    if (pending) {
+      pendingSelectionRef.current = null;
+      if (pending.expectedSql === textarea.value) {
+        const maxLen = textarea.value.length;
+        const start = Math.max(0, Math.min(pending.start, maxLen));
+        const end = Math.max(start, Math.min(pending.end, maxLen));
+        const nextCaret = Math.max(0, Math.min(pending.caretPos ?? start, maxLen));
+        if (pending.focus && document.activeElement !== textarea) {
+          textarea.focus();
+        }
+        textarea.setSelectionRange(start, end);
+        setHasSelection(start !== end);
+        setSelectionRange({ start, end });
+        setCursorPos(nextCaret);
+        if (isEditorFocused || pending.focus || document.activeElement === textarea) {
+          refreshCaretMetrics(nextCaret);
+        }
+        return;
+      }
+    }
+
+    if (!isEditorFocused) return;
     refreshCaretMetrics(cursorPos);
   }, [
     isEditorFocused,
-    activeTab,
+    activeTab?.id,
+    activeTab?.sql,
     cursorPos,
     editorFontFamily,
     editorFontSize,
@@ -1280,6 +1347,7 @@ export function SqlEditorPane({
   };
 
   const updateSelectionState = () => {
+    if (pendingSelectionRef.current) return;
     const textarea = textareaRef.current;
     if (!textarea) return;
     const start = textarea.selectionStart;
@@ -1365,6 +1433,12 @@ export function SqlEditorPane({
       onRequestDatabaseObjects(item.label);
     }
 
+    queueSelectionAfterSqlChange(nextSql, activeTab.sql, {
+      start: selStart,
+      end: selEnd,
+      caretPos: selEnd,
+      focus: true,
+    });
     onSqlChange(activeTab.id, nextSql, {
       selectionStart: selStart,
       selectionEnd: selEnd,
@@ -1379,17 +1453,13 @@ export function SqlEditorPane({
     setShowAutocomplete(reopenAutocomplete);
     setPendingJoinOnInsertPos(reopenAutocomplete && pendingJoinOn ? selEnd : null);
 
-    window.requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
-        textareaRef.current.setSelectionRange(selStart, selEnd);
-        setCursorPos(selEnd);
-        refreshCaretMetrics(selEnd);
-        if (reopenAutocomplete) {
+    if (reopenAutocomplete) {
+      window.requestAnimationFrame(() => {
+        if (textareaRef.current) {
           updateAutocompleteCoordinates(selEnd);
         }
-      }
-    });
+      });
+    }
   };
 
   const applyInlineDatabaseSelection = (chosenDatabase: string) => {
@@ -1428,16 +1498,15 @@ export function SqlEditorPane({
     if (!entry) return;
     setShowAutocomplete(false);
     setPendingJoinOnInsertPos(null);
+    queueSelectionAfterSqlChange(entry.sql, activeTab?.sql ?? '', {
+      start: entry.selectionStart,
+      end: entry.selectionEnd,
+      caretPos: entry.selectionStart,
+      focus: true,
+    });
     setHasSelection(entry.selectionStart !== entry.selectionEnd);
     setSelectionRange({ start: entry.selectionStart, end: entry.selectionEnd });
     setCursorPos(entry.selectionStart);
-    window.requestAnimationFrame(() => {
-      if (textareaRef.current) {
-        textareaRef.current.focus();
-        textareaRef.current.setSelectionRange(entry.selectionStart, entry.selectionEnd);
-        refreshCaretMetrics(entry.selectionStart);
-      }
-    });
   };
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1498,6 +1567,12 @@ export function SqlEditorPane({
       }
 
       const isIndentAction = lineAction === 'indent_line' || lineAction === 'outdent_line';
+      queueSelectionAfterSqlChange(result.nextSql, value, {
+        start: result.nextSelectionStart,
+        end: result.nextSelectionEnd,
+        caretPos: result.nextSelectionStart,
+        focus: true,
+      });
       onSqlChange(activeTab.id, result.nextSql, {
         selectionStart: result.nextSelectionStart,
         selectionEnd: result.nextSelectionEnd,
@@ -1510,16 +1585,6 @@ export function SqlEditorPane({
         end: result.nextSelectionEnd,
       });
       setCursorPos(result.nextSelectionStart);
-      window.requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.focus();
-          textareaRef.current.setSelectionRange(
-            result.nextSelectionStart,
-            result.nextSelectionEnd,
-          );
-          refreshCaretMetrics(result.nextSelectionStart);
-        }
-      });
       return;
     }
 
@@ -1539,6 +1604,12 @@ export function SqlEditorPane({
         return;
       }
 
+      queueSelectionAfterSqlChange(result.nextSql, value, {
+        start: result.nextSelectionStart,
+        end: result.nextSelectionEnd,
+        caretPos: result.nextSelectionStart,
+        focus: true,
+      });
       onSqlChange(activeTab.id, result.nextSql, {
         selectionStart: result.nextSelectionStart,
         selectionEnd: result.nextSelectionEnd,
@@ -1551,16 +1622,6 @@ export function SqlEditorPane({
         end: result.nextSelectionEnd,
       });
       setCursorPos(result.nextSelectionStart);
-      window.requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.focus();
-          textareaRef.current.setSelectionRange(
-            result.nextSelectionStart,
-            result.nextSelectionEnd,
-          );
-          refreshCaretMetrics(result.nextSelectionStart);
-        }
-      });
       return;
     }
 
@@ -1662,6 +1723,11 @@ export function SqlEditorPane({
           return;
         }
 
+        queueSelectionAfterSqlChange(autoCloseResult.nextSql, textarea.value, {
+          start: nextSelectionStart,
+          end: nextSelectionEnd,
+          caretPos: nextSelectionStart,
+        });
         onSqlChange(activeTab.id, autoCloseResult.nextSql, {
           selectionStart: nextSelectionStart,
           selectionEnd: nextSelectionEnd,
@@ -1671,12 +1737,6 @@ export function SqlEditorPane({
         setHasSelection(nextSelectionStart !== nextSelectionEnd);
         setSelectionRange({ start: nextSelectionStart, end: nextSelectionEnd });
         setCursorPos(nextSelectionStart);
-        window.requestAnimationFrame(() => {
-          if (textareaRef.current) {
-            textareaRef.current.setSelectionRange(nextSelectionStart, nextSelectionEnd);
-            refreshCaretMetrics(nextSelectionStart);
-          }
-        });
         return;
       }
     }
@@ -1702,19 +1762,21 @@ export function SqlEditorPane({
         const insertion = `\n${indent}`;
         const nextSql = `${value.slice(0, start)}${insertion}${value.slice(end)}`;
         const nextPos = start + insertion.length;
+        queueSelectionAfterSqlChange(nextSql, value, {
+          start: nextPos,
+          end: nextPos,
+          caretPos: nextPos,
+        });
         onSqlChange(activeTab.id, nextSql, {
           selectionStart: nextPos,
           selectionEnd: nextPos,
           kind: 'indent',
           label: 'indentação',
         });
+        setHasSelection(false);
+        setSelectionRange({ start: nextPos, end: nextPos });
         setCursorPos(nextPos);
         setShowAutocomplete(false);
-        window.requestAnimationFrame(() => {
-          if (textareaRef.current) {
-            textareaRef.current.setSelectionRange(nextPos, nextPos);
-          }
-        });
         return;
       }
     }
@@ -1739,6 +1801,12 @@ export function SqlEditorPane({
         e.preventDefault();
         setShowAutocomplete(false);
         setPendingJoinOnInsertPos(null);
+        queueSelectionAfterSqlChange(result.nextSql, textarea.value, {
+          start: result.nextSelectionStart,
+          end: result.nextSelectionEnd,
+          caretPos: result.nextSelectionStart,
+          focus: true,
+        });
         onSqlChange(activeTab.id, result.nextSql, {
           selectionStart: result.nextSelectionStart,
           selectionEnd: result.nextSelectionEnd,
@@ -1751,16 +1819,6 @@ export function SqlEditorPane({
           end: result.nextSelectionEnd,
         });
         setCursorPos(result.nextSelectionStart);
-        window.requestAnimationFrame(() => {
-          if (textareaRef.current) {
-            textareaRef.current.focus();
-            textareaRef.current.setSelectionRange(
-              result.nextSelectionStart,
-              result.nextSelectionEnd,
-            );
-            refreshCaretMetrics(result.nextSelectionStart);
-          }
-        });
         return;
       }
     }
@@ -1788,6 +1846,12 @@ export function SqlEditorPane({
         if (!result.changed) {
           return;
         }
+        queueSelectionAfterSqlChange(result.nextSql, value, {
+          start: result.nextSelectionStart,
+          end: result.nextSelectionEnd,
+          caretPos: result.nextSelectionStart,
+          focus: true,
+        });
         onSqlChange(activeTab.id, result.nextSql, {
           selectionStart: result.nextSelectionStart,
           selectionEnd: result.nextSelectionEnd,
@@ -1800,22 +1864,17 @@ export function SqlEditorPane({
           end: result.nextSelectionEnd,
         });
         setCursorPos(result.nextSelectionStart);
-        window.requestAnimationFrame(() => {
-          if (textareaRef.current) {
-            textareaRef.current.focus();
-            textareaRef.current.setSelectionRange(
-              result.nextSelectionStart,
-              result.nextSelectionEnd,
-            );
-            refreshCaretMetrics(result.nextSelectionStart);
-          }
-        });
         return;
       }
 
       const spaces = ' '.repeat(Math.max(1, Math.round(indentRainbowStep || 2)));
       const nextSql = `${value.slice(0, start)}${spaces}${value.slice(end)}`;
       const nextPos = start + spaces.length;
+      queueSelectionAfterSqlChange(nextSql, value, {
+        start: nextPos,
+        end: nextPos,
+        caretPos: nextPos,
+      });
       onSqlChange(activeTab.id, nextSql, {
         selectionStart: nextPos,
         selectionEnd: nextPos,
@@ -1825,12 +1884,6 @@ export function SqlEditorPane({
       setHasSelection(false);
       setSelectionRange({ start: nextPos, end: nextPos });
       setCursorPos(nextPos);
-      window.requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.setSelectionRange(nextPos, nextPos);
-          refreshCaretMetrics(nextPos);
-        }
-      });
     }
   };
 
@@ -3048,6 +3101,7 @@ export function SqlEditorPane({
                   lastInputWasPasteRef.current = true;
                 }}
                 onChange={(e) => {
+                  pendingSelectionRef.current = null;
                   const nextVal = e.target.value;
                   const nextStart = e.target.selectionStart;
                   const nextEnd = e.target.selectionEnd;

@@ -22,7 +22,7 @@
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
 | IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
 | IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` (REC-016) |
-| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Edição direta em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
+| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 🚀 Promovida | Alta | Alta | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` (REC-050) |
 | IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v4` | Visualização lazy de registros na tabela com filtro SQL/clique rápido, paginação server-side, pin de colunas e edição inline |
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v4` | Painel único por seções com PK, UNIQUE, FK, Referenciada por, CHECK, navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v4` | Gestão visual de colunas e chaves (PK/UNIQUE/FK/CHECK) com staging, preview DDL por motor, análise de impacto e seletor de tipos |
@@ -159,49 +159,6 @@ Diferencial de alto valor para validação rápida entre ambientes (Desenvolvime
 **Próximos Passos:**
 - Projetar algoritmo puro de comparação em `src/renderer/utils/` com testes unitários para tipos variados e colunas ausentes.
 - Alinhar gatilho de abertura da comparação após a entrega da seleção de base por aba (`IDEIA-008`).
-
----
-
-### IDEIA-021: Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura
-
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
-- **Prioridade:** Alta
-- **Complexidade:** Alta
-- **Esforço:** 🧠 High
-- **Data de Registro:** 17-12-2026
-
-**Descrição:**
-Permitir a edição direta de valores nas células da Grade de Resultados (`ResultsGrid.tsx`), acompanhada de indicador visual claro de estado da tabela (**Editável** ou **Somente Leitura**), marcação visual de alterações pendentes em lote (*staging* local) e barra de ações com botões para **Salvar**, **Cancelar** e **Visualizar SQL** antes da persistência no banco de dados.
-
-**Motivação:**
-Eliminar a necessidade de escrever comandos `UPDATE` manuais para ajustes pontuais durante análises, homologações e correções de dados, oferecendo a mesma agilidade de clientes tradicionais (como o DBeaver) com camada extra de segurança, rastreabilidade e integração nativa às transações da aba.
-
-**Impacto Esperado:**
-Ganho expressivo de produtividade na manutenção diária de registros, redução de erros humanos em atualizações manuais (especialmente em ambientes sensíveis) e integração coesa entre Grade de Resultados, Painel de Valor (`IDEIA-015`), Controle de Transações (`IDEIA-010`) e Proteção Destrutiva (`IDEIA-011`).
-
-**Notas da Discussão:**
-- **Critério técnico e indicador visual (Editável vs. Somente Leitura):**
-  - *Editável (badge verde / ícone de lápis):* consulta originada de uma única tabela base (sem `JOIN`, `UNION`, `GROUP BY`, `DISTINCT` ou agregações no nível raiz) **e** o conjunto retornado inclui a Chave Primária (`PK`) ou um índice único (`UNIQUE`) da tabela (cobrindo inclusive chaves únicas de sistemas corporativos como `R_E_C_N_O_`).
-  - *Somente Leitura (badge cadeado):* consultas com múltiplas tabelas, `VIEW` não atualizável ou sem `PK`/`UNIQUE` selecionada; tooltip estilizado (sem `title` nativo) informa o motivo em linguagem funcional clara (ex.: *"Somente leitura: inclua a chave primária no resultado para editar"*).
-- **Fluxo seguro de persistência:**
-  - Edições ficam em *staging* local com destaque visual via tokens CSS na célula e na linha modificada, exibindo contador de pendências no botão **Salvar**.
-  - Execução 100% parametrizada (`$1`, `?`, `@p1`) com validação de integridade (`affectedRows === 1` por registro atualizado).
-  - Em modo transacional Manual/Inteligente (`IDEIA-010`), **Salvar** executa dentro da transação aberta da aba (permitindo **Commit** ou **Rollback**); em modo Auto-commit, envolve o lote inteiro em uma transação atômica própria (desfazendo tudo se qualquer registro falhar).
-- **Recursos adicionais aprovados:**
-  1. *Preview do SQL antes de Salvar:* botão discreto **Ver SQL** para inspecionar ou copiar os comandos gerados antes da execução (com confirmação reforçada em conexões de Produção via `IDEIA-011`).
-  2. *Distinção explícita entre `NULL` e texto vazio (`""`):* ação/atalho rápido *"Definir como NULL"* na célula com apresentação visual diferenciada.
-  3. *Reversão granular por célula:* opção no menu da célula para restaurar apenas o valor original daquela célula, exibindo o valor anterior em tooltip estilizado.
-  4. *Edição bidirecional com o Painel de Valor (`IDEIA-015`):* editar textos longos, JSON, XML ou datas no Painel de Valor lateral refletindo diretamente no *staging* da grade.
-  5. *Guarda contra perda acidental:* alertar o usuário antes de fechar a aba, re-executar a consulta ou trocar de base enquanto houver edições pendentes não salvas.
-- **Fatiamento sugerido em 2 fases:**
-  - *Fase 1:* indicador Editável/Somente leitura, edição inline de células, `NULL` explícito, **Ver SQL**, **Salvar/Cancelar** (com reversão granular) e integração com `IDEIA-010` e `IDEIA-015`.
-  - *Fase 2:* inserção de nova linha (`+`), duplicação de linha e exclusão de linha diretamente na barra de ações da Grade de Resultados.
-- **Sinergias:** `IDEIA-010` (Controle de Transações), `IDEIA-011` (Proteção Destrutiva), `IDEIA-013` (Modos de Cursor na Grade) e `IDEIA-015` (Painel de Valor).
-- **Alinhamento (29-12-2026):** escopo aprovado para o pacote `feature/pacote-atualizacoes-v3` restrito à **Fase 1** (indicador Editável/Somente Leitura, edição inline de células existentes, `NULL` explícito, reversão granular por célula, **Ver SQL**, **Salvar/Cancelar** parametrizado nos 3 SGBDs, guarda contra perda acidental e edição bidirecional no Painel de Valor). A Fase 2 (inserção, duplicação e exclusão de linhas) foi desmembrada na `IDEIA-061` e incluída como Lote 6 do próprio pacote `feature/pacote-atualizacoes-v3`.
-
-**Próximos Passos:**
-- Definir metadados de editabilidade no retorno de execução de consulta (`src/shared/database.ts`) e canal IPC para aplicação atômica de alterações parametrizadas nos adaptadores PostgreSQL, MySQL/MariaDB e MSSQL.
-- Projetar estados de *staging*, reversão granular, preview SQL e proteção de fechamento de aba com cobertura de testes unitários no Vitest.
 
 ---
 

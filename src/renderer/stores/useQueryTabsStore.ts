@@ -38,6 +38,18 @@ import {
   type ResultsDiffSummary,
 } from '../utils/resultsDiff';
 import {
+  applyStagedEditsToResult,
+  buildGridEditsPreviewSql,
+  buildGridRowUpdatesPayload,
+  createInitialGridStagingState,
+  evaluateCellEditability,
+  hasPendingGridEdits,
+  revertAllGridEdits,
+  revertGridCellEdit as revertGridCellEditPure,
+  stageGridCellEdit as stageGridCellEditPure,
+  type TabGridStagingState,
+} from '../utils/gridInlineEdit';
+import {
   createSqlHistoryStack,
   pushSqlHistoryEntry,
   redoSqlHistory,
@@ -451,6 +463,7 @@ interface QueryTabsState {
   layoutOverrideByTabId: Record<string, SqlWorkspaceLayoutMode>;
   autoRefreshByTabId: Record<string, TabAutoRefreshState>;
   resultsDiffByTabId: Record<string, ResultsDiffSummary | null>;
+  gridStagingByTabId: Record<string, TabGridStagingState>;
   databasesByConnection: Record<string, string[]>;
   loadingDatabasesByConnection: Record<string, boolean>;
   databaseListErrorByConnection: Record<string, string | null>;
@@ -532,6 +545,19 @@ interface QueryTabsState {
   commitTabTransaction: (tabId: string) => Promise<boolean>;
   rollbackTabTransaction: (tabId: string) => Promise<boolean>;
   clearTabTransactionLog: (tabId: string) => void;
+  stageGridCellEdit: (
+    tabId: string,
+    rowIndex: number,
+    columnName: string,
+    newValue: unknown,
+  ) => boolean;
+  revertGridCellEdit: (tabId: string, rowIndex: number, columnName: string) => void;
+  discardGridEdits: (tabId: string) => void;
+  clearGridStagingFeedback: (tabId: string) => void;
+  saveGridEdits: (
+    tabId: string,
+    options?: { engine?: DatabaseEngine },
+  ) => Promise<{ ok: boolean; message?: string; error?: string }>;
 }
 
 function extractRowCountFromResult(result: QueryExecutionResult): number | null {
@@ -567,6 +593,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   layoutOverrideByTabId: {},
   autoRefreshByTabId: {},
   resultsDiffByTabId: {},
+  gridStagingByTabId: {},
   databasesByConnection: {},
   loadingDatabasesByConnection: {},
   databaseListErrorByConnection: {},
@@ -669,6 +696,8 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       delete nextAutoRefreshByTabId[tabId];
       const nextResultsDiffByTabId = { ...state.resultsDiffByTabId };
       delete nextResultsDiffByTabId[tabId];
+      const nextGridStagingByTabId = { ...state.gridStagingByTabId };
+      delete nextGridStagingByTabId[tabId];
 
       return {
         tabs: nextTabs,
@@ -677,6 +706,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         layoutOverrideByTabId: nextLayoutOverrideByTabId,
         autoRefreshByTabId: nextAutoRefreshByTabId,
         resultsDiffByTabId: nextResultsDiffByTabId,
+        gridStagingByTabId: nextGridStagingByTabId,
       };
     });
   },
@@ -792,7 +822,17 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         nextSchema = undefined;
       }
 
+      const contextChanged = nextDatabase !== target.database || nextSchema !== target.schema;
+      const nextGridStagingByTabId = contextChanged
+        ? (() => {
+            const copy = { ...state.gridStagingByTabId };
+            delete copy[tabId];
+            return copy;
+          })()
+        : state.gridStagingByTabId;
+
       return {
+        gridStagingByTabId: nextGridStagingByTabId,
         tabs: state.tabs.map((tab) =>
           tab.id === tabId
             ? {
@@ -1417,20 +1457,25 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
     const startedAtIso = new Date().toISOString();
     const startedAtMs = Date.now();
 
-    set((state) => ({
-      tabs: state.tabs.map((t) =>
-        t.id === tabId
-          ? {
-              ...t,
-              isRunning: true,
-              activeQueryId: queryId,
-              error: null,
-              pendingConfirmation: null,
-              scriptExecution: null,
-            }
-          : t,
-      ),
-    }));
+    set((state) => {
+      const nextGridStagingByTabId = { ...state.gridStagingByTabId };
+      delete nextGridStagingByTabId[tabId];
+      return {
+        gridStagingByTabId: nextGridStagingByTabId,
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                isRunning: true,
+                activeQueryId: queryId,
+                error: null,
+                pendingConfirmation: null,
+                scriptExecution: null,
+              }
+            : t,
+        ),
+      };
+    });
 
     try {
       const previousResult = tab.result;
@@ -1777,19 +1822,24 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       steps: initialSteps,
     };
 
-    set((state) => ({
-      tabs: state.tabs.map((t) =>
-        t.id === tabId
-          ? {
-              ...t,
-              isRunning: true,
-              error: null,
-              pendingConfirmation: null,
-              scriptExecution: initialScriptState,
-            }
-          : t,
-      ),
-    }));
+    set((state) => {
+      const nextGridStagingByTabId = { ...state.gridStagingByTabId };
+      delete nextGridStagingByTabId[tabId];
+      return {
+        gridStagingByTabId: nextGridStagingByTabId,
+        tabs: state.tabs.map((t) =>
+          t.id === tabId
+            ? {
+                ...t,
+                isRunning: true,
+                error: null,
+                pendingConfirmation: null,
+                scriptExecution: initialScriptState,
+              }
+            : t,
+        ),
+      };
+    });
 
     let activeDatabase = get().tabs.find((t) => t.id === tabId)?.database;
     let hasFailure = false;
@@ -2298,21 +2348,26 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
   },
 
   selectScriptStepResult: (tabId, stepIndex) =>
-    set((state) => ({
-      tabs: state.tabs.map((t) => {
-        if (t.id !== tabId || !t.scriptExecution) return t;
-        const step = t.scriptExecution.steps.find((s) => s.index === stepIndex);
-        if (!step) return t;
-        return {
-          ...t,
-          ...(step.result ? { result: step.result } : {}),
-          scriptExecution: {
-            ...t.scriptExecution,
-            selectedStepIndex: stepIndex,
-          },
-        };
-      }),
-    })),
+    set((state) => {
+      const nextGridStagingByTabId = { ...state.gridStagingByTabId };
+      delete nextGridStagingByTabId[tabId];
+      return {
+        gridStagingByTabId: nextGridStagingByTabId,
+        tabs: state.tabs.map((t) => {
+          if (t.id !== tabId || !t.scriptExecution) return t;
+          const step = t.scriptExecution.steps.find((s) => s.index === stepIndex);
+          if (!step) return t;
+          return {
+            ...t,
+            ...(step.result ? { result: step.result } : {}),
+            scriptExecution: {
+              ...t.scriptExecution,
+              selectedStepIndex: stepIndex,
+            },
+          };
+        }),
+      };
+    }),
 
   clearScriptExecution: (tabId) =>
     set((state) => ({
@@ -2336,10 +2391,13 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       delete nextAutoRefreshByTabId[tabId];
       const nextResultsDiffByTabId = { ...state.resultsDiffByTabId };
       delete nextResultsDiffByTabId[tabId];
+      const nextGridStagingByTabId = { ...state.gridStagingByTabId };
+      delete nextGridStagingByTabId[tabId];
 
       return {
         autoRefreshByTabId: nextAutoRefreshByTabId,
         resultsDiffByTabId: nextResultsDiffByTabId,
+        gridStagingByTabId: nextGridStagingByTabId,
         tabs: state.tabs.map((t) =>
           t.id === tabId
             ? {
@@ -2851,6 +2909,10 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       for (const [k, v] of Object.entries(state.resultsDiffByTabId)) {
         if (!closedTabIds.has(k)) nextResultsDiffByTabId[k] = v;
       }
+      const nextGridStagingByTabId: Record<string, TabGridStagingState> = {};
+      for (const [k, v] of Object.entries(state.gridStagingByTabId)) {
+        if (!closedTabIds.has(k)) nextGridStagingByTabId[k] = v;
+      }
 
       return {
         tabs: nextTabs,
@@ -2859,6 +2921,7 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         layoutOverrideByTabId: nextLayoutOverrideByTabId,
         autoRefreshByTabId: nextAutoRefreshByTabId,
         resultsDiffByTabId: nextResultsDiffByTabId,
+        gridStagingByTabId: nextGridStagingByTabId,
         databasesByConnection: nextDatabases,
         loadingDatabasesByConnection: nextLoadingDbs,
         databaseListErrorByConnection: nextDbErrors,
@@ -3267,4 +3330,320 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         };
       }),
     })),
+
+  stageGridCellEdit: (tabId, rowIndex, columnName, newValue) => {
+    const state = get();
+    const tab = state.tabs.find((t) => t.id === tabId);
+    if (!tab || tab.isRunning) return false;
+    const currentStaging = state.gridStagingByTabId[tabId];
+    if (currentStaging?.isSaving) return false;
+
+    const effectiveResult = tab.scriptExecution
+      ? (tab.scriptExecution.selectedStepIndex !== null
+          ? tab.scriptExecution.steps.find(
+              (s) => s.index === tab.scriptExecution?.selectedStepIndex,
+            )?.result ?? tab.result
+          : tab.result)
+      : tab.result;
+
+    if (!effectiveResult || rowIndex < 0 || rowIndex >= effectiveResult.rows.length) {
+      return false;
+    }
+
+    const cellCheck = evaluateCellEditability(effectiveResult.editability, columnName);
+    if (!cellCheck.editable || !cellCheck.binding) {
+      return false;
+    }
+
+    const originalValue = effectiveResult.rows[rowIndex][columnName];
+    const nextStaging = stageGridCellEditPure(currentStaging, {
+      rowIndex,
+      columnName,
+      sourceColumnName: cellCheck.binding.sourceColumnName,
+      originalValue,
+      newValue,
+    });
+
+    set((prev) => {
+      const currentAuto = prev.autoRefreshByTabId[tabId];
+      const nextAutoRefresh =
+        currentAuto && currentAuto.status === 'active' && hasPendingGridEdits(nextStaging)
+          ? {
+              ...prev.autoRefreshByTabId,
+              [tabId]: {
+                ...currentAuto,
+                status: 'paused' as const,
+                pauseReason: 'manual' as const,
+              },
+            }
+          : prev.autoRefreshByTabId;
+
+      return {
+        autoRefreshByTabId: nextAutoRefresh,
+        gridStagingByTabId: {
+          ...prev.gridStagingByTabId,
+          [tabId]: nextStaging,
+        },
+      };
+    });
+
+    return true;
+  },
+
+  revertGridCellEdit: (tabId, rowIndex, columnName) =>
+    set((state) => {
+      const current = state.gridStagingByTabId[tabId];
+      if (!current || current.isSaving) return state;
+      const next = revertGridCellEditPure(current, rowIndex, columnName);
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: next,
+        },
+      };
+    }),
+
+  discardGridEdits: (tabId) =>
+    set((state) => {
+      const current = state.gridStagingByTabId[tabId];
+      if (current?.isSaving) return state;
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: revertAllGridEdits(),
+        },
+      };
+    }),
+
+  clearGridStagingFeedback: (tabId) =>
+    set((state) => {
+      const current = state.gridStagingByTabId[tabId];
+      if (!current) return state;
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: {
+            ...current,
+            lastError: null,
+            lastSuccessMessage: null,
+          },
+        },
+      };
+    }),
+
+  saveGridEdits: async (tabId, options) => {
+    const state = get();
+    const tab = state.tabs.find((t) => t.id === tabId);
+    const staging = state.gridStagingByTabId[tabId];
+    if (!tab || tab.isRunning || tab.transaction.isCommitting || tab.transaction.isRollingBack) {
+      return { ok: false, error: 'A aba está ocupada no momento.' };
+    }
+    if (!staging || !hasPendingGridEdits(staging)) {
+      return { ok: false, error: 'Não há alterações pendentes para salvar.' };
+    }
+    if (staging.isSaving) {
+      return { ok: false, error: 'Salvamento já está em andamento.' };
+    }
+
+    const selectedStepIdx = tab.scriptExecution?.selectedStepIndex ?? null;
+    const effectiveResult = tab.scriptExecution
+      ? (selectedStepIdx !== null
+          ? tab.scriptExecution.steps.find((s) => s.index === selectedStepIdx)?.result ?? tab.result
+          : tab.result)
+      : tab.result;
+
+    if (!effectiveResult?.editability?.editable || !effectiveResult.editability.target) {
+      return { ok: false, error: 'Este resultado não permite edição direta.' };
+    }
+
+    const updates = buildGridRowUpdatesPayload(effectiveResult, staging);
+    if (updates.length === 0) {
+      return { ok: false, error: 'Não há alterações válidas para aplicar.' };
+    }
+
+    const api = getBridge();
+    if (!api || typeof api.applyGridEdits !== 'function') {
+      const msg = 'Serviço de persistência de edições indisponível fora do aplicativo desktop.';
+      set((prev) => ({
+        gridStagingByTabId: {
+          ...prev.gridStagingByTabId,
+          [tabId]: {
+            ...(prev.gridStagingByTabId[tabId] ?? createInitialGridStagingState()),
+            isSaving: false,
+            lastError: msg,
+            lastSuccessMessage: null,
+          },
+        },
+      }));
+      return { ok: false, error: msg };
+    }
+
+    const connection = useConnectionsStore
+      .getState()
+      .connections.find((c) => c.id === tab.connectionId);
+    const engine: DatabaseEngine = options?.engine ?? connection?.engine ?? 'postgresql';
+    const preview = buildGridEditsPreviewSql({ engine, result: effectiveResult, staging });
+
+    const currentTx = tab.transaction;
+    const shouldUseTransaction =
+      currentTx.inTransaction ||
+      currentTx.mode === 'manual' ||
+      currentTx.mode === 'smart';
+    const willStartNewTransaction = shouldUseTransaction && !currentTx.inTransaction;
+    const startedAtIso = new Date().toISOString();
+    const startedAtMs = Date.now();
+
+    set((prev) => ({
+      gridStagingByTabId: {
+        ...prev.gridStagingByTabId,
+        [tabId]: {
+          ...staging,
+          isSaving: true,
+          lastError: null,
+          lastSuccessMessage: null,
+        },
+      },
+    }));
+
+    try {
+      const res = await api.applyGridEdits({
+        connectionId: tab.connectionId,
+        tabId: tab.id,
+        target: effectiveResult.editability.target,
+        updates,
+        ...(shouldUseTransaction
+          ? {
+              useTransaction: true,
+              isolationLevel: currentTx.isolationLevel,
+            }
+          : {}),
+        ...(tab.database ? { database: tab.database } : {}),
+        ...(tab.schema ? { schema: tab.schema } : {}),
+      });
+
+      const updatedResult = applyStagedEditsToResult(effectiveResult, staging);
+
+      set((prev) => ({
+        gridStagingByTabId: {
+          ...prev.gridStagingByTabId,
+          [tabId]: {
+            editsByCellKey: {},
+            isSaving: false,
+            lastError: null,
+            lastSuccessMessage: res.message,
+          },
+        },
+        tabs: prev.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const tx = t.transaction;
+          const inTabTx = res.inTabTransaction || tx.inTransaction;
+          const nextTxNumber =
+            willStartNewTransaction && res.inTabTransaction
+              ? tx.transactionNumber + 1
+              : inTabTx
+                ? Math.max(1, tx.transactionNumber)
+                : 0;
+
+          const addedEntries: TransactionLogEntry[] = [];
+          if (willStartNewTransaction && res.inTabTransaction) {
+            addedEntries.push({
+              id: createId('txlog'),
+              transactionNumber: nextTxNumber,
+              timestamp: startedAtIso,
+              type: 'BEGIN',
+              sql: 'Início de transação',
+              durationMs: 0,
+              status: 'success',
+              resultMessage: 'Transação aberta',
+              isModifying: false,
+            });
+          }
+
+          addedEntries.push({
+            id: createId('txlog'),
+            transactionNumber: nextTxNumber,
+            timestamp: new Date().toISOString(),
+            type: 'UPDATE',
+            sql: preview.fullSql || 'Edição inline na grade de resultados',
+            durationMs: res.executionTimeMs,
+            affectedRows: res.updatedRows,
+            status: 'success',
+            resultMessage: res.message,
+            isModifying: true,
+          });
+
+          const nextScriptExecution =
+            t.scriptExecution && selectedStepIdx !== null
+              ? {
+                  ...t.scriptExecution,
+                  steps: t.scriptExecution.steps.map((s) =>
+                    s.index === selectedStepIdx ? { ...s, result: updatedResult } : s,
+                  ),
+                }
+              : t.scriptExecution;
+
+          return {
+            ...t,
+            result: updatedResult,
+            ...(nextScriptExecution !== undefined ? { scriptExecution: nextScriptExecution } : {}),
+            transaction: {
+              ...tx,
+              inTransaction: inTabTx,
+              transactionNumber: inTabTx ? nextTxNumber : tx.transactionNumber,
+              pendingCount: res.inTabTransaction ? tx.pendingCount + 1 : tx.pendingCount,
+              startedAt:
+                willStartNewTransaction && res.inTabTransaction ? startedAtIso : tx.startedAt,
+              log: appendLogEntries(tx.log, addedEntries),
+            },
+          };
+        }),
+      }));
+
+      return { ok: true, message: res.message };
+    } catch (error) {
+      const msg = cleanErrorMessage(
+        error,
+        'Não foi possível salvar as alterações da grade de resultados.',
+      );
+      const durationMs = Date.now() - startedAtMs;
+
+      set((prev) => ({
+        gridStagingByTabId: {
+          ...prev.gridStagingByTabId,
+          [tabId]: {
+            ...(prev.gridStagingByTabId[tabId] ?? staging),
+            isSaving: false,
+            lastError: msg,
+            lastSuccessMessage: null,
+          },
+        },
+        tabs: prev.tabs.map((t) => {
+          if (t.id !== tabId) return t;
+          const tx = t.transaction;
+          const nextTxNumber = tx.inTransaction ? Math.max(1, tx.transactionNumber) : 0;
+          return {
+            ...t,
+            transaction: {
+              ...tx,
+              log: appendLogEntries(tx.log, [
+                {
+                  id: createId('txlog'),
+                  transactionNumber: nextTxNumber,
+                  timestamp: new Date().toISOString(),
+                  type: 'UPDATE',
+                  sql: preview.fullSql || 'Edição inline na grade de resultados',
+                  durationMs,
+                  status: 'error',
+                  resultMessage: msg,
+                  isModifying: true,
+                },
+              ]),
+            },
+          };
+        }),
+      }));
+
+      return { ok: false, error: msg };
+    }
+  },
 }));

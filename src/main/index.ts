@@ -15,6 +15,7 @@ import path from 'path';
 import type {
   ConnectionSavePayload,
   ConnectionTestPayload,
+  GridApplyEditsRequest,
   ListObjectsRequest,
   ObjectDetailsRequest,
   QueryExecutionRequest,
@@ -515,6 +516,15 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
     return manager.cancelQuery(queryId);
   });
+
+  ipcMain.handle(
+    IPC_CHANNELS.QUERY_APPLY_GRID_EDITS,
+    async (_event, request: GridApplyEditsRequest) => {
+      const result = await manager.applyGridEdits(request);
+      syncTransactionAlertsState();
+      return result;
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.TRANSACTION_BEGIN, async (_event, request: TransactionTabRequest) => {
     const result = await manager.beginTransaction(request);

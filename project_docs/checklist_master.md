@@ -59,6 +59,7 @@
 | REC-047 | Destaque de Valores Iguais na Grade de Resultados | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` |
 | REC-048 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | ✅ | 🧠 High | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` |
 | REC-049 | Painel de Visualização e Formatação de Valor de Célula | ✅ | 🧠 High | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_049_painel_valor_celula.md` |
+| REC-050 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | ✅ | 🧠 High | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -89,7 +90,7 @@
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
 | IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
 | IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` (REC-016) |
-| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 📋 Planejada | Alta | 17-12-2026 | Edição em célula com staging, Salvar/Cancelar, preview SQL, NULL explícito e sinergia com IDEIA-010/IDEIA-015 |
+| IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 🚀 Promovida | Alta | 29-12-2026 | Ver `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` (REC-050) |
 | IDEIA-022 | Aba "Dados" no Inspetor de Tabela com Filtros Híbridos, Paginação e Edição Inline | 📋 Planejada | Alta | 17-12-2026 | Aba lazy no Inspetor reutilizando Grade de Resultados com filtro SQL/clique rápido, paginação, pin de colunas e edição inline |
 | IDEIA-023 | Aba "Chaves" Unificada no Inspetor de Tabela (PK, Únicas, FK, Referências e Navegação) | 📋 Planejada | Média | 17-12-2026 | Painel único por seções (PK, UNIQUE, FK, Referenciada por, CHECK) com navegação por clique e cópia de JOIN |
 | IDEIA-024 | Criação e Edição de Colunas e Chaves pelo Inspetor de Objetos (Staging e Preview DDL) | 📋 Planejada | Alta | 17-12-2026 | Gestão visual de colunas e chaves com staging, preview DDL por dialeto, análise de impacto e seletor de tipos |

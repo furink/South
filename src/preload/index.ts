@@ -7,6 +7,8 @@ import type {
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseObjectNode,
+  GridApplyEditsRequest,
+  GridApplyEditsResult,
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
@@ -60,6 +62,7 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  QUERY_APPLY_GRID_EDITS: 'south:query:apply-grid-edits',
   TRANSACTION_BEGIN: 'south:transaction:begin',
   TRANSACTION_COMMIT: 'south:transaction:commit',
   TRANSACTION_ROLLBACK: 'south:transaction:rollback',
@@ -161,6 +164,8 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.QUERY_EXECUTE, request),
   cancelQuery: (queryId: string): Promise<boolean> =>
     ipcRenderer.invoke(IPC_CHANNELS.QUERY_CANCEL, queryId),
+  applyGridEdits: (request: GridApplyEditsRequest): Promise<GridApplyEditsResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUERY_APPLY_GRID_EDITS, request),
   beginTransaction: (request: TransactionTabRequest): Promise<TransactionActionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_BEGIN, request),
   commitTransaction: (request: TransactionTabRequest): Promise<TransactionActionResult> =>
