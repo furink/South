@@ -2331,3 +2331,149 @@ export function classifySqlForTransaction(sql: string): SqlTransactionClassifica
     statementCount: statements.length,
   };
 }
+
+export const AUTO_REFRESH_PRESET_SECONDS = [5, 10, 30, 60, 300] as const;
+export const AUTO_REFRESH_MIN_SECONDS = 2;
+export const AUTO_REFRESH_MAX_SECONDS = 3600;
+
+export interface AutoRefreshValidationResult {
+  allowed: boolean;
+  reason?: string;
+}
+
+const DISALLOWED_AUTO_REFRESH_VERBS = new Set<string>([
+  'EXEC',
+  'EXECUTE',
+  'CALL',
+  'DO',
+  'MERGE',
+  'COPY',
+  'GRANT',
+  'REVOKE',
+  'LOCK',
+]);
+
+function hasRootSelectInto(tokens: FormatToken[]): boolean {
+  if (tokens.length === 0) return false;
+  const head = tokens[0];
+  if (!isWordToken(head, 'SELECT')) return false;
+
+  let parenDepth = 0;
+  for (let i = 1; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.type === 'lparen') {
+      parenDepth += 1;
+      continue;
+    }
+    if (tok.type === 'rparen') {
+      if (parenDepth > 0) parenDepth -= 1;
+      continue;
+    }
+    if (parenDepth === 0 && isWordToken(tok, 'INTO')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Limita e arredonda o intervalo de atualização automática dentro dos limites seguros em segundos.
+ */
+export function clampAutoRefreshInterval(seconds: number): number {
+  if (!Number.isFinite(seconds)) return AUTO_REFRESH_PRESET_SECONDS[0];
+  return Math.min(AUTO_REFRESH_MAX_SECONDS, Math.max(AUTO_REFRESH_MIN_SECONDS, Math.round(seconds)));
+}
+
+/**
+ * Formata um intervalo em segundos para exibição amigável na interface (ex.: 5s, 30s, 5 min).
+ */
+export function formatAutoRefreshIntervalLabel(seconds: number): string {
+  const safe = clampAutoRefreshInterval(seconds);
+  if (safe >= 60 && safe % 60 === 0) {
+    const minutes = safe / 60;
+    return `${minutes} min`;
+  }
+  return `${safe}s`;
+}
+
+/**
+ * Valida estritamente (allowlist) se a instrução SQL é apenas de leitura e segura para atualização automática.
+ * Reaproveita classifySqlForTransaction() e bloqueia explicitamente SELECT ... INTO e comandos procedurais.
+ */
+export function validateSqlForAutoRefresh(sql: string): AutoRefreshValidationResult {
+  const trimmed = sql.trim();
+  if (!trimmed) {
+    return {
+      allowed: false,
+      reason: 'Informe ou selecione uma consulta de leitura antes de ativar a atualização automática.',
+    };
+  }
+
+  const classification = classifySqlForTransaction(trimmed);
+  if (classification.category !== 'read') {
+    if (classification.category === 'dml') {
+      return {
+        allowed: false,
+        reason:
+          'A atualização automática aceita apenas consultas de leitura. Instruções que alteram registros não são permitidas.',
+      };
+    }
+    if (classification.category === 'ddl') {
+      return {
+        allowed: false,
+        reason:
+          'A atualização automática aceita apenas consultas de leitura. Instruções que alteram a estrutura do banco não são permitidas.',
+      };
+    }
+    if (classification.category === 'transaction') {
+      return {
+        allowed: false,
+        reason:
+          'Comandos de controle de transação não podem ser executados na atualização automática.',
+      };
+    }
+    return {
+      allowed: false,
+      reason:
+        'A atualização automática aceita apenas consultas de leitura. Comandos procedurais ou não reconhecidos não são permitidos.',
+    };
+  }
+
+  const allTokens = lexSqlForFormat(trimmed);
+  const statements = splitSignificantStatements(allTokens);
+  if (statements.length === 0) {
+    return {
+      allowed: false,
+      reason: 'Nenhuma consulta de leitura válida foi encontrada para atualização automática.',
+    };
+  }
+
+  for (const stmtTokens of statements) {
+    const { mainTokens, cteBodies } = unwrapWithClause(stmtTokens);
+    const groups = [...cteBodies, mainTokens];
+
+    for (const group of groups) {
+      const head = group[0];
+      if (!head) continue;
+      if (
+        (head.type === 'keyword' || head.type === 'identifier') &&
+        DISALLOWED_AUTO_REFRESH_VERBS.has(head.upper)
+      ) {
+        return {
+          allowed: false,
+          reason:
+            'A atualização automática aceita apenas consultas de leitura. Chamadas de procedimentos ou comandos externos não são permitidos.',
+        };
+      }
+      if (hasRootSelectInto(group)) {
+        return {
+          allowed: false,
+          reason:
+            'Consultas que gravam resultados em tabela ou arquivo externo não são permitidas na atualização automática.',
+        };
+      }
+    }
+  }
+
+  return { allowed: true };
+}

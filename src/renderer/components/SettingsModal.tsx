@@ -1338,6 +1338,36 @@ export function SettingsModal({
 
                         <div className="south-settings-row">
                           <div className="south-settings-row-info">
+                            <strong>Formatar automaticamente ao executar</strong>
+                            <span>
+                              Aplica a formatação ativa (Clássico ou South) ao trecho selecionado
+                              ou ao script completo antes de executar manualmente uma consulta.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <Tooltip
+                              content={
+                                settings.editor.autoFormatOnExecute
+                                  ? 'Desativar formatação automática ao executar'
+                                  : 'Ativar formatação automática ao executar'
+                              }
+                              placement="top"
+                            >
+                              <div>
+                                <ToggleSwitch
+                                  checked={settings.editor.autoFormatOnExecute}
+                                  label="Formatar automaticamente ao executar"
+                                  onChange={(checked) =>
+                                    updateEditor({ autoFormatOnExecute: checked })
+                                  }
+                                />
+                              </div>
+                            </Tooltip>
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
                             <strong>Gerar apelido automático ao selecionar tabela</strong>
                             <span>
                               Ao confirmar uma tabela em consultas, adiciona automaticamente um
@@ -1850,6 +1880,26 @@ export function SettingsModal({
                               ]}
                               onChange={(workspaceLayoutMode) =>
                                 updateEditor({ workspaceLayoutMode })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Modo &ldquo;Foco Total no Editor&rdquo; ao limpar resultados</strong>
+                            <span>
+                              Recolhe automaticamente a grade de resultados ao limpar uma aba
+                              (liberando 100% da área para o editor) e reabre suavemente na
+                              proporção anterior ao executar uma nova consulta.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.editor.autoFocusEditorWhenResultsEmpty}
+                              label="Recolher grade automaticamente ao limpar resultados"
+                              onChange={(checked) =>
+                                updateEditor({ autoFocusEditorWhenResultsEmpty: checked })
                               }
                             />
                           </div>

@@ -48,6 +48,10 @@
 | REC-036 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` |
 | REC-037 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` |
 | REC-038 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | ✅ | 🧠 High | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e.md` |
+| REC-039 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_039_clonar_e_mover_linhas_por_atalhos_de_teclado_no_ed.md` |
+| REC-040 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_040_formatacao_automatica_de_consulta_sql_ao_executar.md` |
+| REC-041 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` |
+| REC-042 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -111,9 +115,12 @@
 | IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 🚀 Promovida | Alta | 28-12-2026 | Ver `recursos_implementados/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e.md` (REC-038) |
 | IDEIA-052 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` (REC-036) |
 | IDEIA-053 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` (REC-037) |
-| IDEIA-054 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | 📋 Planejada | Média | 28-12-2026 | Duplicar, mover e excluir linha/bloco (`Ctrl+D`) via atalhos de teclado no Editor SQL (referência DBeaver), com histórico atômico |
-| IDEIA-055 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | 📋 Planejada | Média | 28-12-2026 | Aplicar automaticamente o padrão de formatação SQL ativo ao executar consultas, com opção de ativar/desativar nas Configurações |
-| IDEIA-056 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | 📋 Planejada | Média | 28-12-2026 | Reexecução automática a cada N segundos com allowlist somente leitura, snapshot congelado, backpressure e destaque visual de células alteradas |
+| IDEIA-054 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_039_clonar_e_mover_linhas_por_atalhos_de_teclado_no_ed.md` (REC-039) |
+| IDEIA-055 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_040_formatacao_automatica_de_consulta_sql_ao_executar.md` (REC-040) |
+| IDEIA-056 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` (REC-042) |
+| IDEIA-057 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | 📋 Planejada | Média | 28-12-2026 | Notificação nativa do SO + badge na barra de tarefas/Dock para conexão ativa com transação pendente (inativa com autocommit), foco direto na aba e destaque guiado de Confirmar/Reverter |
+| IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
+| IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 📋 Planejada | Média | 28-12-2026 | Modos de efeito visual do Live Diff no auto-refresh (Fixo, Piscar suave, Flash gradual, Borda discreta e Desativado) 100% CSS, mini-prévia nas Configurações, alternância rápida na grade, acessibilidade e tooltip Antes -> Depois |
 
 ## Correções e Melhorias (Bugs)
 
@@ -125,3 +132,4 @@
 | BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido (`REC-004`) | ✅ Corrigido | Rail recolhido usa `groupConnections(connections).flatMap` em `ConnectionsSidebar.tsx`; testes em `tests/pacoteV8Lote1.test.ts` (homologado em 21-12-2026) |
 | BUG-005 | Perda de fluidez na digitação do Editor SQL com grades de resultado carregadas (`RF-003` / `ResultsGrid`) | ✅ Corrigido | Memoizados os 5 callbacks de `<ResultsGrid>` em `App.tsx` + tooltip única delegada nas células em `ResultsGrid.tsx` (homologado em 28-12-2026) |
 | BUG-006 | Contraste ilegível no hover dos botões `south-btn-danger` no modo Clean (ex.: Confirmar Desconexão) | ✅ Corrigido | Token `--color-danger-hover` em `tokens.css` + `.south-btn-danger:hover` em `global.css`, cobrindo todos os 8 botões `south-btn-danger` (homologado em 28-12-2026) |
+| BUG-007 | Loop infinito de retry no carregamento de colunas do autocomplete SQL após falha de conexão (`REC-016` / `REC-027`) | ✅ Corrigido | Cooldown de 30s (`columnLoadRetryAfterByTableKey`) em `useQueryTabsStore.ts` + `onRequestTableColumnsRef` em `SqlEditorPane.tsx` + teste em `tests/queryTabsStore.test.ts` (28-12-2026) |

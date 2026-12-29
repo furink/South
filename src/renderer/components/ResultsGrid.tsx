@@ -7,10 +7,14 @@ import {
   Clock,
   Columns2,
   CornerDownRight,
+  Eraser,
   Info,
   Loader2,
   Maximize2,
   Minimize2,
+  PanelBottomClose,
+  PanelLeftClose,
+  PanelRightClose,
   Play,
   RotateCcw,
   Rows2,
@@ -24,6 +28,12 @@ import type {
   ScriptStepState,
 } from '../../shared/database';
 import type { LayoutPresetKey, SqlWorkspaceLayoutMode } from '../utils/panelLayout';
+import {
+  formatDiffChangesLabel,
+  formatRelativeUpdateAge,
+  resolveDiffFlashDurationMs,
+  type ResultsDiffSummary,
+} from '../utils/resultsDiff';
 import { computeTooltipPosition, type TooltipCoordinates } from '../utils/tooltipPosition';
 import { Tooltip } from './Tooltip';
 
@@ -52,11 +62,16 @@ interface ResultsGridProps {
   isRunning: boolean;
   error: string | null;
   scriptExecution?: ScriptExecutionState | null;
+  resultsDiff?: ResultsDiffSummary | null;
+  autoRefreshIntervalSeconds?: number | null;
+  hasPendingTransaction?: boolean;
   activePreset?: LayoutPresetKey | null;
   isMaximized?: boolean;
   workspaceLayoutMode?: SqlWorkspaceLayoutMode;
   effectiveLayoutMode?: SqlWorkspaceLayoutMode;
   isAutoStacked?: boolean;
+  onClearResults?: () => void;
+  onCollapseResults?: () => void;
   onApplyPreset?: (preset: LayoutPresetKey) => void;
   onToggleMaximize?: () => void;
   onToggleOrientation?: () => void;
@@ -139,11 +154,16 @@ export const ResultsGrid = memo(function ResultsGrid({
   isRunning,
   error,
   scriptExecution = null,
+  resultsDiff = null,
+  autoRefreshIntervalSeconds = null,
+  hasPendingTransaction = false,
   activePreset = null,
   isMaximized = false,
   workspaceLayoutMode = 'vertical',
   effectiveLayoutMode = 'vertical',
   isAutoStacked = false,
+  onClearResults,
+  onCollapseResults,
   onApplyPreset,
   onToggleMaximize,
   onToggleOrientation,
@@ -159,6 +179,37 @@ export const ResultsGrid = memo(function ResultsGrid({
   const cellTooltipElRef = useRef<HTMLDivElement | null>(null);
   const cellTooltipTimerRef = useRef<number | null>(null);
   const [cellTooltip, setCellTooltip] = useState<ActiveCellTooltip | null>(null);
+  const [diffNowMs, setDiffNowMs] = useState(() => Date.now());
+  const [isDiffFlashActive, setIsDiffFlashActive] = useState(false);
+
+  const diffFlashDurationMs = resolveDiffFlashDurationMs(autoRefreshIntervalSeconds);
+  const isPersistentDiffFlash = diffFlashDurationMs === null;
+
+  useEffect(() => {
+    if (!resultsDiff) {
+      setIsDiffFlashActive(false);
+      return;
+    }
+    setDiffNowMs(Date.now());
+    const hasChanges = resultsDiff.totalChanges > 0;
+    setIsDiffFlashActive(hasChanges);
+
+    const flashTimer =
+      hasChanges && diffFlashDurationMs !== null
+        ? window.setTimeout(() => {
+            setIsDiffFlashActive(false);
+          }, diffFlashDurationMs)
+        : null;
+    const ageInterval = window.setInterval(() => {
+      setDiffNowMs(Date.now());
+    }, 1000);
+    return () => {
+      if (flashTimer !== null) {
+        window.clearTimeout(flashTimer);
+      }
+      window.clearInterval(ageInterval);
+    };
+  }, [resultsDiff?.updatedAtMs, resultsDiff?.totalChanges, diffFlashDurationMs]);
 
   const clearCellTooltipTimer = useCallback(() => {
     if (cellTooltipTimerRef.current !== null) {
@@ -316,6 +367,17 @@ export const ResultsGrid = memo(function ResultsGrid({
     : null;
 
   const isEffectiveHorizontal = effectiveLayoutMode !== 'vertical';
+  const hasClearableResult = Boolean(result || error || scriptExecution);
+  const canClearResults = hasClearableResult && !isRunning && !scriptExecution?.isRunning;
+  const collapseIcon =
+    effectiveLayoutMode === 'horizontal' ? (
+      <PanelRightClose size={12} />
+    ) : effectiveLayoutMode === 'horizontal-reversed' ? (
+      <PanelLeftClose size={12} />
+    ) : (
+      <PanelBottomClose size={12} />
+    );
+
   const orientationTooltip = isAutoStacked
     ? 'Empilhamento automático ativo por falta de largura (preferência horizontal preservada). Clique para fixar em Vertical (Ctrl+Shift+L)'
     : workspaceLayoutMode === 'vertical'
@@ -323,8 +385,39 @@ export const ResultsGrid = memo(function ResultsGrid({
       : 'Alternar para layout empilhado (Vertical) (Ctrl+Shift+L)';
 
   const layoutControls =
-    onApplyPreset || onToggleMaximize || onToggleOrientation ? (
+    onClearResults ||
+    onCollapseResults ||
+    onApplyPreset ||
+    onToggleMaximize ||
+    onToggleOrientation ? (
       <div className="south-results-layout-controls" role="group" aria-label="Proporção do painel">
+        {onClearResults && (
+          <Tooltip
+            content={
+              isRunning || scriptExecution?.isRunning
+                ? 'Aguarde o término da execução para limpar os resultados'
+                : !hasClearableResult
+                  ? 'Não há resultados exibidos para limpar'
+                  : 'Limpar resultados da aba (Ctrl+Shift+K)'
+            }
+            placement="top"
+          >
+            <span className="south-inline-tooltip-wrap">
+              <button
+                type="button"
+                className="south-icon-btn south-icon-btn-sm"
+                disabled={!canClearResults}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClearResults();
+                }}
+                aria-label="Limpar resultados da aba"
+              >
+                <Eraser size={12} />
+              </button>
+            </span>
+          </Tooltip>
+        )}
         {onToggleOrientation && (
           <Tooltip content={orientationTooltip} placement="top">
             <button
@@ -404,6 +497,21 @@ export const ResultsGrid = memo(function ResultsGrid({
               aria-label={isMaximized ? 'Restaurar grade de resultados' : 'Maximizar grade de resultados'}
             >
               {isMaximized ? <Minimize2 size={12} /> : <Maximize2 size={12} />}
+            </button>
+          </Tooltip>
+        )}
+        {onCollapseResults && (
+          <Tooltip content="Recolher grade de resultados e expandir o editor" placement="top">
+            <button
+              type="button"
+              className="south-icon-btn south-icon-btn-sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCollapseResults();
+              }}
+              aria-label="Recolher grade de resultados"
+            >
+              {collapseIcon}
             </button>
           </Tooltip>
         )}
@@ -665,6 +773,14 @@ export const ResultsGrid = memo(function ResultsGrid({
           <Table2 size={22} />
           <strong>Nenhum resultado exibido ainda</strong>
           <span>Execute uma consulta acima ou selecione um trecho e pressione Ctrl+Enter.</span>
+          {hasPendingTransaction && (
+            <div className="south-results-empty-tx-warning" role="status">
+              <AlertTriangle size={14} />
+              <span>
+                Esta aba possui uma transação pendente de confirmação ou reversão.
+              </span>
+            </div>
+          )}
         </div>
       </section>
     );
@@ -687,6 +803,21 @@ export const ResultsGrid = memo(function ResultsGrid({
             <Clock size={12} />
             <span>{result.executionTimeMs} ms</span>
           </span>
+
+          {resultsDiff && (
+            <span
+              className={`south-diff-indicator ${
+                resultsDiff.totalChanges > 0 ? 'has-changes' : ''
+              }`}
+              role="status"
+              aria-live="polite"
+            >
+              <span>
+                {formatRelativeUpdateAge(resultsDiff.updatedAtMs, diffNowMs)} •{' '}
+                {formatDiffChangesLabel(resultsDiff)}
+              </span>
+            </span>
+          )}
         </div>
 
         <div className="south-results-statusbar-right">
@@ -701,7 +832,14 @@ export const ResultsGrid = memo(function ResultsGrid({
       </div>
 
       {hasTabularData ? (
-        <div className="south-results-table-wrap">
+        <div
+          className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''}`}
+          style={
+            diffFlashDurationMs !== null
+              ? ({ '--diff-flash-duration': `${diffFlashDurationMs}ms` } as React.CSSProperties)
+              : undefined
+          }
+        >
           <table className="south-results-table">
             <thead>
               <tr>
@@ -724,24 +862,45 @@ export const ResultsGrid = memo(function ResultsGrid({
                   </td>
                 </tr>
               ) : (
-                result.rows.map((row, rowIdx) => (
-                  <tr key={rowIdx}>
-                    <td className="south-results-row-index">{rowIdx + 1}</td>
-                    {result.columns.map((col, colIdx) => {
-                      const formatted = formatCellValue(row[col.name]);
-                      return (
-                        <td
-                          key={`${rowIdx}-${col.name}-${colIdx}`}
-                          className={formatted.isEmpty ? 'south-cell-empty' : undefined}
-                          data-cell-empty={formatted.isEmpty ? 'true' : undefined}
-                          data-cell-has-tooltip={formatted.isEmpty ? undefined : 'true'}
-                        >
-                          {formatted.text}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))
+                result.rows.map((row, rowIdx) => {
+                  const isAddedRow =
+                    isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(rowIdx));
+                  return (
+                    <tr
+                      key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${rowIdx}` : rowIdx}
+                      className={isAddedRow ? 'is-diff-added' : undefined}
+                    >
+                      <td className="south-results-row-index">{rowIdx + 1}</td>
+                      {result.columns.map((col, colIdx) => {
+                        const formatted = formatCellValue(row[col.name]);
+                        const isChangedCell =
+                          isDiffFlashActive &&
+                          !isAddedRow &&
+                          Boolean(resultsDiff?.changedCells.has(`${rowIdx}:${col.name}`));
+                        const cellClass = [
+                          formatted.isEmpty ? 'south-cell-empty' : '',
+                          isChangedCell ? 'is-diff-changed' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ');
+                        return (
+                          <td
+                            key={
+                              isChangedCell
+                                ? `chg-${resultsDiff?.updatedAtMs}-${rowIdx}-${col.name}-${colIdx}`
+                                : `${rowIdx}-${col.name}-${colIdx}`
+                            }
+                            className={cellClass || undefined}
+                            data-cell-empty={formatted.isEmpty ? 'true' : undefined}
+                            data-cell-has-tooltip={formatted.isEmpty ? undefined : 'true'}
+                          >
+                            {formatted.text}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

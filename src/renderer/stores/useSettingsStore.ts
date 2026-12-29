@@ -71,6 +71,7 @@ export interface EditorSettings {
   autoCloseEnabled: boolean;
   autoTableAliasEnabled: boolean;
   autoTableAliasStyle: SqlTableAliasStyle;
+  autoFormatOnExecute: boolean;
   indentRainbowEnabled: boolean;
   indentRainbowStep: IndentRainbowStep;
   indentRainbowIntensity: IndentRainbowIntensity;
@@ -81,6 +82,7 @@ export interface EditorSettings {
   cursorColorByEnvironment: boolean;
   highlightActiveLineByEnvironment: boolean;
   workspaceLayoutMode: SqlWorkspaceLayoutMode;
+  autoFocusEditorWhenResultsEmpty: boolean;
 }
 
 export interface SecuritySettings {
@@ -155,6 +157,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     autoCloseEnabled: true,
     autoTableAliasEnabled: true,
     autoTableAliasStyle: 'initials',
+    autoFormatOnExecute: false,
     indentRainbowEnabled: true,
     indentRainbowStep: 2,
     indentRainbowIntensity: 'soft',
@@ -165,6 +168,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     cursorColorByEnvironment: true,
     highlightActiveLineByEnvironment: true,
     workspaceLayoutMode: 'vertical',
+    autoFocusEditorWhenResultsEmpty: false,
   },
   security: {
     destructivePolicies: {
@@ -405,6 +409,10 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         DEFAULT_SYSTEM_SETTINGS.editor.autoTableAliasEnabled,
       ),
       autoTableAliasStyle: readTableAliasStyle(editor.autoTableAliasStyle),
+      autoFormatOnExecute: readBoolean(
+        editor.autoFormatOnExecute,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoFormatOnExecute,
+      ),
       indentRainbowEnabled: readBoolean(
         editor.indentRainbowEnabled,
         DEFAULT_SYSTEM_SETTINGS.editor.indentRainbowEnabled,
@@ -427,6 +435,10 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         DEFAULT_SYSTEM_SETTINGS.editor.highlightActiveLineByEnvironment,
       ),
       workspaceLayoutMode: readWorkspaceLayoutMode(editor.workspaceLayoutMode),
+      autoFocusEditorWhenResultsEmpty: readBoolean(
+        editor.autoFocusEditorWhenResultsEmpty,
+        DEFAULT_SYSTEM_SETTINGS.editor.autoFocusEditorWhenResultsEmpty,
+      ),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),

@@ -214,6 +214,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       autoCloseEnabled: true,
       autoTableAliasEnabled: true,
       autoTableAliasStyle: 'initials',
+      autoFormatOnExecute: false,
       indentRainbowEnabled: true,
       indentRainbowStep: 2,
       indentRainbowIntensity: 'soft',
@@ -224,6 +225,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       cursorColorByEnvironment: true,
       highlightActiveLineByEnvironment: true,
       workspaceLayoutMode: 'vertical',
+      autoFocusEditorWhenResultsEmpty: false,
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);

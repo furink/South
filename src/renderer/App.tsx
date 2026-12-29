@@ -6,6 +6,8 @@ import {
   Database,
   Download,
   FileCode2,
+  PanelBottomOpen,
+  PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Pencil,
@@ -78,13 +80,17 @@ import {
   applyLayoutPresetForMode,
   clampExplorerWidth,
   clampSidebarWidth,
+  collapseResultsForMode,
+  expandResultsForMode,
   getLayoutOrientation,
   getOrientationRatio,
   invertHorizontalWorkspaceLayout,
+  isClearResultsShortcut,
   isToggleWorkspaceLayoutShortcut,
   readPanelLayout,
   resolveEffectiveWorkspaceLayout,
   setOrientationRatio,
+  toggleCollapseResultsForMode,
   toggleMaximizeResultsForMode,
   toggleWorkspaceOrientation,
   writePanelLayout,
@@ -211,6 +217,8 @@ export function App() {
     activeTabId,
     historyByTabId,
     layoutOverrideByTabId,
+    autoRefreshByTabId,
+    resultsDiffByTabId,
     databasesByConnection,
     loadingDatabasesByConnection,
     databaseListErrorByConnection,
@@ -220,6 +228,7 @@ export function App() {
     loadingObjectsByScope,
     columnsByTableKey,
     loadingColumnsByTableKey,
+    columnLoadRetryAfterByTableKey,
     openNewTab,
     ensureTabForConnection,
     closeTab,
@@ -239,6 +248,15 @@ export function App() {
     executeTabQuery,
     executeTabScript,
     selectScriptStepResult,
+    clearTabResults,
+    startTabAutoRefresh,
+    pauseTabAutoRefresh,
+    resumeTabAutoRefresh,
+    stopTabAutoRefresh,
+    setTabAutoRefreshInterval,
+    pauseAllAutoRefreshByVisibility,
+    resumeAutoRefreshAfterVisibility,
+    pauseAutoRefreshForConnection,
     estimateAffectedRows,
     cancelTabQuery,
     dismissConfirmation,
@@ -655,6 +673,86 @@ export function App() {
     );
   }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
 
+  const handleToggleCollapseResults = useCallback(() => {
+    updatePanelLayout((prev) =>
+      toggleCollapseResultsForMode(prev, effectiveWorkspaceLayout.mode),
+    );
+  }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
+
+  const handleCollapseResults = useCallback(() => {
+    updatePanelLayout((prev) =>
+      collapseResultsForMode(prev, effectiveWorkspaceLayout.mode),
+    );
+  }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
+
+  const handleExpandResults = useCallback(() => {
+    updatePanelLayout((prev) =>
+      expandResultsForMode(prev, effectiveWorkspaceLayout.mode),
+    );
+  }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
+
+  const handleClearTabResults = useCallback(
+    (tabId?: string) => {
+      const targetId = tabId ?? activeQueryTabRef.current?.id;
+      if (!targetId) return;
+      const cleared = clearTabResults(targetId);
+      if (cleared && settings.editor.autoFocusEditorWhenResultsEmpty) {
+        handleCollapseResults();
+      }
+    },
+    [clearTabResults, settings.editor.autoFocusEditorWhenResultsEmpty, handleCollapseResults],
+  );
+
+  useEffect(() => {
+    const hasActiveAutoRefresh = Object.values(autoRefreshByTabId).some(
+      (entry) => entry.status === 'active',
+    );
+    if (!hasActiveAutoRefresh) return;
+
+    const timerId = window.setInterval(() => {
+      const state = useQueryTabsStore.getState();
+      const connections = useConnectionsStore.getState().connections;
+      const connStatuses = useConnectionsStore.getState().statuses;
+
+      for (const [tabId, entry] of Object.entries(state.autoRefreshByTabId)) {
+        if (entry.status !== 'active') continue;
+        const tab = state.tabs.find((t) => t.id === tabId);
+        if (!tab) continue;
+        if (connStatuses[tab.connectionId] !== 'connected') {
+          state.pauseAutoRefreshForConnection(tab.connectionId, 'disconnected');
+          continue;
+        }
+        const conn = connections.find((c) => c.id === tab.connectionId);
+        void state.tickTabAutoRefresh(tabId, {
+          environment: conn?.environment ?? 'development',
+          connectionPolicyOverride: conn?.destructivePolicy,
+          connectionName: conn?.name,
+        });
+      }
+    }, 1000);
+
+    return () => window.clearInterval(timerId);
+  }, [autoRefreshByTabId]);
+
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        pauseAllAutoRefreshByVisibility();
+      } else {
+        resumeAutoRefreshAfterVisibility();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [pauseAllAutoRefreshByVisibility, resumeAutoRefreshAfterVisibility]);
+
+  useEffect(() => {
+    if (selectedConnectionId && selectedStatus !== 'connected') {
+      pauseAutoRefreshForConnection(selectedConnectionId, 'disconnected');
+    }
+  }, [selectedConnectionId, selectedStatus, pauseAutoRefreshForConnection]);
+
   useEffect(() => {
     const handleWindowResize = () => {
       const containerWidth = workspaceRef.current?.clientWidth ?? window.innerWidth;
@@ -715,6 +813,11 @@ export function App() {
       if (isToggleWorkspaceLayoutShortcut(event)) {
         event.preventDefault();
         handleToggleWorkspaceOrientation();
+        return;
+      }
+      if (isClearResultsShortcut(event) && rightViewMode === 'sql') {
+        event.preventDefault();
+        handleClearTabResults();
       }
     };
 
@@ -723,8 +826,10 @@ export function App() {
   }, [
     selectedConnection,
     selectedStatus,
+    rightViewMode,
     toggleExplorerCollapsed,
     handleToggleWorkspaceOrientation,
+    handleClearTabResults,
   ]);
 
   const executeDisconnectNow = useCallback(
@@ -1329,7 +1434,9 @@ export function App() {
               <div className="south-explorer-body">
                 {rightViewMode === 'sql' ? (
                   <div
-                    className={`south-sql-workspace is-layout-${effectiveWorkspaceLayout.mode}`}
+                    className={`south-sql-workspace is-layout-${effectiveWorkspaceLayout.mode} ${
+                      panelLayout.resultsCollapsed ? 'is-results-collapsed' : ''
+                    }`}
                     ref={handleSqlWorkspaceRef}
                     style={{
                       ['--south-editor-ratio' as string]: `${Math.round(activeEditorRatio * 1000) / 10}%`,
@@ -1357,6 +1464,7 @@ export function App() {
                       autocompleteItems={autocompleteItems}
                       columnsByTableKey={columnsByTableKey}
                       loadingColumnsByTableKey={loadingColumnsByTableKey}
+                      columnLoadRetryAfterByTableKey={columnLoadRetryAfterByTableKey}
                       isLoadingDatabaseObjects={isLoadingDatabaseObjects}
                       onRequestDatabaseObjects={(dbName) => {
                         if (selectedConnection.engine === 'postgresql') {
@@ -1432,9 +1540,15 @@ export function App() {
                       onFormat={formatTabSql}
                       onFormatterStyleChange={(formatterStyle) => updateEditor({ formatterStyle })}
                       onExecute={(tabId, opts) => {
+                        if (panelLayout.resultsCollapsed) {
+                          handleExpandResults();
+                        }
                         void executeTabQuery(tabId, opts);
                       }}
                       onExecuteScript={(tabId, opts) => {
+                        if (panelLayout.resultsCollapsed) {
+                          handleExpandResults();
+                        }
                         void executeTabScript(tabId, opts);
                       }}
                       jumpToTarget={editorJumpTarget}
@@ -1457,35 +1571,93 @@ export function App() {
                       }}
                       onClearTransactionLog={clearTabTransactionLog}
                       onEditorFontSizeZoom={handleEditorFontSizeZoom}
+                      autoRefreshState={
+                        activeQueryTab ? (autoRefreshByTabId[activeQueryTab.id] ?? null) : null
+                      }
+                      onStartAutoRefresh={(tabId, opts) => startTabAutoRefresh(tabId, opts)}
+                      onPauseAutoRefresh={(tabId) => pauseTabAutoRefresh(tabId, 'manual')}
+                      onResumeAutoRefresh={(tabId) => resumeTabAutoRefresh(tabId)}
+                      onStopAutoRefresh={(tabId) => stopTabAutoRefresh(tabId)}
+                      onChangeAutoRefreshInterval={setTabAutoRefreshInterval}
                     />
 
-                    <PanelResizer
-                      orientation={effectiveOrientation === 'horizontal' ? 'vertical' : 'horizontal'}
-                      ariaLabel="Redimensionar editor SQL e grade de resultados"
-                      onDragDelta={handleSqlSplitDelta}
-                      onDoubleClickReset={handleSqlSplitReset}
-                    />
+                    {panelLayout.resultsCollapsed ? (
+                      <div className="south-results-collapsed-bar">
+                        <div className="south-results-collapsed-meta">
+                          <Tooltip content="Exibir grade de resultados novamente" placement="top">
+                            <button
+                              type="button"
+                              className="south-btn south-btn-compact"
+                              onClick={handleToggleCollapseResults}
+                            >
+                              {effectiveWorkspaceLayout.mode === 'horizontal' ? (
+                                <PanelLeftOpen size={12} />
+                              ) : effectiveWorkspaceLayout.mode === 'horizontal-reversed' ? (
+                                <PanelRightOpen size={12} />
+                              ) : (
+                                <PanelBottomOpen size={12} />
+                              )}
+                              <span>Exibir resultados</span>
+                            </button>
+                          </Tooltip>
+                          {hasTabPendingTransaction(activeQueryTab) && (
+                            <span className="south-badge south-badge-warning">
+                              <AlertTriangle size={11} />
+                              <span>Transação pendente</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <PanelResizer
+                          orientation={
+                            effectiveOrientation === 'horizontal' ? 'vertical' : 'horizontal'
+                          }
+                          ariaLabel="Redimensionar editor SQL e grade de resultados"
+                          onDragDelta={handleSqlSplitDelta}
+                          onDoubleClickReset={handleSqlSplitReset}
+                        />
 
-                    <ResultsGrid
-                      result={activeQueryTab?.result ?? null}
-                      isRunning={activeQueryTab?.isRunning ?? false}
-                      error={activeQueryTab?.error ?? null}
-                      scriptExecution={activeQueryTab?.scriptExecution ?? null}
-                      activePreset={activeLayoutPreset}
-                      isMaximized={panelLayout.resultsMaximized}
-                      workspaceLayoutMode={currentPreferredLayout}
-                      effectiveLayoutMode={effectiveWorkspaceLayout.mode}
-                      isAutoStacked={effectiveWorkspaceLayout.isAutoStacked}
-                      onApplyPreset={handleApplyLayoutPreset}
-                      onToggleMaximize={handleToggleMaximizeResults}
-                      onToggleOrientation={handleToggleWorkspaceOrientation}
-                      onInvertHorizontalSides={handleInvertHorizontalSides}
-                      onSelectScriptStep={handleSelectScriptStep}
-                      onJumpToScriptStep={handleJumpToScriptStep}
-                      onResumeScriptFromStep={handleResumeScriptFromStep}
-                      onCommitDryRun={handleCommitDryRun}
-                      onRollbackDryRun={handleRollbackDryRun}
-                    />
+                        <ResultsGrid
+                          result={activeQueryTab?.result ?? null}
+                          isRunning={activeQueryTab?.isRunning ?? false}
+                          error={activeQueryTab?.error ?? null}
+                          scriptExecution={activeQueryTab?.scriptExecution ?? null}
+                          resultsDiff={
+                            activeQueryTab
+                              ? (resultsDiffByTabId[activeQueryTab.id] ?? null)
+                              : null
+                          }
+                          autoRefreshIntervalSeconds={
+                            activeQueryTab
+                              ? (autoRefreshByTabId[activeQueryTab.id]?.intervalSeconds ?? null)
+                              : null
+                          }
+                          hasPendingTransaction={hasTabPendingTransaction(activeQueryTab)}
+                          activePreset={activeLayoutPreset}
+                          isMaximized={panelLayout.resultsMaximized}
+                          workspaceLayoutMode={currentPreferredLayout}
+                          effectiveLayoutMode={effectiveWorkspaceLayout.mode}
+                          isAutoStacked={effectiveWorkspaceLayout.isAutoStacked}
+                          onClearResults={
+                            activeQueryTab
+                              ? () => handleClearTabResults(activeQueryTab.id)
+                              : undefined
+                          }
+                          onCollapseResults={handleCollapseResults}
+                          onApplyPreset={handleApplyLayoutPreset}
+                          onToggleMaximize={handleToggleMaximizeResults}
+                          onToggleOrientation={handleToggleWorkspaceOrientation}
+                          onInvertHorizontalSides={handleInvertHorizontalSides}
+                          onSelectScriptStep={handleSelectScriptStep}
+                          onJumpToScriptStep={handleJumpToScriptStep}
+                          onResumeScriptFromStep={handleResumeScriptFromStep}
+                          onCommitDryRun={handleCommitDryRun}
+                          onRollbackDryRun={handleRollbackDryRun}
+                        />
+                      </>
+                    )}
                   </div>
                 ) : (
                   <ObjectInspector

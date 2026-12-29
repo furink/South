@@ -18,6 +18,7 @@ import {
   Link2,
   ListOrdered,
   Loader2,
+  Pause,
   Play,
   Plus,
   Redo2,
@@ -54,6 +55,8 @@ import {
   type ExecuteTabQueryOptions,
   type ExecuteTabScriptOptions,
   type QueryTab,
+  type StartAutoRefreshOptions,
+  type TabAutoRefreshState,
   type UpdateTabSqlMeta,
 } from '../stores/useQueryTabsStore';
 import type { SqlHistoryEntry } from '../utils/sqlEditorHistory';
@@ -79,10 +82,18 @@ import {
   toggleSqlBlockComment,
   toggleSqlLineComment,
 } from '../utils/sqlCommentToggle';
+import {
+  applySqlLineAction,
+  detectSqlLineActionShortcut,
+} from '../utils/sqlLineActions';
 import { filterComboboxOptions } from '../utils/comboboxUtils';
 import {
   applyCursorOccurrenceHighlight,
   buildTableColumnsCacheKey,
+  AUTO_REFRESH_MAX_SECONDS,
+  AUTO_REFRESH_MIN_SECONDS,
+  AUTO_REFRESH_PRESET_SECONDS,
+  clampAutoRefreshInterval,
   collectUndeclaredAliases,
   computeAutocompleteInsertion,
   computePendingJoinOnInsertion,
@@ -90,6 +101,7 @@ import {
   extractReferencedTablesForAutocomplete,
   extractStatementAtCursor,
   findStatementAtCursor,
+  formatAutoRefreshIntervalLabel,
   getAutocompleteResult,
   getPostJoinOnAutocompleteResult,
   isMetadataDependentContext,
@@ -174,6 +186,7 @@ interface SqlEditorPaneProps {
   autocompleteItems: AutocompleteItem[];
   columnsByTableKey?: Readonly<Record<string, readonly ColumnMetadata[]>>;
   loadingColumnsByTableKey?: Readonly<Record<string, boolean>>;
+  columnLoadRetryAfterByTableKey?: Readonly<Record<string, number>>;
   isLoadingDatabaseObjects?: boolean;
   onRequestDatabaseObjects?: (database: string) => void;
   onRequestTableColumns?: (
@@ -214,6 +227,15 @@ interface SqlEditorPaneProps {
   onRollbackTransaction?: (tabId: string) => void;
   onClearTransactionLog?: (tabId: string) => void;
   onEditorFontSizeZoom?: (fontSize: number) => void;
+  autoRefreshState?: TabAutoRefreshState | null;
+  onStartAutoRefresh?: (
+    tabId: string,
+    options: StartAutoRefreshOptions,
+  ) => { ok: boolean; reason?: string };
+  onPauseAutoRefresh?: (tabId: string) => void;
+  onResumeAutoRefresh?: (tabId: string) => { ok: boolean; reason?: string };
+  onStopAutoRefresh?: (tabId: string) => void;
+  onChangeAutoRefreshInterval?: (tabId: string, intervalSeconds: number) => void;
 }
 
 const ROW_LIMIT_OPTIONS = [100, 500, 1000, 5000] as const;
@@ -331,6 +353,7 @@ export function SqlEditorPane({
   autocompleteItems,
   columnsByTableKey,
   loadingColumnsByTableKey,
+  columnLoadRetryAfterByTableKey,
   isLoadingDatabaseObjects = false,
   onRequestDatabaseObjects,
   onRequestTableColumns,
@@ -364,6 +387,12 @@ export function SqlEditorPane({
   onRollbackTransaction,
   onClearTransactionLog,
   onEditorFontSizeZoom,
+  autoRefreshState = null,
+  onStartAutoRefresh,
+  onPauseAutoRefresh,
+  onResumeAutoRefresh,
+  onStopAutoRefresh,
+  onChangeAutoRefreshInterval,
 }: SqlEditorPaneProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
@@ -450,6 +479,10 @@ export function SqlEditorPane({
   const [isExecMenuOpen, setIsExecMenuOpen] = useState(false);
   const [continueScriptOnError, setContinueScriptOnError] = useState(false);
   const [isTxLogOpen, setIsTxLogOpen] = useState(false);
+  const [isAutoRefreshMenuOpen, setIsAutoRefreshMenuOpen] = useState(false);
+  const [autoRefreshIntervalInput, setAutoRefreshIntervalInput] = useState('10');
+  const [autoRefreshError, setAutoRefreshError] = useState<string | null>(null);
+  const autoRefreshMenuRef = useRef<HTMLDivElement | null>(null);
 
   const syntaxHighlightMode = useSettingsStore((s) => s.settings.editor.syntaxHighlightMode);
   const editorFontFamily = useSettingsStore((s) => s.settings.editor.fontFamily);
@@ -769,6 +802,42 @@ export function SqlEditorPane({
   }, [isDbSelectorOpen]);
 
   useEffect(() => {
+    if (!isAutoRefreshMenuOpen) return;
+
+    const handleOutsideMouseDown = (event: MouseEvent) => {
+      if (
+        autoRefreshMenuRef.current &&
+        event.target instanceof Node &&
+        !autoRefreshMenuRef.current.contains(event.target)
+      ) {
+        setIsAutoRefreshMenuOpen(false);
+        setAutoRefreshError(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAutoRefreshMenuOpen(false);
+        setAutoRefreshError(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleOutsideMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAutoRefreshMenuOpen]);
+
+  useEffect(() => {
+    setAutoRefreshError(null);
+    if (autoRefreshState?.intervalSeconds) {
+      setAutoRefreshIntervalInput(String(autoRefreshState.intervalSeconds));
+    }
+  }, [activeTab?.id, autoRefreshState?.intervalSeconds]);
+
+  useEffect(() => {
     if (!isDbSelectorOpen) return;
     const currentSelected =
       activeSection === 'schema' ? effectiveActiveSchema : effectiveActiveDatabase;
@@ -876,14 +945,23 @@ export function SqlEditorPane({
     referencedTables,
   ]);
 
+  const onRequestTableColumnsRef = useRef(onRequestTableColumns);
+  onRequestTableColumnsRef.current = onRequestTableColumns;
+
   // Carrega colunas sob demanda apenas para as tabelas referenciadas na consulta atual,
-  // descartando efeitos obsoletos quando o cursor ou a consulta mudam.
+  // descartando efeitos obsoletos quando o cursor ou a consulta mudam e respeitando cooldown após falha.
   useEffect(() => {
-    if (!showAutocomplete || !onRequestTableColumns || !connectionId || referencedTables.length === 0) {
+    if (
+      !showAutocomplete ||
+      !onRequestTableColumnsRef.current ||
+      !connectionId ||
+      referencedTables.length === 0
+    ) {
       return;
     }
 
     const seq = ++autocompleteRequestSeqRef.current;
+    const nowMs = Date.now();
     const missing = referencedTables.filter((ref) => {
       const targetSchema = resolveIntrospectionSchema(
         connectionEngine,
@@ -900,9 +978,11 @@ export function SqlEditorPane({
         schema: targetSchema,
         table: ref.table,
       });
+      const retryAfter = columnLoadRetryAfterByTableKey?.[key] ?? 0;
       return (
         columnsByTableKey?.[key] === undefined &&
-        !loadingColumnsByTableKey?.[key]
+        !loadingColumnsByTableKey?.[key] &&
+        retryAfter <= nowMs
       );
     });
 
@@ -910,7 +990,7 @@ export function SqlEditorPane({
 
     const timerId = window.setTimeout(() => {
       if (autocompleteRequestSeqRef.current !== seq) return;
-      onRequestTableColumns(missing);
+      onRequestTableColumnsRef.current?.(missing);
     }, 60);
 
     return () => {
@@ -918,7 +998,6 @@ export function SqlEditorPane({
     };
   }, [
     showAutocomplete,
-    onRequestTableColumns,
     connectionId,
     connectionEngine,
     effectiveActiveDatabase,
@@ -926,6 +1005,7 @@ export function SqlEditorPane({
     referencedTables,
     columnsByTableKey,
     loadingColumnsByTableKey,
+    columnLoadRetryAfterByTableKey,
   ]);
 
   const qualifiedDatabaseToLoad = useMemo(() => {
@@ -1394,6 +1474,45 @@ export function SqlEditorPane({
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       onFormat(activeTab.id);
+      return;
+    }
+
+    const lineAction = detectSqlLineActionShortcut(e);
+    if (lineAction) {
+      e.preventDefault();
+      const textarea = e.currentTarget;
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const value = textarea.value;
+      const result = applySqlLineAction(value, start, end, lineAction);
+
+      setShowAutocomplete(false);
+      setPendingJoinOnInsertPos(null);
+      if (!result.changed) {
+        return;
+      }
+
+      onSqlChange(activeTab.id, result.nextSql, {
+        selectionStart: result.nextSelectionStart,
+        selectionEnd: result.nextSelectionEnd,
+        kind: 'line_action',
+        label: 'ação de linha',
+      });
+      setHasSelection(result.nextSelectionStart !== result.nextSelectionEnd);
+      setSelectionRange({
+        start: result.nextSelectionStart,
+        end: result.nextSelectionEnd,
+      });
+      setCursorPos(result.nextSelectionStart);
+      window.requestAnimationFrame(() => {
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+          textareaRef.current.setSelectionRange(
+            result.nextSelectionStart,
+            result.nextSelectionEnd,
+          );
+        }
+      });
       return;
     }
 
@@ -2396,6 +2515,258 @@ export function SqlEditorPane({
                 dropdownMinWidth={170}
                 onChange={(val) => onMaxRowsChange(activeTab.id, Number(val))}
               />
+
+              {onStartAutoRefresh && (
+                <div className="south-autorefresh-control" ref={autoRefreshMenuRef}>
+                  {autoRefreshState?.status === 'active' ? (
+                    <div
+                      className="south-autorefresh-pill is-active"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <Tooltip content="Ajustar intervalo da atualização automática">
+                        <button
+                          type="button"
+                          className="south-autorefresh-trigger"
+                          onClick={() => setIsAutoRefreshMenuOpen((prev) => !prev)}
+                          aria-expanded={isAutoRefreshMenuOpen}
+                          aria-label={`Atualização automática ativa. Próxima em ${autoRefreshState.secondsRemaining} segundos`}
+                        >
+                          <RefreshCw
+                            size={12}
+                            className={
+                              activeTab.isRunning ||
+                              autoRefreshState.pauseReason === 'backpressure'
+                                ? 'south-spin'
+                                : undefined
+                            }
+                          />
+                          <span>
+                            {autoRefreshState.pauseReason === 'backpressure'
+                              ? 'Aguardando...'
+                              : `${autoRefreshState.secondsRemaining}s`}
+                          </span>
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Pausar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => onPauseAutoRefresh?.(activeTab.id)}
+                          aria-label="Pausar atualização automática"
+                        >
+                          <Pause size={11} />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Encerrar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => onStopAutoRefresh?.(activeTab.id)}
+                          aria-label="Encerrar atualização automática"
+                        >
+                          <X size={11} />
+                        </button>
+                      </Tooltip>
+                    </div>
+                  ) : autoRefreshState?.status === 'paused' ? (
+                    <div className="south-autorefresh-pill is-paused" role="status">
+                      <Tooltip
+                        content={
+                          autoRefreshState.pauseReason === 'visibility'
+                            ? 'Pausado automaticamente enquanto a janela está oculta'
+                            : autoRefreshState.pauseReason === 'cancelled'
+                              ? 'Pausado após cancelamento manual da consulta'
+                              : autoRefreshState.pauseReason === 'disconnected'
+                                ? 'Pausado porque a conexão foi encerrada'
+                                : autoRefreshState.pauseReason === 'error'
+                                  ? autoRefreshState.lastError ||
+                                    'Pausado após falha na execução da consulta'
+                                  : 'Atualização automática pausada'
+                        }
+                      >
+                        <button
+                          type="button"
+                          className="south-autorefresh-trigger"
+                          onClick={() => setIsAutoRefreshMenuOpen((prev) => !prev)}
+                          aria-expanded={isAutoRefreshMenuOpen}
+                          aria-label="Atualização automática pausada"
+                        >
+                          <Pause size={11} />
+                          <span>Pausado</span>
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Retomar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => {
+                            const res = onResumeAutoRefresh?.(activeTab.id);
+                            if (res && !res.ok) {
+                              setAutoRefreshError(
+                                res.reason ?? 'Não foi possível retomar a atualização automática.',
+                              );
+                              setIsAutoRefreshMenuOpen(true);
+                            }
+                          }}
+                          aria-label="Retomar atualização automática"
+                        >
+                          <Play size={11} />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Encerrar atualização automática">
+                        <button
+                          type="button"
+                          className="south-icon-btn south-icon-btn-sm"
+                          onClick={() => onStopAutoRefresh?.(activeTab.id)}
+                          aria-label="Encerrar atualização automática"
+                        >
+                          <X size={11} />
+                        </button>
+                      </Tooltip>
+                    </div>
+                  ) : (
+                    <Tooltip
+                      disabled={isAutoRefreshMenuOpen}
+                      content="Atualização automática de consultas de leitura"
+                    >
+                      <button
+                        type="button"
+                        className={`south-btn south-btn-compact ${
+                          isAutoRefreshMenuOpen ? 'is-open' : ''
+                        }`}
+                        onClick={() => {
+                          setAutoRefreshError(null);
+                          setIsAutoRefreshMenuOpen((prev) => !prev);
+                        }}
+                        aria-haspopup="dialog"
+                        aria-expanded={isAutoRefreshMenuOpen}
+                        aria-label="Configurar atualização automática"
+                      >
+                        <RefreshCw size={12} />
+                        <span>Auto</span>
+                      </button>
+                    </Tooltip>
+                  )}
+
+                  {isAutoRefreshMenuOpen && (
+                    <div
+                      className="south-autorefresh-popover"
+                      role="dialog"
+                      aria-label="Configurar atualização automática da aba"
+                    >
+                      <div className="south-autorefresh-popover-head">
+                        <strong>Atualização automática</strong>
+                        <span>
+                          Reexecuta a última consulta de leitura aprovada sem alterar o editor.
+                        </span>
+                      </div>
+
+                      <div className="south-autorefresh-presets" role="group" aria-label="Intervalos rápidos">
+                        {AUTO_REFRESH_PRESET_SECONDS.map((seconds) => {
+                          const selected = Number(autoRefreshIntervalInput) === seconds;
+                          return (
+                            <button
+                              key={seconds}
+                              type="button"
+                              className={`south-autorefresh-preset-btn ${
+                                selected ? 'is-active' : ''
+                              }`}
+                              onClick={() => {
+                                setAutoRefreshIntervalInput(String(seconds));
+                                setAutoRefreshError(null);
+                                if (autoRefreshState?.status === 'active') {
+                                  onChangeAutoRefreshInterval?.(activeTab.id, seconds);
+                                }
+                              }}
+                            >
+                              {formatAutoRefreshIntervalLabel(seconds)}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="south-autorefresh-custom-row">
+                        <input
+                          type="number"
+                          min={AUTO_REFRESH_MIN_SECONDS}
+                          max={AUTO_REFRESH_MAX_SECONDS}
+                          value={autoRefreshIntervalInput}
+                          aria-label="Intervalo personalizado em segundos"
+                          onChange={(event) => {
+                            setAutoRefreshIntervalInput(event.target.value);
+                            setAutoRefreshError(null);
+                          }}
+                        />
+                        <span>segundos ({AUTO_REFRESH_MIN_SECONDS}–{AUTO_REFRESH_MAX_SECONDS})</span>
+                      </div>
+
+                      {connectionEnvironment === 'production' && (
+                        <div className="south-autorefresh-alert is-warning" role="status">
+                          <AlertCircle size={13} />
+                          <span>
+                            Conexão de <strong>Produção</strong>: a consulta será repetida no
+                            servidor durante o monitoramento.
+                          </span>
+                        </div>
+                      )}
+
+                      {autoRefreshError && (
+                        <div className="south-autorefresh-alert is-error" role="alert">
+                          <AlertCircle size={13} />
+                          <span>{autoRefreshError}</span>
+                        </div>
+                      )}
+
+                      <div className="south-autorefresh-actions">
+                        {autoRefreshState && autoRefreshState.status !== 'idle' && (
+                          <button
+                            type="button"
+                            className="south-btn south-btn-compact"
+                            onClick={() => {
+                              onStopAutoRefresh?.(activeTab.id);
+                              setIsAutoRefreshMenuOpen(false);
+                              setAutoRefreshError(null);
+                            }}
+                          >
+                            <span>Parar</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="south-btn south-btn-primary south-btn-compact"
+                          onClick={() => {
+                            const parsed = Number(autoRefreshIntervalInput);
+                            const clamped = clampAutoRefreshInterval(parsed);
+                            setAutoRefreshIntervalInput(String(clamped));
+                            const result = onStartAutoRefresh(activeTab.id, {
+                              intervalSeconds: clamped,
+                              sql: getSqlToExecute(),
+                              environment: connectionEnvironment,
+                              connectionPolicyOverride,
+                              connectionName,
+                            });
+                            if (!result.ok) {
+                              setAutoRefreshError(
+                                result.reason ??
+                                  'Não foi possível iniciar a atualização automática para esta consulta.',
+                              );
+                              return;
+                            }
+                            setAutoRefreshError(null);
+                            setIsAutoRefreshMenuOpen(false);
+                          }}
+                        >
+                          <RefreshCw size={12} />
+                          <span>
+                            {autoRefreshState?.status === 'active' ? 'Aplicar' : 'Iniciar'}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

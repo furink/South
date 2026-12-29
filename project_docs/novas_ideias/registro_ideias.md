@@ -55,9 +55,12 @@
 | IDEIA-051 | Execução Sequencial de Instruções (Modo Script no Editor SQL) | 🚀 Promovida | Alta | Média | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e.md` (REC-038) |
 | IDEIA-052 | Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md` (REC-036) |
 | IDEIA-053 | Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL | 🚀 Promovida | Média | Média | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md` (REC-037) |
-| IDEIA-054 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Duplicar (`Ctrl+Alt+Seta`/`Shift+Alt+Seta`), mover (`Alt+Seta`) e excluir linha/bloco (`Ctrl+D`), inspirado no DBeaver, com utilitário puro `sqlLineActions.ts` e histórico atômico (`REC-031`) |
-| IDEIA-055 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Aplicar automaticamente o padrão de formatação SQL ativo (`REC-017`) ao executar uma consulta, com toggle ativar/desativar na página de Configurações (`REC-009`) |
-| IDEIA-056 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v9` | Reexecução periódica da última consulta (pré-definidos e customizado) com allowlist somente leitura (`classifySqlForTransaction`), snapshot congelado, backpressure e destaque visual de células alteradas entre ciclos |
+| IDEIA-054 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_039_clonar_e_mover_linhas_por_atalhos_de_teclado_no_ed.md` (REC-039) |
+| IDEIA-055 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_040_formatacao_automatica_de_consulta_sql_ao_executar.md` (REC-040) |
+| IDEIA-056 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | 🚀 Promovida | Média | Média | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` (REC-042) |
+| IDEIA-057 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Notificação nativa do SO + badge na barra de tarefas/Dock para conexão ativa com transação pendente (inativa com autocommit), foco direto na aba e destaque guiado de Confirmar/Reverter |
+| IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
+| IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v9` | Modos de efeito visual do Live Diff no auto-refresh (Fixo, Piscar suave, Flash gradual, Borda discreta e Desativado) 100% CSS, mini-prévia nas Configurações, alternância rápida na grade, acessibilidade e tooltip Antes -> Depois |
 
 ## Registro Detalhado de Ideias
 
@@ -1820,6 +1823,101 @@ Ganho prático no acompanhamento de dados em tempo real diretamente no South, co
   - `#4` Congelar o snapshot da última consulta aprovada ao ativar o auto-refresh (evitando disparar edições pela metade), exibir contagem regressiva discreta com pausa/parada rápida, pausar quando a aba perder visibilidade ou quando o tempo da query exceder o intervalo (backpressure), e exibir aviso adicional em conexões de Produção.
   - `#6` Enviar `isAutoRefresh: true` em `executeTabQuery` (`useQueryTabsStore.ts`) para ignorar `IDEIA-055` e não registrar entradas no histórico de Desfazer/Refazer a cada tick.
   - **✨ Me Surpreenda!! #1 (Incorporada):** **Destaque Visual de Alterações entre Ciclos ("Live Diff Flash")** — comparar em memória o resultado atual com o do ciclo anterior em `useQueryTabsStore.ts`/`ResultsGrid.tsx`, destacando temporariamente via tokens CSS Clean/Dark as células alteradas e linhas novas, com micro-indicador na barra da grade (ex.: `Atualizado há 4s • 3 alterações`).
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-057: Aviso de Conexão Ativa com Transação Pendente via Notificação do SO
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Notificação nativa do sistema operacional (via API `Notification` do Electron no processo `main`) alertando o usuário quando houver conexão ativa com transação em aberto contendo instruções pendentes de `COMMIT` ou `ROLLBACK`. O aviso não tem efeito quando o modo *autocommit* estiver habilitado na aba/conexão, evitando alertas desnecessários em operações confirmadas automaticamente. Integra-se ao controle de transações por aba (`REC-014`) e ao comportamento de janela/bandeja (`REC-018`).
+
+**Motivação:**
+Ao trabalhar com controle manual de transações (*autocommit* desabilitado), é comum o usuário executar alterações, alternar para outro aplicativo ou minimizar o South para a bandeja e esquecer a transação aberta, mantendo bloqueios (*locks*) ativos no banco de dados e elevando o risco de perda de alterações ou impacto de concorrência em ambientes compartilhados e de Produção.
+
+**Impacto Esperado:**
+Redução de transações esquecidas em aberto e bloqueios prolongados no SGBD, maior segurança operacional e retorno rápido à conexão/aba pendente a partir da notificação nativa do SO.
+
+**Notas da Discussão:**
+- Reaproveitar o estado de transação pendente por aba mantido em `REC-014` e o ciclo de janela/bandeja de `REC-018` para disparar notificações nativas multiplataforma (Windows, macOS e Linux) pelo processo principal do Electron.
+- Regra estrita: não disparar nenhuma notificação quando o modo *autocommit* estiver habilitado ou quando não existirem instruções pendentes de `COMMIT`/`ROLLBACK`.
+- Avaliar na especificação (ou via `/elevar-roi`): gatilhos de disparo (perda de foco da janela, minimização para a bandeja e/ou lembrete periódico configurável após tempo de inatividade), opção de ativação/desativação na página de Configurações (`REC-009`), e clique na notificação focando o South diretamente na aba pendente.
+- Garantir blindagem de detalhes técnicos no texto da notificação (exibir nome amigável da conexão, ambiente e status funcional, sem jargões ou identificadores internos).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#1`, `#3`, `#4`, `#6` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-057`:
+  - `#1` Centralizar a fonte de verdade no `ConnectionManager` (`src/main/connections/connectionManager.ts`), enriquecendo `openTabTransactions` com metadados (`startedAt`, nome da conexão, ambiente e indicador de alteração pendente), garantindo disparo confiável no processo `main` mesmo com a janela minimizada para a bandeja (`REC-018`).
+  - `#3` Clique na `Notification` nativa reutiliza `focusMainWindow()` (`src/main/index.ts`) + evento IPC para focar diretamente a aba com transação pendente, reforçado por atualização do tooltip e menu da Bandeja em `refreshTrayMenu()`.
+  - `#4` Gatilhos anti-spam ao perder foco (`blur`) ou minimizar/ocultar para a bandeja com *debounce* curto (5–10s) + lembrete periódico opcional configurável em `SecuritySettings` (`useSettingsStore.ts`, `SettingsModal.tsx` e `settingsSearch.ts`), com destaque prioritário para conexões de **Produção**.
+  - `#6` Rede de segurança complementar à `IDEIA-058`: garante alerta no SO caso o usuário limpe/feche a grade de resultados e saia da janela mantendo uma transação pendente.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Badge Persistente na Barra de Tarefas/Dock + Destaque Guiado de Ação** — usar `BrowserWindow.setOverlayIcon()` (Windows) e `app.setBadgeCount()` (macOS/Linux) enquanto houver transação pendente, e ao retornar pela notificação destacar visualmente por ~2s os botões **Confirmar** e **Reverter** da aba via token CSS em `tokens.css`.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-058: Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Adicionar uma opção/botão na barra da grade de resultados de cada aba do Editor SQL que permita limpar/resetar o resultado atualmente exibido (retornando a aba ao estado inicial sem dados/métricas de execução anterior) e/ou fechar/recolher o painel da grade após a execução de uma instrução, liberando espaço visual para a edição das consultas.
+
+**Motivação:**
+Após executar uma instrução no Editor SQL, os dados e mensagens da execução permanecem visíveis na aba mesmo quando o usuário já concluiu a análise ou deseja mais área útil para escrever novas consultas, podendo também causar confusão visual entre resultados antigos e novas instruções ainda não executadas.
+
+**Impacto Esperado:**
+Maior clareza visual na aba de trabalho, redução de ruído com resultados obsoletos, melhor aproveitamento do espaço do editor em qualquer orientação de layout (`REC-032`) e liberação de memória de grandes conjuntos de resultados mantidos em tela.
+
+**Notas da Discussão:**
+- A ação de limpar/fechar deve atuar apenas sobre o estado de resultados da aba ativa (linhas, colunas, métricas, mensagens de retorno e seleção da grade), preservando integralmente o texto do Editor SQL, a conexão/base ativa e eventual transação aberta (`REC-014`).
+- Ao fechar/recolher o painel da grade, garantir reabertura automática ao executar uma nova instrução e botão discreto para reexibir manualmente quando desejado, mantendo compatibilidade com o layout vertical/horizontal/invertido (`REC-032`) e redimensionamento por arraste (`REC-025`).
+- Avaliar na especificação (ou via `/elevar-roi`) se haverá distinção entre **Limpar resultados** (resetar estado) e **Fechar/Recolher painel**, além do comportamento quando houver execução em andamento ou auto-refresh ativo (`IDEIA-056`).
+- Seguir integralmente o Design System: tokens CSS (modos Clean e Dark), componente oficial de Tooltip estilizada (proibido `title="..."`) e linguagem funcional sem termos técnicos na interface.
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#2`, `#5`, `#6` e a proposta **✨ Me Surpreenda!! #2** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-058`:
+  - `#2` Ação atômica `clearTabResults(tabId)` em `useQueryTabsStore.ts` limpando `result`, `error` e `scriptExecution` (incluindo resultados do Modo Script `REC-038`) e recolhimento do painel seguindo o padrão `resultsMaximized` / `previousVerticalRatio` / `previousHorizontalRatio` de `src/renderer/utils/panelLayout.ts`, preservando compatibilidade com `REC-025` e `REC-032`.
+  - `#5` Botão discreto na barra de `ResultsGrid.tsx` (com `Tooltip` estilizada) + atalho rápido (`Ctrl+Shift+L`), desabilitado durante execução (`isRunning`) ou quando não houver resultado, e com parada limpa de auto-refresh (`IDEIA-056`) antes do reset.
+  - `#6` Proteção cruzada com `IDEIA-057`: ao limpar a grade de uma aba com transação aberta (`REC-014`), exibir aviso discreto no estado vazio lembrando que a transação continua pendente de confirmação ou reversão. Ordem recomendada de entrega: `IDEIA-058` primeiro, depois `IDEIA-057`.
+  - **✨ Me Surpreenda!! #2 (Incorporada):** **Modo "Foco Total no Editor" com Auto-Revelação da Grade** — opção configurável em `EditorSettings` (`useSettingsStore.ts`) para recolher automaticamente a grade quando a aba estiver limpa (100% editor), reabrindo suavemente na proporção salva ao executar uma instrução.
+
+**Próximos Passos:**
+- Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+### IDEIA-059: Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v9`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 28-12-2026
+
+**Descrição:**
+Permitir que o usuário selecione o modo de efeito visual aplicado às células e linhas alteradas pelo *Live Diff* do Auto-Refresh (`REC-042`), indo além do realce fixo atual. O recurso deve disponibilizar estilos configuráveis — como **Realce fixo** (atual), **Piscar suave** (pulso contínuo/suave), **Flash com esmaecimento gradual** (fade) ou **Apenas borda/indicador discreto** — seguindo a mesma experiência de personalização adotada na customização do cursor do Editor SQL (`REC-030`).
+
+**Motivação:**
+Durante o QA do cenário `CT-05` do `REC-042`, observou-se que o realce fixo nas células alteradas entre ciclos funciona bem para inspeção estática, mas diferentes rotinas de monitoramento em tempo real se beneficiam de efeitos visuais distintos (como um piscar suave que chama atenção imediata para mudanças recentes sem cansar a vista).
+
+**Impacto Esperado:**
+Melhor percepção visual de alterações em consultas monitoradas periodicamente, maior conforto ergonômico em sessões prolongadas de acompanhamento e consistência de personalização entre o Editor SQL e a Grade de Resultados.
+
+**Notas da Discussão:**
+- Ideia originada durante o QA do `CT-05` do `REC-042` (`IDEIA-056`).
+- Espelhar o padrão arquitetural e de UX consolidado em `REC-030` (`cursorBlinkStyle` em `src/renderer/utils/sqlEditorCursor.ts`, `EditorSettings` em `src/renderer/stores/useSettingsStore.ts`, `SettingsModal.tsx` e `settingsSearch.ts`), herdando automaticamente persistência, exportação/backup e busca interna nas Configurações.
+- Avaliar na especificação (ou via `/elevar-roi`): prévia animada interativa nas Configurações, controle rápido opcional na própria barra do Auto-Refresh/Grade, respeito automático à preferência de acessibilidade do sistema (`prefers-reduced-motion`) fazendo fallback para realce fixo, e uso estrito de tokens CSS Clean/Dark em `tokens.css`/`global.css` (sem `<select>` nativo nem `title="..."` nativo).
+- **Refinamento de ROI (28-12-2026):** aprovados os itens `#1`, `#2`, `#3`, `#4`, `#5` e a proposta **✨ Me Surpreenda!! #1** da análise `/elevar-roi`, incorporados diretamente na `IDEIA-059`:
+  - `#1` Implementação 100% guiada por CSS via atributo `data-live-diff-effect` em `.south-results-table-wrap` (`src/renderer/components/ResultsGrid.tsx`) e `@keyframes` puros em `src/renderer/styles/global.css` reaproveitando `td.is-diff-changed`, `tr.is-diff-added > td` e os tokens `--grid-diff-cell-bg`, `--grid-diff-cell-border` e `--grid-diff-row-bg`, sem loops de animação nem re-renderizações extras.
+  - `#2` Espelhar `sqlEditorCursor.ts` (`REC-030`) definindo `LiveDiffEffectMode` (`'solid' | 'smooth' | 'flash' | 'border' | 'off'` — **Fixo**, **Piscar suave**, **Flash gradual**, **Borda discreta** e **Desativado**) em `EditorSettings` (`src/renderer/stores/useSettingsStore.ts`, `SettingsModal.tsx` e `settingsSearch.ts`), herdando persistência, exportação/backup e busca interna nas Configurações.
+  - `#3` Mini-prévia animada ao vivo na página de Configurações (`SettingsModal.tsx`): micro-grade ilustrativa (2×2 células) usando as classes reais `is-diff-changed` e `is-diff-added` no tema ativo (Clean/Dark).
+  - `#4` Alternância rápida em 1 clique no micro-indicador do Live Diff na barra da `ResultsGrid.tsx`, sincronizada com `useSettingsStore.ts`.
+  - `#5` Acessibilidade automática via `@media (prefers-reduced-motion: reduce)` em `src/renderer/styles/global.css`, degradando `smooth` e `flash` para `solid` quando movimento reduzido estiver ativo no SO.
+  - **✨ Me Surpreenda!! #1 (Incorporada):** **Tooltip "Antes → Depois" nas Células Alteradas** — guardar o valor anterior apenas das células alteradas em `resultsDiff` (`useQueryTabsStore.ts`) e exibir o comparativo (incluindo delta numérico quando aplicável) na tooltip delegada já existente em `ResultsGrid.tsx` (`readCellTooltipContent` via `data-cell-prev`).
 
 **Próximos Passos:**
 - Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).

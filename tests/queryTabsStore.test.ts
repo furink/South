@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueryExecutionResult } from '../src/shared/database';
 import type { SouthApi } from '../src/shared/ipc';
 import { DEFAULT_SYSTEM_SETTINGS, useSettingsStore } from '../src/renderer/stores/useSettingsStore';
-import { useQueryTabsStore } from '../src/renderer/stores/useQueryTabsStore';
+import {
+  COLUMN_FETCH_FAILURE_COOLDOWN_MS,
+  useQueryTabsStore,
+} from '../src/renderer/stores/useQueryTabsStore';
 
 function setupSouthApiMock(overrides: Partial<SouthApi> = {}) {
   const executeQuery =
@@ -256,5 +259,79 @@ describe('useQueryTabsStore', () => {
     expect(useQueryTabsStore.getState().historyByTabId[tabA]).toBeUndefined();
     expect(useQueryTabsStore.getState().layoutOverrideByTabId[tabA]).toBeUndefined();
     expect(useQueryTabsStore.getState().historyByTabId[tabB]).toBeDefined();
+  });
+
+  it('aplica cooldown após falha ao carregar colunas evitando loop infinito de retry (BUG-007)', async () => {
+    const getTableColumns = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Conexão perdida'))
+      .mockResolvedValueOnce([
+        {
+          name: 'id',
+          dataType: 'int',
+          nullable: false,
+          defaultValue: null,
+          isPrimaryKey: true,
+          isForeignKey: false,
+        },
+      ]);
+    setupSouthApiMock({ getTableColumns });
+
+    useQueryTabsStore.getState().clearAutocompleteColumnsCache();
+
+    const first = await useQueryTabsStore.getState().loadTableColumnsForAutocomplete({
+      connectionId: 'conn-mysql',
+      engine: 'mysql',
+      database: 'portal',
+      schema: 'portal',
+      table: 'ordens_de_servico',
+    });
+    expect(first).toEqual([]);
+    expect(getTableColumns).toHaveBeenCalledTimes(1);
+
+    const key = 'conn-mysql::portal::portal::ordens_de_servico';
+    expect(useQueryTabsStore.getState().loadingColumnsByTableKey[key]).toBeUndefined();
+    const retryAfter = useQueryTabsStore.getState().columnLoadRetryAfterByTableKey[key];
+    expect(retryAfter).toBeGreaterThan(Date.now());
+    expect(retryAfter).toBeLessThanOrEqual(Date.now() + COLUMN_FETCH_FAILURE_COOLDOWN_MS + 100);
+
+    // Nova tentativa dentro do cooldown não deve disparar nova chamada IPC
+    const duringCooldown = await useQueryTabsStore.getState().loadTableColumnsForAutocomplete({
+      connectionId: 'conn-mysql',
+      engine: 'mysql',
+      database: 'portal',
+      schema: 'portal',
+      table: 'ordens_de_servico',
+    });
+    expect(duringCooldown).toEqual([]);
+    expect(getTableColumns).toHaveBeenCalledTimes(1);
+
+    // Tentativa forçada volta a consultar e limpa o cooldown ao ter sucesso
+    const forced = await useQueryTabsStore.getState().loadTableColumnsForAutocomplete({
+      connectionId: 'conn-mysql',
+      engine: 'mysql',
+      database: 'portal',
+      schema: 'portal',
+      table: 'ordens_de_servico',
+      force: true,
+    });
+    expect(forced).toHaveLength(1);
+    expect(getTableColumns).toHaveBeenCalledTimes(2);
+    expect(useQueryTabsStore.getState().columnLoadRetryAfterByTableKey[key]).toBeUndefined();
+
+    // Limpeza por conexão remove cooldowns residuais
+    useQueryTabsStore.setState({
+      columnLoadRetryAfterByTableKey: {
+        'conn-mysql::portal::portal::t1': Date.now() + 10_000,
+        'conn-other::db::db::t2': Date.now() + 10_000,
+      },
+    });
+    useQueryTabsStore.getState().clearAutocompleteColumnsCache('conn-mysql');
+    expect(
+      useQueryTabsStore.getState().columnLoadRetryAfterByTableKey['conn-mysql::portal::portal::t1'],
+    ).toBeUndefined();
+    expect(
+      useQueryTabsStore.getState().columnLoadRetryAfterByTableKey['conn-other::db::db::t2'],
+    ).toBeDefined();
   });
 });

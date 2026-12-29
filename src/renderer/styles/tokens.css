@@ -135,6 +135,10 @@
   --grid-header-bg: #F8FAFC;
   --grid-row-stripe: #FAFBFD;
   --grid-null-text: #94A3B8;
+  --grid-diff-cell-bg: rgba(217, 119, 6, 0.24);
+  --grid-diff-cell-border: rgba(217, 119, 6, 0.65);
+  --grid-diff-row-bg: rgba(22, 163, 74, 0.16);
+  --grid-diff-row-border: rgba(22, 163, 74, 0.45);
 
   /* Ambientes de conexão */
   --env-dev: #16A34A;
@@ -280,6 +284,10 @@
   --grid-header-bg: #141721;
   --grid-row-stripe: #181B26;
   --grid-null-text: #64748B;
+  --grid-diff-cell-bg: rgba(251, 191, 36, 0.26);
+  --grid-diff-cell-border: rgba(251, 191, 36, 0.72);
+  --grid-diff-row-bg: rgba(74, 222, 128, 0.18);
+  --grid-diff-row-border: rgba(74, 222, 128, 0.5);
 
   --env-dev: #4ADE80;
   --env-staging: #FBBF24;

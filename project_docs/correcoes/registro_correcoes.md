@@ -8,6 +8,7 @@
 | BUG-004 | Ordem das conexões no menu lateral diverge entre o modo expandido e o modo recolhido | ✅ Corrigido | Média | 21-12-2026 |
 | BUG-005 | Perda de fluidez na digitação do Editor SQL quando há grades de resultado carregadas | ✅ Corrigido | Alta | 28-12-2026 |
 | BUG-006 | Contraste ilegível no hover dos botões `south-btn-danger` (ex.: Confirmar Desconexão) | ✅ Corrigido | Média | 28-12-2026 |
+| BUG-007 | Loop infinito de retry no carregamento de colunas do autocomplete SQL após falha de conexão (`Carregando colunas das tabelas...` preso) | ✅ Corrigido | Média | 28-12-2026 |
 
 ## Registro Detalhado de Correções
 
@@ -160,3 +161,29 @@ Em `src/renderer/styles/global.css`, `.south-btn-danger` não possuía regra `:h
 **Correção Aplicada (28-12-2026 — homologada pelo usuário em 28-12-2026):**
 1. Adicionado o token `--color-danger-hover` em `src/renderer/styles/tokens.css` (Clean: `#B91C1C`; Dark: `#EF4444`).
 2. Adicionada a regra `.south-btn-danger:hover` em `src/renderer/styles/global.css` aplicando `--color-danger-hover` no fundo/borda e preservando `--color-on-danger` no texto — corrigindo simultaneamente os 8 usos de `south-btn-danger` no app (`App.tsx`, `ConnectionsSidebar.tsx`, `DestructiveGuardModal.tsx`, `PendingTransactionModal.tsx`, `ResultsGrid.tsx`, `SettingsModal.tsx` e `SqlEditorPane.tsx`).
+
+### BUG-007: Loop infinito de retry no carregamento de colunas do autocomplete SQL após falha de conexão
+
+- **Status:** ✅ Corrigido
+- **Severidade:** Média
+- **Recurso Afetado:** `REC-016` / `REC-027` (Autocomplete Contextual SQL — carregamento de colunas sob demanda)
+- **Data de Registro:** 28-12-2026
+- **Data de Resolução:** 28-12-2026
+
+**Descrição:**
+Ao acionar o autocomplete em uma referência qualificada de tabela/alias (ex.: `ods.`) quando ocorre falha na conexão ou na consulta de metadados do banco de dados, o popup permanece preso indefinidamente exibindo `"Carregando colunas das tabelas..."`, disparando novas tentativas contínuas a cada 60 ms.
+
+**Causa Raiz Técnica:**
+1. Em `src/renderer/stores/useQueryTabsStore.ts` (`loadTableColumnsForAutocomplete`), o bloco `catch` removia a chave de `loadingColumnsByTableKey` sem registrar cooldown de falha nem popular `columnsByTableKey[cacheKey]`. Como o `useEffect` em `src/renderer/components/SqlEditorPane.tsx` observa `loadingColumnsByTableKey` e dispara novo carregamento sempre que `columnsByTableKey[key] === undefined && !loadingColumnsByTableKey[key]`, qualquer erro resultava em loop infinito de retries.
+2. O mesmo `useEffect` em `SqlEditorPane.tsx` incluía `onRequestTableColumns` (arrow function inline criada em `App.tsx`) diretamente no array de dependências, cancelando e reagendando o timer de 60 ms a cada re-render de `App` (diferentemente de `onRequestDatabaseObjectsRef`, já estabilizado com `useRef`).
+
+**Solução Aplicada:**
+1. Adicionado cooldown de 30 segundos (`COLUMN_FETCH_FAILURE_COOLDOWN_MS` e `columnLoadRetryAfterByTableKey`) em `src/renderer/stores/useQueryTabsStore.ts`, evitando novas chamadas automáticas imediatas após falha, com limpeza automática em sucesso, chamada `force: true`, `clearAutocompleteColumnsCache()` e `closeTabsForConnection()`.
+2. Estabilizado `onRequestTableColumns` via `onRequestTableColumnsRef` em `src/renderer/components/SqlEditorPane.tsx` e repassado `columnLoadRetryAfterByTableKey` a partir de `src/renderer/App.tsx`.
+3. Adicionado teste unitário cobrindo falha, bloqueio durante cooldown, bypass com `force: true` e limpeza por conexão em `tests/queryTabsStore.test.ts`.
+
+**Arquivos Alterados:**
+- `src/renderer/stores/useQueryTabsStore.ts`
+- `src/renderer/components/SqlEditorPane.tsx`
+- `src/renderer/App.tsx`
+- `tests/queryTabsStore.test.ts`
