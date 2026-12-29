@@ -12,6 +12,7 @@ Este arquivo é apenas um ponteiro. As regras do projeto estão em **`.agents/AG
 ## Contexto da Stack Ativa
 - **Stack:** `node-typescript` | **Perfil:** `enterprise`
 - **Comandos:** `lint`: `npm run lint` | `test`: `npm test` | `build`: `npm run build`
+- **Harness (escritório/sync):** `status`: `npm run agt:status` | `escritorio`: `npm run nexus` | `sync`: `npm run sync:harness` | `check`: `npm run audit:harness`
 - **Diretórios de código:** `src, tests` | **UI:** `src/renderer`
 - **Escopo de escrita (`writeScope`):** `src/`, `tests/`, `project_docs/`, `src/renderer/`, `.agents/`, `.claude/`, `.cursor/`, `CLAUDE.md`, `AGENTS.md`
 
