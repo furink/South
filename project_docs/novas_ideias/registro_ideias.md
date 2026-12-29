@@ -63,6 +63,15 @@
 | IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | Baixa | 28-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
 | IDEIA-060 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | Baixa | 29-12-2026 | `feature/pacote-atualizacoes-v9` | Ver `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` (REC-045) |
 | IDEIA-061 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | 📋 Planejada | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Fase 2 da edição inline (IDEIA-021): inserir nova linha (+), duplicar linha e excluir linha com staging, preview SQL e proteção transacional/destrutiva |
+| IDEIA-062 | Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável | 💡 Nova | Média | Média | ⚡ Low | — | Widget destacável (reuso do REC-048) + aba Registro no painel auxiliar com filtro/ocultar nulos, navegação, cópia, colunas favoritas no topo e congelar/comparar diferenças ao vivo |
+| IDEIA-063 | Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL | 💡 Nova | Alta | Média | ⚡ Low | — | Barra de busca/substituição no Editor SQL (motor puro + reuso de replace no histórico e tokens semânticos) com busca na seleção, preservar caixa, F3/histórico, modo Apenas Código SQL e marcadores na rolagem |
+| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 💡 Nova | Alta | Baixa | ⚡ Low | — | Navegação por setas (reuso de activeCell/gridSelection.ts), seleção Shift+Setas/linha/coluna, saltos Ctrl+Setas/Home/End/PageUp/Down, Tab/Enter, rolagem sticky-safe, indicador de coordenada, salto rápido Ctrl+G e próximo valor igual (F3) |
+| IDEIA-065 | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | 💡 Nova | Média | Baixa | ⚡ Low | — | Evolução do REC-047: clique na badge filtra inline (reversível, preservando índice #), escopo mesma/qualquer coluna, inverter (= / ≠), empilhar filtros em funil, copiar como WHERE e ação secundária em modal |
+| IDEIA-066 | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | 💡 Nova | Média | Baixa | ⚡ Low | — | Reuso integral de liveDiffEffect.ts (REC-044) no REC-047 com prévia ao vivo nas Configurações, re-disparo do flash, troca rápida na grade, badge preservada em off, modo Seguir Auto-Refresh e distinção célula origem vs ocorrências |
+| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 💡 Nova | Média | Baixa | ⚡ Low | — | Catálogo único em gridCopy.ts como padrão do Ctrl+C nas Configurações (com prévia ao vivo), toggle célula única em texto puro, tag Ctrl+C e promoção a padrão direto no menu de contexto, toast com formato e Ctrl+Shift+C |
+| IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Efeito gaveta com tokens --transition-normal/--ease-in-out-smooth na grade (4 layouts REC-032) e no ResultsAuxPanel, trava is-resizing (REC-025), atalho Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
+| IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 💡 Nova | Baixa | Baixa | ⚡ Low | — | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
+| IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 💡 Nova | Alta | Média | 🧠 High | — | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
 
 ## Registro Detalhado de Ideias
 
@@ -508,3 +517,341 @@ Produtividade completa de manutenção de tabelas diretamente na Grade de Result
 **Próximos Passos:**
 - Promover e implementar no **Lote 6** do plano `project_docs/planos/lotes/2026-12-29_pacote_atualizacoes_v3.md`, após o Lote 4 (`IDEIA-021`) atingir `🧪 Em Testes`.
 - Cobrir geração de `INSERT`/`DELETE`, duplicação com limpeza de PK/UNIQUE, *staging*/reversão granular e validações dos adaptadores com testes unitários no Vitest.
+
+---
+
+### IDEIA-062: Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Disponibilizar uma visualização alternativa do registro (linha) selecionado na Grade de Resultados em formato de lista vertical, em que cada linha exibe uma coluna e seu respectivo valor (inspirada no modo *Record View* do DBeaver). Diferentemente do DBeaver — que substitui a grade pela visão de registro —, o recurso será apresentado em um **widget destacável e flutuante** que pode ser movido livremente para qualquer posição da tela (com opção de redimensionamento e eventual acoplamento), mantendo a Grade de Resultados principal completamente intacta e navegável.
+
+**Motivação:**
+Em consultas que retornam tabelas com muitas colunas, inspecionar todos os campos de um único registro exige rolagem horizontal extensa na Grade de Resultados. Um widget flutuante permite ler os campos verticalmente de forma clara enquanto o usuário continua navegando ou comparando linhas diretamente na grade original, sem alternar entre modos de visualização.
+
+**Impacto Esperado:**
+Leitura significativamente mais confortável e produtiva de registros largos (com dezenas de colunas) sem perder o contexto tabular dos demais resultados, elevando a fluidez da análise de dados no South.
+
+**Notas da Discussão:**
+- Reaproveitar a arquitetura de widget destacável e arrastável já entregue no Painel de Cálculo (`REC-048` / `IDEIA-012`), preservando consistência visual e de interação na aplicação.
+- Atualização automática do conteúdo ao mudar a linha selecionada na grade, com potencial para incluir filtro/busca rápida por nome de coluna ou valor, cópia rápida de valor, navegação entre registros (anterior/próximo) e opção de fixar (*pin*) o registro atual no widget para facilitar comparações.
+- Sinergia futura com o Painel de Visualização e Formatação de Valor de Célula (`IDEIA-015`) e com a Edição Inline de Registros (`IDEIA-021`).
+- Conformidade obrigatória com o Design System: uso exclusivo de tokens CSS nos modos Clean e Dark, tooltips estilizadas (sem atributo HTML `title` nativo), selects pesquisáveis quando aplicável e linguagem funcional livre de termos técnicos internos.
+
+**Refinamento de ROI (29-12-2026):**
+- **Reaproveitamento da infraestrutura de janela flutuante (`REC-048`):** generalizar `src/main/calcWidgetManager.ts` e o roteamento leve `?widget=record` em `src/renderer/main.tsx`, entregando `BrowserWindow` sem moldura, `alwaysOnTop`, persistência de posição e tamanho com *clamping* multi-monitor (arrastável até para um segundo monitor) e sincronização de tema (`Clean`, `Dark` e modo `Dev`).
+- **Corpo único reutilizável (acoplado + destacável):** criar o componente `RecordInspectorBody` (seguindo o padrão de `CalcMetricsBody` em `src/renderer/components/ResultsAuxPanel.tsx`) integrado como terceira aba (`Cálculo | Valor | Registro`) do painel auxiliar da Grade de Resultados, permitindo alternar entre modo acoplado e janela flutuante com o mesmo código.
+- **Filtro rápido e alternador "Ocultar nulos/vazios":** barra de busca instantânea por nome de coluna ou valor combinada com botão de um clique para ocultar campos nulos ou vazios em tabelas largas.
+- **Navegação de registros no cabeçalho:** botões Anterior/Próximo, indicador `Linha X de Y` e atalhos de teclado (`Alt+↑` / `Alt+↓`) para percorrer linhas diretamente pelo widget sem devolver o foco à `ResultsGrid`.
+- **Cópia em 1 clique por campo e do registro filtrado:** clique na linha copia o valor com feedback visual (`Check`); ação no cabeçalho copia todos os campos visíveis (respeitando filtro e ocultação de nulos) em formato JSON ou pares `chave: valor`.
+- **Abertura instantânea e preferência de modo:** abrir ou focar o visualizador via duplo clique no número da linha da `ResultsGrid` ou atalho de teclado (ex.: `Alt+R`), memorizando a preferência do usuário (abrir destacado ou acoplado).
+- **Colunas Favoritas no Topo por Tabela (✨ Me Surpreenda!!):** ícone discreto de alfinete/estrela em cada linha para fixar colunas prioritárias sempre no topo da lista vertical, com persistência leve em `localStorage` associada à assinatura de colunas ou tabela ativa (sem alterações de IPC, `main` ou adaptadores de banco).
+- **Congelar Registro & Comparar Diferenças ao Vivo (✨ Me Surpreenda!!):** botão **Fixar como referência (Pin)** no cabeçalho para travar o registro atual no widget; ao selecionar outra linha na `ResultsGrid`, exibir o valor de referência lado a lado com o valor da linha selecionada, destacando visualmente apenas os campos divergentes (com opção **Mostrar só diferenças**), executado integralmente em memória com tokens semânticos CSS nos modos Clean e Dark.
+
+**Próximos Passos:**
+- Avaliar refinamento de escopo e retorno via `/elevar-roi` ou inclusão em um próximo pacote de atualizações no `.alerta.yaml` via `/planejar-pacote`.
+- Na fase de especificação, definir os pontos de acionamento (botão na barra da grade, menu de contexto da linha e/ou atalho de teclado), além das regras de posicionamento e persistência de dimensões do widget na janela.
+
+---
+
+### IDEIA-063: Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Implementar uma barra compacta e flutuante de busca e substituição diretamente no topo do Editor SQL (`SqlEditorPane`), acionada pelos atalhos padrão `Ctrl+F` (Localizar) e `Ctrl+H` (Localizar e Substituir), permitindo:
+- Localização incremental de texto em tempo real com contador de ocorrências (`X de Y`), destaque visual de todas as ocorrências no editor (com realce diferenciado para a ocorrência ativa) e navegação rápida (`Enter` / `Shift+Enter` ou botões Anterior/Próximo).
+- Substituição da ocorrência ativa (**Substituir**) ou de todas as ocorrências de uma vez (**Substituir tudo**), com fechamento rápido via `Esc`.
+- Opções de correspondência (diferenciar maiúsculas/minúsculas, palavra inteira e expressão regular) e pré-preenchimento automático do campo de busca quando houver texto selecionado no editor.
+
+**Motivação:**
+Consultas SQL extensas, scripts com múltiplas instruções (`REC-038`) e rotinas de manutenção frequentemente exigem localizar rapidamente nomes de tabelas, colunas, aliases ou valores literais e renomeá-los em bloco. Sem busca e substituição nativas no editor, o usuário precisa recorrer a editores externos ou rolar manualmente pelo texto.
+
+**Impacto Esperado:**
+Ganho imediato de produtividade na edição e refatoração de consultas SQL longas, trazendo um recurso essencial esperado em qualquer editor de código moderno.
+
+**Notas da Discussão:**
+- Integrar o destaque das ocorrências à camada de renderização/highlight do `SqlEditorPane` (`REC-028`) sem degradar a fluidez da digitação nem deslocar a sincronização de rolagem/cursor.
+- Garantir integração completa das substituições (individuais e em lote) com a pilha de Desfazer (`Ctrl+Z`) e Refazer (`Ctrl+Y`) do editor (`REC-031`), permitindo reverter um "Substituir tudo" em um único passo.
+- Conformidade obrigatória com o Design System: uso exclusivo de tokens CSS nos modos Clean e Dark, tooltips estilizadas (`Tooltip.tsx`, sem `title` nativo) e linguagem funcional amigável na interface.
+
+**Refinamento de ROI (29-12-2026):**
+- **Reuso direto do histórico (`kind: 'replace'`) e motor puro (`sqlFindReplace.ts`):** utilizar o tipo `'replace'` já existente em `SqlHistoryEditKind` (`src/renderer/utils/sqlEditorHistory.ts`) para integração imediata ao Desfazer/Refazer (`REC-031`), isolando busca, contagem, validação de expressão regular e substituições em `src/renderer/utils/sqlFindReplace.ts` para manter `SqlEditorPane.tsx` enxuto e facilitar testes unitários no Vitest.
+- **Buscar e substituir apenas na seleção (`Na seleção`):** restringir busca e substituição ao trecho selecionado (com ativação automática quando aberto com múltiplas linhas selecionadas), ideal para scripts com múltiplas instruções (`REC-038`).
+- **Destaque integrado aos tokens semânticos (`sqlSemanticHighlight.ts`):** aplicar o recorte das faixas encontradas diretamente sobre `SqlSemanticToken[]` (padrão análogo a `applyCursorOccurrenceHighlight`), evitando uma segunda camada `<pre>` e preservando o destaque semântico (`REC-028`) e o Indent-Rainbow (`REC-029`).
+- **Preservar caixa na substituição (`Preserve Case`):** adaptar automaticamente a capitalização das substituições (caixa alta, inicial maiúscula ou caixa baixa, conforme a ocorrência original) em substituições individuais ou em lote.
+- **Histórico rápido de buscas (`↑` / `↓`) e navegação `F3` / `Shift+F3`:** manter histórico de termos buscados na sessão e permitir continuar navegando entre ocorrências mesmo após fechar a barra com `Esc`.
+- **Validação segura de expressão regular e rolagem centralizada:** tratar expressões regulares inválidas com aviso discreto em linguagem amigável (sem travar a digitação) e centralizar automaticamente a linha da ocorrência ativa na área visível do editor ao navegar.
+- **Modo "Apenas Código SQL" (✨ Me Surpreenda!!):** alternador de um clique que ignora ocorrências dentro de comentários (`--`, `/* */`) e literais de texto (`'...'`), reutilizando os offsets já classificados por `tokenizeSqlByMode` (`src/renderer/utils/sqlSemanticHighlight.ts`) para renomeações seguras em lote.
+- **Marcadores de Ocorrências na Borda de Rolagem (✨ Me Surpreenda!!):** faixa fina na borda direita do editor exibindo traços proporcionais à posição vertical de cada ocorrência (com destaque para a ocorrência ativa) e salto por clique direto para o trecho correspondente, estilizada via tokens CSS nos modos Clean e Dark.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+- Na especificação, detalhar o comportamento em scripts grandes, busca restrita à seleção atual e cobertura de testes unitários no Vitest para o motor de busca/substituição.
+
+---
+
+### IDEIA-064: Navegação nas Células da Grade de Resultados pelas Setas do Teclado
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Permitir navegar entre as células da Grade de Resultados (`ResultsGrid`) utilizando as setas direcionais do teclado (`↑`, `↓`, `←`, `→`), movendo o foco e a célula ativa de forma fluida sem depender do mouse:
+- Ao mover a célula ativa com as setas, manter a célula sempre visível com rolagem automática (horizontal e vertical) dentro da área de visualização da grade.
+- Garantir compatibilidade com a seleção retangular de células (`Shift + Setas`), cópia rápida (`Ctrl+C`), atalhos de início/fim de linha ou coluna (`Home`/`End`/`PageUp`/`PageDown`) e respeito aos limites da grade.
+- Atualizar automaticamente os recursos reativos à célula/linha ativa, como o Destaque de Valores Iguais (`REC-047`), o Painel de Cálculo (`REC-048`), o futuro Visualizador de Valor (`IDEIA-015`) e a Visualização de Registro em Lista Vertical (`IDEIA-062`).
+
+**Motivação:**
+Analistas e desenvolvedores inspecionam resultados tabulares rapidamente percorrendo colunas e linhas pelo teclado (comportamento padrão em planilhas e clientes de banco como DBeaver e DataGrip). Exigir cliques manuais a cada célula reduz a fluidez da leitura e da cópia de dados.
+
+**Impacto Esperado:**
+Experiência de navegação tabular ágil, ergonômica e previsível, potencializando também todos os painéis auxiliares acoplados e destacáveis da Grade de Resultados.
+
+**Notas da Discussão:**
+- Integrar ao modelo atual de seleção de células (`src/renderer/utils/gridSelection.ts` e `src/renderer/components/ResultsGrid.tsx`), respeitando o modo de cursor ativo (`REC-046`) e prevenindo conflito de foco com o Editor SQL ou campos de entrada (filtros/edição inline futura da `IDEIA-021`).
+- Garantir foco acessível na grade (contorno sutil via tokens CSS nos modos Clean e Dark) e rolagem suave sem causar re-renderizações custosas em grades extensas.
+
+**Refinamento de ROI (29-12-2026):**
+- **Motor puro em `gridSelection.ts` reaproveitando `activeCell` e `selectionAnchor`:** adicionar funções puras de movimentação (`moveGridCell`, `extendGridSelection`) em `src/renderer/utils/gridSelection.ts` e um handler `onKeyDown` no container focalizável (`tabIndex={0}`) de `src/renderer/components/ResultsGrid.tsx`, reaproveitando integralmente `activeCell`, `selectionAnchor`, `activeCellRef` e `selectedCells` (preservando o Pan temporário com `Espaço` e mantendo a atualização reativa de `REC-047` e `REC-048`).
+- **Seleção retangular (`Shift + Setas`), linha/coluna (`Shift+Espaço` / `Ctrl+Espaço`) e cópia (`Ctrl+C`):** reutilizar `getRangeCellKeys(selectionAnchor, target)` já existente em `gridSelection.ts` para expandir a seleção pelo teclado, alimentando instantaneamente o Painel de Cálculo (`REC-048`) e a cópia via `gridCopy.ts`.
+- **Saltos rápidos (`Ctrl + Setas`, `Home`/`End`, `PageUp`/`PageDown`):** `Home`/`End` para primeira e última coluna da linha, `Ctrl+Home`/`Ctrl+End` para início e fim da grade, `Ctrl + Setas` para extremos na direção escolhida e `PageUp`/`PageDown` para avançar uma página visível.
+- **Navegação `Tab` / `Shift+Tab` com quebra de linha e `Enter`:** `Tab` na última coluna avança para a primeira coluna da linha seguinte (`Shift+Tab` faz o inverso) e `Enter` desce uma linha, preparando o fluxo natural para a Edição Inline (`IDEIA-021`).
+- **Rolagem mínima respeitando cabeçalho fixo (`sticky`) e coluna `#`:** calcular o ajuste exato de `scrollTop`/`scrollLeft` para manter a célula ativa totalmente visível sem ficar encoberta pelo `<thead>` nem pela coluna de índice `#`, evitando saltos bruscos de tela.
+- **Indicador discreto de coordenada no rodapé da grade:** exibir a posição atual (ex.: `L12 • Col 4/18 (status)`) no rodapé da `ResultsGrid` para orientação imediata em tabelas largas.
+- **Salto Rápido para Coluna ou Linha (`Ctrl+G` na Grade) (✨ Me Surpreenda!!):** com foco na `ResultsGrid`, abrir um mini-campo flutuante no topo da grade aceitando número de linha ou parte do nome da coluna (filtro leve sobre `activeColumns` em memória) para saltar diretamente à célula desejada ao pressionar `Enter`.
+- **Saltar para Próximo / Anterior Valor Igual (`F3` / `Shift+F3`) (✨ Me Surpreenda!!):** integrado ao Destaque de Valores Iguais (`REC-047`), permitir saltar a célula ativa diretamente para a próxima ou anterior ocorrência do mesmo valor normalizado na coluna atual (ou na grade inteira), via função pura em `gridSelection.ts`.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+- Na especificação, detalhar o comportamento de `Shift + Setas`, `Ctrl + Setas` (salto para extremos/próximo preenchido), `Tab`/`Shift+Tab` e cobertura de testes unitários no Vitest.
+
+---
+
+### IDEIA-065: Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Evoluir o recurso de Destaque de Valores Iguais na Grade de Resultados (`REC-047` / `IDEIA-014`) tornando clicável a badge discreta que exibe a quantidade de ocorrências iguais encontradas:
+- **Modo Filtro na Grade:** ao clicar na badge, a Grade de Resultados filtra instantaneamente em memória para exibir apenas as linhas que contêm a ocorrência destacada, exibindo um indicador claro de filtro ativo com ação de um clique (ou `Esc`) para restaurar todos os registros sem re-executar a consulta no banco.
+- **Alternativa em Modal (grade intacta):** possibilidade de abrir os registros correspondentes em um modal dedicado (ou alternar entre os dois modos), mantendo a Grade de Resultados principal completamente intacta na tela de fundo.
+
+**Motivação:**
+Em resultados extensos com centenas ou milhares de linhas, o destaque visual (`REC-047`) informa quantos registros compartilham o mesmo valor, mas ainda exige rolar toda a tabela para inspecionar ou comparar cada ocorrência. Transformar a própria badge de contagem em um atalho de filtragem instantânea elimina o retrabalho de alterar o `WHERE` da consulta e re-executar no banco.
+
+**Impacto Esperado:**
+Investigação ultrarrápida de grupos de registros com valores repetidos (status, identificadores, códigos de cliente, datas) diretamente em memória, sem novas consultas ao banco de dados.
+
+**Notas da Discussão:**
+- Evolução direta do `REC-047` (`ResultsGrid.tsx`), reutilizando a lógica já existente de comparação/normalização de valores iguais em memória (zero ida ao banco).
+- Definir na fase de refinamento (`/elevar-roi`) ou especificação se o comportamento padrão será filtro reversível inline, modal dedicado ou escolha configurável/ação secundária na badge.
+- Garantir conformidade com o Design System (tokens CSS nos modos Clean e Dark, tooltips estilizadas sem `title` nativo e linguagem funcional clara).
+
+**Refinamento de ROI (29-12-2026):**
+- **Filtro Inline Reversível como clique principal (`south-grid-match-badge`):** transformar a badge em `src/renderer/components/ResultsGrid.tsx` em botão interativo que deriva `displayedRows` via `useMemo` sobre `activeRows` (sem alterar o resultado original em memória nem consultar o banco), reaproveitando integralmente `REC-046` (Pan/Seleção), `REC-048` (Painel de Cálculo), `IDEIA-062` (Registro Vertical) e `IDEIA-064` (Navegação por Setas).
+- **Preservação do índice original da linha (`#`) e chip de filtro ativo:** manter na coluna `#` o número original de cada linha no resultado completo e exibir um chip claro na barra da grade indicando o filtro aplicado e a contagem (`X de Y linhas`) com limpeza em um clique (`×`) ou via tecla `Esc`.
+- **Alternador de escopo no chip (`Mesma coluna` vs `Qualquer coluna`):** adotar **Mesma coluna** como padrão ao filtrar pela badge para evitar ruído em valores genéricos (como `0`, `1` ou `NULL`), com alternância em um clique para **Qualquer coluna**.
+- **Inversão de filtro (`=` / `≠` — "Excluir iguais"):** permitir inverter qualquer chip ativo para ocultar linhas que contenham aquele valor, destacando rapidamente apenas as exceções do resultado.
+- **Ação secundária "Abrir filtrados em modal" (grade intacta):** oferecer ícone discreto ao lado da badge/chip (ou `Shift+Clique`) para abrir os registros correspondentes em um modal compacto somente leitura com cópia rápida, preservando a Grade de Resultados principal intacta ao fundo.
+- **Higiene de estado em novas execuções, Modo Script (`REC-038`) e Auto-Refresh (`REC-042`):** limpar filtros automaticamente ao executar nova consulta ou alternar o conjunto de resultados no Modo Script, e reaplicar os filtros de forma transparente quando o Auto-Refresh atualizar os dados.
+- **Empilhar Filtros em Funil em Memória (✨ Me Surpreenda!!):** suportar múltiplos chips simultâneos (`activeMatchFilters`) ao acionar a badge em outras células, permitindo afunilar o resultado progressivamente em memória com controle individual de inversão (`=` / `≠`) e remoção (`×`) por chip.
+- **Botão "Copiar como `WHERE`" a partir dos Filtros Ativos (✨ Me Surpreenda!!):** gerar e copiar para a área de transferência a cláusula SQL equivalente aos filtros em memória (cobrindo igualdade, diferença e verificação de nulos, com escape seguro de literais), pronta para colar no Editor SQL e refinar a consulta no banco.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` (incluindo decisão entre filtro inline, modal ou ambos) ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-066: Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh)
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Estender ao recurso de Destaque de Valores Iguais na Grade de Resultados (`REC-047` / `IDEIA-014`) os mesmos modos de efeito visual já disponíveis para o destaque de alterações (*Live Diff*) do Auto-Refresh (`REC-044` / `IDEIA-059`), como realce fixo, piscar suave e demais variantes suportadas, permitindo ao usuário escolher sua preferência visual de forma consistente na interface e nas Configurações do sistema.
+
+**Motivação:**
+O destaque de alterações do Auto-Refresh (`REC-044`) já oferece efeitos visuais configuráveis que tornam a identificação de células alteradas muito mais perceptível e agradável. Trazer os mesmos efeitos para o Destaque de Valores Iguais (`REC-047`) unifica a linguagem visual da Grade de Resultados e aumenta a visibilidade das ocorrências repetidas em tabelas densas.
+
+**Impacto Esperado:**
+Maior coerência visual entre os destaques da Grade de Resultados, melhor percepção imediata das células iguais ao clicar em um valor e baixo custo de implementação pelo reaproveitamento direto da infraestrutura já criada no `REC-044`.
+
+**Notas da Discussão:**
+- Reaproveitar diretamente os tipos, presets e classes/animações de efeito visual implementados em `src/renderer/utils/liveDiffEffect.ts` e `src/renderer/styles/global.css` (`REC-044`), adaptando a paleta semântica do Destaque de Valores Iguais via tokens CSS nos modos Clean e Dark.
+- Integrar a preferência no `useSettingsStore.ts` e na Página de Configurações (`SettingsModal.tsx` / `REC-009`), respeitando `prefers-reduced-motion` e utilizando exclusivamente `SearchableSelect` (sem `<select>` nativo) e tooltips estilizadas (`Tooltip.tsx`).
+
+**Refinamento de ROI (29-12-2026):**
+- **Reuso integral de `liveDiffEffect.ts` (`REC-044`):** reaproveitar diretamente `LiveDiffEffectMode` (`flash`, `smooth`, `solid`, `border`, `off`), `isLiveDiffEffectMode`, `getLiveDiffEffectLabel` e `getNextLiveDiffEffectMode` em `useSettingsStore.ts` (padrão `'solid'` para retrocompatibilidade com o `REC-047`), assegurando paridade exata de nomenclatura e comportamento com o Auto-Refresh.
+- **Mini-prévia ao vivo na Página de Configurações (`SettingsModal.tsx`):** exibir ao lado do `SearchableSelect` uma célula de amostra animada em tempo real refletindo o modo selecionado no tema atual (Clean e Dark), eliminando tentativa e erro.
+- **Re-disparo suave do `Flash gradual` a cada troca de valor selecionado:** ao selecionar uma nova célula (por clique ou pelas setas da `IDEIA-064`), re-disparar o pulso visual nas ocorrências correspondentes assentando em um realce sutil, chamando a atenção sem causar fadiga visual contínua.
+- **Troca rápida de efeito sem sair da grade:** permitir alternar o modo (`getNextLiveDiffEffectMode`) por meio de ação discreta junto à badge `south-grid-match-badge`, sincronizando imediatamente com `useSettingsStore.ts`.
+- **Badge preservada no modo `Desativado` (`off`) e acessibilidade (`prefers-reduced-motion`):** em `off`, manter o contador de iguais visível e clicável (totalmente compatível com a filtragem da `IDEIA-065`), ocultando apenas o realce nas células; com movimento reduzido do sistema operacional ativo, degradar `flash`/`smooth` automaticamente para `solid`/`border`.
+- **Modo "Seguir o mesmo efeito do Auto-Refresh" (✨ Me Surpreenda!!):** oferecer a opção `'inherit'` nas Configurações do Destaque de Valores Iguais além dos 5 modos independentes, permitindo manter paridade automática com o `REC-044` em um único ajuste ou personalizar cada recurso separadamente.
+- **Distinção Visual entre Célula Origem (Âncora) e Ocorrências Iguais (✨ Me Surpreenda!!):** aplicar o efeito animado escolhido (`Piscar suave`, `Flash gradual`, `Borda discreta`) nas demais células correspondentes enquanto a célula originalmente selecionada mantém um contorno âncora fixo diferenciado via tokens CSS nos modos Clean e Dark.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-067: Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Adicionar uma preferência na Página de Configurações do sistema (`SettingsModal.tsx` / `useSettingsStore.ts`) permitindo ao usuário definir qual dos formatos de cópia já oferecidos no menu de contexto da Grade de Resultados (`src/renderer/utils/gridCopy.ts`) será utilizado como padrão ao pressionar `Ctrl+C` (ou copiar diretamente) com células ou linhas selecionadas na grade.
+
+**Motivação:**
+Usuários diferentes têm fluxos dominantes distintos — alguns colam resultados em planilhas (texto tabulado com ou sem cabeçalho), outros em consultas SQL (cláusula `IN`, valores separados por vírgula) ou em documentos e chamados (JSON, CSV, Markdown). Permitir configurar o formato padrão do `Ctrl+C` elimina a necessidade de abrir o menu de contexto repetidamente a cada cópia.
+
+**Impacto Esperado:**
+Maior agilidade no fluxo diário de extração e transferência de dados da Grade de Resultados, reaproveitando integralmente os formatadores já existentes em `gridCopy.ts`.
+
+**Notas da Discussão:**
+- Reaproveitar diretamente os formatos e funções puras de `src/renderer/utils/gridCopy.ts` e o handler de `Ctrl+C` da `ResultsGrid.tsx`, persistindo a preferência no `useSettingsStore.ts` (compatível com exportação/importação de backup de configurações do `REC-009`).
+- Utilizar exclusivamente `SearchableSelect` na Página de Configurações (sem `<select>` nativo), tooltips estilizadas (`Tooltip.tsx`) e tokens CSS nos modos Clean e Dark.
+- Garantir retrocompatibilidade preservando o formato atual como padrão inicial caso o usuário não tenha alterado a preferência.
+
+**Refinamento de ROI (29-12-2026):**
+- **Catálogo único `GRID_COPY_FORMAT_OPTIONS` em `gridCopy.ts`:** reutilizar diretamente o tipo `GridCopyFormat` (`table`, `table-headers`, `in`, `csv`, `json`, `markdown`, `insert`, `tsv`) como fonte única entre o menu de contexto da `ResultsGrid`, o `SearchableSelect` de `SettingsModal.tsx` e `useSettingsStore.ts` (com inclusão automática no backup e restauração de configurações do `REC-009`).
+- **Toggle "Célula única sempre em texto puro":** quando o formato padrão configurado for estruturado (como JSON, Markdown, `INSERT` ou tabela com cabeçalho), copiar uma única célula isolada continua retornando o valor limpo em texto puro, evitando envolver um único valor em estruturas extensas.
+- **Indicador `Ctrl+C` no menu de contexto e toast com o formato aplicado:** exibir a tag `Ctrl+C` ao lado do formato padrão no menu de contexto de `ResultsGrid.tsx` e informar o estilo utilizado no toast de confirmação da cópia.
+- **Atalho complementar `Ctrl+Shift+C`:** manter `Ctrl+C` no padrão configurado e oferecer `Ctrl+Shift+C` para cópia com cabeçalho (ou formato secundário rápido), cobrindo os dois fluxos mais frequentes sem abrir o menu.
+- **Fallback seguro para `IN` e seleção nativa de texto:** preservar a cópia nativa quando o usuário selecionar texto livre dentro de uma célula no modo Padrão (`REC-046`) e aplicar comportamento previsível com aviso discreto no toast quando o formato `in` for acionado sobre múltiplas colunas.
+- **Prévia Real do Texto Copiado na Página de Configurações (✨ Me Surpreenda!!):** logo abaixo do `SearchableSelect` em `SettingsModal.tsx`, exibir uma mini-prévia em fonte monoespaçada gerada em tempo real pelas próprias funções de `gridCopy.ts` sobre um conjunto de exemplo (2 linhas por 2 colunas), estilizada via tokens CSS nos modos Clean e Dark.
+- **Promover Qualquer Estilo a Padrão (`Ctrl+C`) Direto no Menu de Contexto (✨ Me Surpreenda!!):** adicionar um ícone discreto de estrela/alfinete à direita de cada opção de cópia no menu de contexto da `ResultsGrid` (com tooltip estilizada via `Tooltip.tsx`) para definir o formato padrão do `Ctrl+C` em um clique sem precisar abrir as Configurações.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-068: Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados
+
+- **Status:** 💡 Nova
+- **Prioridade:** Baixa
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Aplicar uma transição suave em efeito gaveta (*slide/collapse*) ao recolher, ocultar ou reexibir a Grade de Resultados (`REC-041`), adotando a mesma curva de animação e fluidez visual já presentes nos painéis laterais da aplicação (Menu de Conexões `REC-004` e Explorador de Objetos `REC-007`).
+
+**Motivação:**
+Atualmente, o recolhimento e a reabertura da Grade de Resultados ocorrem de forma instantânea/abrupta, em contraste com a transição suave dos painéis laterais. Unificar o comportamento de animação eleva a percepção de acabamento e continuidade visual da interface.
+
+**Impacto Esperado:**
+Experiência visual mais polida, fluida e consistente em toda a área de trabalho do South, sem saltos bruscos de layout ao alternar a visibilidade dos resultados.
+
+**Notas da Discussão:**
+- Compatibilizar a animação com todos os modos de disposição do Editor SQL e Grade de Resultados (`REC-032`: vertical, horizontal e painéis invertidos), ajustando a direção da gaveta conforme a orientação ativa (altura no modo vertical; largura no modo horizontal).
+- Desativar a transição durante o arraste manual do divisor de redimensionamento (`PanelResizer.tsx` / `REC-025`) para manter resposta imediata ao mouse sem atraso elástico.
+- Respeitar `prefers-reduced-motion` e utilizar exclusivamente tokens CSS de duração/curva de transição (modos Clean e Dark).
+
+**Refinamento de ROI (29-12-2026):**
+- **Reuso exato dos tokens de `.south-sidebar` em `global.css`:** aplicar `var(--transition-normal) var(--ease-in-out-smooth)` em um wrapper persistente com classe `.is-collapsed` (animando `flex-basis`/altura no modo vertical e largura no modo horizontal, combinados com `opacity`), garantindo paridade visual idêntica aos painéis laterais (`REC-004` e `REC-007`) sem dependências externas.
+- **Trava `.is-resizing` durante o arraste (`PanelResizer.tsx` / `REC-025`) e restauração do último tamanho (`panelLayout.ts`):** desativar a transição (`transition: none`) enquanto o usuário arrasta o divisor para manter resposta direta sem atraso elástico, restaurando exatamente a última proporção ajustada ao reabrir a gaveta.
+- **Extensão da mesma gaveta suave ao Painel Auxiliar (`ResultsAuxPanel.tsx` / `REC-048`):** aplicar a mesma transição de largura (`--transition-normal` e `--ease-in-out-smooth`) ao abrir e ocultar o painel acoplado (`Cálculo | Valor | Registro`), unificando todos os painéis recolhíveis do espaço de trabalho.
+- **Cobertura completa dos 4 layouts do `REC-032` e acessibilidade (`prefers-reduced-motion`):** garantir direção natural da gaveta em vertical normal/invertido e horizontal normal/invertido, com fallback instantâneo quando o movimento reduzido do sistema operacional estiver ativo.
+- **Atalho Global `Ctrl+J` com Preservação de Scroll e Seleção (✨ Me Surpreenda!!):** conectar `Ctrl+J` em `src/renderer/App.tsx` ao toggle de visibilidade do `REC-041` mantendo o container montado (`visibility: hidden` e `pointer-events: none` no estado recolhido), de modo que a posição de rolagem e a célula selecionada da grade permaneçam intactas ao reabrir a gaveta.
+- **Tirinha de Gaveta Recolhida com Resumo do Resultado (✨ Me Surpreenda!!):** ao recolher a grade (diferente de limpar/fechar), exibir uma faixa discreta na borda com o resumo da última consulta (quantidade de linhas e tempo de execução vindos de `useQueryTabsStore.ts`, ex.: *"Resultados • 142 linhas • 18 ms — clique ou Ctrl+J para expandir"*), permitindo reabrir a gaveta em um clique.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-069: Efeitos Suaves de Transição de Tela com Customização nas Configurações
+
+- **Status:** 💡 Nova
+- **Prioridade:** Baixa
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Introduzir transições visuais suaves e coerentes na troca entre telas, seções principais (como Workspace, Configurações e Inspetor de Objetos), abas do Editor SQL e abertura/fechamento de modais do South, oferecendo ao usuário controles nas Configurações para personalizar o estilo de transição (por exemplo: deslize sutil, esmaecimento suave, escala discreta ou sem animações) e a velocidade percebida.
+
+**Motivação:**
+Alternar entre telas, modais e seções sem transições gera cortes visuais secos, enquanto oferecer animações fixas pode não agradar a todos os perfis de uso (quem prefere máximo dinamismo versus quem prefere resposta instantânea). Permitir customizar o estilo e o ritmo das transições eleva o refinamento estético do aplicativo sem sacrificar a sensação de leveza e velocidade.
+
+**Impacto Esperado:**
+Interface mais fluida, moderna e personalizada, alinhada à identidade visual do South e complementar à customização visual (`IDEIA-027`) e ao efeito gaveta dos painéis (`IDEIA-068`).
+
+**Notas da Discussão:**
+- Implementar via classes e variáveis CSS dedicadas em `src/renderer/styles/tokens.css` e `global.css` (atributos `data-transition-style` e `data-transition-speed` na raiz da aplicação), priorizando propriedades aceleradas por composição (`opacity` e `transform`) para manter leveza e zero impacto na responsividade.
+- Persistir preferências em `useSettingsStore.ts` (com suporte ao backup/restauração de configurações do `REC-009`), expondo os controles em `SettingsModal.tsx` com `SearchableSelect` (sem `<select>` nativo) e tooltips estilizadas (`Tooltip.tsx`).
+- Respeitar automaticamente `prefers-reduced-motion` do sistema operacional e manter paridade total nos modos Clean e Dark.
+
+**Refinamento de ROI (29-12-2026):**
+- **Motor 100% CSS por atributos na raiz (`data-transition-style` e `data-transition-speed`) sobre `tokens.css`:** aplicar multiplicador `--motion-scale` (`0`, `0.65`, `1`, `1.4`) sobre os tokens existentes (`--transition-fast`, `--transition-normal`, `--ease-out-expo`) usando exclusivamente `opacity` e `transform` (acelerados por composição), sem bibliotecas externas nem impacto no bundle.
+- **Catálogo enxuto e calibrado (4 estilos × 3 velocidades):** oferecer os estilos `Deslize sutil` (padrão), `Esmaecimento`, `Zoom discreto` e `Instantâneo`, combinados às velocidades `Rápida` (~120 ms), `Normal` (~220 ms) e `Suave` (~320 ms), persistidos em `useSettingsStore.ts` com suporte ao backup e restauração do `REC-009`.
+- **Escopo cirúrgico nos 4 pontos certos (preservando resposta instantânea):** aplicar nas trocas de seções em `SettingsModal` e `ObjectInspector`, na abertura e fechamento de modais, na alternância de tela principal e abas SQL e nas gavetas de painéis (sinergia direta com `IDEIA-068`), sem animar digitação nem movimentação de células na grade.
+- **Respeito automático a `prefers-reduced-motion` com aviso discreto:** degradar automaticamente para `Instantâneo` quando o movimento reduzido do sistema operacional estiver ativo, exibindo nota informativa em `SettingsModal.tsx`.
+- **Palco Interativo "Testar Transição" na Página de Configurações (✨ Me Surpreenda!!):** logo abaixo dos seletores de estilo e velocidade em `SettingsModal.tsx`, exibir um mini-palco interativo (`Tela A ↔ Tela B`) que dispara a transição real automaticamente ao alterar qualquer opção (com botão **Testar novamente**), estilizado via tokens Clean e Dark.
+- **Deslize Direcional Inteligente (`Esquerda ↔ Direita`) em Abas e Seções (✨ Me Surpreenda!!):** no estilo `Deslize sutil`, detectar se a aba ou seção de destino está antes ou depois da posição atual (`data-dir="forward" | "backward"`), deslizando em sentido correspondente para fornecer noção espacial natural de navegação.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-070: Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido
+
+- **Status:** 💡 Nova
+- **Prioridade:** Alta
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Implementar no Editor SQL (`SqlEditorPane`) a propagação automática (*linked editing*) de aliases de tabelas: sempre que o usuário alterar a definição de um alias (em cláusulas `FROM`, `JOIN`, subconsultas ou `UPDATE`/`DELETE`), o editor detecta automaticamente todas as referências correspondentes (`alias.coluna` em `SELECT`, `ON`, `WHERE`, `GROUP BY`, `ORDER BY`, `HAVING` e demais cláusulas do mesmo escopo de consulta) e atualiza todas em tempo real. Inclui ainda:
+- **Detecção ativa de alias repetido:** alerta visual imediato (e pausa segura da propagação quando houver colisão) caso o novo nome coincida com outro alias já declarado no mesmo escopo da consulta, evitando mesclar referências de tabelas distintas por engano.
+- **Controle nas Configurações:** opção para ativar ou desativar o recurso na Página de Configurações (`SettingsModal.tsx` / `useSettingsStore.ts`).
+
+**Motivação:**
+Em consultas com múltiplos `JOIN`s, é muito comum alterar o alias de uma tabela para melhorar a legibilidade ou resolver conflitos de abreviação (especialmente após a criação automática de alias do `REC-036`). Atualizar manualmente cada referência espalhada pela query é tedioso e propenso a erros de sintaxe ou referências quebradas.
+
+**Impacto Esperado:**
+Experiência de edição SQL de nível avançado, reduzindo drasticamente erros de alias quebrado ou duplicado e acelerando a refatoração de consultas complexas.
+
+**Notas da Discussão:**
+- Reaproveitar o motor de tokenização e resolução de aliases já existente em `src/renderer/utils/sqlSemanticHighlight.ts` (`REC-028`) e `sqlAutocomplete.ts` (`REC-027`), ignorando rigorosamente strings literais e comentários (`--`, `/* */`) e respeitando fronteiras de instruções (`REC-038` / `sqlScriptSplitter.ts`) e subconsultas.
+- Integrar à pilha de Desfazer (`Ctrl+Z`) e Refazer (`Ctrl+Y`) (`sqlEditorHistory.ts` / `REC-031`), garantindo preservação exata da posição do cursor durante a digitação e reversão atômica da renomeação.
+- Conformidade com o Design System: feedback visual via tokens CSS nos modos Clean e Dark, tooltips estilizadas (`Tooltip.tsx`, sem `title` nativo) e mensagens em linguagem funcional clara.
+
+**Refinamento de ROI (29-12-2026):**
+- **Reuso de `aliasDeclarationSpans` (`sqlSemanticHighlight.ts`) e `findStatementAtCursor` (`sqlScriptSplitter.ts`):** reaproveitar os offsets exatos de declaração de alias e o recorte por instrução já existentes, isolando a lógica de propagação em um módulo puro `src/renderer/utils/sqlAliasLinkedEdit.ts` para garantir isolamento entre consultas no Modo Script (`REC-038`) e ampla cobertura no Vitest.
+- **Sessão de vínculo por spans durante a digitação (blindagem de estados intermediários):** ao iniciar a edição sobre uma declaração de alias, congelar os spans das referências originais até o cursor sair do alias, permitindo apagar o alias por completo ou atravessar um prefixo já existente sem perder o vínculo nem misturar referências de outra tabela.
+- **Detecção contínua de alias duplicado (`SqlTokenWarning: 'duplicate-alias'`) e guarda contra palavras-chave:** estender `SqlTokenWarning` em `sqlSemanticHighlight.ts` (ao lado de `'undeclared-alias'`) para alertar aliases repetidos no mesmo escopo em qualquer momento da edição e pausar a propagação se o texto colidir com outro alias ou palavra reservada (`NON_ALIAS_KEYWORDS`).
+- **Feedback visual das referências vinculadas, cancelamento com `Esc` e `Ctrl+Z` atômico:** destacar em tempo real as ocorrências sincronizadas (com indicador discreto da quantidade de referências atualizadas), permitir cancelar com `Esc` e consolidar a renomeação em um único passo no `sqlEditorHistory.ts` (`kind: 'replace'`).
+- **Blindagem de sintaxe SQL:** ignorar pseudo-aliases de sistema (`PSEUDO_RECORD_ALIASES`), literais de texto e comentários, além de suportar declarações com ou sem `AS` e identificadores delimitados (`"a"`, `` `a` ``, `[a]`).
+- **Renomear Alias por `F2` a partir de Qualquer Referência (✨ Me Surpreenda!!):** além da edição direta na declaração em `FROM`/`JOIN`, permitir posicionar o cursor sobre qualquer uso `alias.coluna` e pressionar `F2` para iniciar a mesma sessão de renomeação vinculada, atualizando a declaração e todas as referências simultaneamente.
+- **Correção em 1 Clique para Alias Repetido (✨ Me Surpreenda!!):** quando a detecção ativa sinalizar colisão no mesmo escopo, oferecer no aviso/tooltip uma ação rápida para renomear o alias colidido para o próximo sufixo livre (calculado sobre `explicitAliases` em `sqlSemanticHighlight.ts`), ajustando a declaração e suas referências em um clique.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
