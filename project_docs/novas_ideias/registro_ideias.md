@@ -16,7 +16,7 @@
 | IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 🚀 Promovida | Média | Média | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` (REC-048) |
 | IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 🚀 Promovida | Média | Baixa | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` (REC-046) | Pan \ | Seleção] na barra da grade + Pan temporário e sinergia com IDEIA-012 |
 | IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 🚀 Promovida | Baixa | Baixa | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` (REC-047) |
-| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 📋 Planejada | Média | Média | 🧠 High | `feature/pacote-atualizacoes-v3` | Visualizador de célula (JSON, Texto, Data DD-MM-YYYY/Ymd, XML, HTML, Binário) com busca interna em JSON/Texto |
+| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 🚀 Promovida | Média | Média | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_049_painel_valor_celula.md` (REC-049) |
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
@@ -72,40 +72,9 @@
 | IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Efeito gaveta com tokens --transition-normal/--ease-in-out-smooth na grade (4 layouts REC-032) e no ResultsAuxPanel, trava is-resizing (REC-025), atalho Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v11` | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
+| IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Payload tipado SerializedBinaryCell em querySerializer.ts (64 kilobytes) + alternador Hex/Texto (Auto/utf-8/windows-1252/utf-16le), formatação JSON/XML em 1 clique, persistência de modo, busca/cópia, descompressão gzip/zlib e prévia de imagens |
 
 ## Registro Detalhado de Ideias
-
----
-
-### IDEIA-015: Painel de Visualização e Formatação de Valor de Célula
-
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
-- **Prioridade:** Média
-- **Complexidade:** Média
-- **Esforço:** 🧠 High
-- **Data de Registro:** 17-12-2026
-
-**Descrição:**
-Criar um painel lateral **Valor** acoplado à Grade de Resultados (ao lado da aba **Cálculo** da `IDEIA-012`) para inspecionar em detalhe o conteúdo da célula selecionada com detecção automática ou seleção manual do formato de exibição, incluindo evoluções específicas sobre o modelo do DBeaver:
-- **JSON:** formatação automática (indentação e destaque de sintaxe), alternância entre **Código Formatado**, **Compactado (minificado)** e **Árvore Colapsável Interativa** (para expandir e recolher objetos e listas extensas), cópia rápida tanto do valor quanto do caminho do nó (ex.: `$.items[0].valor`) e **campo de busca interna dentro do JSON** (localizando chaves e valores com destaque e navegação entre ocorrências).
-- **Texto:** visualização completa com alternância de quebra de linha (*word wrap*), cópia rápida e **campo de busca interna dentro do texto** (com contagem e navegação entre ocorrências).
-- **Data (evolução dedicada):** suporte a campos de data e hora (`date`, `datetime`, `timestamp` e textos de data válidos) com seletor rápido de máscaras de exibição — priorizando formatos amplamente utilizados no Brasil e em sistemas legados, como `DD-MM-YYYY`, `DD/MM/YYYY`, `DD/MM/YY`, `DD-MM-YYYY HH:mm:ss`, `DD/MM/YYYY HH:mm:ss`, `YYYYMMDD` (`Ymd`) e `YYYY-MM-DD`, permitindo copiar o valor já no formato escolhido.
-- **Outros formatos suportados:** `XML` (formatado com indentação), `HTML` (visualização de código e pré-visualização sanitizada/segura sem execução de scripts) e `Binário` (visualização hexadecimal com coluna de caracteres legíveis).
-
-**Motivação:**
-Células contendo cargas JSON extensas, textos longos, datas em formatos variados ou dados estruturados ficam truncadas na Grade de Resultados. Ter um inspetor de valor dedicado com busca interna e conversor de formatos de data elimina a necessidade de copiar o conteúdo para editores externos.
-
-**Impacto Esperado:**
-Muito mais agilidade na depuração de colunas JSON e textos extensos, conversão imediata de datas para o padrão desejado e experiência coesa ao lado do Painel de Cálculo (`IDEIA-012`).
-
-**Notas da Discussão:**
-- Posicionamento natural: aba irmã (`Cálculo | Valor`) no painel auxiliar da Grade de Resultados, podendo opcionalmente reutilizar o mecanismo de destaque em widget flutuante da `IDEIA-012`.
-- Segurança no modo `HTML`: nunca renderizar HTML bruto diretamente na interface principal sem sanitização rigorosa ou `iframe` isolado por `sandbox` restritivo, prevenindo injeção de scripts.
-- Manter aderência total aos tokens CSS (modos Clean e Dark) e tooltips estilizadas (`IDEIA-007`), além de cobrir os formatadores de data/JSON/busca com testes unitários no Vitest.
-
-**Próximos Passos:**
-- Definir a lista inicial de modelos de formato de data (incluindo `DD-MM-YYYY`, `DD/MM/YY` e `Ymd`) e opção de formato customizado na fase de especificação.
-- Alinhar arquitetura de abas do painel auxiliar da Grade de Resultados com `IDEIA-012`, `IDEIA-013` e `IDEIA-014`.
 
 ---
 
@@ -855,3 +824,42 @@ Experiência de edição SQL de nível avançado, reduzindo drasticamente erros 
 
 **Próximos Passos:**
 - Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-071: Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Evoluir o serializador de consultas (`src/main/adapters/querySerializer.ts`) e o Painel de Visualização de Valor (`CellValuePanel.tsx` / `cellValueFormatter.ts` — `IDEIA-015`) para suportar inspeção real e conversão para texto de colunas binárias (`varbinary`, `image`, `blob`, `bytea`) de forma totalmente independente do motor de banco de dados (MySQL/MariaDB, MSSQL e PostgreSQL):
+- **Preservação dos bytes reais no IPC (com proteção de memória):** substituir o truncamento em string de 32 bytes em `normalizeQueryValue()` por um payload binário tipado contendo os bytes brutos até um teto seguro por célula (ex.: 64 kilobytes), junto com `totalBytes` e flag `truncated`, mantendo na `ResultsGrid` o preview compacto `0x... (N bytes)`.
+- **Hex-dump fiel aos bytes reais:** fazer o modo `Binário (Hex)` do `CellValuePanel` inspecionar os bytes reais do campo (e não os caracteres da string de preview `"0x..."`).
+- **Alternador `Hex | Texto` com seletor de codificação:** decodificar os bytes diretamente no *renderer* via `TextDecoder` nativo nas codificações `Auto`, `utf-8`, `windows-1252` (Latin-1, amplamente usado em campos memo binários de sistemas legados como Protheus) e `utf-16le`, mantendo busca interna e cópia em um clique no texto decodificado.
+
+**Motivação:**
+Diversos sistemas corporativos armazenam observações, textos memo, XML ou JSON em colunas binárias. Hoje o usuário precisa reescrever a consulta com funções específicas de cada banco (`convert`, `cast`, `encode`/`convert_from`) apenas para ler o conteúdo, além de `querySerializer.ts` descartar bytes além dos primeiros 32 antes de chegar ao painel.
+
+**Impacto Esperado:**
+Leitura instantânea de campos binários textuais sem alterar a consulta SQL, funcionando de forma idêntica em MySQL, MSSQL e PostgreSQL e corrigindo o hex-dump para refletir os bytes reais da célula.
+
+**Notas da Discussão:**
+- No modo `Auto`, tentar decodificação estrita em `utf-8` (`TextDecoder('utf-8', { fatal: true })`) e aplicar fallback automático para `windows-1252` quando houver sequências de bytes típicas de acentuação em português em Latin-1 (como `0xE7`/`0xE3`).
+- Se o texto decodificado resultar em JSON ou XML válido, permitir futuramente encadear diretamente a formatação estruturada no próprio `CellValuePanel`.
+- Conformidade com o Design System: seletor de codificação via `SearchableSelect` (sem `<select>` nativo), tooltips estilizadas (`Tooltip.tsx`), tokens CSS nos modos Clean e Dark e aviso funcional claro quando o conteúdo ultrapassar o teto de bytes trafegados.
+
+**Refinamento de ROI (29-12-2026):**
+- **Contrato tipado `SerializedBinaryCell` (`src/shared/database.ts`) e integração direta a `toByteArray()` (`cellValueFormatter.ts`):** retornar `{ __southType: 'binary', bytes, totalBytes, truncated, previewHex }` em `querySerializer.ts` com teto seguro de 64 kilobytes por célula, mantendo o preview compacto `0x... (N bytes)` na `ResultsGrid`, preservando `gridCopy.ts` e `gridCalculations.ts` e exibindo os bytes reais no hex-dump.
+- **Detecção automática inteligente de codificação (`Auto`):** verificar marcador de ordem de bytes (`utf-16le`, `utf-16be`, `utf-8`), tentar `TextDecoder('utf-8', { fatal: true })` e aplicar fallback automático para `windows-1252` (Latin-1) quando houver bytes típicos de acentuação em português (`0xE7`/`0xE3`), exibindo badge discreta da codificação detectada.
+- **Encadeamento em 1 clique para JSON, XML e HTML:** quando o texto decodificado do binário resultar em JSON ou XML válido (comum em integrações gravadas em colunas binárias), exibir atalho para abrir já formatado reaproveitando os formatadores existentes em `cellValueFormatter.ts`.
+- **Memorização de preferência (`Hex` vs `Texto` e codificação) em `localStorage`:** lembrar o modo preferido do usuário para abrir células binárias diretamente em texto sem exigir alternância manual a cada linha selecionada.
+- **Busca interna e cópia flexível:** reutilizar a barra de busca interna já existente em `CellValuePanel.tsx` sobre o texto decodificado e oferecer cópia rápida do texto limpo, do literal hexadecimal (`0x...`) ou em Base64.
+- **Detecção e Descompressão em 1 Clique de Binários `gzip` / `zlib` (✨ Me Surpreenda!!):** identificar cabeçalhos de compressão (`0x1f 0x8b` para `gzip` e `0x78 0x9c` / `0x78 0xda` para `zlib`) e disponibilizar descompressão instantânea no *renderer* via Web API nativa `DecompressionStream`, revelando o conteúdo textual, JSON ou XML sem bibliotecas externas nem novas consultas ao banco.
+- **Pré-visualização Automática de Imagens Binárias (`png`, `jpeg`, `gif`, `webp`) (✨ Me Surpreenda!!):** detectar assinaturas de imagem nos bytes iniciais e habilitar modo visual de pré-visualização (via `Blob` e `URL.createObjectURL` com revogação segura no ciclo de vida do componente), exibindo dimensões e opção de salvar arquivo (com aviso claro quando exceder o teto trafegado).
+
+**Próximos Passos:**
+- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v10`.

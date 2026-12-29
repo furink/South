@@ -70,6 +70,18 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED).toBe('south:calc-widget:options-updated');
   });
 
+  it('expõe os canais IPC do widget destacável de valor de célula', () => {
+    expect(IPC_CHANNELS.VALUE_WIDGET_OPEN).toBe('south:value-widget:open');
+    expect(IPC_CHANNELS.VALUE_WIDGET_CLOSE).toBe('south:value-widget:close');
+    expect(IPC_CHANNELS.VALUE_WIDGET_DOCK).toBe('south:value-widget:dock');
+    expect(IPC_CHANNELS.VALUE_WIDGET_DOCK_REQUESTED).toBe('south:value-widget:dock-requested');
+    expect(IPC_CHANNELS.VALUE_WIDGET_PUSH_STATE).toBe('south:value-widget:push-state');
+    expect(IPC_CHANNELS.VALUE_WIDGET_GET_STATE).toBe('south:value-widget:get-state');
+    expect(IPC_CHANNELS.VALUE_WIDGET_STATE_UPDATED).toBe('south:value-widget:state-updated');
+    expect(IPC_CHANNELS.VALUE_WIDGET_SET_ALWAYS_ON_TOP).toBe('south:value-widget:set-always-on-top');
+    expect(IPC_CHANNELS.VALUE_WIDGET_STATUS_CHANGED).toBe('south:value-widget:status-changed');
+  });
+
   it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {
     const preloadSource = readFileSync(resolve(__dirname, '../src/preload/index.ts'), 'utf-8');
     const relativeImportRegex = /^\s*import\s+(?!type\b)[^;]+from\s+['"]\.\.?\/[^'"]+['"];?/gm;

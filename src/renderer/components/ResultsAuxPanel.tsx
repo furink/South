@@ -21,6 +21,61 @@ import { Tooltip } from './Tooltip';
 
 export type AuxPanelTabKey = 'calc' | 'value';
 
+export interface AuxPanelWidths {
+  calc: number;
+  value: number;
+}
+
+export const AUX_PANEL_WIDTHS_STORAGE_KEY = 'south.results.auxPanelWidths.v1';
+export const MIN_AUX_PANEL_WIDTH = 230;
+export const MIN_RESULTS_GRID_WIDTH = 200;
+
+export const DEFAULT_AUX_PANEL_WIDTHS: AuxPanelWidths = {
+  calc: 276,
+  value: 380,
+};
+
+export function clampAuxPanelWidth(desiredWidth: number, containerWidth: number): number {
+  const safeDesired = Number.isFinite(desiredWidth) ? desiredWidth : DEFAULT_AUX_PANEL_WIDTHS.calc;
+  const maxWidth =
+    containerWidth > 0
+      ? Math.max(MIN_AUX_PANEL_WIDTH, containerWidth - MIN_RESULTS_GRID_WIDTH)
+      : Math.max(MIN_AUX_PANEL_WIDTH, 900);
+  return Math.round(Math.min(maxWidth, Math.max(MIN_AUX_PANEL_WIDTH, safeDesired)));
+}
+
+export function loadAuxPanelWidths(): AuxPanelWidths {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { ...DEFAULT_AUX_PANEL_WIDTHS };
+  }
+  try {
+    const raw = window.localStorage.getItem(AUX_PANEL_WIDTHS_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_AUX_PANEL_WIDTHS };
+    const parsed = JSON.parse(raw) as Partial<AuxPanelWidths>;
+    return {
+      calc:
+        typeof parsed.calc === 'number' && Number.isFinite(parsed.calc) && parsed.calc >= MIN_AUX_PANEL_WIDTH
+          ? Math.round(parsed.calc)
+          : DEFAULT_AUX_PANEL_WIDTHS.calc,
+      value:
+        typeof parsed.value === 'number' && Number.isFinite(parsed.value) && parsed.value >= MIN_AUX_PANEL_WIDTH
+          ? Math.round(parsed.value)
+          : DEFAULT_AUX_PANEL_WIDTHS.value,
+    };
+  } catch {
+    return { ...DEFAULT_AUX_PANEL_WIDTHS };
+  }
+}
+
+export function saveAuxPanelWidths(widths: AuxPanelWidths): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(AUX_PANEL_WIDTHS_STORAGE_KEY, JSON.stringify(widths));
+  } catch {
+    // Falha silenciosa se armazenamento estiver indisponível
+  }
+}
+
 interface InterpretModeOption {
   key: CalcInterpretMode;
   label: string;
@@ -323,42 +378,67 @@ export const CalcMetricsBody = memo(function CalcMetricsBody({
 export interface ResultsAuxPanelProps {
   activeTab: AuxPanelTabKey;
   onChangeTab: (tab: AuxPanelTabKey) => void;
+  width?: number;
   summary: CalcSummaryResult;
   visibleMetricIds: readonly CalcMetricId[];
   columnHint?: string;
   isWidgetDetached: boolean;
   canDetachWidget: boolean;
+  isValueWidgetDetached?: boolean;
+  canDetachValueWidget?: boolean;
   valueTabContent?: ReactNode;
   onChangeInterpretMode: (mode: CalcInterpretMode) => void;
   onToggleMetric: (id: CalcMetricId) => void;
   onResetMetrics: () => void;
   onDetachWidget: () => void;
   onDockWidget: () => void;
+  onDetachValueWidget?: () => void;
+  onDockValueWidget?: () => void;
   onClose: () => void;
 }
 
 /**
- * Painel lateral auxiliar acoplado à Grade de Resultados (REC-048 / IDEIA-012).
- * Estruturado em abas (`Cálculo | Valor`) para acomodar o Visualizador de Valor de Célula (IDEIA-015).
+ * Painel lateral auxiliar acoplado à Grade de Resultados (REC-048 / REC-049).
+ * Estruturado em abas (`Cálculo | Valor`), ambas destacáveis como widget flutuante.
  */
 export const ResultsAuxPanel = memo(function ResultsAuxPanel({
   activeTab,
   onChangeTab,
+  width,
   summary,
   visibleMetricIds,
   columnHint,
   isWidgetDetached,
   canDetachWidget,
+  isValueWidgetDetached = false,
+  canDetachValueWidget = false,
   valueTabContent,
   onChangeInterpretMode,
   onToggleMetric,
   onResetMetrics,
   onDetachWidget,
   onDockWidget,
+  onDetachValueWidget,
+  onDockValueWidget,
   onClose,
 }: ResultsAuxPanelProps) {
+  const isActiveDetached = activeTab === 'calc' ? isWidgetDetached : isValueWidgetDetached;
+  const canDetachActive = activeTab === 'calc' ? canDetachWidget : canDetachValueWidget;
+  const handleDetachOrDockActive =
+    activeTab === 'calc'
+      ? isWidgetDetached
+        ? onDockWidget
+        : onDetachWidget
+      : isValueWidgetDetached
+        ? onDockValueWidget
+        : onDetachValueWidget;
+
   return (
-    <aside className="south-aux-panel" aria-label="Painel auxiliar da grade de resultados">
+    <aside
+      className={`south-aux-panel ${activeTab === 'value' ? 'is-value-tab' : ''}`}
+      style={width ? { width: `${width}px` } : undefined}
+      aria-label="Painel auxiliar da grade de resultados"
+    >
       <div className="south-aux-panel-header">
         <div className="south-aux-tabs" role="tablist" aria-label="Abas do painel auxiliar">
           <button
@@ -384,22 +464,32 @@ export const ResultsAuxPanel = memo(function ResultsAuxPanel({
         </div>
 
         <div className="south-aux-header-actions">
-          {activeTab === 'calc' && canDetachWidget && (
+          {canDetachActive && handleDetachOrDockActive && (
             <Tooltip
               content={
-                isWidgetDetached
-                  ? 'Trazer o widget de cálculo de volta ao painel acoplado'
-                  : 'Destacar painel de cálculo como janela flutuante'
+                isActiveDetached
+                  ? activeTab === 'calc'
+                    ? 'Trazer o widget de cálculo de volta ao painel acoplado'
+                    : 'Trazer o widget de valor de volta ao painel acoplado'
+                  : activeTab === 'calc'
+                    ? 'Destacar painel de cálculo como janela flutuante'
+                    : 'Destacar painel de valor como janela flutuante'
               }
               placement="top"
             >
               <button
                 type="button"
-                className={`south-icon-btn south-icon-btn-sm ${isWidgetDetached ? 'is-active' : ''}`}
+                className={`south-icon-btn south-icon-btn-sm ${isActiveDetached ? 'is-active' : ''}`}
                 aria-label={
-                  isWidgetDetached ? 'Acoplar widget de cálculo' : 'Destacar widget de cálculo'
+                  isActiveDetached
+                    ? activeTab === 'calc'
+                      ? 'Acoplar widget de cálculo'
+                      : 'Acoplar widget de valor'
+                    : activeTab === 'calc'
+                      ? 'Destacar widget de cálculo'
+                      : 'Destacar widget de valor'
                 }
-                onClick={isWidgetDetached ? onDockWidget : onDetachWidget}
+                onClick={handleDetachOrDockActive}
               >
                 <ExternalLink size={12} />
               </button>
@@ -445,6 +535,23 @@ export const ResultsAuxPanel = memo(function ResultsAuxPanel({
               onResetMetrics={onResetMetrics}
             />
           )
+        ) : isValueWidgetDetached ? (
+          <div className="south-calc-detached-notice">
+            <ExternalLink size={18} />
+            <strong>Widget flutuante ativo</strong>
+            <span>
+              A inspeção de valor continua sincronizada em tempo real na janela destacada.
+            </span>
+            {onDockValueWidget && (
+              <button
+                type="button"
+                className="south-btn south-btn-compact"
+                onClick={onDockValueWidget}
+              >
+                Trazer de volta
+              </button>
+            )}
+          </div>
         ) : valueTabContent ? (
           valueTabContent
         ) : (
@@ -452,8 +559,7 @@ export const ResultsAuxPanel = memo(function ResultsAuxPanel({
             <FileSearch size={18} />
             <strong>Visualizador de valor</strong>
             <span>
-              Espaço reservado para formatação avançada de JSON, texto, datas, XML, HTML e binário
-              na próxima etapa do pacote.
+              Clique em uma célula da grade para inspecionar seu conteúdo formatado.
             </span>
           </div>
         )}

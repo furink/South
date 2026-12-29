@@ -34,5 +34,5 @@ atualizado: 2026-12-28
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md](../../recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md)
-- **Ideia de Origem:** [IDEIA-059: Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes)](../../novas_ideias/registro_ideias.md#ideia-059)
+- **Ideia de Origem:** [IDEIA-059: Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes)](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-059)
 - **Requisito Funcional:** [RF-049](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

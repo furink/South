@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados/testes.md)
-- **Ideia de Origem:** [IDEIA-058: Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL](../novas_ideias/registro_ideias.md#ideia-058)
+- **Ideia de Origem:** [IDEIA-058: Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL](../novas_ideias/arquivo/ideias_051_a_075.md#ideia-058)
 - **Requisito Funcional:** [RF-046](../especificacao_geral_sistema.md#6-requisitos-funcionais)

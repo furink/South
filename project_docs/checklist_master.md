@@ -58,6 +58,7 @@
 | REC-046 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` |
 | REC-047 | Destaque de Valores Iguais na Grade de Resultados | ✅ | ⚡ Low | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` |
 | REC-048 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | ✅ | 🧠 High | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` |
+| REC-049 | Painel de Visualização e Formatação de Valor de Célula | ✅ | 🧠 High | 29-12-2026 | 29-12-2026 | Ver `recursos_implementados/rec_049_painel_valor_celula.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -82,7 +83,7 @@
 | IDEIA-012 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` (REC-048) |
 | IDEIA-013 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` (REC-046) |
 | IDEIA-014 | Destaque (Highlight) de Valores Iguais na Grade de Resultados | 🚀 Promovida | Baixa | 29-12-2026 | Ver `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` (REC-047) |
-| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 📋 Planejada | Média | 17-12-2026 | Visualizador JSON/Texto (com busca interna), Data (formatos brasileiros/Ymd), XML, HTML e Binário |
+| IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_049_painel_valor_celula.md` (REC-049) |
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
 | IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
@@ -138,6 +139,7 @@
 | IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 📋 Planejada | Baixa | 29-12-2026 | Efeito gaveta na grade (4 layouts REC-032) e ResultsAuxPanel, trava is-resizing, Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | 29-12-2026 | Motor CSS puro (4 estilos × 3 velocidades, --motion-scale), escopo em modais/abas/seções/gavetas, palco interativo em Configurações e deslize direcional |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | 29-12-2026 | Linked rename de alias via sessão por spans, alerta duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique e toggle nas Configurações |
+| IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | 29-12-2026 | SerializedBinaryCell (teto seguro) + Hex/Texto (Auto/utf-8/windows-1252/utf-16le), encadeamento JSON/XML, persistência de modo, descompressão gzip/zlib e prévia de imagens |
 
 ## Correções e Melhorias (Bugs)
 

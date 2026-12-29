@@ -52,5 +52,5 @@ atualizado: 2026-12-19
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_019_instancia_unica_foco_janela.md](../../recursos_implementados/rec_019_instancia_unica_foco_janela.md)
-- **Ideia de Origem:** [IDEIA-032: Instância Única do Aplicativo com Foco na Janela Principal](../../novas_ideias/registro_ideias.md#ideia-032)
+- **Ideia de Origem:** [IDEIA-032: Instância Única do Aplicativo com Foco na Janela Principal](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-032)
 - **Requisito Funcional:** [RF-024](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

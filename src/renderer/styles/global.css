@@ -6371,20 +6371,25 @@ body.south-is-resizing-row * {
   display: flex;
   min-height: 0;
   min-width: 0;
-  gap: var(--space-2);
+  gap: 0;
   overflow: hidden;
 }
 
 .south-results-body > .south-results-table-wrap {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
 }
 
+.south-aux-panel-resizer {
+  margin: 0 2px;
+  width: 6px;
+}
+
 .south-aux-panel {
-  width: 268px;
+  width: 276px;
   min-width: 230px;
-  max-width: 340px;
+  max-width: calc(100% - 200px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -6889,4 +6894,713 @@ body.south-is-resizing-row * {
 
 .south-calc-widget-content .south-calc-metric-value {
   max-width: 175px;
+}
+
+/* ── Painel de Visualização e Formatação de Valor de Célula (REC-049) ─────── */
+.south-value-widget-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.south-aux-panel.is-value-tab {
+  width: 380px;
+  min-width: 230px;
+  max-width: calc(100% - 200px);
+}
+
+.south-val-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.south-val-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.south-val-meta-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.south-val-col-name {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.south-val-row-num {
+  margin-left: 4px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.south-val-size {
+  font-size: 10px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.south-val-copy-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--transition-instant) ease,
+    color var(--transition-instant) ease,
+    border-color var(--transition-instant) ease;
+}
+
+.south-val-copy-main:hover:not(:disabled) {
+  background: var(--color-active-bg);
+  color: var(--color-active-text);
+  border-color: var(--color-border-hover);
+}
+
+.south-val-copy-main:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.south-val-copy-main.is-copied {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-color: var(--color-success);
+}
+
+.south-val-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.south-val-format-select {
+  min-width: 118px;
+  max-width: 148px;
+  flex: 1 1 118px;
+}
+
+.south-val-detected-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 600;
+  background: var(--color-brand-bg);
+  color: var(--color-brand);
+  border: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.south-val-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  gap: 1px;
+}
+
+.south-val-mode-btn {
+  padding: 2px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background var(--transition-instant) ease,
+    color var(--transition-instant) ease;
+}
+
+.south-val-mode-btn:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-hover);
+}
+
+.south-val-mode-btn.is-active {
+  background: var(--color-card);
+  color: var(--color-brand);
+  box-shadow: var(--shadow-sm);
+}
+
+.south-val-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+}
+
+.south-val-search-bar:focus-within {
+  border-color: var(--color-brand);
+}
+
+.south-val-search-icon {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.south-val-search-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-family-base);
+}
+
+.south-val-search-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.south-val-search-count {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.south-val-search-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.south-val-search-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.south-val-search-btn.is-active {
+  background: var(--color-active-bg);
+  color: var(--color-active-text);
+  border-color: var(--color-brand);
+}
+
+.south-val-viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+
+.south-val-code {
+  margin: 0;
+  padding: var(--space-2) 10px;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  white-space: pre;
+  tab-size: 2;
+  user-select: text;
+}
+
+.south-val-code.is-wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.south-val-inline-warn {
+  color: var(--color-warning);
+  font-family: var(--font-family-base);
+  font-size: 11px;
+}
+
+.south-val-highlight {
+  background: var(--color-highlight-bg);
+  color: var(--color-text-primary);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+.south-val-highlight.is-active {
+  background: var(--color-warning);
+  color: var(--color-on-brand);
+  box-shadow: 0 0 0 1px var(--color-warning);
+}
+
+.south-val-tok-key {
+  color: var(--sql-column);
+}
+
+.south-val-tok-string {
+  color: var(--sql-string);
+}
+
+.south-val-tok-number {
+  color: var(--sql-number);
+}
+
+.south-val-tok-bool {
+  color: var(--sql-keyword);
+  font-weight: 600;
+}
+
+.south-val-tok-null {
+  color: var(--grid-null-text);
+  font-style: italic;
+}
+
+.south-val-tok-tag {
+  color: var(--sql-keyword);
+}
+
+.south-val-tok-comment {
+  color: var(--sql-comment);
+  font-style: italic;
+}
+
+/* ── Árvore JSON interativa ───────────────────────────────────────────────── */
+.south-json-tree-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.south-json-tree-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+
+.south-json-tree-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.south-json-active-path {
+  font-family: var(--font-family-mono);
+  color: var(--color-brand);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.south-json-tree-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.south-val-mini-btn {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.south-val-mini-btn:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.south-json-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 6px 8px;
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+}
+
+.south-json-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.south-json-row:hover {
+  background: var(--color-surface-hover);
+}
+
+.south-json-row.is-branch {
+  cursor: pointer;
+}
+
+.south-json-row.is-active-match {
+  background: var(--color-warning-bg);
+}
+
+.south-json-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.south-json-key {
+  color: var(--sql-column);
+  font-weight: 500;
+}
+
+.south-json-key.is-index {
+  color: var(--color-text-muted);
+}
+
+.south-json-colon {
+  color: var(--color-text-muted);
+  margin-left: 1px;
+}
+
+.south-json-punct {
+  color: var(--color-text-secondary);
+}
+
+.south-json-summary {
+  margin: 0 3px;
+  font-size: 10px;
+  color: var(--color-text-muted);
+  font-family: var(--font-family-base);
+}
+
+.south-json-leaf-value {
+  user-select: text;
+}
+
+.south-json-node-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  opacity: 0;
+  transition: opacity var(--transition-instant) ease;
+}
+
+.south-json-row:hover .south-json-node-actions,
+.south-json-row:focus-within .south-json-node-actions,
+.south-json-row.is-active-match .south-json-node-actions {
+  opacity: 1;
+}
+
+.south-json-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.south-json-action-btn:hover {
+  background: var(--color-active-bg);
+  color: var(--color-active-text);
+  border-color: var(--color-border);
+}
+
+.south-json-action-btn.is-copied {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.south-json-more-row {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.south-json-more-btn {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.south-json-more-btn:hover {
+  background: var(--color-active-bg);
+}
+
+/* ── Visualizador de Data / Hora ──────────────────────────────────────────── */
+.south-val-date-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 10px;
+}
+
+.south-val-date-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.south-val-field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+}
+
+.south-val-date-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-brand);
+  background: var(--color-brand-bg);
+}
+
+.south-val-date-value {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  user-select: text;
+}
+
+.south-val-date-original {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.south-val-date-original code {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  word-break: break-all;
+  user-select: text;
+}
+
+.south-val-date-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.south-val-date-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.south-val-date-preset-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.south-val-date-preset-row.is-active {
+  border-color: var(--color-brand);
+  background: var(--color-active-bg);
+}
+
+.south-val-date-preset-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.south-val-preset-mask {
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.south-val-preset-val {
+  font-family: var(--font-family-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+}
+
+.south-val-notice {
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+  font-size: var(--font-size-xs);
+}
+
+/* ── Pré-visualização HTML segura ─────────────────────────────────────────── */
+.south-val-html-preview-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.south-val-html-safety {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  font-size: 10px;
+  color: var(--color-success);
+  background: var(--color-success-bg);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.south-val-html-iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 160px;
+  border: none;
+  background: var(--color-card);
+}
+
+/* ── Visualizador Hexadecimal (Binário) ───────────────────────────────────── */
+.south-val-hex-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.south-val-hex-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  flex-shrink: 0;
+}
+
+.south-val-hex-table {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  font-family: var(--font-family-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  user-select: text;
+}
+
+.south-val-hex-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: pre;
+}
+
+.south-val-hex-offset {
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.south-val-hex-bytes {
+  color: var(--sql-number);
+  flex-shrink: 0;
+}
+
+.south-val-hex-ascii {
+  color: var(--sql-string);
+  flex-shrink: 0;
+  border-left: 1px solid var(--color-border);
+  padding-left: 8px;
 }

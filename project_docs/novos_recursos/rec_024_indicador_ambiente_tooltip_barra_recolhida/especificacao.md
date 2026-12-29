@@ -44,5 +44,5 @@ Implementação do recurso baseado na IDEIA-033.
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_024_indicador_ambiente_tooltip_barra_recolhida.md](../../recursos_implementados/rec_024_indicador_ambiente_tooltip_barra_recolhida.md)
-- **Ideia de Origem:** [IDEIA-033: Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida](../../novas_ideias/registro_ideias.md#ideia-033)
+- **Ideia de Origem:** [IDEIA-033: Indicador de Ambiente e Tooltip Enriquecida nas Conexões da Barra Lateral Recolhida](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-033)
 - **Requisito Funcional:** [RF-029](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

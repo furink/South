@@ -27,6 +27,8 @@ import type {
   SouthApi,
   TransactionAlertPreferencesPayload,
   UpdateStatusSnapshot,
+  ValueWidgetSnapshot,
+  ValueWidgetStatusSnapshot,
   WindowPreferences,
   WindowPreferencesPatch,
 } from '../shared/ipc';
@@ -81,6 +83,15 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CALC_WIDGET_STATUS_CHANGED: 'south:calc-widget:status-changed',
   CALC_WIDGET_UPDATE_OPTIONS: 'south:calc-widget:update-options',
   CALC_WIDGET_OPTIONS_UPDATED: 'south:calc-widget:options-updated',
+  VALUE_WIDGET_OPEN: 'south:value-widget:open',
+  VALUE_WIDGET_CLOSE: 'south:value-widget:close',
+  VALUE_WIDGET_DOCK: 'south:value-widget:dock',
+  VALUE_WIDGET_DOCK_REQUESTED: 'south:value-widget:dock-requested',
+  VALUE_WIDGET_PUSH_STATE: 'south:value-widget:push-state',
+  VALUE_WIDGET_GET_STATE: 'south:value-widget:get-state',
+  VALUE_WIDGET_STATE_UPDATED: 'south:value-widget:state-updated',
+  VALUE_WIDGET_SET_ALWAYS_ON_TOP: 'south:value-widget:set-always-on-top',
+  VALUE_WIDGET_STATUS_CHANGED: 'south:value-widget:status-changed',
 };
 
 const southApi: SouthApi = {
@@ -252,6 +263,48 @@ const southApi: SouthApi = {
     ipcRenderer.on(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED, handler);
     return () => {
       ipcRenderer.removeListener(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED, handler);
+    };
+  },
+  openValueWidget: (initialState: ValueWidgetSnapshot): Promise<ValueWidgetStatusSnapshot> =>
+    ipcRenderer.invoke(IPC_CHANNELS.VALUE_WIDGET_OPEN, initialState),
+  closeValueWidget: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.VALUE_WIDGET_CLOSE),
+  dockValueWidget: (): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.VALUE_WIDGET_DOCK),
+  pushValueWidgetState: (state: ValueWidgetSnapshot): Promise<void> =>
+    ipcRenderer.invoke(IPC_CHANNELS.VALUE_WIDGET_PUSH_STATE, state),
+  getValueWidgetState: (): Promise<ValueWidgetSnapshot | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.VALUE_WIDGET_GET_STATE),
+  setValueWidgetAlwaysOnTop: (alwaysOnTop: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(IPC_CHANNELS.VALUE_WIDGET_SET_ALWAYS_ON_TOP, alwaysOnTop),
+  onValueWidgetStateUpdated: (listener: (state: ValueWidgetSnapshot) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, state: ValueWidgetSnapshot): void => {
+      listener(state);
+    };
+    ipcRenderer.on(IPC_CHANNELS.VALUE_WIDGET_STATE_UPDATED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.VALUE_WIDGET_STATE_UPDATED, handler);
+    };
+  },
+  onValueWidgetStatusChanged: (
+    listener: (status: ValueWidgetStatusSnapshot) => void,
+  ): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      status: ValueWidgetStatusSnapshot,
+    ): void => {
+      listener(status);
+    };
+    ipcRenderer.on(IPC_CHANNELS.VALUE_WIDGET_STATUS_CHANGED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.VALUE_WIDGET_STATUS_CHANGED, handler);
+    };
+  },
+  onValueWidgetDockRequested: (listener: () => void): (() => void) => {
+    const handler = (): void => {
+      listener();
+    };
+    ipcRenderer.on(IPC_CHANNELS.VALUE_WIDGET_DOCK_REQUESTED, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.VALUE_WIDGET_DOCK_REQUESTED, handler);
     };
   },
 };

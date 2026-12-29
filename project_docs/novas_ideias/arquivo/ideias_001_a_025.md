@@ -435,6 +435,38 @@ Leitura e conferência muito mais rápidas na Grade de Resultados, com custo com
 
 ---
 
+### IDEIA-015: Painel de Visualização e Formatação de Valor de Célula
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Criar um painel lateral **Valor** acoplado à Grade de Resultados (ao lado da aba **Cálculo** da `IDEIA-012`) para inspecionar em detalhe o conteúdo da célula selecionada com detecção automática ou seleção manual do formato de exibição, incluindo evoluções específicas sobre o modelo do DBeaver:
+- **JSON:** formatação automática (indentação e destaque de sintaxe), alternância entre **Código Formatado**, **Compactado (minificado)** e **Árvore Colapsável Interativa** (para expandir e recolher objetos e listas extensas), cópia rápida tanto do valor quanto do caminho do nó (ex.: `$.items[0].valor`) e **campo de busca interna dentro do JSON** (localizando chaves e valores com destaque e navegação entre ocorrências).
+- **Texto:** visualização completa com alternância de quebra de linha (*word wrap*), cópia rápida e **campo de busca interna dentro do texto** (com contagem e navegação entre ocorrências).
+- **Data (evolução dedicada):** suporte a campos de data e hora (`date`, `datetime`, `timestamp` e textos de data válidos) com seletor rápido de máscaras de exibição — priorizando formatos amplamente utilizados no Brasil e em sistemas legados, como `DD-MM-YYYY`, `DD/MM/YYYY`, `DD/MM/YY`, `DD-MM-YYYY HH:mm:ss`, `DD/MM/YYYY HH:mm:ss`, `YYYYMMDD` (`Ymd`) e `YYYY-MM-DD`, permitindo copiar o valor já no formato escolhido.
+- **Outros formatos suportados:** `XML` (formatado com indentação), `HTML` (visualização de código e pré-visualização sanitizada/segura sem execução de scripts) e `Binário` (visualização hexadecimal com coluna de caracteres legíveis).
+
+**Motivação:**
+Células contendo cargas JSON extensas, textos longos, datas em formatos variados ou dados estruturados ficam truncadas na Grade de Resultados. Ter um inspetor de valor dedicado com busca interna e conversor de formatos de data elimina a necessidade de copiar o conteúdo para editores externos.
+
+**Impacto Esperado:**
+Muito mais agilidade na depuração de colunas JSON e textos extensos, conversão imediata de datas para o padrão desejado e experiência coesa ao lado do Painel de Cálculo (`IDEIA-012`).
+
+**Notas da Discussão:**
+- Posicionamento natural: aba irmã (`Cálculo | Valor`) no painel auxiliar da Grade de Resultados, podendo opcionalmente reutilizar o mecanismo de destaque em widget flutuante da `IDEIA-012`.
+- Segurança no modo `HTML`: nunca renderizar HTML bruto diretamente na interface principal sem sanitização rigorosa ou `iframe` isolado por `sandbox` restritivo, prevenindo injeção de scripts.
+- Manter aderência total aos tokens CSS (modos Clean e Dark) e tooltips estilizadas (`IDEIA-007`), além de cobrir os formatadores de data/JSON/busca com testes unitários no Vitest.
+
+**Próximos Passos:**
+- Definir a lista inicial de modelos de formato de data (incluindo `DD-MM-YYYY`, `DD/MM/YY` e `Ymd`) e opção de formato customizado na fase de especificação.
+- Alinhar arquitetura de abas do painel auxiliar da Grade de Resultados com `IDEIA-012`, `IDEIA-013` e `IDEIA-014`.
+
+---
+
 ### IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão
 
 - **Status:** 🚀 Promovida (branch: `feature/pacote-atualizacoes-v1`, concluída como `REC-008`)

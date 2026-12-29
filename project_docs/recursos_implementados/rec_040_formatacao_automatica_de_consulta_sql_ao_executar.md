@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_040_formatacao_automatica_de_consulta_sql_ao_executar/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_040_formatacao_automatica_de_consulta_sql_ao_executar/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_040_formatacao_automatica_de_consulta_sql_ao_executar/testes.md)
-- **Ideia de Origem:** [IDEIA-055: Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações)](../novas_ideias/registro_ideias.md#ideia-055)
+- **Ideia de Origem:** [IDEIA-055: Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações)](../novas_ideias/arquivo/ideias_051_a_075.md#ideia-055)
 - **Requisito Funcional:** [RF-045](../especificacao_geral_sistema.md#6-requisitos-funcionais)

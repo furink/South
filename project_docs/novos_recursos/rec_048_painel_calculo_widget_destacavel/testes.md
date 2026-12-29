@@ -44,5 +44,5 @@ atualizado: 2026-12-29
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_048_painel_calculo_widget_destacavel.md](../../recursos_implementados/rec_048_painel_calculo_widget_destacavel.md)
-- **Ideia de Origem:** [IDEIA-012: Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável)](../../novas_ideias/registro_ideias.md#ideia-012)
+- **Ideia de Origem:** [IDEIA-012: Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável)](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-012)
 - **Requisito Funcional:** [RF-053](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

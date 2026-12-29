@@ -56,5 +56,5 @@ Recurso homologado em **29-12-2026** via Prancheta QA, integrado à Grade de Res
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_048_painel_calculo_widget_destacavel/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_048_painel_calculo_widget_destacavel/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_048_painel_calculo_widget_destacavel/testes.md)
-- **Ideia de Origem:** [IDEIA-012: Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável)](../novas_ideias/registro_ideias.md#ideia-012)
+- **Ideia de Origem:** [IDEIA-012: Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável)](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-012)
 - **Requisito Funcional:** [RF-053](../especificacao_geral_sistema.md#6-requisitos-funcionais)

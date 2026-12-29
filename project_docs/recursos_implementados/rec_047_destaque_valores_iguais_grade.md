@@ -46,5 +46,5 @@ Recurso homologado via Prancheta QA em 29-12-2026 (5/5 cenários aprovados) e to
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_047_destaque_valores_iguais_grade/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_047_destaque_valores_iguais_grade/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_047_destaque_valores_iguais_grade/testes.md)
-- **Ideia de Origem:** [IDEIA-014: Destaque (Highlight) de Valores Iguais na Grade de Resultados](../novas_ideias/registro_ideias.md#ideia-014)
+- **Ideia de Origem:** [IDEIA-014: Destaque (Highlight) de Valores Iguais na Grade de Resultados](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-014)
 - **Requisito Funcional:** [RF-052: Destaque de Valores Iguais na Grade de Resultados](../especificacao_geral_sistema.md#6-requisitos-funcionais)

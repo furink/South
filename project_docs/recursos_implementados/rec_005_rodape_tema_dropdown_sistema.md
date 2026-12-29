@@ -45,5 +45,5 @@ Rodapé unificado da barra lateral integrado aos modos Clean, Dark e Dev e coord
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_005_rodape_tema_dropdown_sistema/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_005_rodape_tema_dropdown_sistema/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_005_rodape_tema_dropdown_sistema/testes.md)
-- **Ideia de Origem:** [IDEIA-003: Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema](../novas_ideias/registro_ideias.md#ideia-003)
+- **Ideia de Origem:** [IDEIA-003: Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-003)
 - **Requisito Funcional:** [RF-010](../especificacao_geral_sistema.md#6-requisitos-funcionais)

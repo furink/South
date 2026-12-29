@@ -43,5 +43,5 @@ atualizado: 2026-12-23
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit.md](../../recursos_implementados/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit.md)
-- **Ideia de Origem:** [IDEIA-042: Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL](../../novas_ideias/registro_ideias.md#ideia-042)
+- **Ideia de Origem:** [IDEIA-042: Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-042)
 - **Requisito Funcional:** [RF-036](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

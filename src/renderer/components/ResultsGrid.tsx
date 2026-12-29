@@ -35,7 +35,12 @@ import type {
   ScriptExecutionState,
   ScriptStepState,
 } from '../../shared/database';
-import type { CalcInterpretMode, CalcMetricId, CalcWidgetSnapshot } from '../../shared/ipc';
+import type {
+  CalcInterpretMode,
+  CalcMetricId,
+  CalcWidgetSnapshot,
+  ValueWidgetSnapshot,
+} from '../../shared/ipc';
 import type { LayoutPresetKey, SqlWorkspaceLayoutMode } from '../utils/panelLayout';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { useThemeStore } from '../stores/useThemeStore';
@@ -78,10 +83,17 @@ import {
 } from '../utils/gridCalculations';
 import { computeTooltipPosition, type TooltipCoordinates } from '../utils/tooltipPosition';
 import {
+  clampAuxPanelWidth,
+  DEFAULT_AUX_PANEL_WIDTHS,
+  loadAuxPanelWidths,
   ResultsAuxPanel,
+  saveAuxPanelWidths,
   toggleVisibleMetricId,
   type AuxPanelTabKey,
+  type AuxPanelWidths,
 } from './ResultsAuxPanel';
+import { CellValuePanel } from './CellValuePanel';
+import { PanelResizer } from './PanelResizer';
 import { Tooltip } from './Tooltip';
 
 const CELL_TOOLTIP_DELAY_MS = 280;
@@ -321,6 +333,7 @@ export const ResultsGrid = memo(function ResultsGrid({
   const resultsPaneRef = useRef<HTMLElement | null>(null);
   const tableBodyRef = useRef<HTMLTableSectionElement | null>(null);
   const tableWrapRef = useRef<HTMLDivElement | null>(null);
+  const resultsBodyRef = useRef<HTMLDivElement | null>(null);
   const panDragRef = useRef<PanDragState | null>(null);
   const isSelectingRangeRef = useRef(false);
   const copyFeedbackTimerRef = useRef<number | null>(null);
@@ -342,16 +355,22 @@ export const ResultsGrid = memo(function ResultsGrid({
   const [contextMenuCellCount, setContextMenuCellCount] = useState(0);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
-  // Painel auxiliar de cálculo acoplado e widget destacável (REC-048 / IDEIA-012)
+  // Painel auxiliar de cálculo/valor acoplado e widgets destacáveis (REC-048 / REC-049)
   const [calcPrefs, setCalcPrefs] = useState<CalcPanelPreferences>(() => loadCalcPanelPrefs());
   const [auxPanelTab, setAuxPanelTab] = useState<AuxPanelTabKey>('calc');
+  const [auxPanelWidths, setAuxPanelWidths] = useState<AuxPanelWidths>(() => loadAuxPanelWidths());
   const [isWidgetDetached, setIsWidgetDetached] = useState(false);
+  const [isValueWidgetDetached, setIsValueWidgetDetached] = useState(false);
+  const [valueWidgetAlwaysOnTop, setValueWidgetAlwaysOnTop] = useState(true);
 
   const liveDiffEffectMode = useSettingsStore((s) => s.settings.editor.liveDiffEffectMode);
   const updateEditor = useSettingsStore((s) => s.updateEditor);
   const activeTheme = useThemeStore((s) => s.theme);
   const canDetachWidget = Boolean(
     window.southApi && typeof window.southApi.openCalcWidget === 'function',
+  );
+  const canDetachValueWidget = Boolean(
+    window.southApi && typeof window.southApi.openValueWidget === 'function',
   );
 
   const effectiveResult = useMemo<QueryExecutionResult | null>(() => {
@@ -619,6 +638,124 @@ export const ResultsGrid = memo(function ResultsGrid({
     updateCalcPrefs((prev) => ({ ...prev, isOpen: true }));
     void window.southApi?.closeCalcWidget();
   }, [updateCalcPrefs]);
+
+  const activeCellValueInfo = useMemo(() => {
+    if (!activeCell) {
+      return {
+        hasSelection: false,
+        value: null as unknown,
+        columnName: undefined as string | undefined,
+        rowNumber: undefined as number | undefined,
+      };
+    }
+    const row = activeRows[activeCell.rowIdx];
+    const col = activeColumns[activeCell.colIdx];
+    if (!row || !col) {
+      return {
+        hasSelection: false,
+        value: null as unknown,
+        columnName: undefined as string | undefined,
+        rowNumber: undefined as number | undefined,
+      };
+    }
+    return {
+      hasSelection: true,
+      value: row[col.name],
+      columnName: col.name,
+      rowNumber: activeCell.rowIdx + 1,
+    };
+  }, [activeCell, activeRows, activeColumns]);
+
+  const buildValueWidgetSnapshot = useCallback((): ValueWidgetSnapshot => {
+    return {
+      hasSelection: activeCellValueInfo.hasSelection,
+      value: activeCellValueInfo.value,
+      columnName: activeCellValueInfo.columnName,
+      rowNumber: activeCellValueInfo.rowNumber,
+      theme: activeTheme,
+      isDev,
+      alwaysOnTop: valueWidgetAlwaysOnTop,
+    };
+  }, [activeCellValueInfo, activeTheme, isDev, valueWidgetAlwaysOnTop]);
+
+  // Sincronização em tempo real com o widget flutuante de Valor
+  useEffect(() => {
+    if (!isValueWidgetDetached || !window.southApi?.pushValueWidgetState) return;
+    void window.southApi.pushValueWidgetState(buildValueWidgetSnapshot());
+  }, [isValueWidgetDetached, buildValueWidgetSnapshot]);
+
+  // Eventos vindos da janela secundária do widget de Valor
+  useEffect(() => {
+    const api = window.southApi;
+    if (!api) return undefined;
+
+    const unsubStatus =
+      typeof api.onValueWidgetStatusChanged === 'function'
+        ? api.onValueWidgetStatusChanged((status) => {
+            setIsValueWidgetDetached(status.isOpen);
+            setValueWidgetAlwaysOnTop(status.alwaysOnTop);
+          })
+        : () => undefined;
+
+    const unsubDock =
+      typeof api.onValueWidgetDockRequested === 'function'
+        ? api.onValueWidgetDockRequested(() => {
+            setIsValueWidgetDetached(false);
+            setAuxPanelTab('value');
+            updateCalcPrefs((prev) => ({ ...prev, isOpen: true }));
+          })
+        : () => undefined;
+
+    return () => {
+      unsubStatus();
+      unsubDock();
+    };
+  }, [updateCalcPrefs]);
+
+  const handleDetachValueWidget = useCallback(() => {
+    if (!window.southApi?.openValueWidget) return;
+    setIsValueWidgetDetached(true);
+    void window.southApi.openValueWidget(buildValueWidgetSnapshot()).then((status) => {
+      setIsValueWidgetDetached(status.isOpen);
+      setValueWidgetAlwaysOnTop(status.alwaysOnTop);
+    });
+  }, [buildValueWidgetSnapshot]);
+
+  const handleDockValueWidget = useCallback(() => {
+    setIsValueWidgetDetached(false);
+    setAuxPanelTab('value');
+    updateCalcPrefs((prev) => ({ ...prev, isOpen: true }));
+    void window.southApi?.closeValueWidget();
+  }, [updateCalcPrefs]);
+
+  const updateAuxPanelWidths = useCallback((updater: (prev: AuxPanelWidths) => AuxPanelWidths) => {
+    setAuxPanelWidths((prev) => {
+      const next = updater(prev);
+      saveAuxPanelWidths(next);
+      return next;
+    });
+  }, []);
+
+  const handleAuxPanelResizeDelta = useCallback(
+    (delta: number) => {
+      const containerWidth = resultsBodyRef.current?.clientWidth ?? 0;
+      updateAuxPanelWidths((prev) => {
+        const current = prev[auxPanelTab];
+        // Divisor fica à esquerda do painel: arrastar à esquerda (delta < 0) aumenta a largura
+        const nextWidth = clampAuxPanelWidth(current - delta, containerWidth);
+        return { ...prev, [auxPanelTab]: nextWidth };
+      });
+    },
+    [auxPanelTab, updateAuxPanelWidths],
+  );
+
+  const handleAuxPanelResizeReset = useCallback(() => {
+    const containerWidth = resultsBodyRef.current?.clientWidth ?? 0;
+    updateAuxPanelWidths((prev) => ({
+      ...prev,
+      [auxPanelTab]: clampAuxPanelWidth(DEFAULT_AUX_PANEL_WIDTHS[auxPanelTab], containerWidth),
+    }));
+  }, [auxPanelTab, updateAuxPanelWidths]);
 
   const handleCloseAuxPanel = useCallback(() => {
     updateCalcPrefs((prev) => ({ ...prev, isOpen: false }));
@@ -1141,13 +1278,15 @@ export const ResultsGrid = memo(function ResultsGrid({
     </div>
   );
 
+  const anyWidgetDetached = isWidgetDetached || isValueWidgetDetached;
+
   const auxPanelToggleControl = (
     <Tooltip
       content={
         calcPrefs.isOpen
           ? 'Ocultar painel de cálculo e valor'
-          : isWidgetDetached
-            ? 'Widget de cálculo destacado ativo — clique para exibir o painel lateral'
+          : anyWidgetDetached
+            ? 'Widget flutuante ativo — clique para exibir o painel lateral'
             : 'Exibir painel de cálculo e valor das células selecionadas'
       }
       placement="top"
@@ -1155,10 +1294,10 @@ export const ResultsGrid = memo(function ResultsGrid({
       <button
         type="button"
         className={`south-icon-btn south-icon-btn-sm ${
-          calcPrefs.isOpen || isWidgetDetached ? 'is-active' : ''
+          calcPrefs.isOpen || anyWidgetDetached ? 'is-active' : ''
         }`}
-        aria-label="Alternar painel de cálculo"
-        aria-pressed={calcPrefs.isOpen || isWidgetDetached}
+        aria-label="Alternar painel de cálculo e valor"
+        aria-pressed={calcPrefs.isOpen || anyWidgetDetached}
         onClick={(e) => {
           e.stopPropagation();
           handleToggleAuxPanel();
@@ -1169,22 +1308,49 @@ export const ResultsGrid = memo(function ResultsGrid({
     </Tooltip>
   );
 
+  const valueTabContent = useMemo(
+    () => (
+      <CellValuePanel
+        hasSelection={activeCellValueInfo.hasSelection}
+        value={activeCellValueInfo.value}
+        columnName={activeCellValueInfo.columnName}
+        rowNumber={activeCellValueInfo.rowNumber}
+      />
+    ),
+    [activeCellValueInfo],
+  );
+
   const auxPanelNode = calcPrefs.isOpen ? (
-    <ResultsAuxPanel
-      activeTab={auxPanelTab}
-      onChangeTab={setAuxPanelTab}
-      summary={calcSummary}
-      visibleMetricIds={calcPrefs.visibleMetricIds}
-      columnHint={calcColumnHint}
-      isWidgetDetached={isWidgetDetached}
-      canDetachWidget={canDetachWidget}
-      onChangeInterpretMode={handleChangeCalcInterpretMode}
-      onToggleMetric={handleToggleCalcMetric}
-      onResetMetrics={handleResetCalcMetrics}
-      onDetachWidget={handleDetachCalcWidget}
-      onDockWidget={handleDockCalcWidget}
-      onClose={handleCloseAuxPanel}
-    />
+    <>
+      <PanelResizer
+        orientation="vertical"
+        ariaLabel="Redimensionar painel auxiliar da grade de resultados"
+        className="south-aux-panel-resizer"
+        onDragDelta={handleAuxPanelResizeDelta}
+        onDoubleClickReset={handleAuxPanelResizeReset}
+      />
+      <ResultsAuxPanel
+        activeTab={auxPanelTab}
+        onChangeTab={setAuxPanelTab}
+        width={auxPanelWidths[auxPanelTab]}
+        summary={calcSummary}
+        visibleMetricIds={calcPrefs.visibleMetricIds}
+        columnHint={calcColumnHint}
+        isWidgetDetached={isWidgetDetached}
+        canDetachWidget={canDetachWidget}
+        isValueWidgetDetached={isValueWidgetDetached}
+        canDetachValueWidget={canDetachValueWidget}
+        valueTabContent={valueTabContent}
+        onChangeInterpretMode={handleChangeCalcInterpretMode}
+        onToggleMetric={handleToggleCalcMetric}
+        onResetMetrics={handleResetCalcMetrics}
+        onDetachWidget={handleDetachCalcWidget}
+        onDockWidget={handleDockCalcWidget}
+        onDetachValueWidget={handleDetachValueWidget}
+        onDockValueWidget={handleDockValueWidget}
+        onClose={handleCloseAuxPanel}
+      />
+    </>
   ) : null;
 
   const selectionAndMatchBadges = (
@@ -1531,7 +1697,7 @@ export const ResultsGrid = memo(function ResultsGrid({
             <span>{selectedStep.error}</span>
           </div>
         ) : hasTabularData && displayResult ? (
-          <div className="south-results-body">
+          <div className="south-results-body" ref={resultsBodyRef}>
             <div
               ref={tableWrapRef}
               className={`south-results-table-wrap ${tableWrapModeClass}`}
@@ -1759,7 +1925,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       </div>
 
       {hasTabularData ? (
-        <div className="south-results-body">
+        <div className="south-results-body" ref={resultsBodyRef}>
           <div
             ref={tableWrapRef}
             className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''} ${tableWrapModeClass}`}

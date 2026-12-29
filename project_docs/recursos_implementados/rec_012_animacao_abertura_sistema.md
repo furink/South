@@ -45,5 +45,5 @@ Abertura fluida (~3,4 s) e acessível com suporte a `prefers-reduced-motion`, sa
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_012_animacao_abertura_sistema/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_012_animacao_abertura_sistema/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_012_animacao_abertura_sistema/testes.md)
-- **Ideia de Origem:** [IDEIA-030: Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°")](../novas_ideias/registro_ideias.md#ideia-030)
+- **Ideia de Origem:** [IDEIA-030: Animação de Abertura do Sistema — Conceito A ("Rumo ao Sul • 180°")](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-030)
 - **Requisito Funcional:** [RF-017](../especificacao_geral_sistema.md#6-requisitos-funcionais)

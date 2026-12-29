@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_018_preferencias_comportamento_janela/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_018_preferencias_comportamento_janela/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_018_preferencias_comportamento_janela/testes.md)
-- **Ideia de Origem:** [IDEIA-031: Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja)](../novas_ideias/registro_ideias.md#ideia-031)
+- **Ideia de Origem:** [IDEIA-031: Preferências de Comportamento da Janela (Iniciar Maximizado e Minimizar para a Bandeja)](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-031)
 - **Requisito Funcional:** [RF-023](../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -43,5 +43,5 @@ atualizado: 2026-12-28
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md](../../recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md)
-- **Ideia de Origem:** [IDEIA-058: Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL](../../novas_ideias/registro_ideias.md#ideia-058)
+- **Ideia de Origem:** [IDEIA-058: Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-058)
 - **Requisito Funcional:** [RF-046](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

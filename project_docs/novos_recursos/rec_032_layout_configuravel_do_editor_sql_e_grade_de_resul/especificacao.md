@@ -70,5 +70,5 @@ Permitir ao usuário configurar a disposição entre o **Editor SQL** e a **Grad
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md](../../recursos_implementados/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul.md)
-- **Ideia de Origem:** [IDEIA-047: Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis)](../../novas_ideias/registro_ideias.md#ideia-047)
+- **Ideia de Origem:** [IDEIA-047: Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis)](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-047)
 - **Requisito Funcional:** [RF-037](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -34,5 +34,5 @@ atualizado: 2026-12-28
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md](../../recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md)
-- **Ideia de Origem:** [IDEIA-057: Aviso de Conexão Ativa com Transação Pendente via Notificação do SO](../../novas_ideias/registro_ideias.md#ideia-057)
+- **Ideia de Origem:** [IDEIA-057: Aviso de Conexão Ativa com Transação Pendente via Notificação do SO](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-057)
 - **Requisito Funcional:** [RF-048](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

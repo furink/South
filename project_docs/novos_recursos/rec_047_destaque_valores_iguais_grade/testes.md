@@ -38,5 +38,5 @@ atualizado: 2026-12-29
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_047_destaque_valores_iguais_grade.md](../../recursos_implementados/rec_047_destaque_valores_iguais_grade.md)
-- **Ideia de Origem:** [IDEIA-014: Destaque (Highlight) de Valores Iguais na Grade de Resultados](../../novas_ideias/registro_ideias.md#ideia-014)
+- **Ideia de Origem:** [IDEIA-014: Destaque (Highlight) de Valores Iguais na Grade de Resultados](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-014)
 - **Requisito Funcional:** [RF-052: Destaque de Valores Iguais na Grade de Resultados](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

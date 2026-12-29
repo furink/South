@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_021_autocomplete_caixa_palavras_chave_south/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_021_autocomplete_caixa_palavras_chave_south/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_021_autocomplete_caixa_palavras_chave_south/testes.md)
-- **Ideia de Origem:** [IDEIA-034: Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South)](../novas_ideias/registro_ideias.md#ideia-034)
+- **Ideia de Origem:** [IDEIA-034: Adaptação da Caixa de Palavras-Chave no Autocomplete ao Padrão de Formatação SQL (Modo South)](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-034)
 - **Requisito Funcional:** [RF-026](../especificacao_geral_sistema.md#6-requisitos-funcionais)

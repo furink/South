@@ -73,7 +73,7 @@ Implementar o Lote 2 do pacote v3 composto por IDEIA-012 (Painel de Cálculo de 
 
 - **Itens:** IDEIA-015
 - **Depende de:** Lote 2
-- **Iniciado em:** —
+- **Iniciado em:** 29-12-2026
 - **Concluído em:** —
 
 ### Prompt

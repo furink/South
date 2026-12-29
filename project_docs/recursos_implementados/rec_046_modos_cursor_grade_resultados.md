@@ -52,5 +52,5 @@ Recurso homologado em 29-12-2026 e totalmente integrado ao sistema nos temas Cle
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_046_modos_cursor_grade_resultados/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_046_modos_cursor_grade_resultados/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_046_modos_cursor_grade_resultados/testes.md)
-- **Ideia de Origem:** [IDEIA-013: Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção)](../novas_ideias/registro_ideias.md#ideia-013)
+- **Ideia de Origem:** [IDEIA-013: Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção)](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-013)
 - **Requisito Funcional:** [RF-051](../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -29,6 +29,7 @@ import {
   type CalcWidgetSnapshot,
   type TransactionAlertPreferencesPayload,
   type UpdateStatusSnapshot,
+  type ValueWidgetSnapshot,
   type WindowPreferences,
   type WindowPreferencesPatch,
 } from '../shared/ipc';
@@ -40,6 +41,7 @@ import {
 } from './appEnvironment';
 import { AutoUpdaterService } from './autoUpdater';
 import { CalcWidgetManager } from './calcWidgetManager';
+import { ValueWidgetManager } from './valueWidgetManager';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
 import { MysqlAdapter } from './adapters/mysqlAdapter';
@@ -78,6 +80,7 @@ if (devUserDataPath) {
 let connectionManager: ConnectionManager | null = null;
 let autoUpdaterService: AutoUpdaterService | null = null;
 let calcWidgetManager: CalcWidgetManager | null = null;
+let valueWidgetManager: ValueWidgetManager | null = null;
 let mainWindowRef: BrowserWindow | null = null;
 let unsubscribeAutoUpdater: (() => void) | null = null;
 let appTray: Tray | null = null;
@@ -215,12 +218,30 @@ function getCalcWidgetManager(): CalcWidgetManager {
   return calcWidgetManager;
 }
 
+function getValueWidgetManager(): ValueWidgetManager {
+  if (!valueWidgetManager) {
+    const iconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+    valueWidgetManager = new ValueWidgetManager({
+      prefsPath: path.join(app.getPath('userData'), 'storage', 'value-widget-prefs.json'),
+      preloadPath: path.join(__dirname, '..', 'preload', 'index.js'),
+      iconPath: resolveAppIcon(iconFilename),
+      isDev,
+      devServerUrl: DEV_SERVER_URL,
+      rendererHtmlPath: path.join(__dirname, '..', '..', 'dist', 'index.html'),
+      getZoomFactor: () => windowPreferences.zoomFactor,
+      getMainWindow: getActiveMainWindow,
+    });
+  }
+  return valueWidgetManager;
+}
+
 function applyZoomFactorToAllWindows(zoomFactor: number): void {
   const mainWin = getActiveMainWindow();
   if (mainWin) {
     mainWin.webContents.setZoomFactor(zoomFactor);
   }
   calcWidgetManager?.applyZoomFactor(zoomFactor);
+  valueWidgetManager?.applyZoomFactor(zoomFactor);
 }
 
 function captureAndSaveWindowBounds(win: BrowserWindow, immediate = false): void {
@@ -591,6 +612,41 @@ function registerIpcHandlers(): void {
       widgetManager.forwardOptionsToMain(patch);
     },
   );
+
+  const valWidgetManager = getValueWidgetManager();
+
+  ipcMain.handle(
+    IPC_CHANNELS.VALUE_WIDGET_OPEN,
+    (_event, initialState: ValueWidgetSnapshot) => {
+      return valWidgetManager.open(initialState);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.VALUE_WIDGET_CLOSE, (): void => {
+    valWidgetManager.close();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.VALUE_WIDGET_DOCK, (): void => {
+    valWidgetManager.dockToMain();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.VALUE_WIDGET_PUSH_STATE,
+    (_event, state: ValueWidgetSnapshot): void => {
+      valWidgetManager.pushState(state);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.VALUE_WIDGET_GET_STATE, (): ValueWidgetSnapshot | null => {
+    return valWidgetManager.getLastState();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.VALUE_WIDGET_SET_ALWAYS_ON_TOP,
+    (_event, alwaysOnTop: boolean): boolean => {
+      return valWidgetManager.setAlwaysOnTop(alwaysOnTop);
+    },
+  );
 }
 
 function createMainWindow(): BrowserWindow {
@@ -699,6 +755,7 @@ function createMainWindow(): BrowserWindow {
       mainWindowRef = null;
     }
     calcWidgetManager?.dispose();
+    valueWidgetManager?.dispose();
   });
 
   mainWindowRef = mainWindow;
@@ -828,6 +885,10 @@ if (hasSingleInstanceLock) {
     if (calcWidgetManager) {
       calcWidgetManager.dispose();
       calcWidgetManager = null;
+    }
+    if (valueWidgetManager) {
+      valueWidgetManager.dispose();
+      valueWidgetManager = null;
     }
     if (appTray) {
       appTray.destroy();

@@ -83,6 +83,15 @@ export const IPC_CHANNELS = {
   CALC_WIDGET_STATUS_CHANGED: 'south:calc-widget:status-changed',
   CALC_WIDGET_UPDATE_OPTIONS: 'south:calc-widget:update-options',
   CALC_WIDGET_OPTIONS_UPDATED: 'south:calc-widget:options-updated',
+  VALUE_WIDGET_OPEN: 'south:value-widget:open',
+  VALUE_WIDGET_CLOSE: 'south:value-widget:close',
+  VALUE_WIDGET_DOCK: 'south:value-widget:dock',
+  VALUE_WIDGET_DOCK_REQUESTED: 'south:value-widget:dock-requested',
+  VALUE_WIDGET_PUSH_STATE: 'south:value-widget:push-state',
+  VALUE_WIDGET_GET_STATE: 'south:value-widget:get-state',
+  VALUE_WIDGET_STATE_UPDATED: 'south:value-widget:state-updated',
+  VALUE_WIDGET_SET_ALWAYS_ON_TOP: 'south:value-widget:set-always-on-top',
+  VALUE_WIDGET_STATUS_CHANGED: 'south:value-widget:status-changed',
 } as const;
 
 export interface WindowBounds {
@@ -199,6 +208,21 @@ export interface CalcWidgetStatusSnapshot {
   alwaysOnTop: boolean;
 }
 
+export interface ValueWidgetSnapshot {
+  hasSelection: boolean;
+  value: unknown;
+  columnName?: string;
+  rowNumber?: number;
+  theme: ThemeMode;
+  isDev: boolean;
+  alwaysOnTop: boolean;
+}
+
+export interface ValueWidgetStatusSnapshot {
+  isOpen: boolean;
+  alwaysOnTop: boolean;
+}
+
 export interface SouthApi {
   getAppInfo: () => Promise<AppInfo>;
   onBeforeAppClose: (listener: () => void) => () => void;
@@ -258,4 +282,15 @@ export interface SouthApi {
   onCalcWidgetOptionsUpdated: (
     listener: (patch: CalcWidgetOptionsPatch) => void,
   ) => () => void;
+  openValueWidget: (initialState: ValueWidgetSnapshot) => Promise<ValueWidgetStatusSnapshot>;
+  closeValueWidget: () => Promise<void>;
+  dockValueWidget: () => Promise<void>;
+  pushValueWidgetState: (state: ValueWidgetSnapshot) => Promise<void>;
+  getValueWidgetState: () => Promise<ValueWidgetSnapshot | null>;
+  setValueWidgetAlwaysOnTop: (alwaysOnTop: boolean) => Promise<boolean>;
+  onValueWidgetStateUpdated: (listener: (state: ValueWidgetSnapshot) => void) => () => void;
+  onValueWidgetStatusChanged: (
+    listener: (status: ValueWidgetStatusSnapshot) => void,
+  ) => () => void;
+  onValueWidgetDockRequested: (listener: () => void) => () => void;
 }

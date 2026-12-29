@@ -4,6 +4,7 @@ import './styles/tokens.css';
 import './styles/global.css';
 import { App } from './App';
 import { CalcWidgetWindow } from './components/CalcWidgetWindow';
+import { ValueWidgetWindow } from './components/ValueWidgetWindow';
 import { useThemeStore } from './stores/useThemeStore';
 
 useThemeStore.getState().hydrateTheme();
@@ -14,12 +15,19 @@ if (!rootElement) {
   throw new Error('Elemento raiz da aplicação não encontrado.');
 }
 
-const isCalcWidget =
-  typeof window !== 'undefined' &&
-  new URLSearchParams(window.location.search).get('widget') === 'calc';
+const widgetParam =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('widget')
+    : null;
 
 createRoot(rootElement).render(
   <StrictMode>
-    {isCalcWidget ? <CalcWidgetWindow /> : <App />}
+    {widgetParam === 'calc' ? (
+      <CalcWidgetWindow />
+    ) : widgetParam === 'value' ? (
+      <ValueWidgetWindow />
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 );
