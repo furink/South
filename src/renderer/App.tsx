@@ -163,6 +163,8 @@ export function App() {
   } = useConnectionsStore();
 
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [highlightedTxTabId, setHighlightedTxTabId] = useState<string | null>(null);
+  const highlightTxTimerRef = useRef<number | null>(null);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatusSnapshot | null>(null);
   const [windowPreferences, setWindowPreferences] = useState<WindowPreferences>({
     startMaximized: false,
@@ -281,6 +283,7 @@ export function App() {
     let unsubscribeUpdates: (() => void) | undefined;
     let unsubscribeBeforeClose: (() => void) | undefined;
     let unsubscribeAllDisconnected: (() => void) | undefined;
+    let unsubscribeFocusPending: (() => void) | undefined;
     if (window.southApi) {
       bootTasks.push(
         window.southApi.getAppInfo().then((info) => {
@@ -313,6 +316,26 @@ export function App() {
           for (const conn of prevConns) {
             clearConnection(conn.id);
             closeTabsForConnection(conn.id);
+          }
+        });
+      }
+      if (typeof window.southApi.onFocusPendingTransaction === 'function') {
+        unsubscribeFocusPending = window.southApi.onFocusPendingTransaction((payload) => {
+          if (!active) return;
+          const targetTab = useQueryTabsStore
+            .getState()
+            .tabs.find((t) => t.id === payload.tabId);
+          if (targetTab) {
+            selectConnection(targetTab.connectionId);
+            useQueryTabsStore.getState().setActiveTab(targetTab.id);
+            setHighlightedTxTabId(targetTab.id);
+            if (highlightTxTimerRef.current !== null) {
+              window.clearTimeout(highlightTxTimerRef.current);
+            }
+            highlightTxTimerRef.current = window.setTimeout(() => {
+              highlightTxTimerRef.current = null;
+              setHighlightedTxTabId((curr) => (curr === targetTab.id ? null : curr));
+            }, 2200);
           }
         });
       }
@@ -355,11 +378,17 @@ export function App() {
       unsubscribeUpdates?.();
       unsubscribeBeforeClose?.();
       unsubscribeAllDisconnected?.();
+      unsubscribeFocusPending?.();
+      if (highlightTxTimerRef.current !== null) {
+        window.clearTimeout(highlightTxTimerRef.current);
+        highlightTxTimerRef.current = null;
+      }
     };
   }, [
     hydrateTheme,
     hydrateSettings,
     loadConnections,
+    selectConnection,
     markAllDisconnected,
     clearConnection,
     closeTabsForConnection,
@@ -1570,6 +1599,9 @@ export function App() {
                         void rollbackTabTransaction(tabId);
                       }}
                       onClearTransactionLog={clearTabTransactionLog}
+                      highlightTxActions={
+                        activeQueryTab ? highlightedTxTabId === activeQueryTab.id : false
+                      }
                       onEditorFontSizeZoom={handleEditorFontSizeZoom}
                       autoRefreshState={
                         activeQueryTab ? (autoRefreshByTabId[activeQueryTab.id] ?? null) : null

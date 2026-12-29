@@ -226,6 +226,7 @@ interface SqlEditorPaneProps {
   onCommitTransaction?: (tabId: string) => void;
   onRollbackTransaction?: (tabId: string) => void;
   onClearTransactionLog?: (tabId: string) => void;
+  highlightTxActions?: boolean;
   onEditorFontSizeZoom?: (fontSize: number) => void;
   autoRefreshState?: TabAutoRefreshState | null;
   onStartAutoRefresh?: (
@@ -386,6 +387,7 @@ export function SqlEditorPane({
   onCommitTransaction,
   onRollbackTransaction,
   onClearTransactionLog,
+  highlightTxActions = false,
   onEditorFontSizeZoom,
   autoRefreshState = null,
   onStartAutoRefresh,
@@ -2420,7 +2422,9 @@ export function SqlEditorPane({
                 >
                   <button
                     type="button"
-                    className="south-btn south-btn-compact south-tx-btn-commit"
+                    className={`south-btn south-btn-compact south-tx-btn-commit ${
+                      highlightTxActions ? 'is-tx-alert-pulse' : ''
+                    }`}
                     disabled={!canCommitTabTransaction(activeTab)}
                     onClick={() => onCommitTransaction?.(activeTab.id)}
                   >
@@ -2442,7 +2446,9 @@ export function SqlEditorPane({
                 >
                   <button
                     type="button"
-                    className="south-btn south-btn-compact south-tx-btn-rollback"
+                    className={`south-btn south-btn-compact south-tx-btn-rollback ${
+                      highlightTxActions ? 'is-tx-alert-pulse' : ''
+                    }`}
                     disabled={!canRollbackTabTransaction(activeTab)}
                     onClick={() => onRollbackTransaction?.(activeTab.id)}
                   >

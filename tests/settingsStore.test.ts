@@ -226,6 +226,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       highlightActiveLineByEnvironment: true,
       workspaceLayoutMode: 'vertical',
       autoFocusEditorWhenResultsEmpty: false,
+      liveDiffEffectMode: 'flash',
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);

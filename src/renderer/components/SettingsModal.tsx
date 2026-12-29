@@ -72,6 +72,10 @@ import {
   resolveCursorEnvironmentTone,
 } from '../utils/sqlEditorCursor';
 import {
+  LIVE_DIFF_EFFECT_OPTIONS,
+  type LiveDiffEffectMode,
+} from '../utils/liveDiffEffect';
+import {
   VALID_INDENT_RAINBOW_STEPS,
   decorateTokensWithIndentRainbow,
   type IndentRainbowDisplayMode,
@@ -227,6 +231,17 @@ const CURSOR_PREVIEW_ENVIRONMENTS: ReadonlyArray<{
   { env: 'development', label: 'Desenvolvimento' },
   { env: 'staging', label: 'Homologação' },
   { env: 'production', label: 'Produção' },
+];
+
+const TX_REMINDER_SELECT_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+  description: string;
+}> = [
+  { value: '0', label: 'Desativado', description: 'Envia apenas o aviso inicial ao sair do foco' },
+  { value: '5', label: 'A cada 5 min', description: 'Lembrete frequente para ambientes críticos' },
+  { value: '15', label: 'A cada 15 min', description: 'Lembrete equilibrado enquanto estiver pendente' },
+  { value: '30', label: 'A cada 30 min', description: 'Lembrete discreto para sessões longas' },
 ];
 
 const DESTRUCTIVE_POLICY_OPTIONS: ReadonlyArray<{
@@ -1906,6 +1921,85 @@ export function SettingsModal({
                         </div>
                       </section>
                     )}
+
+                    {showCard('editor-live-diff') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Efeito Visual do Live Diff (Auto-Refresh)"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define como células alteradas e linhas novas são destacadas na grade durante a atualização automática de consultas."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Modo de destaque das alterações</strong>
+                            <span>
+                              Você também pode alternar rapidamente clicando no indicador de
+                              alterações da barra da grade.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Modo de efeito visual do Live Diff"
+                              value={settings.editor.liveDiffEffectMode}
+                              options={LIVE_DIFF_EFFECT_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(mode: LiveDiffEffectMode) =>
+                                updateEditor({ liveDiffEffectMode: mode })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-live-diff-preview-wrap">
+                          <span className="south-live-diff-preview-label">Pré-visualização</span>
+                          <div
+                            className="south-results-table-wrap south-live-diff-preview"
+                            data-live-diff-effect={settings.editor.liveDiffEffectMode}
+                          >
+                            <table className="south-results-table">
+                              <thead>
+                                <tr>
+                                  <th>Status</th>
+                                  <th>Total</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr>
+                                  <td>Em andamento</td>
+                                  <td
+                                    key={`preview-chg-${settings.editor.liveDiffEffectMode}`}
+                                    className="is-diff-changed"
+                                  >
+                                    142 → 158 (+16)
+                                  </td>
+                                </tr>
+                                <tr
+                                  key={`preview-add-${settings.editor.liveDiffEffectMode}`}
+                                  className="is-diff-added"
+                                >
+                                  <td>Nova linha</td>
+                                  <td>1</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </section>
+                    )}
                   </>
                 )}
 
@@ -2076,6 +2170,47 @@ export function SettingsModal({
                               label="Confirmar antes de encerrar sessão ativa"
                               onChange={(checked) =>
                                 updateSecurity({ confirmBeforeDisconnect: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Notificar quando houver alterações pendentes em segundo plano</strong>
+                            <span>
+                              Envia uma notificação do sistema se você minimizar ou sair do
+                              aplicativo com alterações aguardando confirmação ou reversão.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.security.notifyPendingTransactionOnBlur}
+                              label="Notificar quando houver alterações pendentes em segundo plano"
+                              onChange={(checked) =>
+                                updateSecurity({ notifyPendingTransactionOnBlur: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Lembrete periódico de alteração pendente</strong>
+                            <span>
+                              Repete o aviso enquanto o aplicativo permanecer fora de foco e houver
+                              alterações pendentes.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Intervalo de lembrete periódico de alteração pendente"
+                              value={String(settings.security.pendingTransactionReminderMinutes)}
+                              options={TX_REMINDER_SELECT_OPTIONS}
+                              disabled={!settings.security.notifyPendingTransactionOnBlur}
+                              onChange={(val) =>
+                                updateSecurity({ pendingTransactionReminderMinutes: Number(val) })
                               }
                             />
                           </div>

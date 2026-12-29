@@ -2310,6 +2310,20 @@ body,
   font-weight: 500;
 }
 
+.south-diff-indicator.is-clickable {
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast) ease,
+    background-color var(--transition-fast) ease,
+    color var(--transition-fast) ease;
+}
+
+.south-diff-indicator.is-clickable:hover {
+  border-color: var(--color-border-hover);
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
 .south-diff-indicator.has-changes {
   border-color: var(--grid-diff-cell-border);
   background: var(--grid-diff-cell-bg);
@@ -2338,6 +2352,44 @@ body,
   }
 }
 
+@keyframes south-diff-smooth-cell {
+  0%,
+  100% {
+    background-color: var(--grid-diff-cell-bg);
+    box-shadow: inset 0 0 0 1px var(--grid-diff-cell-border);
+  }
+  50% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--grid-diff-cell-border);
+  }
+}
+
+@keyframes south-diff-smooth-row {
+  0%,
+  100% {
+    background-color: var(--grid-diff-row-bg);
+  }
+  50% {
+    background-color: transparent;
+  }
+}
+
+@keyframes south-tx-alert-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--tx-alert-pulse-ring);
+  }
+  50% {
+    box-shadow: 0 0 0 4px var(--tx-alert-pulse-ring);
+  }
+}
+
+.south-tx-btn-commit.is-tx-alert-pulse,
+.south-tx-btn-rollback.is-tx-alert-pulse {
+  animation: south-tx-alert-pulse 0.7s ease-in-out 3;
+}
+
+/* Modo padrão (flash gradual) */
 .south-results-table td.is-diff-changed {
   animation: south-diff-flash-cell var(--diff-flash-duration, 4000ms) var(--ease-in-out-smooth)
     forwards;
@@ -2348,15 +2400,103 @@ body,
     forwards;
 }
 
-.south-results-table-wrap.is-diff-persistent .south-results-table td.is-diff-changed {
+/* Modo solid (fixo) e persistente (intervalo <= 3s) */
+.south-results-table-wrap[data-live-diff-effect='solid'] .south-results-table td.is-diff-changed,
+.south-results-table-wrap.is-diff-persistent:not([data-live-diff-effect='smooth']):not([data-live-diff-effect='border']):not([data-live-diff-effect='off'])
+  .south-results-table
+  td.is-diff-changed {
   animation: none;
   background-color: var(--grid-diff-cell-bg);
   box-shadow: inset 0 0 0 1px var(--grid-diff-cell-border);
 }
 
-.south-results-table-wrap.is-diff-persistent .south-results-table tbody tr.is-diff-added > td {
+.south-results-table-wrap[data-live-diff-effect='solid'] .south-results-table tbody tr.is-diff-added > td,
+.south-results-table-wrap.is-diff-persistent:not([data-live-diff-effect='smooth']):not([data-live-diff-effect='border']):not([data-live-diff-effect='off'])
+  .south-results-table
+  tbody
+  tr.is-diff-added
+  > td {
   animation: none;
   background-color: var(--grid-diff-row-bg);
+}
+
+/* Modo smooth (piscar suave) */
+.south-results-table-wrap[data-live-diff-effect='smooth'] .south-results-table td.is-diff-changed {
+  animation: south-diff-smooth-cell 1.6s var(--ease-in-out-smooth) infinite;
+}
+
+.south-results-table-wrap[data-live-diff-effect='smooth'] .south-results-table tbody tr.is-diff-added > td {
+  animation: south-diff-smooth-row 1.6s var(--ease-in-out-smooth) infinite;
+}
+
+/* Modo border (borda discreta) */
+.south-results-table-wrap[data-live-diff-effect='border'] .south-results-table td.is-diff-changed {
+  animation: none;
+  background-color: transparent;
+  box-shadow: inset 0 0 0 2px var(--grid-diff-cell-border);
+}
+
+.south-results-table-wrap[data-live-diff-effect='border'] .south-results-table tbody tr.is-diff-added > td {
+  animation: none;
+  background-color: transparent;
+  box-shadow: inset 0 1px 0 0 var(--grid-diff-row-border),
+    inset 0 -1px 0 0 var(--grid-diff-row-border);
+}
+
+/* Modo off (desativado) */
+.south-results-table-wrap[data-live-diff-effect='off'] .south-results-table td.is-diff-changed,
+.south-results-table-wrap[data-live-diff-effect='off'] .south-results-table tbody tr.is-diff-added > td {
+  animation: none;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Mini-prévia no modal de Configurações */
+.south-live-diff-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.south-live-diff-preview-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.south-live-diff-preview {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  max-height: none;
+}
+
+.south-live-diff-preview .south-results-table th,
+.south-live-diff-preview .south-results-table td {
+  padding: 6px 10px;
+}
+
+/* Acessibilidade: respeitar preferência de movimento reduzido */
+@media (prefers-reduced-motion: reduce) {
+  .south-results-table-wrap[data-live-diff-effect='smooth'] .south-results-table td.is-diff-changed,
+  .south-results-table-wrap[data-live-diff-effect='flash'] .south-results-table td.is-diff-changed {
+    animation: none;
+    background-color: var(--grid-diff-cell-bg);
+    box-shadow: inset 0 0 0 1px var(--grid-diff-cell-border);
+  }
+
+  .south-results-table-wrap[data-live-diff-effect='smooth'] .south-results-table tbody tr.is-diff-added > td,
+  .south-results-table-wrap[data-live-diff-effect='flash'] .south-results-table tbody tr.is-diff-added > td {
+    animation: none;
+    background-color: var(--grid-diff-row-bg);
+  }
+
+  .south-tx-btn-commit.is-tx-alert-pulse,
+  .south-tx-btn-rollback.is-tx-alert-pulse {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--tx-alert-pulse-ring);
+  }
 }
 
 .south-history-controls {

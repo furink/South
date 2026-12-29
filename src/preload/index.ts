@@ -19,8 +19,10 @@ import type {
 } from '../shared/database';
 import type {
   AppInfo,
+  FocusPendingTransactionPayload,
   IPC_CHANNELS as SharedIpcChannels,
   SouthApi,
+  TransactionAlertPreferencesPayload,
   UpdateStatusSnapshot,
   WindowPreferences,
   WindowPreferencesPatch,
@@ -58,6 +60,8 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   TRANSACTION_ROLLBACK: 'south:transaction:rollback',
   TRANSACTION_SET_ISOLATION: 'south:transaction:set-isolation',
   TRANSACTION_RELEASE_TAB: 'south:transaction:release-tab',
+  TRANSACTION_FOCUS_PENDING: 'south:transaction:focus-pending',
+  SECURITY_SET_TX_ALERT_PREFS: 'south:security:set-tx-alert-prefs',
   UPDATE_GET_STATUS: 'south:update:get-status',
   UPDATE_CHECK: 'south:update:check',
   UPDATE_DOWNLOAD: 'south:update:download',
@@ -144,6 +148,23 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_SET_ISOLATION, request),
   releaseTabSession: (connectionId: string, tabId: string): Promise<void> =>
     ipcRenderer.invoke(IPC_CHANNELS.TRANSACTION_RELEASE_TAB, { connectionId, tabId }),
+  onFocusPendingTransaction: (
+    listener: (payload: FocusPendingTransactionPayload) => void,
+  ): (() => void) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      payload: FocusPendingTransactionPayload,
+    ): void => {
+      listener(payload);
+    };
+    ipcRenderer.on(IPC_CHANNELS.TRANSACTION_FOCUS_PENDING, handler);
+    return () => {
+      ipcRenderer.removeListener(IPC_CHANNELS.TRANSACTION_FOCUS_PENDING, handler);
+    };
+  },
+  updateTransactionAlertPreferences: (
+    payload: TransactionAlertPreferencesPayload,
+  ): Promise<void> => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_SET_TX_ALERT_PREFS, payload),
   getUpdateStatus: (): Promise<UpdateStatusSnapshot> =>
     ipcRenderer.invoke(IPC_CHANNELS.UPDATE_GET_STATUS),
   checkForUpdates: (): Promise<UpdateStatusSnapshot> =>

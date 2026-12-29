@@ -52,6 +52,8 @@
 | REC-040 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_040_formatacao_automatica_de_consulta_sql_ao_executar.md` |
 | REC-041 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` |
 | REC-042 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` |
+| REC-043 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
+| REC-044 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | ✅ | ⚡ Low | 28-12-2026 | 28-12-2026 | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -118,9 +120,9 @@
 | IDEIA-054 | Clonar e Mover Linhas por Atalhos de Teclado no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_039_clonar_e_mover_linhas_por_atalhos_de_teclado_no_ed.md` (REC-039) |
 | IDEIA-055 | Formatação Automática de Consulta SQL ao Executar (com Opção nas Configurações) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_040_formatacao_automatica_de_consulta_sql_ao_executar.md` (REC-040) |
 | IDEIA-056 | Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_042_atualizacao_automatica_configuravel_de_consultas_a.md` (REC-042) |
-| IDEIA-057 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | 📋 Planejada | Média | 28-12-2026 | Notificação nativa do SO + badge na barra de tarefas/Dock para conexão ativa com transação pendente (inativa com autocommit), foco direto na aba e destaque guiado de Confirmar/Reverter |
+| IDEIA-057 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` (REC-043) |
 | IDEIA-058 | Botão para Limpar ou Fechar a Grade de Resultados da Aba no Editor SQL | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_041_botao_para_limpar_ou_fechar_a_grade_de_resultados.md` (REC-041) |
-| IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 📋 Planejada | Média | 28-12-2026 | Modos de efeito visual do Live Diff no auto-refresh (Fixo, Piscar suave, Flash gradual, Borda discreta e Desativado) 100% CSS, mini-prévia nas Configurações, alternância rápida na grade, acessibilidade e tooltip Antes -> Depois |
+| IDEIA-059 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | 🚀 Promovida | Média | 28-12-2026 | Ver `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` (REC-044) |
 
 ## Correções e Melhorias (Bugs)
 

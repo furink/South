@@ -28,7 +28,13 @@ import type {
   ScriptStepState,
 } from '../../shared/database';
 import type { LayoutPresetKey, SqlWorkspaceLayoutMode } from '../utils/panelLayout';
+import { useSettingsStore } from '../stores/useSettingsStore';
 import {
+  getLiveDiffEffectLabel,
+  getNextLiveDiffEffectMode,
+} from '../utils/liveDiffEffect';
+import {
+  formatDiffCellTooltip,
   formatDiffChangesLabel,
   formatRelativeUpdateAge,
   resolveDiffFlashDurationMs,
@@ -51,6 +57,9 @@ function getCellTooltipTarget(target: EventTarget | null): HTMLTableCellElement 
 }
 
 function readCellTooltipContent(cell: HTMLTableCellElement): string {
+  if (cell.dataset.cellPrev) {
+    return cell.dataset.cellPrev;
+  }
   if (cell.dataset.cellEmpty === 'true') {
     return 'Valor vazio';
   }
@@ -181,6 +190,8 @@ export const ResultsGrid = memo(function ResultsGrid({
   const [cellTooltip, setCellTooltip] = useState<ActiveCellTooltip | null>(null);
   const [diffNowMs, setDiffNowMs] = useState(() => Date.now());
   const [isDiffFlashActive, setIsDiffFlashActive] = useState(false);
+  const liveDiffEffectMode = useSettingsStore((s) => s.settings.editor.liveDiffEffectMode);
+  const updateEditor = useSettingsStore((s) => s.updateEditor);
 
   const diffFlashDurationMs = resolveDiffFlashDurationMs(autoRefreshIntervalSeconds);
   const isPersistentDiffFlash = diffFlashDurationMs === null;
@@ -805,18 +816,28 @@ export const ResultsGrid = memo(function ResultsGrid({
           </span>
 
           {resultsDiff && (
-            <span
-              className={`south-diff-indicator ${
-                resultsDiff.totalChanges > 0 ? 'has-changes' : ''
-              }`}
-              role="status"
-              aria-live="polite"
+            <Tooltip
+              content={`Efeito visual: ${getLiveDiffEffectLabel(liveDiffEffectMode)} — clique para alternar`}
+              placement="top"
             >
-              <span>
-                {formatRelativeUpdateAge(resultsDiff.updatedAtMs, diffNowMs)} •{' '}
-                {formatDiffChangesLabel(resultsDiff)}
-              </span>
-            </span>
+              <button
+                type="button"
+                className={`south-diff-indicator is-clickable ${
+                  resultsDiff.totalChanges > 0 ? 'has-changes' : ''
+                }`}
+                onClick={() =>
+                  updateEditor({
+                    liveDiffEffectMode: getNextLiveDiffEffectMode(liveDiffEffectMode),
+                  })
+                }
+                aria-label={`Alternar efeito visual do Live Diff (atual: ${getLiveDiffEffectLabel(liveDiffEffectMode)})`}
+              >
+                <span>
+                  {formatRelativeUpdateAge(resultsDiff.updatedAtMs, diffNowMs)} •{' '}
+                  {formatDiffChangesLabel(resultsDiff)}
+                </span>
+              </button>
+            </Tooltip>
           )}
         </div>
 
@@ -834,6 +855,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       {hasTabularData ? (
         <div
           className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''}`}
+          data-live-diff-effect={liveDiffEffectMode}
           style={
             diffFlashDurationMs !== null
               ? ({ '--diff-flash-duration': `${diffFlashDurationMs}ms` } as React.CSSProperties)
@@ -873,10 +895,18 @@ export const ResultsGrid = memo(function ResultsGrid({
                       <td className="south-results-row-index">{rowIdx + 1}</td>
                       {result.columns.map((col, colIdx) => {
                         const formatted = formatCellValue(row[col.name]);
+                        const cellKey = `${rowIdx}:${col.name}`;
                         const isChangedCell =
                           isDiffFlashActive &&
                           !isAddedRow &&
-                          Boolean(resultsDiff?.changedCells.has(`${rowIdx}:${col.name}`));
+                          Boolean(resultsDiff?.changedCells.has(cellKey));
+                        const prevValueTooltip =
+                          isChangedCell && resultsDiff?.previousValues?.has(cellKey)
+                            ? formatDiffCellTooltip(
+                                resultsDiff.previousValues.get(cellKey),
+                                row[col.name],
+                              )
+                            : undefined;
                         const cellClass = [
                           formatted.isEmpty ? 'south-cell-empty' : '',
                           isChangedCell ? 'is-diff-changed' : '',
@@ -892,7 +922,10 @@ export const ResultsGrid = memo(function ResultsGrid({
                             }
                             className={cellClass || undefined}
                             data-cell-empty={formatted.isEmpty ? 'true' : undefined}
-                            data-cell-has-tooltip={formatted.isEmpty ? undefined : 'true'}
+                            data-cell-prev={prevValueTooltip}
+                            data-cell-has-tooltip={
+                              formatted.isEmpty && !prevValueTooltip ? undefined : 'true'
+                            }
                           >
                             {formatted.text}
                           </td>

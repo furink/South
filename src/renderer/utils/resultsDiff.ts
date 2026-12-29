@@ -31,6 +31,7 @@ export function resolveDiffFlashDurationMs(intervalSeconds?: number | null): num
 export interface ResultsDiffSummary {
   updatedAtMs: number;
   changedCells: Set<string>;
+  previousValues: Map<string, unknown>;
   addedRows: Set<number>;
   changedCellCount: number;
   addedRowCount: number;
@@ -90,6 +91,7 @@ export function computeResultsDiff(
   }
 
   const changedCells = new Set<string>();
+  const previousValues = new Map<string, unknown>();
   const addedRows = new Set<number>();
   const limit = Math.min(next.rows.length, maxRows);
   const truncatedComparison = next.rows.length > maxRows;
@@ -103,8 +105,12 @@ export function computeResultsDiff(
 
     const prevRow = prev.rows[rowIdx];
     for (const col of next.columns) {
-      if (!areCellValuesEqual(prevRow[col.name], nextRow[col.name])) {
-        changedCells.add(`${rowIdx}:${col.name}`);
+      const prevVal = prevRow[col.name];
+      const nextVal = nextRow[col.name];
+      if (!areCellValuesEqual(prevVal, nextVal)) {
+        const key = `${rowIdx}:${col.name}`;
+        changedCells.add(key);
+        previousValues.set(key, prevVal);
       }
     }
   }
@@ -115,6 +121,7 @@ export function computeResultsDiff(
   return {
     updatedAtMs: nowMs,
     changedCells,
+    previousValues,
     addedRows,
     changedCellCount,
     addedRowCount,
@@ -148,4 +155,52 @@ export function formatDiffChangesLabel(diff: ResultsDiffSummary): string {
   return `${diff.totalChanges.toLocaleString('pt-BR')} ${
     diff.totalChanges === 1 ? 'alteração' : 'alterações'
   }`;
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const normalized = trimmed.replace(',', '.');
+    if (!/^[+-]?\d+(\.\d+)?$/.test(normalized)) return null;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
+function formatDiffScalar(value: unknown): string {
+  if (value === null || value === undefined || value === '') return 'Vazio';
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+  return String(value);
+}
+
+/**
+ * Formata a tooltip comparativa "Antes → Depois" para células alteradas no Live Diff,
+ * exibindo o delta numérico quando ambos os valores forem numéricos.
+ */
+export function formatDiffCellTooltip(prevValue: unknown, nextValue: unknown): string {
+  const beforeText = formatDiffScalar(prevValue);
+  const afterText = formatDiffScalar(nextValue);
+
+  const prevNum = toFiniteNumber(prevValue);
+  const nextNum = toFiniteNumber(nextValue);
+  if (prevNum !== null && nextNum !== null) {
+    const delta = nextNum - prevNum;
+    const rounded = Math.round(delta * 10000) / 10000;
+    const sign = rounded > 0 ? '+' : '';
+    return `Antes: ${beforeText} → Depois: ${afterText} (${sign}${rounded})`;
+  }
+
+  return `Antes: ${beforeText} → Depois: ${afterText}`;
 }

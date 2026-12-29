@@ -30,6 +30,11 @@ import {
   type IndentRainbowStep,
 } from '../utils/sqlIndentRainbow';
 import {
+  DEFAULT_LIVE_DIFF_EFFECT_MODE,
+  isLiveDiffEffectMode,
+  type LiveDiffEffectMode,
+} from '../utils/liveDiffEffect';
+import {
   isSqlWorkspaceLayoutMode,
   type SqlWorkspaceLayoutMode,
 } from '../utils/panelLayout';
@@ -83,6 +88,7 @@ export interface EditorSettings {
   highlightActiveLineByEnvironment: boolean;
   workspaceLayoutMode: SqlWorkspaceLayoutMode;
   autoFocusEditorWhenResultsEmpty: boolean;
+  liveDiffEffectMode: LiveDiffEffectMode;
 }
 
 export interface SecuritySettings {
@@ -91,6 +97,8 @@ export interface SecuritySettings {
   defaultIsolationLevel: TransactionIsolationLevel;
   showProductionBanner: boolean;
   confirmBeforeDisconnect: boolean;
+  notifyPendingTransactionOnBlur: boolean;
+  pendingTransactionReminderMinutes: number;
 }
 
 export interface BackupSettings {
@@ -169,6 +177,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     highlightActiveLineByEnvironment: true,
     workspaceLayoutMode: 'vertical',
     autoFocusEditorWhenResultsEmpty: false,
+    liveDiffEffectMode: DEFAULT_LIVE_DIFF_EFFECT_MODE,
   },
   security: {
     destructivePolicies: {
@@ -184,6 +193,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     defaultIsolationLevel: 'read_committed',
     showProductionBanner: true,
     confirmBeforeDisconnect: false,
+    notifyPendingTransactionOnBlur: true,
+    pendingTransactionReminderMinutes: 0,
   },
   backup: {
     includeThemeInExport: true,
@@ -253,6 +264,20 @@ function readWorkspaceLayoutMode(value: unknown): SqlWorkspaceLayoutMode {
   return isSqlWorkspaceLayoutMode(value)
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.workspaceLayoutMode;
+}
+
+function readLiveDiffEffectMode(value: unknown): LiveDiffEffectMode {
+  return isLiveDiffEffectMode(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.liveDiffEffectMode;
+}
+
+function readPendingTxReminderMinutes(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  const rounded = Math.round(value);
+  if (rounded <= 0) return 0;
+  if (rounded > 120) return 120;
+  return rounded;
 }
 
 function readRowLimit(value: unknown): RowLimitOption {
@@ -439,6 +464,7 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         editor.autoFocusEditorWhenResultsEmpty,
         DEFAULT_SYSTEM_SETTINGS.editor.autoFocusEditorWhenResultsEmpty,
       ),
+      liveDiffEffectMode: readLiveDiffEffectMode(editor.liveDiffEffectMode),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),
@@ -451,6 +477,13 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
       confirmBeforeDisconnect: readBoolean(
         security.confirmBeforeDisconnect,
         DEFAULT_SYSTEM_SETTINGS.security.confirmBeforeDisconnect,
+      ),
+      notifyPendingTransactionOnBlur: readBoolean(
+        security.notifyPendingTransactionOnBlur,
+        DEFAULT_SYSTEM_SETTINGS.security.notifyPendingTransactionOnBlur,
+      ),
+      pendingTransactionReminderMinutes: readPendingTxReminderMinutes(
+        security.pendingTransactionReminderMinutes,
       ),
     },
     backup: {
@@ -512,6 +545,20 @@ function persistSettings(settings: SystemSettings): void {
   };
   window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(envelope));
   writeSplashEnabled(settings.general.showSplashOnStartup);
+}
+
+function syncTxAlertPrefsToMain(security: SecuritySettings): void {
+  if (
+    typeof window !== 'undefined' &&
+    typeof window.southApi?.updateTransactionAlertPreferences === 'function'
+  ) {
+    void window.southApi
+      .updateTransactionAlertPreferences({
+        enabled: security.notifyPendingTransactionOnBlur,
+        reminderMinutes: security.pendingTransactionReminderMinutes,
+      })
+      .catch(() => undefined);
+  }
 }
 
 /**
@@ -625,6 +672,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   hydrateSettings: () => {
     const loaded = readStoredSettings();
     applyEditorTypographyToDocument(loaded.editor);
+    syncTxAlertPrefsToMain(loaded.security);
     persistSettings(loaded);
     set({ settings: loaded });
   },
@@ -667,6 +715,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         },
       },
     });
+    syncTxAlertPrefsToMain(next.security);
     persistSettings(next);
     set({ settings: next, lastSavedAt: Date.now() });
   },

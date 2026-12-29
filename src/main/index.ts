@@ -1,4 +1,15 @@
-import { app, BrowserWindow, ipcMain, Menu, nativeImage, safeStorage, screen, shell, Tray } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  nativeImage,
+  Notification,
+  safeStorage,
+  screen,
+  shell,
+  Tray,
+} from 'electron';
 import fs from 'fs';
 import path from 'path';
 import type {
@@ -14,6 +25,7 @@ import type {
 import {
   IPC_CHANNELS,
   type AppInfo,
+  type TransactionAlertPreferencesPayload,
   type UpdateStatusSnapshot,
   type WindowPreferences,
   type WindowPreferencesPatch,
@@ -34,6 +46,12 @@ import { ConnectionRepository } from './connections/connectionRepository';
 import { createElectronCipherBackend, SecretStore } from './security/secretStore';
 import { restoreAndFocusWindow, setupSingleInstanceGuard } from './singleInstance';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
+import {
+  buildOverlayBadgeSvgDataUrl,
+  sanitizeTxReminderMinutes,
+  TransactionAlertTracker,
+  type PendingTransactionNotificationPayload,
+} from './transactionAlerts';
 import {
   buildTrayMenuTemplate,
   DEFAULT_WINDOW_PREFERENCES,
@@ -63,6 +81,93 @@ let isShutdownCleanupDone = false;
 let quitRequested = false;
 let windowPreferences: WindowPreferences = { ...DEFAULT_WINDOW_PREFERENCES };
 let persistBoundsTimer: NodeJS.Timeout | null = null;
+let txAlertEnabled = true;
+let txAlertReminderMinutes = 0;
+let activeTxNotification: Notification | null = null;
+
+function getPendingTransactionsForAlerts() {
+  return connectionManager ? connectionManager.getPendingTransactions() : [];
+}
+
+function showPendingTransactionOsNotification(
+  payload: PendingTransactionNotificationPayload,
+): void {
+  if (!Notification.isSupported()) return;
+  try {
+    if (activeTxNotification) {
+      activeTxNotification.close();
+      activeTxNotification = null;
+    }
+    const notification = new Notification({
+      title: payload.title,
+      body: payload.body,
+      urgency: payload.isProduction ? 'critical' : 'normal',
+    });
+    notification.on('click', () => {
+      focusMainWindow();
+      const targetWin = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+      if (targetWin) {
+        targetWin.webContents.send(IPC_CHANNELS.TRANSACTION_FOCUS_PENDING, {
+          connectionId: payload.targetConnectionId,
+          tabId: payload.targetTabId,
+        });
+      }
+    });
+    notification.on('close', () => {
+      if (activeTxNotification === notification) {
+        activeTxNotification = null;
+      }
+    });
+    activeTxNotification = notification;
+    notification.show();
+  } catch {
+    // Falha de notificação nativa não deve interromper o fluxo principal.
+  }
+}
+
+const txAlertTracker = new TransactionAlertTracker({
+  getEnabled: () => txAlertEnabled,
+  getReminderMinutes: () => txAlertReminderMinutes,
+  getPendingTransactions: getPendingTransactionsForAlerts,
+  onNotify: showPendingTransactionOsNotification,
+});
+
+function updateTaskbarBadge(): void {
+  const pending = getPendingTransactionsForAlerts();
+  const count = pending.length;
+  const hasProd = pending.some((item) => item.environment === 'production');
+
+  if (process.platform === 'win32') {
+    const win = BrowserWindow.getAllWindows().find((item) => !item.isDestroyed());
+    if (!win) return;
+    if (count === 0) {
+      win.setOverlayIcon(null, '');
+      return;
+    }
+    const dataUrl = buildOverlayBadgeSvgDataUrl(count, hasProd);
+    const badgeImage = nativeImage.createFromDataURL(dataUrl);
+    if (!badgeImage.isEmpty()) {
+      const desc =
+        count === 1
+          ? '1 transação pendente de confirmação'
+          : `${count} transações pendentes de confirmação`;
+      win.setOverlayIcon(badgeImage, desc);
+    }
+    return;
+  }
+
+  try {
+    app.setBadgeCount(count);
+  } catch {
+    // Ambientes Linux sem suporte a badge não devem gerar erro.
+  }
+}
+
+function syncTransactionAlertsState(): void {
+  refreshTrayMenu();
+  updateTaskbarBadge();
+  txAlertTracker.onTransactionsUpdated();
+}
 
 function getWindowPreferencesPath(): string {
   return path.join(app.getPath('userData'), 'storage', 'window-preferences.json');
@@ -132,8 +237,14 @@ function getActiveTrayConnections() {
 
 function refreshTrayMenu(): void {
   if (!appTray) return;
+  const pending = getPendingTransactionsForAlerts();
+  const hasProductionPendingTransaction = pending.some(
+    (item) => item.environment === 'production',
+  );
   const template = buildTrayMenuTemplate({
     activeConnections: getActiveTrayConnections(),
+    pendingTransactionCount: pending.length,
+    hasProductionPendingTransaction,
     onFocus: () => focusMainWindow(),
     onDisconnectAll: () => {
       if (!connectionManager) return;
@@ -142,7 +253,7 @@ function refreshTrayMenu(): void {
         return;
       }
       void connectionManager.disconnectAll().finally(() => {
-        refreshTrayMenu();
+        syncTransactionAlertsState();
         for (const win of BrowserWindow.getAllWindows()) {
           if (!win.isDestroyed()) {
             win.webContents.send(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED);
@@ -331,7 +442,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DISCONNECT, async (_event, id: string) => {
     const result = await manager.disconnect(id);
-    refreshTrayMenu();
+    syncTransactionAlertsState();
     return result;
   });
 
@@ -347,25 +458,36 @@ function registerIpcHandlers(): void {
     return manager.getTableColumns(request);
   });
 
-  ipcMain.handle(IPC_CHANNELS.QUERY_EXECUTE, (_event, request: QueryExecutionRequest) => {
-    return manager.executeQuery(request);
+  ipcMain.handle(IPC_CHANNELS.QUERY_EXECUTE, async (_event, request: QueryExecutionRequest) => {
+    const result = await manager.executeQuery(request);
+    syncTransactionAlertsState();
+    return result;
   });
 
   ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
     return manager.cancelQuery(queryId);
   });
 
-  ipcMain.handle(IPC_CHANNELS.TRANSACTION_BEGIN, (_event, request: TransactionTabRequest) => {
-    return manager.beginTransaction(request);
+  ipcMain.handle(IPC_CHANNELS.TRANSACTION_BEGIN, async (_event, request: TransactionTabRequest) => {
+    const result = await manager.beginTransaction(request);
+    syncTransactionAlertsState();
+    return result;
   });
 
-  ipcMain.handle(IPC_CHANNELS.TRANSACTION_COMMIT, (_event, request: TransactionTabRequest) => {
-    return manager.commitTransaction(request);
+  ipcMain.handle(IPC_CHANNELS.TRANSACTION_COMMIT, async (_event, request: TransactionTabRequest) => {
+    const result = await manager.commitTransaction(request);
+    syncTransactionAlertsState();
+    return result;
   });
 
-  ipcMain.handle(IPC_CHANNELS.TRANSACTION_ROLLBACK, (_event, request: TransactionTabRequest) => {
-    return manager.rollbackTransaction(request);
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.TRANSACTION_ROLLBACK,
+    async (_event, request: TransactionTabRequest) => {
+      const result = await manager.rollbackTransaction(request);
+      syncTransactionAlertsState();
+      return result;
+    },
+  );
 
   ipcMain.handle(
     IPC_CHANNELS.TRANSACTION_SET_ISOLATION,
@@ -376,8 +498,18 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     IPC_CHANNELS.TRANSACTION_RELEASE_TAB,
-    (_event, request: { connectionId: string; tabId: string }) => {
-      return manager.releaseTabSession(request.connectionId, request.tabId);
+    async (_event, request: { connectionId: string; tabId: string }) => {
+      await manager.releaseTabSession(request.connectionId, request.tabId);
+      syncTransactionAlertsState();
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.SECURITY_SET_TX_ALERT_PREFS,
+    (_event, payload: TransactionAlertPreferencesPayload) => {
+      txAlertEnabled = Boolean(payload?.enabled);
+      txAlertReminderMinutes = sanitizeTxReminderMinutes(payload?.reminderMinutes);
+      txAlertTracker.onPreferencesUpdated();
     },
   );
 
@@ -453,6 +585,26 @@ function createMainWindow(): BrowserWindow {
 
   mainWindow.on('unmaximize', () => {
     mainWindow.webContents.send(IPC_CHANNELS.WINDOW_MAXIMIZED_CHANGED, false);
+  });
+
+  mainWindow.on('focus', () => {
+    txAlertTracker.onWindowFocus();
+    if (activeTxNotification) {
+      activeTxNotification.close();
+      activeTxNotification = null;
+    }
+  });
+
+  mainWindow.on('blur', () => {
+    txAlertTracker.onWindowBlurOrHide();
+  });
+
+  mainWindow.on('minimize', () => {
+    txAlertTracker.onWindowBlurOrHide();
+  });
+
+  mainWindow.on('hide', () => {
+    txAlertTracker.onWindowBlurOrHide();
   });
 
   mainWindow.on('close', (event) => {
@@ -572,6 +724,11 @@ if (hasSingleInstanceLock) {
     if (!isShutdownCleanupDone && connectionManager?.hasOpenTransactions()) {
       event.preventDefault();
       isShutdownCleanupDone = true;
+    txAlertTracker.dispose();
+    if (activeTxNotification) {
+      activeTxNotification.close();
+      activeTxNotification = null;
+    }
       allowWindowClose = true;
       const managerToClose = connectionManager;
       void Promise.race([
@@ -584,6 +741,11 @@ if (hasSingleInstanceLock) {
     }
 
     isShutdownCleanupDone = true;
+    txAlertTracker.dispose();
+    if (activeTxNotification) {
+      activeTxNotification.close();
+      activeTxNotification = null;
+    }
     if (unsubscribeAutoUpdater) {
       unsubscribeAutoUpdater();
       unsubscribeAutoUpdater = null;

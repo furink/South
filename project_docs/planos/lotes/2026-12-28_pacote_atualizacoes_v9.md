@@ -142,7 +142,7 @@ Implementar o Lote 4 do pacote v9 composto por IDEIA-058 (Botão para Limpar ou 
 
 - **Itens:** IDEIA-057, IDEIA-059
 - **Depende de:** Lote 4
-- **Iniciado em:** —
+- **Iniciado em:** 28-12-2026
 - **Concluído em:** —
 
 ### Prompt
