@@ -16,6 +16,8 @@ export interface GridPendingEditsDialogState {
   tabTitle?: string;
   editedCellCount: number;
   editedRowCount: number;
+  insertedRowCount?: number;
+  deletedRowCount?: number;
 }
 
 interface GridPendingEditsModalProps {
@@ -88,8 +90,31 @@ export function GridPendingEditsModal({
   }
 
   const copy = REASON_COPY[dialog.reason];
-  const cellLabel = dialog.editedCellCount === 1 ? 'célula alterada' : 'células alteradas';
-  const rowLabel = dialog.editedRowCount === 1 ? 'registro' : 'registros';
+  const insertedRowCount = dialog.insertedRowCount ?? 0;
+  const deletedRowCount = dialog.deletedRowCount ?? 0;
+  const summaryParts: string[] = [];
+  if (insertedRowCount > 0) {
+    summaryParts.push(
+      `${insertedRowCount.toLocaleString('pt-BR')} ${
+        insertedRowCount === 1 ? 'novo registro' : 'novos registros'
+      }`,
+    );
+  }
+  if (dialog.editedCellCount > 0) {
+    const cellLabel = dialog.editedCellCount === 1 ? 'célula alterada' : 'células alteradas';
+    const rowLabel = dialog.editedRowCount === 1 ? 'registro' : 'registros';
+    summaryParts.push(
+      `${dialog.editedCellCount.toLocaleString('pt-BR')} ${cellLabel} em ${dialog.editedRowCount.toLocaleString('pt-BR')} ${rowLabel}`,
+    );
+  }
+  if (deletedRowCount > 0) {
+    summaryParts.push(
+      `${deletedRowCount.toLocaleString('pt-BR')} ${
+        deletedRowCount === 1 ? 'registro para excluir' : 'registros para excluir'
+      }`,
+    );
+  }
+  const summaryLabel = summaryParts.join(' • ') || 'Alterações pendentes na grade';
 
   return createPortal(
     <div
@@ -134,10 +159,7 @@ export function GridPendingEditsModal({
                 <strong>{dialog.tabTitle || 'Grade de resultados'}</strong>
                 <span>Edições locais aguardando salvamento</span>
               </div>
-              <span className="south-tx-pending-count">
-                {dialog.editedCellCount.toLocaleString('pt-BR')} {cellLabel} em{' '}
-                {dialog.editedRowCount.toLocaleString('pt-BR')} {rowLabel}
-              </span>
+              <span className="south-tx-pending-count">{summaryLabel}</span>
             </div>
           </div>
         </div>

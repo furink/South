@@ -1,7 +1,7 @@
 # Arquivo de Ideias — GruppeDesktop (Faixa 051 a 075)
 
 > **Criado em:** 09-11-2026  
-> **Última atualização:** 2026-12-29  
+> **Última atualização:** 2026-12-30  
 > **Versão:** 1.0  
 > **Status das Ideias:** Ideias concluídas ou descartadas (histórico consolidado)
 
@@ -348,3 +348,39 @@ Edição mais ágil e fluida de scripts SQL complexos, alinhamento consistente c
 
 **Próximos Passos:**
 - Avaliar eventual refinamento de ROI (`/elevar-roi`) ou alocar em pacote de atualizações (`/planejar-pacote`) para posterior promoção via ciclo de vida de recursos (`ciclo-vida-recursos`, Fase 2).
+
+---
+
+### IDEIA-061: Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Alta
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Expandir a edição inline da Grade de Resultados (`IDEIA-021`, Fase 1) com operações completas de ciclo de vida de registros diretamente na barra de ações e no menu de contexto da grade:
+- **Inserir nova linha (`+`):** cria uma linha rascunho em *staging* local ao final ou logo após a linha selecionada, com suporte explícito a valores `DEFAULT`, autoincremento/`IDENTITY`/`SERIAL` e `NULL`.
+- **Duplicar linha:** clona os valores da linha selecionada em uma nova linha rascunho em *staging*, limpando automaticamente colunas de chave primária autoincrementais ou marcadas como únicas quando aplicável.
+- **Excluir linha:** marca uma ou mais linhas selecionadas para exclusão lógica em *staging* (destaque visual de remoção pendente via tokens CSS nos modos Clean e Dark), permitindo desmarcar/reverter antes da persistência.
+
+**Motivação:**
+Com a Fase 1 (`IDEIA-021`) cobrindo apenas alterações (`UPDATE`) em registros existentes, usuários que precisam cadastrar novos registros, clonar cenários de teste ou remover linhas pontuais ainda precisariam recorrer a comandos manuais `INSERT`/`DELETE`. Completar o ciclo CRUD diretamente na grade fecha o fluxo de manutenção rápida de dados.
+
+**Impacto Esperado:**
+Produtividade completa de manutenção de tabelas diretamente na Grade de Resultados, reaproveitando integralmente a fundação de segurança, transações, *staging* e preview SQL entregue na Fase 1 (`IDEIA-021`), além de deixar a base pronta para a aba **Dados** do Inspetor de Tabela (`IDEIA-022` no pacote `v4`).
+
+**Notas da Discussão:**
+- **Origem:** desmembramento da Fase 2 prevista na `IDEIA-021` (alinhamento de 29-12-2026), alocada como **Lote 6** do próprio pacote `feature/pacote-atualizacoes-v3` (dependente do Lote 4).
+- **Reaproveitamento arquitetural:** reutilizar o motor de editabilidade (`SELECT` de tabela única com `PK`/`UNIQUE`), o estado de *staging* local, o contador de pendências nos botões **Salvar/Cancelar**, o modal **Ver SQL** (incluindo comandos `INSERT` e `DELETE` gerados) e a guarda contra perda acidental ao fechar aba, re-executar ou trocar de base.
+- **Persistência segura nos 3 SGBDs (PostgreSQL, MySQL/MariaDB e MSSQL):**
+  - Execução 100% parametrizada (`$1`, `?`, `@p1`) com validação `affectedRows === 1` por operação (`INSERT` e `DELETE`).
+  - Integração nativa com `REC-014` (executa na transação aberta da aba em modo Manual/Inteligente; em Auto-commit, envolve o lote inteiro em transação atômica própria com rollback integral em caso de falha).
+  - Integração com `REC-015` (confirmação reforçada em conexões de Produção quando houver exclusões pendentes).
+- **Tratamento de valores padrão e chaves:** colunas com valor padrão/autoincremento omitidas na linha nova são excluídas do `INSERT` para respeitar a geração nativa do SGBD (com leitura opcional dos valores gerados quando suportado, ou orientação clara para atualizar a grade após salvar).
+- **Interface e Design System:** botões com ícones e tooltips estilizadas (`Tooltip.tsx`, sem `title` nativo), destaque visual semântico via tokens CSS para linhas novas, duplicadas e marcadas para exclusão (Clean e Dark) e mensagens em linguagem funcional clara (sem vazamento de termos técnicos).
+
+**Próximos Passos:**
+- Promover e implementar no **Lote 6** do plano `project_docs/planos/lotes/2026-12-29_pacote_atualizacoes_v3.md`, após o Lote 4 (`IDEIA-021`) atingir `🧪 Em Testes`.
+- Cobrir geração de `INSERT`/`DELETE`, duplicação com limpeza de PK/UNIQUE, *staging*/reversão granular e validações dos adaptadores com testes unitários no Vitest.

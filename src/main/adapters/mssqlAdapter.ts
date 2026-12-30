@@ -38,11 +38,11 @@ import {
   formatQualifiedName,
 } from './ddlBuilder';
 import {
-  assertSingleAffectedRow,
-  buildParameterizedGridUpdateBatch,
+  assertSingleAffectedRowForOperation,
+  buildParameterizedGridMutationBatch,
   formatGridApplyEditsMessage,
   GridEditValidationError,
-  type BuiltParameterizedUpdate,
+  type BuiltParameterizedMutation,
 } from './gridUpdateBuilder';
 import {
   clampMaxRows,
@@ -277,6 +277,7 @@ export class MssqlAdapter implements DatabaseAdapter {
         precision: number;
         scale: number;
         is_nullable: boolean;
+        is_identity?: boolean;
         default_definition: string | null;
       }>(
         `SELECT
@@ -286,6 +287,7 @@ export class MssqlAdapter implements DatabaseAdapter {
            c.precision,
            c.scale,
            c.is_nullable,
+           c.is_identity,
            dc.definition AS default_definition
          FROM sys.columns c
          JOIN sys.types tp ON tp.user_type_id = c.user_type_id
@@ -343,6 +345,10 @@ export class MssqlAdapter implements DatabaseAdapter {
 
     return colRes.recordset.map((row) => {
       const fkTarget = fkTargets.get(row.column_name);
+      const isAutoIncrement = Boolean(row.is_identity);
+      const hasDefault =
+        isAutoIncrement ||
+        (typeof row.default_definition === 'string' && row.default_definition.trim().length > 0);
       return {
         name: row.column_name,
         dataType: formatMssqlColumnType(row),
@@ -351,6 +357,8 @@ export class MssqlAdapter implements DatabaseAdapter {
         isPrimaryKey: pkColumns.has(row.column_name),
         isForeignKey: fkTargets.has(row.column_name),
         foreignKeyTarget: fkTarget,
+        isAutoIncrement,
+        hasDefault,
       };
     });
   }
@@ -1339,9 +1347,9 @@ export class MssqlAdapter implements DatabaseAdapter {
     return queryResult;
   }
 
-  private async executeParameterizedGridUpdate(
+  private async executeParameterizedGridMutation(
     transaction: sql.Transaction,
-    stmt: BuiltParameterizedUpdate,
+    stmt: BuiltParameterizedMutation,
   ): Promise<void> {
     const req = transaction.request();
     for (const param of stmt.namedParams) {
@@ -1352,15 +1360,15 @@ export class MssqlAdapter implements DatabaseAdapter {
       Array.isArray(res.rowsAffected) && res.rowsAffected.length > 0
         ? Number(res.rowsAffected[0])
         : 0;
-    assertSingleAffectedRow(affected, stmt.rowIndex);
+    assertSingleAffectedRowForOperation(affected, stmt.operation, stmt.rowIndex);
   }
 
   async applyGridEdits(
     connectionId: string,
     request: Omit<GridApplyEditsRequest, 'connectionId'>,
   ): Promise<GridApplyEditsResult> {
-    const statements = buildParameterizedGridUpdateBatch('mssql', request);
-    const updatedCells = statements.reduce((sum, stmt) => sum + stmt.changeCount, 0);
+    const batch = buildParameterizedGridMutationBatch('mssql', request);
+    const { statements, updateCount, insertCount, deleteCount, updatedCells } = batch;
     const startedAt = Date.now();
 
     const targetDatabase = request.target.database?.trim() || request.database?.trim();
@@ -1384,16 +1392,21 @@ export class MssqlAdapter implements DatabaseAdapter {
       try {
         await activeTx.transaction.request().query(`SAVE TRANSACTION ${savepoint}`);
         for (const stmt of statements) {
-          await this.executeParameterizedGridUpdate(activeTx.transaction, stmt);
+          await this.executeParameterizedGridMutation(activeTx.transaction, stmt);
         }
 
         const executionTimeMs = Date.now() - startedAt;
         return {
-          updatedRows: statements.length,
+          updatedRows: updateCount,
           updatedCells,
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
           executionTimeMs,
           inTabTransaction: true,
-          message: formatGridApplyEditsMessage(statements.length, updatedCells, true),
+          message: formatGridApplyEditsMessage(updateCount, updatedCells, true, {
+            insertedRows: insertCount,
+            deletedRows: deleteCount,
+          }),
         };
       } catch (error) {
         if (startedNewTabTx && tabId) {
@@ -1419,17 +1432,22 @@ export class MssqlAdapter implements DatabaseAdapter {
       await atomicTx.begin();
       begun = true;
       for (const stmt of statements) {
-        await this.executeParameterizedGridUpdate(atomicTx, stmt);
+        await this.executeParameterizedGridMutation(atomicTx, stmt);
       }
       await atomicTx.commit();
 
       const executionTimeMs = Date.now() - startedAt;
       return {
-        updatedRows: statements.length,
+        updatedRows: updateCount,
         updatedCells,
+        insertedRows: insertCount,
+        deletedRows: deleteCount,
         executionTimeMs,
         inTabTransaction: false,
-        message: formatGridApplyEditsMessage(statements.length, updatedCells, false),
+        message: formatGridApplyEditsMessage(updateCount, updatedCells, false, {
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
+        }),
       };
     } catch (error) {
       if (begun) {

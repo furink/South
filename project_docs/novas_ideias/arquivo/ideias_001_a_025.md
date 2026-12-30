@@ -1,7 +1,7 @@
 # Arquivo de Ideias — GruppeDesktop (Faixa 001 a 025)
 
 > **Criado em:** 09-11-2026  
-> **Última atualização:** 2026-12-29  
+> **Última atualização:** 2026-12-30  
 > **Versão:** 1.0  
 > **Status das Ideias:** Ideias concluídas ou descartadas (histórico consolidado)
 
@@ -464,6 +464,35 @@ Muito mais agilidade na depuração de colunas JSON e textos extensos, conversã
 **Próximos Passos:**
 - Definir a lista inicial de modelos de formato de data (incluindo `DD-MM-YYYY`, `DD/MM/YY` e `Ymd`) e opção de formato customizado na fase de especificação.
 - Alinhar arquitetura de abas do painel auxiliar da Grade de Resultados com `IDEIA-012`, `IDEIA-013` e `IDEIA-014`.
+
+---
+
+### IDEIA-018: Comparador Visual de Resultados entre Duas Abas (Diff de Dados)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Média
+- **Complexidade:** Alta
+- **Esforço:** 🧠 High
+- **Data de Registro:** 17-12-2026
+
+**Descrição:**
+Permitir comparar visualmente os resultados de duas abas de consulta (inclusive de bases diferentes na mesma conexão via `IDEIA-008`, como ambiente principal versus desenvolvimento, ou de conexões distintas) em uma visão lado a lado que destaca automaticamente linhas adicionadas, linhas removidas e células com valores divergentes, com suporte a seleção de coluna-chave de pareamento (ex.: `id`) e filtro rápido para exibir *Somente diferenças*.
+
+**Motivação:**
+Em fluxos de trabalho com múltiplas bases de estrutura idêntica na mesma conexão, conferir diferenças entre registros após ajustes, migrações ou correções de dados exige hoje exportações manuais ou scripts externos.
+
+**Impacto Esperado:**
+Diferencial de alto valor para validação rápida entre ambientes (Desenvolvimento, Homologação e Produção), economizando tempo na auditoria de dados e aproveitando diretamente o isolamento por aba da `IDEIA-008`.
+
+**Notas da Discussão:**
+- Pareamento flexível: por índice de linha (padrão imediato) ou por uma ou mais colunas-chave escolhidas pelo usuário (ex.: `id`, `protocolo`).
+- Cálculo em memória sobre os resultados já carregados na Grade de Resultados, usando cores semânticas exclusivas via tokens CSS (Clean e Dark) para adições, remoções e alterações.
+- Exportação opcional do resumo de divergências e integração com o Painel de Valor (`IDEIA-015`) para inspecionar campos divergentes longos (como textos e JSON).
+- **Alinhamento (29-12-2026):** exibição aprovada em **Modal amplo (overlay)** acionado por botão na barra da grade ou da aba, mantendo as abas SQL intactas.
+
+**Próximos Passos:**
+- Projetar algoritmo puro de comparação em `src/renderer/utils/` com testes unitários para tipos variados e colunas ausentes.
+- Alinhar gatilho de abertura da comparação após a entrega da seleção de base por aba (`IDEIA-008`).
 
 ---
 

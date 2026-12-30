@@ -38,8 +38,8 @@ import {
   formatQualifiedName,
 } from './ddlBuilder';
 import {
-  assertSingleAffectedRow,
-  buildParameterizedGridUpdateBatch,
+  assertSingleAffectedRowForOperation,
+  buildParameterizedGridMutationBatch,
   formatGridApplyEditsMessage,
   GridEditValidationError,
 } from './gridUpdateBuilder';
@@ -109,6 +109,7 @@ interface MysqlColumnRow extends RowDataPacket {
   is_nullable: string;
   column_default: string | null;
   column_key: string;
+  extra?: string | null;
 }
 
 interface MysqlFkRow extends RowDataPacket {
@@ -185,7 +186,8 @@ export class MysqlAdapter implements DatabaseAdapter {
          COLUMN_TYPE AS column_type,
          IS_NULLABLE AS is_nullable,
          COLUMN_DEFAULT AS column_default,
-         COLUMN_KEY AS column_key
+         COLUMN_KEY AS column_key,
+         EXTRA AS extra
        FROM information_schema.columns
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?
        ORDER BY ORDINAL_POSITION`,
@@ -216,6 +218,10 @@ export class MysqlAdapter implements DatabaseAdapter {
 
     return colRows.map((row) => {
       const fkTarget = fkTargets.get(row.column_name);
+      const isAutoIncrement =
+        typeof row.extra === 'string' && row.extra.toLowerCase().includes('auto_increment');
+      const hasDefault =
+        isAutoIncrement || (row.column_default !== null && row.column_default !== undefined);
       return {
         name: row.column_name,
         dataType: row.column_type,
@@ -224,6 +230,8 @@ export class MysqlAdapter implements DatabaseAdapter {
         isPrimaryKey: row.column_key === 'PRI',
         isForeignKey: fkTargets.has(row.column_name),
         foreignKeyTarget: fkTarget || undefined,
+        isAutoIncrement,
+        hasDefault,
       };
     });
   }
@@ -1105,8 +1113,8 @@ export class MysqlAdapter implements DatabaseAdapter {
     connectionId: string,
     request: Omit<GridApplyEditsRequest, 'connectionId'>,
   ): Promise<GridApplyEditsResult> {
-    const statements = buildParameterizedGridUpdateBatch('mysql', request);
-    const updatedCells = statements.reduce((sum, stmt) => sum + stmt.changeCount, 0);
+    const batch = buildParameterizedGridMutationBatch('mysql', request);
+    const { statements, updateCount, insertCount, deleteCount, updatedCells } = batch;
     const startedAt = Date.now();
 
     const pool = this.getPool(connectionId);
@@ -1141,17 +1149,22 @@ export class MysqlAdapter implements DatabaseAdapter {
         for (const stmt of statements) {
           const [header] = await activeTx.conn.query<ResultSetHeader>(stmt.sql, stmt.params);
           const affected = typeof header?.affectedRows === 'number' ? header.affectedRows : 0;
-          assertSingleAffectedRow(affected, stmt.rowIndex);
+          assertSingleAffectedRowForOperation(affected, stmt.operation, stmt.rowIndex);
         }
         await activeTx.conn.query(`RELEASE SAVEPOINT ${savepoint}`);
 
         const executionTimeMs = Date.now() - startedAt;
         return {
-          updatedRows: statements.length,
+          updatedRows: updateCount,
           updatedCells,
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
           executionTimeMs,
           inTabTransaction: true,
-          message: formatGridApplyEditsMessage(statements.length, updatedCells, true),
+          message: formatGridApplyEditsMessage(updateCount, updatedCells, true, {
+            insertedRows: insertCount,
+            deletedRows: deleteCount,
+          }),
         };
       } catch (error) {
         if (startedNewTabTx && tabId) {
@@ -1185,17 +1198,22 @@ export class MysqlAdapter implements DatabaseAdapter {
       for (const stmt of statements) {
         const [header] = await conn.query<ResultSetHeader>(stmt.sql, stmt.params);
         const affected = typeof header?.affectedRows === 'number' ? header.affectedRows : 0;
-        assertSingleAffectedRow(affected, stmt.rowIndex);
+        assertSingleAffectedRowForOperation(affected, stmt.operation, stmt.rowIndex);
       }
       await conn.query('COMMIT');
 
       const executionTimeMs = Date.now() - startedAt;
       return {
-        updatedRows: statements.length,
+        updatedRows: updateCount,
         updatedCells,
+        insertedRows: insertCount,
+        deletedRows: deleteCount,
         executionTimeMs,
         inTabTransaction: false,
-        message: formatGridApplyEditsMessage(statements.length, updatedCells, false),
+        message: formatGridApplyEditsMessage(updateCount, updatedCells, false, {
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
+        }),
       };
     } catch (error) {
       await conn.query('ROLLBACK').catch(() => {

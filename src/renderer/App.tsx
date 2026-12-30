@@ -283,6 +283,13 @@ export function App() {
     clearTabTransactionLog,
     stageGridCellEdit,
     revertGridCellEdit,
+    insertGridRow,
+    duplicateGridRow,
+    stageInsertedRowCellEdit,
+    revertInsertedRow,
+    toggleDeleteGridRow,
+    markGridRowsForDelete,
+    unmarkGridRowsForDelete,
     discardGridEdits,
     clearGridStagingFeedback,
     saveGridEdits,
@@ -384,6 +391,9 @@ export function App() {
 
           let totalEditedCells = 0;
           let totalEditedRows = 0;
+          let totalInsertedRows = 0;
+          let totalDeletedRows = 0;
+          let totalPending = 0;
           const editedTabTitles: string[] = [];
           for (const t of allTabs) {
             const staging = storeState.gridStagingByTabId[t.id];
@@ -391,10 +401,13 @@ export function App() {
               const stats = getGridStagingStats(staging);
               totalEditedCells += stats.editedCellCount;
               totalEditedRows += stats.editedRowCount;
+              totalInsertedRows += stats.insertedRowCount;
+              totalDeletedRows += stats.deletedRowCount;
+              totalPending += stats.totalPendingCount;
               editedTabTitles.push(t.title);
             }
           }
-          if (totalEditedCells > 0) {
+          if (totalPending > 0) {
             setPendingGridEditsDialog({
               dialog: {
                 reason: 'close-app',
@@ -404,6 +417,8 @@ export function App() {
                     : `${editedTabTitles.length} abas com alterações`,
                 editedCellCount: totalEditedCells,
                 editedRowCount: totalEditedRows,
+                insertedRowCount: totalInsertedRows,
+                deletedRowCount: totalDeletedRows,
               },
               onConfirmDiscard: () => {
                 for (const t of allTabs) {
@@ -789,6 +804,8 @@ export function App() {
           tabTitle: tab?.title,
           editedCellCount: stats.editedCellCount,
           editedRowCount: stats.editedRowCount,
+          insertedRowCount: stats.insertedRowCount,
+          deletedRowCount: stats.deletedRowCount,
         },
         onConfirmDiscard: () => {
           discardGridEdits(tabId);
@@ -983,15 +1000,21 @@ export function App() {
 
       let editedCells = 0;
       let editedRows = 0;
+      let insertedRows = 0;
+      let deletedRows = 0;
+      let pendingTotal = 0;
       for (const tab of connTabs) {
         const staging = storeState.gridStagingByTabId[tab.id];
         if (hasPendingGridEdits(staging)) {
           const stats = getGridStagingStats(staging);
           editedCells += stats.editedCellCount;
           editedRows += stats.editedRowCount;
+          insertedRows += stats.insertedRowCount;
+          deletedRows += stats.deletedRowCount;
+          pendingTotal += stats.totalPendingCount;
         }
       }
-      if (editedCells > 0) {
+      if (pendingTotal > 0) {
         const connName =
           useConnectionsStore.getState().connections.find((c) => c.id === id)?.name ??
           'Conexão ativa';
@@ -1001,6 +1024,8 @@ export function App() {
             tabTitle: connName,
             editedCellCount: editedCells,
             editedRowCount: editedRows,
+            insertedRowCount: insertedRows,
+            deletedRowCount: deletedRows,
           },
           onConfirmDiscard: () => {
             for (const tab of connTabs) {
@@ -1368,6 +1393,70 @@ export function App() {
       }
     },
     [revertGridCellEdit],
+  );
+
+  const handleInsertGridRow = useCallback(
+    (insertAfterRowIndex?: number | null) => {
+      const tab = activeQueryTabRef.current;
+      return tab ? insertGridRow(tab.id, insertAfterRowIndex) : null;
+    },
+    [insertGridRow],
+  );
+
+  const handleDuplicateGridRow = useCallback(
+    (sourceRowIndex: number) => {
+      const tab = activeQueryTabRef.current;
+      return tab ? duplicateGridRow(tab.id, sourceRowIndex) : null;
+    },
+    [duplicateGridRow],
+  );
+
+  const handleStageInsertedRowCellEdit = useCallback(
+    (draftId: string, colName: string, value: unknown, options?: { useDefault?: boolean }) => {
+      const tab = activeQueryTabRef.current;
+      return tab ? stageInsertedRowCellEdit(tab.id, draftId, colName, value, options) : false;
+    },
+    [stageInsertedRowCellEdit],
+  );
+
+  const handleRevertInsertedRow = useCallback(
+    (draftId: string) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        revertInsertedRow(tab.id, draftId);
+      }
+    },
+    [revertInsertedRow],
+  );
+
+  const handleToggleDeleteGridRow = useCallback(
+    (rowIndex: number) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        toggleDeleteGridRow(tab.id, rowIndex);
+      }
+    },
+    [toggleDeleteGridRow],
+  );
+
+  const handleMarkGridRowsForDelete = useCallback(
+    (rowIndices: readonly number[]) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        markGridRowsForDelete(tab.id, rowIndices);
+      }
+    },
+    [markGridRowsForDelete],
+  );
+
+  const handleUnmarkGridRowsForDelete = useCallback(
+    (rowIndices: readonly number[]) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        unmarkGridRowsForDelete(tab.id, rowIndices);
+      }
+    },
+    [unmarkGridRowsForDelete],
   );
 
   const handleDiscardGridEdits = useCallback(() => {
@@ -1913,6 +2002,17 @@ export function App() {
                           onRollbackDryRun={handleRollbackDryRun}
                           onStageCellEdit={activeQueryTab ? handleStageGridCellEdit : undefined}
                           onRevertCellEdit={activeQueryTab ? handleRevertGridCellEdit : undefined}
+                          onInsertRow={activeQueryTab ? handleInsertGridRow : undefined}
+                          onDuplicateRow={activeQueryTab ? handleDuplicateGridRow : undefined}
+                          onStageInsertedRowCellEdit={
+                            activeQueryTab ? handleStageInsertedRowCellEdit : undefined
+                          }
+                          onRevertInsertedRow={activeQueryTab ? handleRevertInsertedRow : undefined}
+                          onToggleDeleteRow={activeQueryTab ? handleToggleDeleteGridRow : undefined}
+                          onMarkRowsForDelete={activeQueryTab ? handleMarkGridRowsForDelete : undefined}
+                          onUnmarkRowsForDelete={
+                            activeQueryTab ? handleUnmarkGridRowsForDelete : undefined
+                          }
                           onDiscardGridEdits={activeQueryTab ? handleDiscardGridEdits : undefined}
                           onClearGridStagingFeedback={
                             activeQueryTab ? handleClearGridStagingFeedback : undefined

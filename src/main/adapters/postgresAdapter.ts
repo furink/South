@@ -37,8 +37,8 @@ import {
   formatQualifiedName,
 } from './ddlBuilder';
 import {
-  assertSingleAffectedRow,
-  buildParameterizedGridUpdateBatch,
+  assertSingleAffectedRowForOperation,
+  buildParameterizedGridMutationBatch,
   formatGridApplyEditsMessage,
   GridEditValidationError,
 } from './gridUpdateBuilder';
@@ -299,6 +299,7 @@ export class PostgresAdapter implements DatabaseAdapter {
       udt_name: string;
       is_nullable: string;
       column_default: string | null;
+      is_identity: string | null;
       character_maximum_length: number | null;
       numeric_precision: number | null;
       numeric_scale: number | null;
@@ -309,6 +310,7 @@ export class PostgresAdapter implements DatabaseAdapter {
          udt_name,
          is_nullable,
          column_default,
+         is_identity,
          character_maximum_length,
          numeric_precision,
          numeric_scale
@@ -361,14 +363,22 @@ export class PostgresAdapter implements DatabaseAdapter {
 
     return colResult.rows.map((row) => {
       const fkTarget = fkTargets.get(row.column_name);
+      const defaultValue = row.column_default;
+      const isAutoIncrement =
+        String(row.is_identity ?? '').toUpperCase() === 'YES' ||
+        (typeof defaultValue === 'string' && /nextval\s*\(/i.test(defaultValue));
+      const hasDefault =
+        isAutoIncrement || (typeof defaultValue === 'string' && defaultValue.trim().length > 0);
       return {
         name: row.column_name,
         dataType: formatPgColumnType(row),
         nullable: row.is_nullable === 'YES',
-        defaultValue: row.column_default,
+        defaultValue,
         isPrimaryKey: pkColumns.has(row.column_name),
         isForeignKey: fkTargets.has(row.column_name),
         foreignKeyTarget: fkTarget || undefined,
+        isAutoIncrement,
+        hasDefault,
       };
     });
   }
@@ -1321,8 +1331,8 @@ export class PostgresAdapter implements DatabaseAdapter {
     connectionId: string,
     request: Omit<GridApplyEditsRequest, 'connectionId'>,
   ): Promise<GridApplyEditsResult> {
-    const statements = buildParameterizedGridUpdateBatch('postgresql', request);
-    const updatedCells = statements.reduce((sum, stmt) => sum + stmt.changeCount, 0);
+    const batch = buildParameterizedGridMutationBatch('postgresql', request);
+    const { statements, updateCount, insertCount, deleteCount, updatedCells } = batch;
     const startedAt = Date.now();
 
     const targetDatabase = request.target.database?.trim() || request.database?.trim();
@@ -1349,17 +1359,22 @@ export class PostgresAdapter implements DatabaseAdapter {
         for (const stmt of statements) {
           const res = await activeTx.client.query(stmt.sql, stmt.params);
           const affected = typeof res.rowCount === 'number' ? res.rowCount : 0;
-          assertSingleAffectedRow(affected, stmt.rowIndex);
+          assertSingleAffectedRowForOperation(affected, stmt.operation, stmt.rowIndex);
         }
         await activeTx.client.query(`RELEASE SAVEPOINT ${savepoint}`);
 
         const executionTimeMs = Date.now() - startedAt;
         return {
-          updatedRows: statements.length,
+          updatedRows: updateCount,
           updatedCells,
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
           executionTimeMs,
           inTabTransaction: true,
-          message: formatGridApplyEditsMessage(statements.length, updatedCells, true),
+          message: formatGridApplyEditsMessage(updateCount, updatedCells, true, {
+            insertedRows: insertCount,
+            deletedRows: deleteCount,
+          }),
         };
       } catch (error) {
         if (startedNewTabTx && tabId) {
@@ -1391,17 +1406,22 @@ export class PostgresAdapter implements DatabaseAdapter {
       for (const stmt of statements) {
         const res = await client.query(stmt.sql, stmt.params);
         const affected = typeof res.rowCount === 'number' ? res.rowCount : 0;
-        assertSingleAffectedRow(affected, stmt.rowIndex);
+        assertSingleAffectedRowForOperation(affected, stmt.operation, stmt.rowIndex);
       }
       await client.query('COMMIT');
 
       const executionTimeMs = Date.now() - startedAt;
       return {
-        updatedRows: statements.length,
+        updatedRows: updateCount,
         updatedCells,
+        insertedRows: insertCount,
+        deletedRows: deleteCount,
         executionTimeMs,
         inTabTransaction: false,
-        message: formatGridApplyEditsMessage(statements.length, updatedCells, false),
+        message: formatGridApplyEditsMessage(updateCount, updatedCells, false, {
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
+        }),
       };
     } catch (error) {
       await client.query('ROLLBACK').catch(() => {

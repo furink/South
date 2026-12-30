@@ -166,7 +166,7 @@ Implementar o Lote 5 do pacote v3 composto por IDEIA-018 (Comparador Visual de R
 
 - **Itens:** IDEIA-061
 - **Depende de:** Lote 4
-- **Iniciado em:** —
+- **Iniciado em:** 30-12-2026
 - **Concluído em:** —
 
 ### Prompt

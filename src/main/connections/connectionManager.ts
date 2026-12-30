@@ -447,7 +447,13 @@ export class ConnectionManager {
 
     const result = await adapter.applyGridEdits(request.connectionId, {
       target: request.target,
-      updates: request.updates,
+      updates: Array.isArray(request.updates) ? request.updates : [],
+      ...(Array.isArray(request.inserts) && request.inserts.length > 0
+        ? { inserts: request.inserts }
+        : {}),
+      ...(Array.isArray(request.deletes) && request.deletes.length > 0
+        ? { deletes: request.deletes }
+        : {}),
       ...(targetTabId ? { tabId: targetTabId } : {}),
       ...(request.useTransaction !== undefined ? { useTransaction: request.useTransaction } : {}),
       ...(request.isolationLevel ? { isolationLevel: request.isolationLevel } : {}),

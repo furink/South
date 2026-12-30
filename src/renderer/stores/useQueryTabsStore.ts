@@ -40,13 +40,22 @@ import {
 import {
   applyStagedEditsToResult,
   buildGridEditsPreviewSql,
+  buildGridRowDeletesPayload,
+  buildGridRowInsertsPayload,
   buildGridRowUpdatesPayload,
   createInitialGridStagingState,
+  duplicateGridRow as duplicateGridRowPure,
   evaluateCellEditability,
   hasPendingGridEdits,
+  insertGridDraftRow as insertGridDraftRowPure,
+  markGridRowsForDelete as markGridRowsForDeletePure,
   revertAllGridEdits,
   revertGridCellEdit as revertGridCellEditPure,
+  revertInsertedRow as revertInsertedRowPure,
   stageGridCellEdit as stageGridCellEditPure,
+  stageInsertedRowCellEdit as stageInsertedRowCellEditPure,
+  toggleDeleteGridRow as toggleDeleteGridRowPure,
+  unmarkGridRowsForDelete as unmarkGridRowsForDeletePure,
   type TabGridStagingState,
 } from '../utils/gridInlineEdit';
 import {
@@ -552,6 +561,19 @@ interface QueryTabsState {
     newValue: unknown,
   ) => boolean;
   revertGridCellEdit: (tabId: string, rowIndex: number, columnName: string) => void;
+  insertGridRow: (tabId: string, insertAfterRowIndex?: number | null) => string | null;
+  duplicateGridRow: (tabId: string, sourceRowIndex: number) => string | null;
+  stageInsertedRowCellEdit: (
+    tabId: string,
+    draftId: string,
+    columnName: string,
+    value: unknown,
+    options?: { useDefault?: boolean },
+  ) => boolean;
+  revertInsertedRow: (tabId: string, draftId: string) => void;
+  toggleDeleteGridRow: (tabId: string, rowIndex: number) => void;
+  markGridRowsForDelete: (tabId: string, rowIndices: readonly number[]) => void;
+  unmarkGridRowsForDelete: (tabId: string, rowIndices: readonly number[]) => void;
   discardGridEdits: (tabId: string) => void;
   clearGridStagingFeedback: (tabId: string) => void;
   saveGridEdits: (
@@ -3403,6 +3425,197 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       };
     }),
 
+  insertGridRow: (tabId, insertAfterRowIndex = null) => {
+    const state = get();
+    const tab = state.tabs.find((t) => t.id === tabId);
+    const currentStaging = state.gridStagingByTabId[tabId];
+    if (!tab || tab.isRunning || currentStaging?.isSaving) return null;
+
+    const selectedStepIdx = tab.scriptExecution?.selectedStepIndex ?? null;
+    const effectiveResult = tab.scriptExecution
+      ? (selectedStepIdx !== null
+          ? tab.scriptExecution.steps.find((s) => s.index === selectedStepIdx)?.result ?? tab.result
+          : tab.result)
+      : tab.result;
+
+    if (!effectiveResult?.editability?.editable) return null;
+
+    const { state: nextStaging, draftRow } = insertGridDraftRowPure(
+      currentStaging,
+      effectiveResult.editability,
+      { insertAfterRowIndex },
+    );
+
+    set((prev) => {
+      const currentAuto = prev.autoRefreshByTabId[tabId];
+      const nextAutoRefresh =
+        currentAuto && currentAuto.status === 'active'
+          ? {
+              ...prev.autoRefreshByTabId,
+              [tabId]: {
+                ...currentAuto,
+                status: 'paused' as const,
+                pauseReason: 'manual' as const,
+              },
+            }
+          : prev.autoRefreshByTabId;
+      return {
+        autoRefreshByTabId: nextAutoRefresh,
+        gridStagingByTabId: {
+          ...prev.gridStagingByTabId,
+          [tabId]: nextStaging,
+        },
+      };
+    });
+
+    return draftRow.draftId;
+  },
+
+  duplicateGridRow: (tabId, sourceRowIndex) => {
+    const state = get();
+    const tab = state.tabs.find((t) => t.id === tabId);
+    const currentStaging = state.gridStagingByTabId[tabId];
+    if (!tab || tab.isRunning || currentStaging?.isSaving) return null;
+
+    const selectedStepIdx = tab.scriptExecution?.selectedStepIndex ?? null;
+    const effectiveResult = tab.scriptExecution
+      ? (selectedStepIdx !== null
+          ? tab.scriptExecution.steps.find((s) => s.index === selectedStepIdx)?.result ?? tab.result
+          : tab.result)
+      : tab.result;
+
+    if (!effectiveResult?.editability?.editable) return null;
+    const sourceRow = effectiveResult.rows[sourceRowIndex];
+    if (!sourceRow) return null;
+
+    const { state: nextStaging, draftRow } = duplicateGridRowPure(currentStaging, {
+      editability: effectiveResult.editability,
+      sourceRow,
+      sourceRowIndex,
+    });
+
+    set((prev) => {
+      const currentAuto = prev.autoRefreshByTabId[tabId];
+      const nextAutoRefresh =
+        currentAuto && currentAuto.status === 'active'
+          ? {
+              ...prev.autoRefreshByTabId,
+              [tabId]: {
+                ...currentAuto,
+                status: 'paused' as const,
+                pauseReason: 'manual' as const,
+              },
+            }
+          : prev.autoRefreshByTabId;
+      return {
+        autoRefreshByTabId: nextAutoRefresh,
+        gridStagingByTabId: {
+          ...prev.gridStagingByTabId,
+          [tabId]: nextStaging,
+        },
+      };
+    });
+
+    return draftRow.draftId;
+  },
+
+  stageInsertedRowCellEdit: (tabId, draftId, columnName, value, options) => {
+    const state = get();
+    const tab = state.tabs.find((t) => t.id === tabId);
+    const currentStaging = state.gridStagingByTabId[tabId];
+    if (!tab || tab.isRunning || !currentStaging || currentStaging.isSaving) return false;
+
+    const selectedStepIdx = tab.scriptExecution?.selectedStepIndex ?? null;
+    const effectiveResult = tab.scriptExecution
+      ? (selectedStepIdx !== null
+          ? tab.scriptExecution.steps.find((s) => s.index === selectedStepIdx)?.result ?? tab.result
+          : tab.result)
+      : tab.result;
+
+    const check = evaluateCellEditability(effectiveResult?.editability, columnName);
+    if (!check.editable) return false;
+
+    const nextStaging = stageInsertedRowCellEditPure(currentStaging, {
+      draftId,
+      columnName,
+      value,
+      useDefault: options?.useDefault,
+    });
+
+    set((prev) => ({
+      gridStagingByTabId: {
+        ...prev.gridStagingByTabId,
+        [tabId]: nextStaging,
+      },
+    }));
+
+    return true;
+  },
+
+  revertInsertedRow: (tabId, draftId) =>
+    set((state) => {
+      const current = state.gridStagingByTabId[tabId];
+      if (!current || current.isSaving) return state;
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: revertInsertedRowPure(current, draftId),
+        },
+      };
+    }),
+
+  toggleDeleteGridRow: (tabId, rowIndex) =>
+    set((state) => {
+      const tab = state.tabs.find((t) => t.id === tabId);
+      const current = state.gridStagingByTabId[tabId];
+      if (!tab || tab.isRunning || current?.isSaving) return state;
+      const selectedStepIdx = tab.scriptExecution?.selectedStepIndex ?? null;
+      const effectiveResult = tab.scriptExecution
+        ? (selectedStepIdx !== null
+            ? tab.scriptExecution.steps.find((s) => s.index === selectedStepIdx)?.result ?? tab.result
+            : tab.result)
+        : tab.result;
+      if (!effectiveResult?.editability?.editable) return state;
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: toggleDeleteGridRowPure(current, rowIndex, effectiveResult.rows.length),
+        },
+      };
+    }),
+
+  markGridRowsForDelete: (tabId, rowIndices) =>
+    set((state) => {
+      const tab = state.tabs.find((t) => t.id === tabId);
+      const current = state.gridStagingByTabId[tabId];
+      if (!tab || tab.isRunning || current?.isSaving) return state;
+      const selectedStepIdx = tab.scriptExecution?.selectedStepIndex ?? null;
+      const effectiveResult = tab.scriptExecution
+        ? (selectedStepIdx !== null
+            ? tab.scriptExecution.steps.find((s) => s.index === selectedStepIdx)?.result ?? tab.result
+            : tab.result)
+        : tab.result;
+      if (!effectiveResult?.editability?.editable) return state;
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: markGridRowsForDeletePure(current, rowIndices, effectiveResult.rows.length),
+        },
+      };
+    }),
+
+  unmarkGridRowsForDelete: (tabId, rowIndices) =>
+    set((state) => {
+      const current = state.gridStagingByTabId[tabId];
+      if (!current || current.isSaving) return state;
+      return {
+        gridStagingByTabId: {
+          ...state.gridStagingByTabId,
+          [tabId]: unmarkGridRowsForDeletePure(current, rowIndices),
+        },
+      };
+    }),
+
   discardGridEdits: (tabId) =>
     set((state) => {
       const current = state.gridStagingByTabId[tabId];
@@ -3457,7 +3670,9 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
     }
 
     const updates = buildGridRowUpdatesPayload(effectiveResult, staging);
-    if (updates.length === 0) {
+    const inserts = buildGridRowInsertsPayload(effectiveResult, staging);
+    const deletes = buildGridRowDeletesPayload(effectiveResult, staging);
+    if (updates.length === 0 && inserts.length === 0 && deletes.length === 0) {
       return { ok: false, error: 'Não há alterações válidas para aplicar.' };
     }
 
@@ -3511,6 +3726,8 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
         tabId: tab.id,
         target: effectiveResult.editability.target,
         updates,
+        ...(inserts.length > 0 ? { inserts } : {}),
+        ...(deletes.length > 0 ? { deletes } : {}),
         ...(shouldUseTransaction
           ? {
               useTransaction: true,
@@ -3522,12 +3739,22 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
       });
 
       const updatedResult = applyStagedEditsToResult(effectiveResult, staging);
+      const primaryLogType: TransactionLogEntry['type'] =
+        deletes.length > 0 && updates.length === 0 && inserts.length === 0
+          ? 'DELETE'
+          : inserts.length > 0 && updates.length === 0 && deletes.length === 0
+            ? 'INSERT'
+            : 'UPDATE';
+      const totalAffected =
+        res.updatedRows + (res.insertedRows ?? 0) + (res.deletedRows ?? 0);
 
       set((prev) => ({
         gridStagingByTabId: {
           ...prev.gridStagingByTabId,
           [tabId]: {
             editsByCellKey: {},
+            insertedRows: [],
+            deletedRowIndices: {},
             isSaving: false,
             lastError: null,
             lastSuccessMessage: res.message,
@@ -3563,10 +3790,10 @@ export const useQueryTabsStore = create<QueryTabsState>((set, get) => ({
             id: createId('txlog'),
             transactionNumber: nextTxNumber,
             timestamp: new Date().toISOString(),
-            type: 'UPDATE',
+            type: primaryLogType,
             sql: preview.fullSql || 'Edição inline na grade de resultados',
             durationMs: res.executionTimeMs,
-            affectedRows: res.updatedRows,
+            affectedRows: totalAffected,
             status: 'success',
             resultMessage: res.message,
             isModifying: true,

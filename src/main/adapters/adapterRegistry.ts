@@ -73,8 +73,16 @@ export function sanitizeDatabaseError(error: unknown): string {
   ) {
     return 'Falha na negociação SSL/TLS. Verifique as opções de certificado seguro da conexão.';
   }
-  if (err.message && !err.message.includes('\n') && err.message.length <= 180) {
-    return err.message;
+  if (err.message) {
+    const normalized = err.message
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith('at '))
+      .join(' ')
+      .trim();
+    if (normalized) {
+      return normalized.length <= 320 ? normalized : `${normalized.slice(0, 319)}…`;
+    }
   }
   return 'Não foi possível concluir a operação no servidor de banco de dados.';
 }

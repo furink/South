@@ -1060,6 +1060,13 @@ export function evaluateGridEditability(
         editable: !isDuplicate,
         readOnlyReason: isDuplicate ? READ_ONLY_COLUMN_DUPLICATE_REASON : undefined,
         isKeyColumn: false,
+        isAutoIncrement: Boolean(colMeta.isAutoIncrement),
+        hasDefault: Boolean(
+          colMeta.hasDefault ||
+            colMeta.isAutoIncrement ||
+            (colMeta.defaultValue !== null && colMeta.defaultValue.trim().length > 0),
+        ),
+        defaultValue: colMeta.defaultValue,
         dataType: colMeta.dataType || resultCol.dataType,
         nullable: colMeta.nullable,
       };
@@ -1088,6 +1095,13 @@ export function evaluateGridEditability(
       editable: !isDuplicate,
       readOnlyReason: isDuplicate ? READ_ONLY_COLUMN_DUPLICATE_REASON : undefined,
       isKeyColumn: false,
+      isAutoIncrement: Boolean(colMeta.isAutoIncrement),
+      hasDefault: Boolean(
+        colMeta.hasDefault ||
+          colMeta.isAutoIncrement ||
+          (colMeta.defaultValue !== null && colMeta.defaultValue.trim().length > 0),
+      ),
+      defaultValue: colMeta.defaultValue,
       dataType: colMeta.dataType || resultCol.dataType,
       nullable: colMeta.nullable,
     };
@@ -1133,11 +1147,33 @@ export function evaluateGridEditability(
   }
 
   const keyColumnSet = new Set(selectedKey.columns.map((c) => c.toLowerCase()));
-  const finalColumns: GridEditableColumnBinding[] = bindings.map((binding) =>
-    binding.editable && keyColumnSet.has(binding.sourceColumnName.toLowerCase())
-      ? { ...binding, isKeyColumn: true }
-      : binding,
-  );
+  const uniqueColumnSet = new Set<string>(keyColumnSet);
+  for (const col of tableMeta.tableColumns) {
+    if (col.isPrimaryKey) {
+      uniqueColumnSet.add(col.name.toLowerCase());
+    }
+  }
+  for (const idx of tableMeta.indexes) {
+    if (idx.isPrimary || idx.isUnique) {
+      for (const colName of idx.columns) {
+        if (colName.trim()) {
+          uniqueColumnSet.add(colName.toLowerCase());
+        }
+      }
+    }
+  }
+
+  const finalColumns: GridEditableColumnBinding[] = bindings.map((binding) => {
+    if (!binding.editable) {
+      return binding;
+    }
+    const lowerSource = binding.sourceColumnName.toLowerCase();
+    return {
+      ...binding,
+      isKeyColumn: keyColumnSet.has(lowerSource),
+      isUnique: uniqueColumnSet.has(lowerSource),
+    };
+  });
 
   return {
     editable: true,

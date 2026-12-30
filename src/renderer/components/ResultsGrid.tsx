@@ -11,6 +11,7 @@ import {
   Code2,
   Columns2,
   Copy,
+  CopyPlus,
   CornerDownRight,
   Eraser,
   FileSpreadsheet,
@@ -34,6 +35,7 @@ import {
   Save,
   SkipForward,
   Table2,
+  Trash2,
   Undo2,
   X,
   XCircle,
@@ -98,6 +100,7 @@ import {
   buildStagingCellKey,
   coerceInlineInputValue,
   evaluateCellEditability,
+  formatGridStagingSummaryText,
   formatOriginalValueTooltip,
   formatValueForInlineEditor,
   getColumnEditabilityBinding,
@@ -105,6 +108,7 @@ import {
   getGridStagingStats,
   resolveGridSaveSecurityPolicy,
   type GridStagedCellEdit,
+  type GridStagedInsertedRow,
   type TabGridStagingState,
 } from '../utils/gridInlineEdit';
 import { computeTooltipPosition, type TooltipCoordinates } from '../utils/tooltipPosition';
@@ -274,6 +278,18 @@ interface ResultsGridProps {
   onRollbackDryRun?: () => void;
   onStageCellEdit?: (rowIndex: number, columnName: string, newValue: unknown) => boolean;
   onRevertCellEdit?: (rowIndex: number, columnName: string) => void;
+  onInsertRow?: (insertAfterRowIndex?: number | null) => string | null;
+  onDuplicateRow?: (sourceRowIndex: number) => string | null;
+  onStageInsertedRowCellEdit?: (
+    draftId: string,
+    columnName: string,
+    value: unknown,
+    options?: { useDefault?: boolean },
+  ) => boolean;
+  onRevertInsertedRow?: (draftId: string) => void;
+  onToggleDeleteRow?: (rowIndex: number) => void;
+  onMarkRowsForDelete?: (rowIndices: readonly number[]) => void;
+  onUnmarkRowsForDelete?: (rowIndices: readonly number[]) => void;
   onDiscardGridEdits?: () => void;
   onClearGridStagingFeedback?: () => void;
   onSaveGridEdits?: () => Promise<{ ok: boolean; message?: string; error?: string }>;
@@ -367,6 +383,8 @@ interface GridColumnRenderMeta {
   editable: boolean;
   isReadOnlyCol: boolean;
   readOnlyReason?: string;
+  hasDefault?: boolean;
+  isAutoIncrement?: boolean;
 }
 
 interface InlineCellEditorProps {
@@ -377,6 +395,7 @@ interface InlineCellEditorProps {
   onCommit: (rowIdx: number, colIdx: number, draft: string) => void;
   onCancel: () => void;
   onSetNull: (rowIdx: number, colIdx: number) => void;
+  onSetDefault?: (rowIdx: number, colIdx: number) => void;
   onTab: (rowIdx: number, colIdx: number, draft: string, shiftKey: boolean) => void;
 }
 
@@ -388,6 +407,7 @@ const InlineCellEditor = memo(function InlineCellEditor({
   onCommit,
   onCancel,
   onSetNull,
+  onSetDefault,
   onTab,
 }: InlineCellEditorProps) {
   const [draft, setDraft] = useState(initialValue);
@@ -452,6 +472,22 @@ const InlineCellEditor = memo(function InlineCellEditor({
           onCommit(rowIdx, colIdx, draft);
         }}
       />
+      {onSetDefault && (
+        <Tooltip content="Usar valor padrão do banco (DEFAULT / autoincremento)" placement="top">
+          <button
+            type="button"
+            className="south-cell-inline-null-btn south-inline-editor-action is-default"
+            aria-label="Usar valor padrão do banco"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              finalizedRef.current = true;
+              onSetDefault(rowIdx, colIdx);
+            }}
+          >
+            DEF
+          </button>
+        </Tooltip>
+      )}
       <Tooltip content="Definir como NULL (Ctrl+Shift+Delete)" placement="top">
         <button
           type="button"
@@ -476,6 +512,7 @@ interface ResultGridRowProps {
   columnsMeta: readonly GridColumnRenderMeta[];
   isAddedRow: boolean;
   isStagedRow: boolean;
+  isDeletedRow: boolean;
   rowStagedEdits?: Readonly<Record<string, GridStagedCellEdit>>;
   activeColIdx: number;
   editingColIdx: number;
@@ -488,7 +525,9 @@ interface ResultGridRowProps {
   diffUpdatedAtMs?: number;
   isSavingEdits: boolean;
   canRevert: boolean;
+  canToggleDelete: boolean;
   onRevertCellEdit?: (rowIndex: number, columnName: string) => void;
+  onToggleDeleteRow?: (rowIndex: number) => void;
   onCommitEdit: (rowIdx: number, colIdx: number, draft: string) => void;
   onCancelEdit: () => void;
   onSetNull: (rowIdx: number, colIdx: number) => void;
@@ -501,6 +540,7 @@ const ResultGridRow = memo(function ResultGridRow({
   columnsMeta,
   isAddedRow,
   isStagedRow,
+  isDeletedRow,
   rowStagedEdits,
   activeColIdx,
   editingColIdx,
@@ -513,24 +553,49 @@ const ResultGridRow = memo(function ResultGridRow({
   diffUpdatedAtMs,
   isSavingEdits,
   canRevert,
+  canToggleDelete,
   onRevertCellEdit,
+  onToggleDeleteRow,
   onCommitEdit,
   onCancelEdit,
   onSetNull,
   onTabEdit,
 }: ResultGridRowProps) {
-  const rowClass =
-    isAddedRow && isStagedRow
-      ? 'is-diff-added is-staged-row'
-      : isAddedRow
-        ? 'is-diff-added'
-        : isStagedRow
-          ? 'is-staged-row'
-          : undefined;
+  const rowClass = [
+    isAddedRow ? 'is-diff-added' : '',
+    isDeletedRow ? 'is-staged-delete' : isStagedRow ? 'is-staged-row' : '',
+  ]
+    .filter(Boolean)
+    .join(' ') || undefined;
 
   return (
     <tr className={rowClass}>
-      <td className="south-results-row-index">{rowIdx + 1}</td>
+      <td className="south-results-row-index">
+        {isDeletedRow ? (
+          <span className="south-results-row-index-wrap">
+            <span className="south-grid-row-state-pill is-delete">EXCL</span>
+            {canToggleDelete && onToggleDeleteRow && (
+              <Tooltip content={`Desmarcar exclusão da linha #${rowIdx + 1}`} placement="right">
+                <button
+                  type="button"
+                  className="south-grid-row-mini-action"
+                  disabled={isSavingEdits}
+                  aria-label={`Desmarcar exclusão da linha ${rowIdx + 1}`}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleDeleteRow(rowIdx);
+                  }}
+                >
+                  <Undo2 size={10} />
+                </button>
+              </Tooltip>
+            )}
+          </span>
+        ) : (
+          rowIdx + 1
+        )}
+      </td>
       {columnsMeta.map((col, colIdx) => {
         const colName = col.name;
         const stagedEdit = rowStagedEdits ? rowStagedEdits[colName] : undefined;
@@ -654,6 +719,136 @@ const ResultGridRow = memo(function ResultGridRow({
   );
 });
 
+interface InsertedDraftGridRowProps {
+  draftRow: GridStagedInsertedRow;
+  displayNumber: number;
+  columnsMeta: readonly GridColumnRenderMeta[];
+  editingColIdx: number;
+  editingInitialValue: string;
+  isSavingEdits: boolean;
+  onStartEdit: (draftId: string, colIdx: number) => void;
+  onCommitEdit: (draftId: string, colIdx: number, draft: string) => void;
+  onCancelEdit: () => void;
+  onSetNull: (draftId: string, colIdx: number) => void;
+  onSetDefault: (draftId: string, colIdx: number) => void;
+  onTabEdit: (draftId: string, colIdx: number, draft: string, shiftKey: boolean) => void;
+  onDiscardDraft: (draftId: string) => void;
+}
+
+const InsertedDraftGridRow = memo(function InsertedDraftGridRow({
+  draftRow,
+  displayNumber,
+  columnsMeta,
+  editingColIdx,
+  editingInitialValue,
+  isSavingEdits,
+  onStartEdit,
+  onCommitEdit,
+  onCancelEdit,
+  onSetNull,
+  onSetDefault,
+  onTabEdit,
+  onDiscardDraft,
+}: InsertedDraftGridRowProps) {
+  const isDuplicate = draftRow.sourceRowIndex !== undefined;
+  const pillLabel = isDuplicate ? 'DUP' : 'NOVA';
+
+  return (
+    <tr className="is-staged-insert" data-draft-id={draftRow.draftId}>
+      <td className="south-results-row-index">
+        <span className="south-results-row-index-wrap">
+          <Tooltip
+            content={
+              isDuplicate
+                ? `Linha duplicada a partir do registro #${(draftRow.sourceRowIndex ?? 0) + 1} (chaves e colunas únicas limpas automaticamente)`
+                : `Nova linha rascunho #${displayNumber} aguardando salvamento`
+            }
+            placement="right"
+          >
+            <span className="south-grid-row-state-pill is-insert">{pillLabel}</span>
+          </Tooltip>
+          <Tooltip content="Descartar esta nova linha" placement="right">
+            <button
+              type="button"
+              className="south-grid-row-mini-action"
+              disabled={isSavingEdits}
+              aria-label={`Descartar nova linha ${displayNumber}`}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDiscardDraft(draftRow.draftId);
+              }}
+            >
+              <Trash2 size={10} />
+            </button>
+          </Tooltip>
+        </span>
+      </td>
+      {columnsMeta.map((col, colIdx) => {
+        const isUseDefault = Boolean(draftRow.useDefaultColumns[col.name]);
+        const value = draftRow.values[col.name];
+        const formatted = formatCellValue(value);
+        const isEditing = editingColIdx === colIdx;
+        const canEdit = col.editable && !isSavingEdits;
+        const allowDefault = Boolean(col.hasDefault || col.isAutoIncrement);
+
+        return (
+          <td
+            key={`${draftRow.draftId}-${colIdx}`}
+            className={[
+              canEdit ? 'is-editable-cell' : '',
+              isEditing ? 'is-editing-cell' : '',
+              !isUseDefault && formatted.isNull ? 'south-cell-empty' : '',
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined}
+            data-draft-cell="true"
+            onDoubleClick={(e) => {
+              if (!canEdit) return;
+              e.stopPropagation();
+              onStartEdit(draftRow.draftId, colIdx);
+            }}
+          >
+            {isEditing ? (
+              <InlineCellEditor
+                key={`${draftRow.draftId}:${colIdx}`}
+                rowIdx={displayNumber - 1}
+                colIdx={colIdx}
+                colName={col.name}
+                initialValue={editingInitialValue}
+                onCommit={(_r, c, draftText) => onCommitEdit(draftRow.draftId, c, draftText)}
+                onCancel={onCancelEdit}
+                onSetNull={(_r, c) => onSetNull(draftRow.draftId, c)}
+                onSetDefault={allowDefault ? (_r, c) => onSetDefault(draftRow.draftId, c) : undefined}
+                onTab={(_r, c, draftText, shift) => onTabEdit(draftRow.draftId, c, draftText, shift)}
+              />
+            ) : !col.editable ? (
+              <span className="south-cell-null-tag">SOMENTE LEITURA</span>
+            ) : isUseDefault ? (
+              <Tooltip
+                content={
+                  col.isAutoIncrement
+                    ? 'Valor gerado automaticamente pelo banco ao salvar (clique duas vezes para informar manualmente)'
+                    : 'Valor padrão do banco omitido ao salvar (clique duas vezes para informar manualmente)'
+                }
+                placement="top"
+              >
+                <span className="south-cell-default-tag">DEFAULT</span>
+              </Tooltip>
+            ) : formatted.isNull ? (
+              <span className="south-cell-null-tag">NULL</span>
+            ) : formatted.isEmptyString ? (
+              <span className="south-cell-empty-str">""</span>
+            ) : (
+              formatted.text
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+});
+
 export const ResultsGrid = memo(function ResultsGrid({
   result,
   isRunning,
@@ -688,6 +883,13 @@ export const ResultsGrid = memo(function ResultsGrid({
   onRollbackDryRun,
   onStageCellEdit,
   onRevertCellEdit,
+  onInsertRow,
+  onDuplicateRow,
+  onStageInsertedRowCellEdit,
+  onRevertInsertedRow,
+  onToggleDeleteRow,
+  onMarkRowsForDelete,
+  onUnmarkRowsForDelete,
   onDiscardGridEdits,
   onClearGridStagingFeedback,
   onSaveGridEdits,
@@ -726,6 +928,11 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   // Edição inline e modal Ver SQL / Confirmação Produção (REC-050 / IDEIA-021)
   const [editingCell, setEditingCell] = useState<(GridCellCoord & { initialValue: string }) | null>(null);
+  const [editingDraftCell, setEditingDraftCell] = useState<{
+    draftId: string;
+    colIdx: number;
+    initialValue: string;
+  } | null>(null);
   const [sqlModalMode, setSqlModalMode] = useState<GridSqlPreviewModalMode | null>(null);
   const lastHoveredDragKeyRef = useRef<string | null>(null);
 
@@ -785,6 +992,8 @@ export const ResultsGrid = memo(function ResultsGrid({
           editable: cellCheck.editable,
           isReadOnlyCol: Boolean(binding && !binding.editable),
           readOnlyReason: binding?.readOnlyReason ?? cellCheck.reason,
+          hasDefault: Boolean(binding?.hasDefault),
+          isAutoIncrement: Boolean(binding?.isAutoIncrement),
         };
       }),
     [activeColumns, editability, isResultEditable],
@@ -826,8 +1035,27 @@ export const ResultsGrid = memo(function ResultsGrid({
     () => getGridStagingStats(gridStaging ?? undefined),
     [gridStaging],
   );
-  const hasStagedEdits = stagingStats.editedCellCount > 0;
+  const insertedDraftRows = useMemo(
+    () => (Array.isArray(gridStaging?.insertedRows) ? gridStaging!.insertedRows! : []),
+    [gridStaging?.insertedRows],
+  );
+  const hasStagedEdits = stagingStats.totalPendingCount > 0;
   const isSavingEdits = Boolean(gridStaging?.isSaving);
+  const selectedRowIndices = useMemo(() => {
+    const rows = new Set<number>();
+    if (activeCell) {
+      rows.add(activeCell.rowIdx);
+    }
+    for (const key of selectedCells) {
+      const sepIdx = key.indexOf(':');
+      if (sepIdx <= 0) continue;
+      const r = Number(key.slice(0, sepIdx));
+      if (Number.isInteger(r) && r >= 0 && r < activeRows.length) {
+        rows.add(r);
+      }
+    }
+    return Array.from(rows).sort((a, b) => a - b);
+  }, [activeCell, selectedCells, activeRows.length]);
 
   const effectiveDisplayRows = useMemo(() => {
     if (!hasStagedEdits || !gridStaging) return activeRows;
@@ -860,8 +1088,9 @@ export const ResultsGrid = memo(function ResultsGrid({
         environment: connectionEnvironment,
         destructivePolicies,
         connectionPolicyOverride,
+        hasDeletes: stagingStats.deletedRowCount > 0,
       }),
-    [connectionEnvironment, destructivePolicies, connectionPolicyOverride],
+    [connectionEnvironment, destructivePolicies, connectionPolicyOverride, stagingStats.deletedRowCount],
   );
 
   const willUseTabTransactionForSave =
@@ -906,6 +1135,7 @@ export const ResultsGrid = memo(function ResultsGrid({
     setSelectedCells(new Set());
     setSelectedColumnIdx(null);
     setEditingCell(null);
+    setEditingDraftCell(null);
     setSqlModalMode(null);
     closeContextMenu();
   }, [effectiveResult, closeContextMenu]);
@@ -1020,6 +1250,166 @@ export const ResultsGrid = memo(function ResultsGrid({
     },
     [stageDraftForCell, startEditingCell],
   );
+
+  const onStageInsertedRowCellEditRef = useRef(onStageInsertedRowCellEdit);
+  onStageInsertedRowCellEditRef.current = onStageInsertedRowCellEdit;
+
+  const startEditingDraftCell = useCallback(
+    (draftId: string, colIdx: number) => {
+      if (!isResultEditableRef.current || isSavingEditsRef.current) return;
+      const col = columnsMetaRef.current[colIdx];
+      const draftRow = (gridStagingRef.current?.insertedRows ?? []).find(
+        (r) => r.draftId === draftId,
+      );
+      if (!col || !col.editable || !draftRow) return;
+      setEditingCell(null);
+      const currentVal = draftRow.useDefaultColumns[col.name] ? '' : draftRow.values[col.name];
+      setEditingDraftCell({
+        draftId,
+        colIdx,
+        initialValue: formatValueForInlineEditor(currentVal),
+      });
+      closeContextMenu();
+    },
+    [closeContextMenu],
+  );
+
+  const cancelEditingDraftCell = useCallback(() => {
+    setEditingDraftCell(null);
+    resultsPaneRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const stageDraftRowCell = useCallback(
+    (draftId: string, colIdx: number, rawText: string) => {
+      const stageFn = onStageInsertedRowCellEditRef.current;
+      if (!stageFn) return;
+      const col = columnsMetaRef.current[colIdx];
+      const draftRow = (gridStagingRef.current?.insertedRows ?? []).find(
+        (r) => r.draftId === draftId,
+      );
+      if (!col || !draftRow) return;
+      // Se estava em DEFAULT ou NULL e o usuário não digitou nada, preserva o estado original.
+      if (
+        rawText === '' &&
+        (draftRow.useDefaultColumns[col.name] ||
+          draftRow.values[col.name] === null ||
+          draftRow.values[col.name] === undefined)
+      ) {
+        return;
+      }
+      const nextVal = coerceInlineInputValue(rawText, draftRow.values[col.name], col.dataType);
+      stageFn(draftId, col.name, nextVal, { useDefault: false });
+    },
+    [],
+  );
+
+  const commitEditingDraftCell = useCallback(
+    (draftId: string, colIdx: number, rawText: string) => {
+      stageDraftRowCell(draftId, colIdx, rawText);
+      setEditingDraftCell(null);
+      resultsPaneRef.current?.focus({ preventScroll: true });
+    },
+    [stageDraftRowCell],
+  );
+
+  const handleSetDraftCellNull = useCallback((draftId: string, colIdx: number) => {
+    const stageFn = onStageInsertedRowCellEditRef.current;
+    const col = columnsMetaRef.current[colIdx];
+    if (!stageFn || !col || !col.editable) return;
+    stageFn(draftId, col.name, null, { useDefault: false });
+    setEditingDraftCell(null);
+    resultsPaneRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const handleSetDraftCellDefault = useCallback((draftId: string, colIdx: number) => {
+    const stageFn = onStageInsertedRowCellEditRef.current;
+    const col = columnsMetaRef.current[colIdx];
+    if (!stageFn || !col || !col.editable) return;
+    stageFn(draftId, col.name, null, { useDefault: true });
+    setEditingDraftCell(null);
+    resultsPaneRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const handleDraftInlineTab = useCallback(
+    (draftId: string, colIdx: number, rawText: string, shiftKey: boolean) => {
+      stageDraftRowCell(draftId, colIdx, rawText);
+      const cols = columnsMetaRef.current;
+      const dir = shiftKey ? -1 : 1;
+      let nextCol = colIdx + dir;
+      while (nextCol >= 0 && nextCol < cols.length) {
+        if (cols[nextCol].editable) {
+          startEditingDraftCell(draftId, nextCol);
+          return;
+        }
+        nextCol += dir;
+      }
+      setEditingDraftCell(null);
+      resultsPaneRef.current?.focus({ preventScroll: true });
+    },
+    [stageDraftRowCell, startEditingDraftCell],
+  );
+
+  const handleInsertNewRow = useCallback(
+    (afterRowIdx?: number | null) => {
+      if (!isResultEditable || isSavingEdits || !onInsertRow) return;
+      const draftId = onInsertRow(afterRowIdx ?? activeCell?.rowIdx ?? null);
+      closeContextMenu();
+      if (draftId) {
+        const firstEditableCol = columnsMetaRef.current.findIndex(
+          (col) => col.editable && !col.isAutoIncrement && !col.hasDefault,
+        );
+        const fallbackCol = columnsMetaRef.current.findIndex((col) => col.editable);
+        const targetCol = firstEditableCol >= 0 ? firstEditableCol : fallbackCol;
+        if (targetCol >= 0) {
+          window.requestAnimationFrame(() => {
+            startEditingDraftCell(draftId, targetCol);
+          });
+        }
+      }
+    },
+    [isResultEditable, isSavingEdits, onInsertRow, activeCell?.rowIdx, closeContextMenu, startEditingDraftCell],
+  );
+
+  const handleDuplicateTargetRow = useCallback(
+    (sourceRowIdx: number) => {
+      if (!isResultEditable || isSavingEdits || !onDuplicateRow) return;
+      const draftId = onDuplicateRow(sourceRowIdx);
+      closeContextMenu();
+      if (draftId) {
+        const firstEditableCol = columnsMetaRef.current.findIndex((col) => col.editable);
+        if (firstEditableCol >= 0) {
+          window.requestAnimationFrame(() => {
+            startEditingDraftCell(draftId, firstEditableCol);
+          });
+        }
+      }
+    },
+    [isResultEditable, isSavingEdits, onDuplicateRow, closeContextMenu, startEditingDraftCell],
+  );
+
+  const handleToggleDeleteSelectedRows = useCallback(() => {
+    if (!isResultEditable || isSavingEdits || selectedRowIndices.length === 0) return;
+    const allDeleted = selectedRowIndices.every((idx) =>
+      stagingStats.deletedRowIndices.has(idx),
+    );
+    if (allDeleted) {
+      onUnmarkRowsForDelete?.(selectedRowIndices);
+    } else if (onMarkRowsForDelete) {
+      onMarkRowsForDelete(selectedRowIndices);
+    } else if (onToggleDeleteRow && selectedRowIndices.length === 1) {
+      onToggleDeleteRow(selectedRowIndices[0]);
+    }
+    closeContextMenu();
+  }, [
+    isResultEditable,
+    isSavingEdits,
+    selectedRowIndices,
+    stagingStats.deletedRowIndices,
+    onMarkRowsForDelete,
+    onUnmarkRowsForDelete,
+    onToggleDeleteRow,
+    closeContextMenu,
+  ]);
 
   const handleRequestSaveEdits = useCallback(() => {
     if (!hasStagedEdits || isSavingEdits || !onSaveGridEdits) return;
@@ -1910,52 +2300,126 @@ export const ResultsGrid = memo(function ResultsGrid({
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => e.stopPropagation()}
         >
-          {contextMenuTargetCoord && contextMenuEditMeta.canEdit && (
+          {contextMenuTargetCoord && isResultEditable && !isSavingEdits && (
             <>
               <div className="south-grid-context-menu-header">Edição inline</div>
-              <button
-                type="button"
-                className="south-grid-context-menu-item"
-                role="menuitem"
-                onClick={() =>
-                  startEditingCell(contextMenuTargetCoord.rowIdx, contextMenuTargetCoord.colIdx)
-                }
-              >
-                <span className="south-grid-context-menu-item-label">
-                  <Pencil size={12} />
-                  <span>Editar célula</span>
-                </span>
-                <span className="south-grid-context-menu-hint">F2</span>
-              </button>
-              <button
-                type="button"
-                className="south-grid-context-menu-item"
-                role="menuitem"
-                onClick={() =>
-                  handleSetCellNull(contextMenuTargetCoord.rowIdx, contextMenuTargetCoord.colIdx)
-                }
-              >
-                <span className="south-grid-context-menu-item-label">
-                  <Ban size={12} />
-                  <span>Definir como NULL</span>
-                </span>
-                <span className="south-grid-context-menu-hint">Ctrl+Shift+Del</span>
-              </button>
-              {contextMenuEditMeta.isEdited && onRevertCellEdit && (
-                <button
-                  type="button"
-                  className="south-grid-context-menu-item"
-                  role="menuitem"
-                  onClick={() => {
-                    onRevertCellEdit(contextMenuTargetCoord.rowIdx, contextMenuEditMeta.colName);
-                    closeContextMenu();
-                  }}
-                >
-                  <span className="south-grid-context-menu-item-label">
-                    <Undo2 size={12} />
-                    <span>Reverter valor original</span>
-                  </span>
-                </button>
+              {contextMenuEditMeta.canEdit && (
+                <>
+                  <button
+                    type="button"
+                    className="south-grid-context-menu-item"
+                    role="menuitem"
+                    onClick={() =>
+                      startEditingCell(contextMenuTargetCoord.rowIdx, contextMenuTargetCoord.colIdx)
+                    }
+                  >
+                    <span className="south-grid-context-menu-item-label">
+                      <Pencil size={12} />
+                      <span>Editar célula</span>
+                    </span>
+                    <span className="south-grid-context-menu-hint">F2</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="south-grid-context-menu-item"
+                    role="menuitem"
+                    onClick={() =>
+                      handleSetCellNull(contextMenuTargetCoord.rowIdx, contextMenuTargetCoord.colIdx)
+                    }
+                  >
+                    <span className="south-grid-context-menu-item-label">
+                      <Ban size={12} />
+                      <span>Definir como NULL</span>
+                    </span>
+                    <span className="south-grid-context-menu-hint">Ctrl+Shift+Del</span>
+                  </button>
+                  {contextMenuEditMeta.isEdited && onRevertCellEdit && (
+                    <button
+                      type="button"
+                      className="south-grid-context-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        onRevertCellEdit(contextMenuTargetCoord.rowIdx, contextMenuEditMeta.colName);
+                        closeContextMenu();
+                      }}
+                    >
+                      <span className="south-grid-context-menu-item-label">
+                        <Undo2 size={12} />
+                        <span>Reverter valor original</span>
+                      </span>
+                    </button>
+                  )}
+                </>
+              )}
+              {(onInsertRow || onDuplicateRow || onToggleDeleteRow || onMarkRowsForDelete) && (
+                <>
+                  {contextMenuEditMeta.canEdit && <div className="south-grid-context-menu-sep" />}
+                  {onInsertRow && (
+                    <button
+                      type="button"
+                      className="south-grid-context-menu-item"
+                      role="menuitem"
+                      onClick={() => handleInsertNewRow(contextMenuTargetCoord.rowIdx)}
+                    >
+                      <span className="south-grid-context-menu-item-label">
+                        <Plus size={12} />
+                        <span>Inserir nova linha</span>
+                      </span>
+                    </button>
+                  )}
+                  {onDuplicateRow && (
+                    <button
+                      type="button"
+                      className="south-grid-context-menu-item"
+                      role="menuitem"
+                      onClick={() => handleDuplicateTargetRow(contextMenuTargetCoord.rowIdx)}
+                    >
+                      <span className="south-grid-context-menu-item-label">
+                        <CopyPlus size={12} />
+                        <span>Duplicar linha</span>
+                      </span>
+                    </button>
+                  )}
+                  {(onToggleDeleteRow || onMarkRowsForDelete) && (
+                    <button
+                      type="button"
+                      className="south-grid-context-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        if (selectedRowIndices.length > 1) {
+                          handleToggleDeleteSelectedRows();
+                        } else if (onToggleDeleteRow) {
+                          onToggleDeleteRow(contextMenuTargetCoord.rowIdx);
+                          closeContextMenu();
+                        } else {
+                          handleToggleDeleteSelectedRows();
+                        }
+                      }}
+                    >
+                      <span className="south-grid-context-menu-item-label">
+                        {stagingStats.deletedRowIndices.has(contextMenuTargetCoord.rowIdx) ? (
+                          <>
+                            <Undo2 size={12} />
+                            <span>
+                              {selectedRowIndices.length > 1
+                                ? `Desmarcar exclusão (${selectedRowIndices.length} linhas)`
+                                : 'Desmarcar exclusão da linha'}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Trash2 size={12} />
+                            <span>
+                              {selectedRowIndices.length > 1
+                                ? `Excluir linhas selecionadas (${selectedRowIndices.length})`
+                                : 'Excluir linha'}
+                            </span>
+                          </>
+                        )}
+                      </span>
+                    </button>
+                  )}
+                </>
               )}
               <div className="south-grid-context-menu-sep" />
             </>
@@ -2227,18 +2691,15 @@ export const ResultsGrid = memo(function ResultsGrid({
     }
 
     if (hasStagedEdits || isSavingEdits) {
-      const cellLabel = stagingStats.editedCellCount === 1 ? 'célula alterada' : 'células alteradas';
-      const rowLabel = stagingStats.editedRowCount === 1 ? 'registro' : 'registros';
+      const summaryText = formatGridStagingSummaryText(stagingStats);
+      const hasDeletes = stagingStats.deletedRowCount > 0;
 
       return (
         <div className="south-grid-staging-bar" role="region" aria-label="Alterações pendentes na grade">
           <div className="south-grid-staging-summary">
             <Pencil size={13} />
             <span>
-              <strong>
-                {stagingStats.editedCellCount.toLocaleString('pt-BR')} {cellLabel}
-              </strong>{' '}
-              em {stagingStats.editedRowCount.toLocaleString('pt-BR')} {rowLabel}
+              <strong>{summaryText || 'Alterações pendentes'}</strong>
             </span>
             {connectionEnvironment === 'production' && (
               <span className="south-badge south-badge-danger">Produção</span>
@@ -2252,7 +2713,7 @@ export const ResultsGrid = memo(function ResultsGrid({
           </div>
 
           <div className="south-grid-staging-actions">
-            <Tooltip content="Visualizar e copiar os comandos SQL de atualização antes de salvar" placement="top">
+            <Tooltip content="Visualizar e copiar os comandos SQL pendentes antes de salvar" placement="top">
               <button
                 type="button"
                 className="south-btn south-btn-compact"
@@ -2264,13 +2725,14 @@ export const ResultsGrid = memo(function ResultsGrid({
               </button>
             </Tooltip>
 
-            <Tooltip content="Descartar todas as alterações pendentes na grade" placement="top">
+            <Tooltip content="Descartar todas as inserções, alterações e exclusões pendentes" placement="top">
               <button
                 type="button"
                 className="south-btn south-btn-compact"
                 disabled={isSavingEdits}
                 onClick={() => {
                   cancelEditingCell();
+                  cancelEditingDraftCell();
                   onDiscardGridEdits?.();
                 }}
               >
@@ -2284,15 +2746,15 @@ export const ResultsGrid = memo(function ResultsGrid({
                 saveSecurity.isBlocked
                   ? 'Bloqueado pela política de segurança da conexão'
                   : saveSecurity.requiresConfirmation
-                    ? 'Revisar e confirmar alterações antes de enviar ao banco (Ctrl+S)'
-                    : 'Salvar alterações pendentes no banco de dados (Ctrl+S)'
+                    ? 'Revisar e confirmar operações antes de enviar ao banco (Ctrl+S)'
+                    : 'Salvar operações pendentes no banco de dados (Ctrl+S)'
               }
               placement="top"
             >
               <button
                 type="button"
                 className={`south-btn south-btn-compact ${
-                  connectionEnvironment === 'production'
+                  connectionEnvironment === 'production' || hasDeletes
                     ? 'south-btn-danger'
                     : 'south-btn-primary'
                 }`}
@@ -2307,7 +2769,7 @@ export const ResultsGrid = memo(function ResultsGrid({
                 <span>
                   {isSavingEdits
                     ? 'Salvando...'
-                    : `Salvar (${stagingStats.editedCellCount})`}
+                    : `Salvar (${stagingStats.totalPendingCount})`}
                 </span>
               </button>
             </Tooltip>
@@ -2368,17 +2830,109 @@ export const ResultsGrid = memo(function ResultsGrid({
     isSavingEdits,
     gridStaging?.lastError,
     gridStaging?.lastSuccessMessage,
-    stagingStats.editedCellCount,
-    stagingStats.editedRowCount,
+    stagingStats,
     connectionEnvironment,
     sqlPreview.fullSql,
     saveSecurity.isBlocked,
     saveSecurity.requiresConfirmation,
     cancelEditingCell,
+    cancelEditingDraftCell,
     onDiscardGridEdits,
     onSaveGridEdits,
     handleRequestSaveEdits,
     onClearGridStagingFeedback,
+  ]);
+
+  const rowCrudControls = useMemo(() => {
+    if (!isResultEditable || (!onInsertRow && !onDuplicateRow && !onToggleDeleteRow && !onMarkRowsForDelete)) {
+      return null;
+    }
+    const hasSelectedRow = selectedRowIndices.length > 0;
+    const allSelectedDeleted =
+      hasSelectedRow &&
+      selectedRowIndices.every((idx) => stagingStats.deletedRowIndices.has(idx));
+
+    return (
+      <div
+        className="south-grid-row-crud-controls"
+        role="group"
+        aria-label="Ações de linha na grade"
+      >
+        {onInsertRow && (
+          <Tooltip content="Inserir nova linha rascunho na grade" placement="top">
+            <button
+              type="button"
+              className="south-grid-row-crud-btn is-insert"
+              disabled={isSavingEdits}
+              aria-label="Inserir nova linha"
+              onClick={() => handleInsertNewRow(activeCell?.rowIdx ?? null)}
+            >
+              <Plus size={13} />
+            </button>
+          </Tooltip>
+        )}
+        {onDuplicateRow && (
+          <Tooltip
+            content={
+              activeCell
+                ? `Duplicar registro #${activeCell.rowIdx + 1} (limpa chaves e colunas únicas)`
+                : 'Selecione uma linha para duplicar'
+            }
+            placement="top"
+          >
+            <button
+              type="button"
+              className="south-grid-row-crud-btn"
+              disabled={isSavingEdits || !activeCell || activeCell.rowIdx >= activeRows.length}
+              aria-label="Duplicar linha selecionada"
+              onClick={() => {
+                if (activeCell) {
+                  handleDuplicateTargetRow(activeCell.rowIdx);
+                }
+              }}
+            >
+              <CopyPlus size={13} />
+            </button>
+          </Tooltip>
+        )}
+        {(onToggleDeleteRow || onMarkRowsForDelete) && (
+          <Tooltip
+            content={
+              !hasSelectedRow
+                ? 'Selecione uma ou mais linhas para marcar exclusão'
+                : allSelectedDeleted
+                  ? `Desmarcar exclusão (${selectedRowIndices.length} ${selectedRowIndices.length === 1 ? 'linha' : 'linhas'})`
+                  : `Marcar para exclusão (${selectedRowIndices.length} ${selectedRowIndices.length === 1 ? 'linha' : 'linhas'})`
+            }
+            placement="top"
+          >
+            <button
+              type="button"
+              className={`south-grid-row-crud-btn ${allSelectedDeleted ? '' : 'is-delete'}`}
+              disabled={isSavingEdits || !hasSelectedRow}
+              aria-label={allSelectedDeleted ? 'Desmarcar exclusão' : 'Excluir linhas selecionadas'}
+              onClick={handleToggleDeleteSelectedRows}
+            >
+              {allSelectedDeleted ? <Undo2 size={13} /> : <Trash2 size={13} />}
+            </button>
+          </Tooltip>
+        )}
+      </div>
+    );
+  }, [
+    isResultEditable,
+    onInsertRow,
+    onDuplicateRow,
+    onToggleDeleteRow,
+    onMarkRowsForDelete,
+    selectedRowIndices,
+    stagingStats.deletedRowIndices,
+    isSavingEdits,
+    activeCell,
+    activeRows.length,
+    handleInsertNewRow,
+    handleDuplicateTargetRow,
+    handleToggleDeleteSelectedRows,
   ]);
 
   const sqlPreviewModalNode = (
@@ -2747,6 +3301,7 @@ export const ResultsGrid = memo(function ResultsGrid({
 
           <div className="south-results-statusbar-right">
             {hasTabularData && editabilityBadge}
+            {hasTabularData && rowCrudControls}
             {hasTabularData && selectionAndMatchBadges}
             {hasTabularData && cursorModeControl}
             {hasTabularData && auxPanelToggleControl}
@@ -2835,39 +3390,70 @@ export const ResultsGrid = memo(function ResultsGrid({
                   onBlur={handleTableBodyBlur}
                   onContextMenu={handleTableContextMenu}
                 >
-                  {displayResult.rows.length === 0 ? (
+                  {displayResult.rows.length === 0 && insertedDraftRows.length === 0 ? (
                     <tr>
                       <td colSpan={displayResult.columns.length + 1} className="south-meta-empty">
                         A consulta foi executada com sucesso, mas não retornou registros.
                       </td>
                     </tr>
                   ) : (
-                    displayResult.rows.map((row, rowIdx) => (
-                      <ResultGridRow
-                        key={rowIdx}
-                        row={row}
-                        rowIdx={rowIdx}
-                        columnsMeta={columnsMeta}
-                        isAddedRow={false}
-                        isStagedRow={stagingStats.editedRowIndices.has(rowIdx)}
-                        rowStagedEdits={stagedEditsByRow.get(rowIdx)}
-                        activeColIdx={activeCell?.rowIdx === rowIdx ? activeCell.colIdx : -1}
-                        editingColIdx={editingCell?.rowIdx === rowIdx ? editingCell.colIdx : -1}
-                        editingInitialValue={
-                          editingCell?.rowIdx === rowIdx ? editingCell.initialValue : ''
-                        }
-                        rowSelectedCols={selectedColsByRow.get(rowIdx)}
-                        activeMatchKey={activeMatchKey}
-                        isDiffFlashActive={false}
-                        isSavingEdits={isSavingEdits}
-                        canRevert={Boolean(onRevertCellEdit)}
-                        onRevertCellEdit={onRevertCellEdit}
-                        onCommitEdit={commitEditingCell}
-                        onCancelEdit={cancelEditingCell}
-                        onSetNull={handleSetCellNull}
-                        onTabEdit={handleInlineTab}
-                      />
-                    ))
+                    <>
+                      {displayResult.rows.map((row, rowIdx) => (
+                        <ResultGridRow
+                          key={rowIdx}
+                          row={row}
+                          rowIdx={rowIdx}
+                          columnsMeta={columnsMeta}
+                          isAddedRow={false}
+                          isStagedRow={stagingStats.editedRowIndices.has(rowIdx)}
+                          isDeletedRow={stagingStats.deletedRowIndices.has(rowIdx)}
+                          rowStagedEdits={stagedEditsByRow.get(rowIdx)}
+                          activeColIdx={activeCell?.rowIdx === rowIdx ? activeCell.colIdx : -1}
+                          editingColIdx={editingCell?.rowIdx === rowIdx ? editingCell.colIdx : -1}
+                          editingInitialValue={
+                            editingCell?.rowIdx === rowIdx ? editingCell.initialValue : ''
+                          }
+                          rowSelectedCols={selectedColsByRow.get(rowIdx)}
+                          activeMatchKey={activeMatchKey}
+                          isDiffFlashActive={false}
+                          isSavingEdits={isSavingEdits}
+                          canRevert={Boolean(onRevertCellEdit)}
+                          canToggleDelete={Boolean(isResultEditable && onToggleDeleteRow)}
+                          onRevertCellEdit={onRevertCellEdit}
+                          onToggleDeleteRow={onToggleDeleteRow}
+                          onCommitEdit={commitEditingCell}
+                          onCancelEdit={cancelEditingCell}
+                          onSetNull={handleSetCellNull}
+                          onTabEdit={handleInlineTab}
+                        />
+                      ))}
+                      {insertedDraftRows.map((draftRow, draftIdx) => (
+                        <InsertedDraftGridRow
+                          key={draftRow.draftId}
+                          draftRow={draftRow}
+                          displayNumber={draftIdx + 1}
+                          columnsMeta={columnsMeta}
+                          editingColIdx={
+                            editingDraftCell?.draftId === draftRow.draftId
+                              ? editingDraftCell.colIdx
+                              : -1
+                          }
+                          editingInitialValue={
+                            editingDraftCell?.draftId === draftRow.draftId
+                              ? editingDraftCell.initialValue
+                              : ''
+                          }
+                          isSavingEdits={isSavingEdits}
+                          onStartEdit={startEditingDraftCell}
+                          onCommitEdit={commitEditingDraftCell}
+                          onCancelEdit={cancelEditingDraftCell}
+                          onSetNull={handleSetDraftCellNull}
+                          onSetDefault={handleSetDraftCellDefault}
+                          onTabEdit={handleDraftInlineTab}
+                          onDiscardDraft={(id) => onRevertInsertedRow?.(id)}
+                        />
+                      ))}
+                    </>
                   )}
                 </tbody>
               </table>
@@ -3010,6 +3596,7 @@ export const ResultsGrid = memo(function ResultsGrid({
               <span>Exibição limitada ao teto configurado para manter a fluidez da interface.</span>
             </span>
           )}
+          {hasTabularData && rowCrudControls}
           {hasTabularData && selectionAndMatchBadges}
           {hasTabularData && cursorModeControl}
           {hasTabularData && auxPanelToggleControl}
@@ -3052,46 +3639,77 @@ export const ResultsGrid = memo(function ResultsGrid({
                 onBlur={handleTableBodyBlur}
                 onContextMenu={handleTableContextMenu}
               >
-                {result.rows.length === 0 ? (
+                {result.rows.length === 0 && insertedDraftRows.length === 0 ? (
                   <tr>
                     <td colSpan={result.columns.length + 1} className="south-meta-empty">
                       A consulta foi executada com sucesso, mas não retornou registros.
                     </td>
                   </tr>
                 ) : (
-                  result.rows.map((row, rowIdx) => {
-                    const isAddedRow =
-                      isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(rowIdx));
-                    return (
-                      <ResultGridRow
-                        key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${rowIdx}` : rowIdx}
-                        row={row}
-                        rowIdx={rowIdx}
+                  <>
+                    {result.rows.map((row, rowIdx) => {
+                      const isAddedRow =
+                        isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(rowIdx));
+                      return (
+                        <ResultGridRow
+                          key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${rowIdx}` : rowIdx}
+                          row={row}
+                          rowIdx={rowIdx}
+                          columnsMeta={columnsMeta}
+                          isAddedRow={isAddedRow}
+                          isStagedRow={stagingStats.editedRowIndices.has(rowIdx)}
+                          isDeletedRow={stagingStats.deletedRowIndices.has(rowIdx)}
+                          rowStagedEdits={stagedEditsByRow.get(rowIdx)}
+                          activeColIdx={activeCell?.rowIdx === rowIdx ? activeCell.colIdx : -1}
+                          editingColIdx={editingCell?.rowIdx === rowIdx ? editingCell.colIdx : -1}
+                          editingInitialValue={
+                            editingCell?.rowIdx === rowIdx ? editingCell.initialValue : ''
+                          }
+                          rowSelectedCols={selectedColsByRow.get(rowIdx)}
+                          activeMatchKey={activeMatchKey}
+                          isDiffFlashActive={isDiffFlashActive}
+                          diffChangedCells={resultsDiff?.changedCells}
+                          diffPreviousValues={resultsDiff?.previousValues}
+                          diffUpdatedAtMs={resultsDiff?.updatedAtMs}
+                          isSavingEdits={isSavingEdits}
+                          canRevert={Boolean(onRevertCellEdit)}
+                          canToggleDelete={Boolean(isResultEditable && onToggleDeleteRow)}
+                          onRevertCellEdit={onRevertCellEdit}
+                          onToggleDeleteRow={onToggleDeleteRow}
+                          onCommitEdit={commitEditingCell}
+                          onCancelEdit={cancelEditingCell}
+                          onSetNull={handleSetCellNull}
+                          onTabEdit={handleInlineTab}
+                        />
+                      );
+                    })}
+                    {insertedDraftRows.map((draftRow, draftIdx) => (
+                      <InsertedDraftGridRow
+                        key={draftRow.draftId}
+                        draftRow={draftRow}
+                        displayNumber={draftIdx + 1}
                         columnsMeta={columnsMeta}
-                        isAddedRow={isAddedRow}
-                        isStagedRow={stagingStats.editedRowIndices.has(rowIdx)}
-                        rowStagedEdits={stagedEditsByRow.get(rowIdx)}
-                        activeColIdx={activeCell?.rowIdx === rowIdx ? activeCell.colIdx : -1}
-                        editingColIdx={editingCell?.rowIdx === rowIdx ? editingCell.colIdx : -1}
-                        editingInitialValue={
-                          editingCell?.rowIdx === rowIdx ? editingCell.initialValue : ''
+                        editingColIdx={
+                          editingDraftCell?.draftId === draftRow.draftId
+                            ? editingDraftCell.colIdx
+                            : -1
                         }
-                        rowSelectedCols={selectedColsByRow.get(rowIdx)}
-                        activeMatchKey={activeMatchKey}
-                        isDiffFlashActive={isDiffFlashActive}
-                        diffChangedCells={resultsDiff?.changedCells}
-                        diffPreviousValues={resultsDiff?.previousValues}
-                        diffUpdatedAtMs={resultsDiff?.updatedAtMs}
+                        editingInitialValue={
+                          editingDraftCell?.draftId === draftRow.draftId
+                            ? editingDraftCell.initialValue
+                            : ''
+                        }
                         isSavingEdits={isSavingEdits}
-                        canRevert={Boolean(onRevertCellEdit)}
-                        onRevertCellEdit={onRevertCellEdit}
-                        onCommitEdit={commitEditingCell}
-                        onCancelEdit={cancelEditingCell}
-                        onSetNull={handleSetCellNull}
-                        onTabEdit={handleInlineTab}
+                        onStartEdit={startEditingDraftCell}
+                        onCommitEdit={commitEditingDraftCell}
+                        onCancelEdit={cancelEditingDraftCell}
+                        onSetNull={handleSetDraftCellNull}
+                        onSetDefault={handleSetDraftCellDefault}
+                        onTabEdit={handleDraftInlineTab}
+                        onDiscardDraft={(id) => onRevertInsertedRow?.(id)}
                       />
-                    );
-                  })
+                    ))}
+                  </>
                 )}
               </tbody>
             </table>

@@ -323,6 +323,10 @@ export interface GridEditableColumnBinding {
   editable: boolean;
   readOnlyReason?: string;
   isKeyColumn: boolean;
+  isUnique?: boolean;
+  isAutoIncrement?: boolean;
+  hasDefault?: boolean;
+  defaultValue?: string | null;
   dataType?: string;
   nullable?: boolean;
 }
@@ -355,11 +359,24 @@ export interface GridRowUpdatePayload {
   changes: GridCellChangePayload[];
 }
 
+export interface GridRowInsertPayload {
+  draftId: string;
+  values: GridCellChangePayload[];
+  omitColumns: string[];
+}
+
+export interface GridRowDeletePayload {
+  rowIndex: number;
+  keys: GridKeyMatchValue[];
+}
+
 export interface GridApplyEditsRequest extends QueryTabDatabaseContext {
   connectionId: string;
   tabId?: string;
   target: GridEditableTableRef;
   updates: GridRowUpdatePayload[];
+  inserts?: GridRowInsertPayload[];
+  deletes?: GridRowDeletePayload[];
   useTransaction?: boolean;
   isolationLevel?: TransactionIsolationLevel;
 }
@@ -367,6 +384,8 @@ export interface GridApplyEditsRequest extends QueryTabDatabaseContext {
 export interface GridApplyEditsResult {
   updatedRows: number;
   updatedCells: number;
+  insertedRows?: number;
+  deletedRows?: number;
   executionTimeMs: number;
   inTabTransaction: boolean;
   message: string;
@@ -445,6 +464,8 @@ export interface ColumnMetadata {
   isPrimaryKey: boolean;
   isForeignKey: boolean;
   foreignKeyTarget?: string;
+  isAutoIncrement?: boolean;
+  hasDefault?: boolean;
 }
 
 export interface IndexMetadata {

@@ -43,5 +43,6 @@ atualizado: 2026-12-30
 ## Navegação do Recurso
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
-- **Ideia de Origem:** [IDEIA-018: Comparador Visual de Resultados entre Duas Abas (Diff de Dados)](../../novas_ideias/registro_ideias.md#ideia-018)
+- **Registro de Implementação:** [rec_051_comparador_resultados_abas.md](../../recursos_implementados/rec_051_comparador_resultados_abas.md)
+- **Ideia de Origem:** [IDEIA-018: Comparador Visual de Resultados entre Duas Abas (Diff de Dados)](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-018)
 - **Requisito Funcional:** [RF-056](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -7858,6 +7858,184 @@ body.south-is-resizing-row * {
   line-height: 1.45;
 }
 
+/* ── Inserção, Duplicação e Exclusão de Linhas (REC-052 / IDEIA-061) ────────── */
+
+.south-grid-row-crud-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-elevated);
+}
+
+.south-grid-row-crud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.south-grid-row-crud-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.south-grid-row-crud-btn.is-insert:hover:not(:disabled) {
+  background: var(--grid-inserted-row-bg);
+  color: var(--grid-inserted-marker);
+}
+
+.south-grid-row-crud-btn.is-delete:hover:not(:disabled) {
+  background: var(--grid-deleted-row-bg);
+  color: var(--grid-deleted-marker);
+}
+
+.south-grid-row-crud-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.south-results-table tbody tr.is-staged-insert {
+  background: var(--grid-inserted-row-bg);
+}
+
+.south-results-table tbody tr.is-staged-insert > td.south-results-row-index {
+  box-shadow: inset 3px 0 0 var(--grid-inserted-marker);
+  color: var(--grid-inserted-marker);
+  font-weight: 600;
+}
+
+.south-results-table tbody tr.is-staged-delete {
+  background: var(--grid-deleted-row-bg);
+}
+
+.south-results-table tbody tr.is-staged-delete > td {
+  color: var(--grid-deleted-marker);
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.south-results-table tbody tr.is-staged-delete > td.south-results-row-index {
+  box-shadow: inset 3px 0 0 var(--grid-deleted-marker);
+  color: var(--grid-deleted-marker);
+  text-decoration: none;
+  opacity: 1;
+  font-weight: 600;
+}
+
+.south-results-row-index-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.south-grid-row-state-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.south-grid-row-state-pill.is-insert {
+  background: var(--grid-inserted-row-bg);
+  border: 1px solid var(--grid-inserted-row-border);
+  color: var(--grid-inserted-marker);
+}
+
+.south-grid-row-state-pill.is-delete {
+  background: var(--grid-deleted-row-bg);
+  border: 1px solid var(--grid-deleted-row-border);
+  color: var(--grid-deleted-marker);
+}
+
+.south-grid-row-mini-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity var(--transition-fast), background var(--transition-fast);
+}
+
+.south-grid-row-mini-action:hover:not(:disabled) {
+  opacity: 1;
+  background: var(--color-surface-hover);
+}
+
+.south-cell-default-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--grid-default-pill-bg);
+  color: var(--grid-default-pill-text);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-style: italic;
+}
+
+.south-grid-sql-op-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.south-grid-sql-op-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.south-grid-sql-op-badge.is-insert {
+  background: var(--grid-inserted-row-bg);
+  border: 1px solid var(--grid-inserted-row-border);
+  color: var(--grid-inserted-marker);
+}
+
+.south-grid-sql-op-badge.is-update {
+  background: var(--grid-edited-cell-bg);
+  border: 1px solid var(--grid-edited-cell-border);
+  color: var(--grid-edited-marker);
+}
+
+.south-grid-sql-op-badge.is-delete {
+  background: var(--grid-deleted-row-bg);
+  border: 1px solid var(--grid-deleted-row-border);
+  color: var(--grid-deleted-marker);
+}
+
+.south-inline-editor-action.is-default {
+  color: var(--grid-default-pill-text);
+  border-color: var(--grid-inserted-row-border);
+}
+
 /* Edição bidirecional no Painel de Valor (REC-049 + REC-050) */
 .south-val-meta-actions {
   display: inline-flex;

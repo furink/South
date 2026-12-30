@@ -112,11 +112,33 @@ export function GridSqlPreviewModal({
 
   const isBlocked = security.isBlocked;
   const requiresStrict = security.requiresStrictConfirmation;
+  const hasDeletes = preview.deleteCount > 0 || security.hasDeletes;
   const isDangerTone =
-    isBlocked || requiresStrict || (mode === 'confirm-save' && environment === 'production');
+    isBlocked ||
+    requiresStrict ||
+    hasDeletes ||
+    (mode === 'confirm-save' && environment === 'production');
   const strictSatisfied = confirmText.trim().toUpperCase() === 'CONFIRMAR';
   const canConfirmSave =
     !isSaving && !isBlocked && preview.rowCount > 0 && (!requiresStrict || strictSatisfied);
+
+  const summaryParts: string[] = [];
+  if (preview.insertCount > 0) {
+    summaryParts.push(
+      `${preview.insertCount} ${preview.insertCount === 1 ? 'inserção' : 'inserções'}`,
+    );
+  }
+  if (preview.updateCount > 0) {
+    summaryParts.push(
+      `${preview.updateCount} ${preview.updateCount === 1 ? 'atualização' : 'atualizações'} (${preview.cellCount} ${preview.cellCount === 1 ? 'célula' : 'células'})`,
+    );
+  }
+  if (preview.deleteCount > 0) {
+    summaryParts.push(
+      `${preview.deleteCount} ${preview.deleteCount === 1 ? 'exclusão' : 'exclusões'}`,
+    );
+  }
+  const summaryText = summaryParts.join(' • ');
 
   const headerTitle = isBlocked
     ? 'Salvamento bloqueado pela política de segurança'
@@ -124,13 +146,16 @@ export function GridSqlPreviewModal({
       ? requiresStrict
         ? 'Confirmação reforçada para salvar alterações'
         : 'Confirmar salvamento das alterações'
-      : 'Prévia dos comandos de atualização';
+      : 'Prévia dos comandos pendentes';
 
+  const totalOperations = preview.insertCount + preview.updateCount + preview.deleteCount;
   const subtitle =
     security.reason ??
-    (preview.rowCount === 1
-      ? `1 registro alterado (${preview.cellCount} ${preview.cellCount === 1 ? 'célula' : 'células'}) pronto para persistência parametrizada.`
-      : `${preview.rowCount} registros alterados (${preview.cellCount} células) prontos para persistência parametrizada.`);
+    (summaryText
+      ? `${summaryText} ${totalOperations === 1 ? 'pronta' : 'prontas'} para persistência parametrizada.`
+      : preview.rowCount === 1
+        ? `1 operação pendente pronta para persistência parametrizada.`
+        : `${preview.rowCount} operações pendentes prontas para persistência parametrizada.`);
 
   return createPortal(
     <div
@@ -193,11 +218,28 @@ export function GridSqlPreviewModal({
         <div className="south-modal-body south-guard-body">
           <div className="south-guard-section">
             <div className="south-grid-sql-section-head">
-              <span className="south-guard-section-label">
-                {preview.statements.length === 1
-                  ? 'Comando equivalente (1 registro)'
-                  : `Comandos equivalentes (${preview.statements.length} registros • ${preview.cellCount} células)`}
-              </span>
+              <div className="south-grid-sql-op-badges">
+                <span className="south-guard-section-label">
+                  {preview.statements.length === 1
+                    ? 'Comando equivalente (1 operação)'
+                    : `Comandos equivalentes (${preview.statements.length} operações)`}
+                </span>
+                {preview.insertCount > 0 && (
+                  <span className="south-grid-sql-op-badge is-insert">
+                    INSERT: {preview.insertCount}
+                  </span>
+                )}
+                {preview.updateCount > 0 && (
+                  <span className="south-grid-sql-op-badge is-update">
+                    UPDATE: {preview.updateCount}
+                  </span>
+                )}
+                {preview.deleteCount > 0 && (
+                  <span className="south-grid-sql-op-badge is-delete">
+                    DELETE: {preview.deleteCount}
+                  </span>
+                )}
+              </div>
               <Tooltip
                 content={copied ? 'SQL copiado!' : 'Copiar comandos para a área de transferência'}
                 placement="left"
