@@ -54,13 +54,13 @@ export function criarGerenciadorLotes({
   travaMs = TRAVA_DISPARO_MS,
 } = {}) {
   const cfg = resolverConfigQa(rootDir);
+  const checklistPath = cfg.docsAbs ? path.join(cfg.docsAbs, 'checklist_master.md') : null;
   const disparos = new Map();
   const timersTrava = new Set();
   let watcher = null;
-  let checklistWatched = false;
+  let watchFileAtivo = false;
   let debounce = null;
   let cache = null;
-  const checklistPath = cfg.docsAbs ? path.join(cfg.docsAbs, 'checklist_master.md') : null;
 
   const assinatura = (lote) => `${lote.status}|${lote.iniciadoEm}|${lote.concluidoEm}`;
 
@@ -121,17 +121,6 @@ export function criarGerenciadorLotes({
     }
   }
 
-  function agendarNotificacao() {
-    clearTimeout(debounce);
-    debounce = setTimeout(notificar, 200);
-  }
-
-  function onChecklistStat(curr, prev) {
-    if (curr.mtimeMs !== prev.mtimeMs || curr.size !== prev.size || curr.ino !== prev.ino) {
-      agendarNotificacao();
-    }
-  }
-
   /**
    * Reavalia as travas com dados atuais e entrega a instrução por `enviar`.
    * `enviar` devolve { enviado, ... }; só o envio efetivo ativa a trava contra disparo duplicado.
@@ -160,7 +149,17 @@ export function criarGerenciadorLotes({
     return { ...envio, prompt: lote.instrucao };
   }
 
-  if (enableWatchers && cfg.habilitado && fs.existsSync(cfg.docsAbs)) {
+  function agendarNotificacao() {
+    clearTimeout(debounce);
+    debounce = setTimeout(notificar, 200);
+  }
+
+  function onChecklistStat(curr, prev) {
+    if (curr.mtimeMs === prev.mtimeMs && curr.size === prev.size && curr.ino === prev.ino) return;
+    agendarNotificacao();
+  }
+
+  if (enableWatchers && cfg.habilitado && cfg.docsAbs && fs.existsSync(cfg.docsAbs)) {
     try {
       // Observa o diretório: gravações atômicas trocam o arquivo e encerrariam um watcher por arquivo.
       watcher = fs.watch(cfg.docsAbs, { recursive: true }, (_ev, nome) => {
@@ -171,10 +170,13 @@ export function criarGerenciadorLotes({
     } catch {
       watcher = null;
     }
-    // Fallback por stat (garante detecção confiável no Linux/inotify frente a gravações atômicas via renameSync).
     if (checklistPath) {
-      fs.watchFile(checklistPath, { interval: 350 }, onChecklistStat);
-      checklistWatched = true;
+      try {
+        fs.watchFile(checklistPath, { interval: 350 }, onChecklistStat);
+        watchFileAtivo = true;
+      } catch {
+        watchFileAtivo = false;
+      }
     }
   }
 
@@ -186,11 +188,11 @@ export function criarGerenciadorLotes({
       for (const t of timersTrava) clearTimeout(t);
       watcher?.close();
       watcher = null;
-      if (checklistWatched && checklistPath) {
+      if (watchFileAtivo && checklistPath) {
         try {
           fs.unwatchFile(checklistPath, onChecklistStat);
         } catch {}
-        checklistWatched = false;
+        watchFileAtivo = false;
       }
     },
   };

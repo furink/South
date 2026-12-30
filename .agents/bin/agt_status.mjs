@@ -18,6 +18,7 @@ import {
   parseBooleanFlag,
   salvarEstadoAtomico
 } from './agt_ia_hook.mjs';
+import { carregarCracha, formatarFocoPersona } from './lib/crachas.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -827,5 +828,12 @@ if (agente.modo_execucao && agente.modo_execucao !== 'coordenador') {
 if (agente.tarefa_atual) console.log(`   Tarefa: ${agente.tarefa_atual}`);
 if (iaAtivaSolicitada !== null) {
   console.log(`   Projetor IA: ${iaAtivaSolicitada ? 'ATIVO' : 'STANDBY'} (origem: ${iaOrigem})`);
+}
+if (!['ocioso', 'descanso', 'dormindo'].includes(agente.status)) {
+  try {
+    const cracha = carregarCracha(rootDir, id);
+    const foco = formatarFocoPersona(cracha);
+    if (foco) console.log(`   ${foco}`);
+  } catch { /* fallback silencioso */ }
 }
 

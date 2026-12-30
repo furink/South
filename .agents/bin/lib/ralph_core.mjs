@@ -3,7 +3,8 @@
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
-import { carregarPolitica, verificarBranch, verificarEscopo, branchAtual, arquivosAlterados } from './blast_radius.mjs';
+import { carregarPolitica, verificarBranch, verificarEscopo, intersecarWriteScopes, branchAtual, arquivosAlterados } from './blast_radius.mjs';
+import { carregarCracha } from './crachas.mjs';
 import { criarSafePoint, reverterSafePoint, confirmarSafePoint } from '../safe_point.mjs';
 import { lerJson, escreverJsonAtomico, lerHandoff, gravarHandoff, adquirirLock, liberarLock, registrarFalha, instrucaoAntiRepeticao, iniciarTarefa } from './handoff.mjs';
 import { resolverTierTentativa, resolverExecucaoRunner } from './agent_runner.mjs';
@@ -205,6 +206,15 @@ export function montarPrompt(cwd, item, handoff, escopos, config = {}, opcoes = 
   const guardaExecucao = isLite
     ? 'Não faça push, não instale pacotes.'
     : 'Não faça push, não instale pacotes, não conclua recurso sem homologação (pare em `🧪 Em Testes`).';
+  const cracha = opcoes?.cracha !== undefined
+    ? opcoes.cracha
+    : carregarCracha(cwd, item.personaSugerida || 'AGT-001', { config });
+  const blocoPersona = cracha?.regrasCurtas?.length
+    ? [
+      `## Regras da Persona (${cracha.id}${cracha.nome ? ` ${cracha.nome}` : ''})`,
+      ...cracha.regrasCurtas.map((r) => `- ${r}`),
+    ].join('\n')
+    : '';
   return [
     `# Sessão limpa — Ralph Loop (${item.id}, persona ${item.personaSugerida || 'AGT-001'})`,
     'Leia `.agents/AGENTS.md`. Execute SOMENTE esta entrega, atualize `.agents/handoff.json` (subtarefas_concluidas, arquivos_modificados, decisoes_tomadas, proximo_passo_exato) e encerre.',
@@ -212,6 +222,7 @@ export function montarPrompt(cwd, item, handoff, escopos, config = {}, opcoes = 
     'Se encontrar bloqueio (ex.: Write Jail / arquivo fora do escopo, dependência externa ou decisão humana necessária), NÃO encerre em silêncio: grave `estado: "bloqueada"` ou `"aguardando_humano"` e o motivo em `proximo_passo_exato` no `.agents/handoff.json` antes de sair.',
     guardaExecucao,
     contextoProjeto ? `\n## Contexto do Projeto & Stack\n${contextoProjeto}` : '',
+    blocoPersona ? `\n${blocoPersona}` : '',
     blocoSnapshot ? `\n## Snapshot do Repositório (Nível 0)\n${blocoSnapshot}` : '',
     `\n## Tarefa (${item.tipo || 'demanda'})\n${item.texto}`,
     criterios ? `\n## Critérios de aceite\n${criterios}` : '',
@@ -303,6 +314,11 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
       const escopo = Array.isArray(item.writeScope) && item.writeScope.length > 0
         ? [...new Set([...escopoBase, ...item.writeScope])]
         : escopoBase;
+      const cracha = carregarCracha(cwd, item.personaSugerida || 'AGT-001', { config: configItem });
+      const escopoPersona = cracha?.writeScope ?? null;
+      const escopoEfetivo = escopoPersona !== null
+        ? intersecarWriteScopes(escopo, escopoPersona)
+        : escopo;
 
       if (exigeHumano(item)) {
         atualizarItem(cwd, item.id, 'aguardando_humano');
@@ -379,7 +395,14 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
         const alteradosAntes = new Set(arquivosAlterados(cwd));
         const subtarefasAntes = (h.subtarefas_concluidas || []).length;
         const r = await executarAgente(
-          montarPrompt(cwd, item, h, escopo, configItem, incluirSnapshot !== undefined ? { incluirSnapshot } : {}),
+          montarPrompt(
+            cwd,
+            item,
+            h,
+            escopoEfetivo,
+            configItem,
+            { ...(incluirSnapshot !== undefined ? { incluirSnapshot } : {}), cracha },
+          ),
           item,
           ctxExec,
         );
@@ -447,9 +470,9 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
           const cfgRecarregada = lerJson(path.join(cwd, '.agents/nexus.config.json'), null);
           const cfgAtual = cfgRecarregada ? { ...config, ...cfgRecarregada } : configItem;
           const polAtual = modBr.carregarPolitica(cfgAtual, { rootDir: cwd });
-          esc = modBr.verificarEscopo(alteradosDepois, polAtual, escopo);
+          esc = modBr.verificarEscopo(alteradosDepois, polAtual, escopo, { escopoPersona });
         } else {
-          esc = verificarEscopo(alteradosDepois, politica, escopo);
+          esc = verificarEscopo(alteradosDepois, politica, escopo, { escopoPersona });
         }
         let v = { ok: r.code === 0, falhas: r.code === 0 ? [] : [{ etapa: 'agente', erro: `código de saída ${r.code}` }] };
         if (!esc.ok) {
