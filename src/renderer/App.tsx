@@ -49,6 +49,7 @@ import {
   type PendingTransactionDialogState,
   type PendingTransactionItem,
 } from './components/PendingTransactionModal';
+import { ResultsDiffModal, type DiffTabOption } from './components/ResultsDiffModal';
 import { ResultsGrid } from './components/ResultsGrid';
 import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen } from './components/SplashScreen/SplashScreen';
@@ -212,6 +213,7 @@ export function App() {
     useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
     shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
   );
+  const [isResultsDiffOpen, setIsResultsDiffOpen] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
   const [showSplash, setShowSplash] = useState<boolean>(readSplashEnabled);
   const {
@@ -1262,6 +1264,29 @@ export function App() {
     return connectionTabs.find((t) => t.id === activeTabId) ?? connectionTabs[0];
   }, [connectionTabs, activeTabId]);
 
+  const diffTabOptions = useMemo<DiffTabOption[]>(() => {
+    const connById = new Map(connections.map((c) => [c.id, c]));
+    return tabs
+      .filter((t) => t.result !== null && t.result.columns.length > 0)
+      .map((t) => {
+        const conn = connById.get(t.connectionId);
+        const connectionName = conn?.name ?? 'Conexão';
+        const databaseName = t.database ?? conn?.database ?? null;
+        const rowLabel = `${t.result!.rows.length.toLocaleString('pt-BR')} ${
+          t.result!.rows.length === 1 ? 'linha' : 'linhas'
+        }`;
+        const contextParts = [connectionName, databaseName, rowLabel].filter(Boolean);
+        return {
+          id: t.id,
+          label: `${t.title} — ${connectionName}`,
+          description: contextParts.join(' • '),
+          connectionName,
+          databaseName,
+          result: t.result!,
+        };
+      });
+  }, [tabs, connections]);
+
   const activeQueryTabRef = useRef(activeQueryTab);
   activeQueryTabRef.current = activeQueryTab;
   const selectedConnectionRef = useRef(selectedConnection);
@@ -1893,6 +1918,10 @@ export function App() {
                             activeQueryTab ? handleClearGridStagingFeedback : undefined
                           }
                           onSaveGridEdits={activeQueryTab ? handleSaveGridEdits : undefined}
+                          onOpenResultsDiff={
+                            activeQueryTab ? () => setIsResultsDiffOpen(true) : undefined
+                          }
+                          comparableTabsCount={diffTabOptions.length}
                         />
                       </>
                     )}
@@ -2122,6 +2151,13 @@ export function App() {
           )}
         </div>
       </footer>
+
+      <ResultsDiffModal
+        isOpen={isResultsDiffOpen}
+        tabs={diffTabOptions}
+        initialLeftTabId={activeQueryTab?.id ?? null}
+        onClose={() => setIsResultsDiffOpen(false)}
+      />
 
       <ConnectionModal
         isOpen={isModalOpen}

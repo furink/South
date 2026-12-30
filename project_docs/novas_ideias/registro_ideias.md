@@ -19,7 +19,7 @@
 | IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 🚀 Promovida | Média | Média | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_049_painel_valor_celula.md` (REC-049) |
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v5` | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v5` | Registro local pesquisável de queries executadas (data, conexão, base, tempo) com favoritos |
-| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | Alta | 🧠 High | `feature/pacote-atualizacoes-v3` | Comparação lado a lado de grades de duas abas destacando linhas e células divergentes |
+| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 🚀 Promovida | Média | Alta | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `novos_recursos/rec_051_comparador_resultados_abas/` (REC-051) |
 | IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | Baixa | 17-12-2026 | `feature/pacote-atualizacoes-v1` | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
 | IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | Alta | 🧠 High | `feature/pacote-atualizacoes-v2` | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` (REC-016) |
 | IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 🚀 Promovida | Alta | Alta | 29-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` (REC-050) |
@@ -73,6 +73,9 @@
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v11` | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
 | IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Payload tipado SerializedBinaryCell em querySerializer.ts (64 kilobytes) + alternador Hex/Texto (Auto/utf-8/windows-1252/utf-16le), formatação JSON/XML em 1 clique, persistência de modo, busca/cópia, descompressão gzip/zlib e prévia de imagens |
+| IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v3` | Assistente de importação (DBeaver, pgAdmin, HeidiSQL .txt, DataGrip, Connection String, .env e docker-compose.yml) com inferência de ambiente/proteção, prompt de senha sob demanda, grupos, duplicidades e verificação TCP em lote |
+| IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Selo do grupo + ambiente no cabeçalho da tela principal e da sessão ativa em App.tsx (preservando grid de 4 cards), truncamento com Tooltip, troca rápida entre conexões irmãs do grupo, cópia em 1 clique dos metadados e botão Testar |
+| IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Grupos colapsáveis em ConnectionsSidebar.tsx com persistência, indicador de conexões ativas no grupo recolhido, botão recolher/expandir todos, auto-expansão ao filtrar/selecionar, transição CSS pura, Foco de Grupo (Alt+Clique) e modo Lista Compacta dos cards |
 
 ## Registro Detalhado de Ideias
 
@@ -820,3 +823,122 @@ Leitura instantânea de campos binários textuais sem alterar a consulta SQL, fu
 
 **Próximos Passos:**
 - Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v10`.
+
+---
+
+### IDEIA-072: Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Média
+- **Complexidade:** Média
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 30-12-2026
+
+**Descrição:**
+Implementar um assistente de importação de conexões de banco de dados a partir de outros clientes de SGBD instalados na máquina ou de arquivos exportados pelo usuário, reaproveitando o fluxo de persistência já existente em `ConnectionRepository` (`src/main/connections/connectionRepository.ts`) e o cofre cifrado `SecretStore` (`src/main/security/secretStore.ts`):
+- **Dois modos de entrada na interface:** detecção automática em diretórios padrão do sistema operacional (Windows, macOS e Linux) e seleção manual de arquivo exportado pelo usuário.
+- **Fontes suportadas no escopo inicial:**
+  - **DBeaver:** leitura de `data-sources.json` (nome, motor, host, porta, banco padrão, usuário, pasta/grupo, SSL e túnel SSH).
+  - **pgAdmin 4:** importação de arquivo JSON exportado (`servers.json`), evitando adicionar dependência de leitura de banco SQLite interno apenas para essa tarefa.
+  - **HeidiSQL:** leitura de arquivo de configurações exportado (`.txt`) na versão inicial, deixando eventual leitura direta do Registro do Windows como evolução opcional.
+  - **DataGrip / JetBrains:** leitura de metadados estruturados em `dataSources.xml`.
+  - **String de Conexão (*Connection String*):** opção rápida para colar cadeias padronizadas (`postgres://...`, `mysql://...`, `Server=...`), cobrindo ferramentas diversas e arquivos de ambiente.
+- **Tela de prévia e triagem antes de salvar:** listagem com caixas de seleção para escolher quais conexões importar, filtragem automática dos motores compatíveis com o South (PostgreSQL, MySQL/MariaDB e MSSQL), sinalização de possíveis duplicidades (mesmo motor, host, porta, banco e usuário) e opção de ajuste rápido de nome, grupo e ambiente antes da confirmação.
+- **Tratamento seguro de senhas:** importar exclusivamente metadados de conexão sem tentar descriptografar cofres de terceiros. As conexões importadas ficam marcadas sem senha salva, permitindo informar a credencial já na tela de prévia ou na primeira tentativa de conexão, quando será cifrada via `safeStorage` no `SecretStore`.
+
+**Motivação:**
+Reduzir drasticamente o atrito de adoção e migração para o South por desenvolvedores, analistas e administradores que já possuem dezenas de servidores configurados em ferramentas como DBeaver, pgAdmin, HeidiSQL ou DataGrip.
+
+**Impacto Esperado:**
+Onboarding imediato com migração de ambientes de trabalho inteiros em poucos cliques, preservando integralmente o modelo de segurança de credenciais do South e mantendo o aplicativo leve e sem dependências nativas extras.
+
+**Notas da Discussão:**
+- **Separação arquitetural:** criar módulo dedicado no processo `main` (`src/main/connections/importers/`) com detectores de caminho padrão e *parsers* puros e isolados por cliente (fáceis de cobrir com testes unitários em Vitest), expondo apenas canais IPC tipados em `src/shared/ipc.ts` e `src/preload/index.ts`.
+- **Segurança em primeiro lugar:** não implementar rotinas para quebrar ou descriptografar cofres externos (alto risco de segurança e fragilidade frente a atualizações dos clientes de terceiros).
+- **Conformidade com o Design System:** utilizar exclusivamente tokens CSS (modos Clean e Dark), tooltips estilizadas (`Tooltip.tsx`) e seletores via `SearchableSelect` (sem `<select>` nativo nem atributo `title`).
+
+**Refinamento de ROI (30-12-2026):**
+- **Inferência automática de ambiente e proteção destrutiva:** detectar palavras-chave no nome, grupo ou endereço da conexão (`prod`/`prd`/`live` → `production`; `hml`/`homol`/`stg` → `staging`; demais → `development`) para preencher `environment` e `destructivePolicy` (`src/shared/database.ts`), evitando importar servidores de produção sem a guarda destrutiva (`REC-015`).
+- **Prompt de senha sob demanda na primeira conexão:** reaproveitar o campo já existente `hasPassword: boolean` em `ConnectionConfig` (`src/shared/database.ts`) para exibir um diálogo rápido "Informar senha para conectar" (com opção "Salvar no cofre seguro" via `SecretStore`) quando o usuário conectar em uma conexão importada sem senha, dispensando a abertura do modal completo de edição.
+- **Simplificação do HeidiSQL na versão inicial:** suportar apenas o arquivo `.txt` exportado nativamente pelo HeidiSQL na primeira entrega, eliminando chamadas a processos externos do Windows e parsing específico do Registro do Windows (deixando a leitura direta do Registro como evolução opcional).
+- **Reuso do parser puro de *Connection String* em `ConnectionModal.tsx`:** implementar o parser (`postgres://`, `mysql://`, `Server=...`) como utilitário puro em `src/shared/` para atender tanto o Assistente de Importação quanto um botão "Colar string de conexão" diretamente no cadastro manual de conexão (`ConnectionModal.tsx`), sem IPC adicional.
+- **Pontos de entrada naturais e resolução de duplicidades no *renderer*:** disponibilizar o acesso ao assistente no estado vazio da barra lateral (`ConnectionsSidebar.tsx`), no fluxo de nova conexão e na aba Backup das Configurações (`SettingsModal.tsx`); detectar duplicidades comparando contra `useConnectionsStore` com escolha por item ou em lote (**Ignorar**, **Importar como cópia** ou **Atualizar existente**).
+- **Preservação de grupos/pastas e resumo de motores ignorados:** mapear pastas do DBeaver, grupos do pgAdmin e pastas do HeidiSQL diretamente para o campo `group` já tratado por `groupConnections()` (`ConnectionsSidebar.tsx`), apresentando ao final um resumo discreto das conexões ignoradas por motor não suportado.
+- **Importação de arquivos `.env` e `docker-compose.yml` de projetos locais (✨ Me Surpreenda!!):** aceitar arraste ou seleção de arquivos `.env`, `docker-compose.yml` ou pasta raiz de projeto no mesmo assistente, com *parsers* puros em `src/main/connections/importers/` que identificam variáveis padrão (`DATABASE_URL`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e variáveis nativas do PostgreSQL) e serviços de banco (`postgres`, `mysql`, `mariadb`, `mssql` com resolução da porta publicada no host).
+- **Teste de acessibilidade de rede em lote (TCP) na prévia de importação (✨ Me Surpreenda!!):** adicionar botão "Verificar disponibilidade" na tabela de prévia utilizando `net.createConnection` no processo `main` (timeout curto de ~2s e limite de concorrência) para validar se `host:port` responde na rede antes mesmo de informar senhas, sinalizando servidores acessíveis versus inacessíveis ou dependentes de VPN.
+
+**Próximos Passos:**
+- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 7).
+
+---
+
+### IDEIA-073: Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Baixa
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 30-12-2026
+
+**Descrição:**
+Exibir na tela principal de resumo da conexão selecionada (`src/renderer/App.tsx`, seção de detalhes antes de abrir a sessão) o grupo (`selectedConnection.group`) ao qual a conexão pertence:
+- **Visibilidade imediata no resumo da conexão:** apresentar o nome do grupo diretamente no cabeçalho da conexão (como selo discreto ou junto ao subtítulo `Motor • Ambiente • Grupo`) e/ou como item dedicado na grade de metadados (`.south-detail-grid`, ao lado de `Servidor`, `Banco de dados`, `Usuário` e `Segurança`).
+- **Tratamento para conexões sem grupo:** exibir um texto neutro (ex.: `Sem grupo`) ou ocultar o selo no cabeçalho quando o campo estiver vazio, mantendo o layout limpo e equilibrado.
+
+**Motivação:**
+É muito comum nomear conexões apenas pelo ambiente (`Dev`, `Homol`, `Prod`) diferenciando-as pelo grupo/cliente na barra lateral. Ao selecionar uma conexão (especialmente com a barra lateral recolhida ou com vários grupos abertos), a tela principal atual não informa a qual grupo aquele servidor pertence, exigindo checar o nome do banco ou voltar à barra lateral para confirmar o contexto antes de conectar.
+
+**Impacto Esperado:**
+Identificação imediata do contexto (cliente, projeto ou squad) na tela principal da conexão, reduzindo o risco de conectar no servidor errado com esforço mínimo de implementação.
+
+**Notas da Discussão:**
+- O campo `group?: string` já está disponível em `ConnectionConfig` (`src/shared/database.ts`) e hidratado no *renderer* sem necessidade de alteração no processo `main` ou IPC.
+- Seguir integralmente os tokens CSS do Design System (modos Clean e Dark) e utilizar o componente `Tooltip` caso o nome do grupo seja truncado por reticências.
+
+**Refinamento de ROI (30-12-2026):**
+- **Selo/breadcrumb no cabeçalho preservando a simetria do grid de 4 cards:** exibir o grupo no cabeçalho `.south-detail-title` (`src/renderer/App.tsx`) como selo discreto com ícone de pasta ao lado do título principal (`<h1>`), evitando criar um 5º card órfão em `.south-detail-grid` (`src/renderer/styles/global.css`).
+- **Replicação do grupo no cabeçalho da sessão ativa (pós-conexão):** exibir o grupo também no cabeçalho do workspace quando a conexão estiver ativa (`Grupo / Nome` ou selo discreto), eliminando ambiguidade entre conexões genéricas (`Dev`, `Homol`, `Prod`) durante o uso do Editor SQL com a barra lateral recolhida.
+- **Selo semântico de ambiente e omissão limpa quando sem grupo:** reaproveitar os tokens visuais de ambiente (`Dev`, `Homol`, `Prod` — `REC-024`) ao lado do selo do grupo para leitura imediata do contexto; quando `group` estiver vazio, omitir o selo mantendo o cabeçalho limpo.
+- **Truncamento seguro com `Tooltip` estilizada:** aplicar reticências (`text-overflow: ellipsis`) em nomes extensos de grupo e envolver o selo com o componente oficial `Tooltip` (sem atributo `title` nativo) exibindo o nome completo.
+- **Alternância rápida entre conexões irmãs do mesmo grupo (✨ Me Surpreenda!!):** quando houver outras conexões no mesmo grupo em `useConnectionsStore`, permitir clicar no selo do grupo (ou em pílulas discretas das conexões irmãs) para alternar em 1 clique entre ambientes do mesmo cliente (`Dev` → `Homol` → `Prod`) via `selectConnection`, sem IPC adicional.
+- **Cópia em 1 clique dos metadados e botão "Testar" na tela principal (✨ Me Surpreenda!!):** permitir clicar nos valores dos cards de `.south-detail-grid` (`Servidor`, `Banco de dados`, `Usuário`) para copiar rapidamente com `Tooltip` e feedback visual, além de adicionar botão discreto **Testar** ao lado de **Editar** reutilizando `testConnection` para validar conectividade e VPN antes de abrir a sessão.
+
+**Próximos Passos:**
+- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 8).
+
+---
+
+### IDEIA-074: Grupos de Conexões Colapsáveis no Menu Lateral
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 30-12-2026
+
+**Descrição:**
+Permitir que o usuário recolha e expanda individualmente cada grupo de conexões no menu lateral expandido (`src/renderer/components/ConnectionsSidebar.tsx`, blocos gerados por `groupConnections(filtered)`):
+- **Cabeçalho de grupo interativo:** transformar o título de cada grupo em um controle clicável e acessível por teclado (`button` com `aria-expanded`) acompanhado de ícone chevron rotativo e contagem discreta de conexões do grupo (especialmente útil quando recolhido).
+- **Persistência da preferência do usuário:** salvar os grupos recolhidos em `localStorage` (no mesmo padrão de `SIDEBAR_COLLAPSED_STORAGE_KEY`) para manter a organização escolhida entre sessões do South.
+- **Comportamento inteligente durante a busca:** ao digitar no campo *Filtrar conexões...*, expandir temporariamente os grupos que possuírem resultados correspondentes sem sobrescrever o estado salvo pelo usuário.
+
+**Motivação:**
+À medida que o número de conexões e clientes cadastrados cresce (ex.: vários grupos com `Dev`, `Homol` e `Prod`), o menu lateral exige rolagem frequente. Permitir colapsar grupos fora do foco imediato deixa a barra lateral mais enxuta, organizada e customizável para a rotina diária do usuário.
+
+**Impacto Esperado:**
+Redução de poluição visual e de rolagem na barra lateral de conexões, mantendo acesso rápido aos grupos mais utilizados com esforço mínimo de implementação.
+
+**Notas da Discussão:**
+- Implementação restrita à camada `renderer` (`ConnectionsSidebar.tsx` e `src/renderer/styles/global.css`), sem impacto em IPC ou no processo `main`.
+- Respeitar integralmente os tokens CSS do Design System (modos Clean e Dark) e utilizar o componente oficial `Tooltip` (sem atributo `title` nativo).
+
+**Refinamento de ROI (30-12-2026):**
+- **Indicador de conexões ativas em grupos recolhidos:** reaproveitar `statuses` já disponível em `ConnectionsSidebar.tsx` para exibir um indicador verde discreto com contador (ex.: `● 1`) e `Tooltip` listando os nomes das conexões ativas quando um grupo recolhido possuir sessões abertas, evitando esquecer conexões de produção em segundo plano.
+- **Botão global "Recolher todos / Expandir todos":** adicionar ícone discreto ao lado do botão `+` no cabeçalho `Conexões (N)` (visível quando houver 2 ou mais grupos, com `Tooltip` dinâmica) para alternar todos os grupos em 1 clique.
+- **Auto-expansão ao selecionar externamente:** quando `selectedConnectionId` apontar para uma conexão de um grupo recolhido (ex.: via troca rápida de conexões irmãs da `IDEIA-073` ou paleta `Ctrl+K` da `IDEIA-016`), expandir automaticamente o grupo correspondente mantendo a barra lateral sincronizada.
+- **Transição suave em CSS puro (`grid-template-rows`):** animar a abertura e o fechamento dos grupos apenas com CSS (`1fr` → `0fr`) e tokens de transição de `global.css`, sem medir altura via JavaScript e mantendo compatibilidade futura com as transições customizáveis (`IDEIA-069`).
+- **Modo "Foco de Grupo" em 1 clique via `Alt+Clique` (✨ Me Surpreenda!!):** ao segurar `Alt` e clicar no cabeçalho de um grupo, recolher automaticamente todos os demais grupos e manter aberto apenas o grupo selecionado (com dica na `Tooltip`), facilitando a alternância rápida entre clientes.
+- **Modo Lista Compacta dos cards de conexão (`Normal | Compacto`) (✨ Me Surpreenda!!):** oferecer alternador de densidade no topo da barra lateral reduzindo cada card de 3 linhas para 1 linha densa (`● Nome [Prod]`, ações no *hover* e detalhes completos via `Tooltip` reutilizando `buildConnectionTooltipData`), com persistência em `localStorage`.
+
+**Próximos Passos:**
+- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 8).

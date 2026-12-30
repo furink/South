@@ -4,7 +4,7 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
+| REC-051 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 🧪 | 🧠 High | 30-12-2026 | — | Ver `novos_recursos/rec_051_comparador_resultados_abas/` |
 
 ## Recursos — Implementados
 
@@ -87,7 +87,7 @@
 | IDEIA-015 | Painel de Visualização e Formatação de Valor de Célula | 🚀 Promovida | Média | 29-12-2026 | Ver `recursos_implementados/rec_049_painel_valor_celula.md` (REC-049) |
 | IDEIA-016 | Paleta de Comandos Unificada (Ctrl+K) | 📋 Planejada | Média | 17-12-2026 | Busca rápida pelo teclado para tabelas, conexões, bases ativas, painéis e temas |
 | IDEIA-017 | Histórico Automático de Consultas Executadas e Favoritos (Snippets) | 📋 Planejada | Alta | 17-12-2026 | Registro local pesquisável de queries executadas com reabertura e favoritos |
-| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 📋 Planejada | Média | 17-12-2026 | Comparação lado a lado destacando linhas e células divergentes entre duas abas |
+| IDEIA-018 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | 🚀 Promovida | Média | 30-12-2026 | Ver `novos_recursos/rec_051_comparador_resultados_abas/` (REC-051) |
 | IDEIA-019 | Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão | 🚀 Promovida | Média | 17-12-2026 | Ver `recursos_implementados/rec_008_combobox_banco_dados_conexao.md` (REC-008) |
 | IDEIA-020 | Autocomplete Contextual Inteligente no Editor SQL (Cláusula, Aliases e Blindagem de Cursor) | 🚀 Promovida | Alta | 17-12-2026 | Ver `recursos_implementados/rec_016_autocomplete_contextual_inteligente.md` (REC-016) |
 | IDEIA-021 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | 🚀 Promovida | Alta | 29-12-2026 | Ver `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` (REC-050) |
@@ -141,6 +141,9 @@
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | 29-12-2026 | Motor CSS puro (4 estilos × 3 velocidades, --motion-scale), escopo em modais/abas/seções/gavetas, palco interativo em Configurações e deslize direcional |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | 29-12-2026 | Linked rename de alias via sessão por spans, alerta duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique e toggle nas Configurações |
 | IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | 29-12-2026 | SerializedBinaryCell (teto seguro) + Hex/Texto (Auto/utf-8/windows-1252/utf-16le), encadeamento JSON/XML, persistência de modo, descompressão gzip/zlib e prévia de imagens |
+| IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 📋 Planejada | Média | 30-12-2026 | Assistente de importação (DBeaver, pgAdmin, HeidiSQL .txt, DataGrip, Connection String, .env e docker-compose.yml) com inferência de ambiente/proteção, prompt de senha sob demanda, grupos, duplicidades e verificação TCP em lote |
+| IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 📋 Planejada | Baixa | 30-12-2026 | Selo do grupo + ambiente no cabeçalho da tela principal e da sessão ativa em App.tsx (preservando grid de 4 cards), truncamento com Tooltip, troca rápida entre conexões irmãs do grupo, cópia em 1 clique dos metadados e botão Testar |
+| IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 📋 Planejada | Média | 30-12-2026 | Grupos colapsáveis em ConnectionsSidebar.tsx com persistência, indicador de conexões ativas no grupo recolhido, botão recolher/expandir todos, auto-expansão ao filtrar/selecionar, transição CSS pura, Foco de Grupo (Alt+Clique) e modo Lista Compacta dos cards |
 
 ## Correções e Melhorias (Bugs)
 

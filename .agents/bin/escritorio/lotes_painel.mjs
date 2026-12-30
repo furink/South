@@ -57,8 +57,10 @@ export function criarGerenciadorLotes({
   const disparos = new Map();
   const timersTrava = new Set();
   let watcher = null;
+  let checklistWatched = false;
   let debounce = null;
   let cache = null;
+  const checklistPath = cfg.docsAbs ? path.join(cfg.docsAbs, 'checklist_master.md') : null;
 
   const assinatura = (lote) => `${lote.status}|${lote.iniciadoEm}|${lote.concluidoEm}`;
 
@@ -119,6 +121,17 @@ export function criarGerenciadorLotes({
     }
   }
 
+  function agendarNotificacao() {
+    clearTimeout(debounce);
+    debounce = setTimeout(notificar, 200);
+  }
+
+  function onChecklistStat(curr, prev) {
+    if (curr.mtimeMs !== prev.mtimeMs || curr.size !== prev.size || curr.ino !== prev.ino) {
+      agendarNotificacao();
+    }
+  }
+
   /**
    * Reavalia as travas com dados atuais e entrega a instrução por `enviar`.
    * `enviar` devolve { enviado, ... }; só o envio efetivo ativa a trava contra disparo duplicado.
@@ -152,12 +165,16 @@ export function criarGerenciadorLotes({
       // Observa o diretório: gravações atômicas trocam o arquivo e encerrariam um watcher por arquivo.
       watcher = fs.watch(cfg.docsAbs, { recursive: true }, (_ev, nome) => {
         if (nome && !RE_ARQUIVO_RELEVANTE.test(String(nome).replace(/\\/g, '/'))) return;
-        clearTimeout(debounce);
-        debounce = setTimeout(notificar, 200);
+        agendarNotificacao();
       });
       watcher.on('error', () => {});
     } catch {
       watcher = null;
+    }
+    // Fallback por stat (garante detecção confiável no Linux/inotify frente a gravações atômicas via renameSync).
+    if (checklistPath) {
+      fs.watchFile(checklistPath, { interval: 350 }, onChecklistStat);
+      checklistWatched = true;
     }
   }
 
@@ -169,6 +186,12 @@ export function criarGerenciadorLotes({
       for (const t of timersTrava) clearTimeout(t);
       watcher?.close();
       watcher = null;
+      if (checklistWatched && checklistPath) {
+        try {
+          fs.unwatchFile(checklistPath, onChecklistStat);
+        } catch {}
+        checklistWatched = false;
+      }
     },
   };
 }

@@ -15,6 +15,7 @@ import {
   Eraser,
   FileSpreadsheet,
   FileText,
+  GitCompareArrows,
   Hand,
   Info,
   Loader2,
@@ -276,6 +277,8 @@ interface ResultsGridProps {
   onDiscardGridEdits?: () => void;
   onClearGridStagingFeedback?: () => void;
   onSaveGridEdits?: () => Promise<{ ok: boolean; message?: string; error?: string }>;
+  onOpenResultsDiff?: () => void;
+  comparableTabsCount?: number;
 }
 
 const PRESET_OPTIONS: ReadonlyArray<{ key: LayoutPresetKey; label: string; tip: string }> = [
@@ -688,6 +691,8 @@ export const ResultsGrid = memo(function ResultsGrid({
   onDiscardGridEdits,
   onClearGridStagingFeedback,
   onSaveGridEdits,
+  onOpenResultsDiff,
+  comparableTabsCount = 0,
 }: ResultsGridProps) {
   const cellTooltipId = useId();
   const activeCellRef = useRef<HTMLTableCellElement | null>(null);
@@ -2080,31 +2085,55 @@ export const ResultsGrid = memo(function ResultsGrid({
   const anyWidgetDetached = isWidgetDetached || isValueWidgetDetached;
 
   const auxPanelToggleControl = (
-    <Tooltip
-      content={
-        calcPrefs.isOpen
-          ? 'Ocultar painel de cálculo e valor'
-          : anyWidgetDetached
-            ? 'Widget flutuante ativo — clique para exibir o painel lateral'
-            : 'Exibir painel de cálculo e valor das células selecionadas'
-      }
-      placement="top"
-    >
-      <button
-        type="button"
-        className={`south-icon-btn south-icon-btn-sm ${
-          calcPrefs.isOpen || anyWidgetDetached ? 'is-active' : ''
-        }`}
-        aria-label="Alternar painel de cálculo e valor"
-        aria-pressed={calcPrefs.isOpen || anyWidgetDetached}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleToggleAuxPanel();
-        }}
+    <>
+      {onOpenResultsDiff && (
+        <Tooltip
+          content={
+            comparableTabsCount >= 2
+              ? 'Comparar resultados com outra aba aberta (lado a lado)'
+              : 'Abra e execute uma segunda aba com resultados para comparar lado a lado'
+          }
+          placement="top"
+        >
+          <button
+            type="button"
+            className="south-icon-btn south-icon-btn-sm"
+            aria-label="Comparar resultados com outra aba"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenResultsDiff();
+            }}
+          >
+            <GitCompareArrows size={12} />
+          </button>
+        </Tooltip>
+      )}
+      <Tooltip
+        content={
+          calcPrefs.isOpen
+            ? 'Ocultar painel de cálculo e valor'
+            : anyWidgetDetached
+              ? 'Widget flutuante ativo — clique para exibir o painel lateral'
+              : 'Exibir painel de cálculo e valor das células selecionadas'
+        }
+        placement="top"
       >
-        <Calculator size={12} />
-      </button>
-    </Tooltip>
+        <button
+          type="button"
+          className={`south-icon-btn south-icon-btn-sm ${
+            calcPrefs.isOpen || anyWidgetDetached ? 'is-active' : ''
+          }`}
+          aria-label="Alternar painel de cálculo e valor"
+          aria-pressed={calcPrefs.isOpen || anyWidgetDetached}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleToggleAuxPanel();
+          }}
+        >
+          <Calculator size={12} />
+        </button>
+      </Tooltip>
+    </>
   );
 
   const valueTabContent = useMemo(

@@ -146,6 +146,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-053 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | Alta | Concluído | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) (REC-048) |
 | RF-054 | Painel de Visualização e Formatação de Valor de Célula | Alta | Concluído | Painel de Visualização e Formatação de Valor de Célula (REC-049) |
 | RF-055 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | Alta | Concluído | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura (REC-050) |
+| RF-056 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | Alta | Em Testes | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) (REC-051) |
 
 ---
 
@@ -235,7 +236,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — |
+| RF-056 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | Alta | Em Testes | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) (REC-051) |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
@@ -243,7 +244,7 @@ project_docs/       # Documentação canônica do projeto
 |---|---|---|---|
 | `feature/pacote-atualizacoes-v1` | `REC-001` a `REC-012` (pacote integral concluído) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | ✅ Concluído |
 | `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | ✅ Concluído |
-| `feature/pacote-atualizacoes-v3` | IDEIA-012 (`REC-048`), IDEIA-013 (`REC-046`), IDEIA-014 (`REC-047`), IDEIA-015 (`REC-049`), IDEIA-018, IDEIA-021 (`REC-050`), IDEIA-061 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas, Edição Inline e CRUD de Linhas | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v3` | IDEIA-012 (`REC-048`), IDEIA-013 (`REC-046`), IDEIA-014 (`REC-047`), IDEIA-015 (`REC-049`), IDEIA-018 (`REC-051`), IDEIA-021 (`REC-050`), IDEIA-061, IDEIA-072, IDEIA-073, IDEIA-074 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas, Edição Inline, CRUD de Linhas, Importação de Conexões de Outros SGBDs, Grupo na Tela Principal e Grupos Colapsáveis na Barra Lateral | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028, IDEIA-038 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Gerenciador de Scripts SQLite, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
 | `feature/pacote-atualizacoes-v6` | `REC-018` a `REC-025` (`IDEIA-031` a `IDEIA-037`, `IDEIA-039`) | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | ✅ Concluído |

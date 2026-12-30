@@ -48,11 +48,13 @@
 | SSL | *Secure Sockets Layer* (e seu sucessor TLS) — protocolo de criptografia de transporte | Criptografia de conexões entre o South e servidores de banco de dados |
 | SVG | *Scalable Vector Graphics* — formato vetorial escalável baseado em XML | Vetor mestre da identidade visual do South (`build/`) e componente de marca `SouthLogo` na interface |
 | System Tray | Bandeja do sistema operacional (área de notificação) onde aplicativos permanecem ativos em segundo plano | Hospeda o ícone do South com menu dinâmico de conexões ativas, **Desconectar todas**, **Abrir South** e **Sair** (`REC-018`) |
+| TCP | *Transmission Control Protocol* — protocolo de transporte orientado à conexão utilizado na comunicação de rede com servidores de banco de dados | Verificação rápida de disponibilidade de rede (`host:port`) na prévia de importação de conexões sem autenticação (`IDEIA-072`) |
 | TSV | *Tab-Separated Values* — formato textual de dados tabulares separados por tabulação | Fallback em texto puro (`text/plain`) na cópia de células e tabelas da Grade de Resultados (`REC-046`) |
 | UI | *User Interface* — interface gráfica com o usuário | Telas, componentes, árvore de objetos, editor e grade de resultados em `src/renderer/` |
 | UX | *User Experience* — experiência de uso do aplicativo | Ergonomia, fluidez, atalhos de teclado e clareza visual no uso diário do South |
 | Vite | Ferramenta de build e servidor de desenvolvimento rápido para aplicações web | Empacotamento e hot-reload da camada `renderer` do Electron |
 | Vitest | Framework de testes unitários e de integração compatível com Vite e TypeScript | Execução da suíte de testes automatizados do South (`npm test`) |
+| VPN | *Virtual Private Network* — rede privada virtual utilizada para acessar servidores corporativos restritos | Diagnóstico exibido na verificação de disponibilidade de rede quando um servidor importado exige conexão ativa à rede privada (`IDEIA-072`) |
 | WCAG | *Web Content Accessibility Guidelines* — diretrizes de acessibilidade para conteúdo web | Referência de contraste mínimo AA adotada nos tokens visuais dos modos Clean, Dark e Modo Dev (`REC-003`) |
 | [OBSOLETO] Zoom Factor | Fator nativo de escala do Chromium/Electron (`webContents.setZoomFactor()`) aplicado de forma vetorial à janela | Controle de zoom global da interface entre `75%` e `150%` em passos de `10%` (`REC-020`) |
 | Zustand | Biblioteca leve de gerenciamento de estado para React | Gerenciamento de estado de conexões ativas, abas do editor SQL e preferências de tema |

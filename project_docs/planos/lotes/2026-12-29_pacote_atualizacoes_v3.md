@@ -3,7 +3,7 @@ tipo: plano_lotes
 titulo: Pacote de Atualizações v3 — Grade de Resultados Avançada, Painéis Auxiliares, Edição Inline e Diff
 branch: feature/pacote-atualizacoes-v3
 criado: 2026-12-29
-atualizado: 2026-12-29
+atualizado: 2026-12-30
 ---
 
 # Pacote de Atualizações v3 — Grade de Resultados Avançada, Painéis Auxiliares, Edição Inline e Diff
@@ -136,7 +136,7 @@ Implementar o Lote 4 do pacote v3 composto pela Fase 1 aprovada da IDEIA-021 (Ed
 
 - **Itens:** IDEIA-018
 - **Depende de:** Lote 3
-- **Iniciado em:** —
+- **Iniciado em:** 30-12-2026
 - **Concluído em:** —
 
 ### Prompt
@@ -192,5 +192,67 @@ Implementar o Lote 6 do pacote v3 composto por IDEIA-061 (Inserção, Duplicaç�
    - Atualizar `project_docs/glossario.md` se novos termos técnicos forem introduzidos.
    - Sincronizar o Trello (skill `sincronizar-trello`), movendo o card para **Em Testes**.
 6. NÃO marcar nenhum recurso como `✅ Concluído`, NÃO criar arquivos em `project_docs/recursos_implementados/` e NÃO alterar o status da ideia de origem (permanece `🚀 Promovida`). Encerrar apresentando o roteiro de testes e aguardar a homologação do usuário.
+7. Executar `npm run harness:lotes -- listar` e informar o progresso do plano e o próximo lote liberado.
+```
+
+## Lote 7 — Importação de Conexões de Outros Clientes de SGBD
+
+- **Itens:** IDEIA-072
+- **Depende de:** —
+- **Iniciado em:** —
+- **Concluído em:** —
+
+### Prompt
+
+```text
+Implementar o Lote 7 do pacote v3 composto por IDEIA-072 (Importação de Conexões de Outros Clientes de SGBD — Detecção Local, Arquivo, Connection String, .env e docker-compose.yml):
+0. Executar `npm run harness:lotes -- iniciar project_docs/planos/lotes/2026-12-29_pacote_atualizacoes_v3.md --lote 7`. Se o comando recusar, parar e informar o motivo ao usuário; nunca usar `--retomar` ou `--reexecutar` sem pedido ou confirmação explícita dele.
+1. Promover IDEIA-072 na branch `feature/pacote-atualizacoes-v3` usando `npm run rec:promover` e preencher `especificacao.md` e `plano_desenvolvimento.md` contemplando todos os itens do refinamento de ROI.
+2. Implementar as alterações nas camadas necessárias seguindo o Design System (tokens CSS Clean/Dark, proibido `title` nativo e `<select>` nativo — usar `Tooltip` e `SearchableSelect`; blindagem de detalhes técnicos na UI) e a separação estrita de processos Electron:
+   - Módulo de importação no processo `main` (`src/main/connections/importers/`) com detector de caminhos padrão (Windows, macOS, Linux) e *parsers* puros e isolados para: DBeaver (`data-sources.json`), pgAdmin 4 (`servers.json`), HeidiSQL (arquivo exportado `.txt`, sem leitura do Registro do Windows nesta v1), DataGrip/JetBrains (`dataSources.xml`), arquivos `.env` (`DATABASE_URL`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e variáveis nativas do PostgreSQL) e `docker-compose.yml` (serviços `postgres`, `mysql`, `mariadb`, `mssql` com resolução da porta publicada no host).
+   - Parser puro de *Connection String* (`postgres://`, `mysql://`, `Server=...`) em `src/shared/` reutilizado tanto pelo Assistente de Importação quanto por um botão "Colar string de conexão" direto em `src/renderer/components/ConnectionModal.tsx` (sem IPC adicional).
+   - Inferência automática de ambiente e proteção destrutiva (`prod`/`prd`/`live` → `production`; `hml`/`homol`/`stg` → `staging`; demais → `development`) preenchendo `environment` e `destructivePolicy` (`src/shared/database.ts`), mapeamento de pastas/grupos para `group` (`groupConnections()` em `ConnectionsSidebar.tsx`) e resumo discreto de conexões ignoradas por motor não suportado.
+   - Verificação de disponibilidade de rede em lote (TCP) na prévia via `net.createConnection` no processo `main` (timeout curto de ~2s e limite de concorrência), exibindo status de acessibilidade (`Acessível` / `Inacessível ou requer VPN`) sem autenticar no banco.
+   - Persistência segura via `ConnectionRepository.save()` sem tentar descriptografar cofres de terceiros, combinada com prompt rápido de senha sob demanda na primeira conexão quando `hasPassword === false` (com opção "Salvar no cofre seguro" via `SecretStore`).
+   - Modal de Importação com dois modos (Detectar no PC / Selecionar arquivo ou pasta / Colar Connection String), tabela de prévia selecionável, resolução de duplicidades no *renderer* contra `useConnectionsStore` (**Ignorar**, **Importar como cópia** ou **Atualizar existente**) e pontos de entrada no estado vazio de `ConnectionsSidebar.tsx`, no fluxo de nova conexão e na aba Backup de `SettingsModal.tsx`.
+   - Cobrir todos os *parsers* puros, inferência de ambiente, detecção de duplicidades e verificação TCP com testes unitários em `tests/`.
+3. Validar a compilação/build com `npm run build` e os testes com `npm test`.
+4. Executar o linter com `npm run lint` e garantir 0 erros.
+5. Levar o recurso para a fase de testes (`🧪 Em Testes`), seguindo a Fase 2.5 da skill `ciclo-vida-recursos`:
+   - Executar `npm run rec:testar -- --rec REC-XXX` para o recurso promovido.
+   - Preencher `project_docs/novos_recursos/<recurso>/testes.md` com o roteiro de testes.
+   - Confirmar que `project_docs/checklist_master.md` (status `🧪` em `Recursos — Em Desenvolvimento`) e `status: em_testes` em `especificacao.md` estão sincronizados (`npm run sync:status`), além do campo `atualizado` (ISO).
+   - Atualizar `project_docs/especificacao_geral_sistema.md` (RF e seção 8.2 para `Em Testes`; histórico de versão).
+   - Atualizar `project_docs/glossario.md` se novos termos técnicos forem introduzidos.
+6. NÃO marcar o recurso como `✅ Concluído`, NÃO criar arquivo em `project_docs/recursos_implementados/` e NÃO alterar o status da ideia de origem (permanece `🚀 Promovida`). Encerrar apresentando o roteiro de testes e aguardar a homologação do usuário.
+7. Executar `npm run harness:lotes -- listar` e informar o progresso do plano e o próximo lote liberado.
+```
+
+## Lote 8 — Ergonomia de Conexões e Grupos (Tela Principal e Menu Lateral)
+
+- **Itens:** IDEIA-073, IDEIA-074
+- **Depende de:** —
+- **Iniciado em:** —
+- **Concluído em:** —
+
+### Prompt
+
+```text
+Implementar o Lote 8 do pacote v3 composto por IDEIA-073 (Exibir o Grupo da Conexão na Tela Principal e Sessão Ativa) e IDEIA-074 (Grupos de Conexões Colapsáveis e Modo Compacto no Menu Lateral):
+0. Executar `npm run harness:lotes -- iniciar project_docs/planos/lotes/2026-12-29_pacote_atualizacoes_v3.md --lote 8`. Se o comando recusar, parar e informar o motivo ao usuário; nunca usar `--retomar` ou `--reexecutar` sem pedido ou confirmação explícita dele.
+1. Promover IDEIA-073 e IDEIA-074 na branch `feature/pacote-atualizacoes-v3` usando `npm run rec:promover` e preencher `especificacao.md` e `plano_desenvolvimento.md` de cada recurso contemplando todos os itens do refinamento de ROI.
+2. Implementar as alterações nas camadas necessárias seguindo o Design System (tokens CSS Clean/Dark, proibido `title` nativo e `<select>` nativo — usar `Tooltip` e `SearchableSelect`; blindagem de detalhes técnicos na UI):
+   - IDEIA-073 (`src/renderer/App.tsx` e `src/renderer/styles/global.css`): exibir o grupo da conexão como selo discreto com ícone de pasta ao lado do título no cabeçalho `.south-detail-title` (mantendo simetria do grid de 4 cards em `.south-detail-grid`) e replicar o grupo no cabeçalho da sessão ativa após conectar; exibir selo semântico de ambiente (`Dev`, `Homol`, `Prod` — `REC-024`) omitindo o selo do grupo quando vazio; aplicar truncamento com reticências e `Tooltip` oficial; permitir alternância rápida em 1 clique entre conexões irmãs do mesmo grupo (via `useConnectionsStore` / `selectConnection`, sem IPC adicional); adicionar cópia em 1 clique nos metadados de `.south-detail-grid` (`Servidor`, `Banco de dados`, `Usuário`) com `Tooltip` e feedback visual, além de botão discreto **Testar** ao lado de **Editar** reutilizando `testConnection`.
+   - IDEIA-074 (`src/renderer/components/ConnectionsSidebar.tsx` e `src/renderer/styles/global.css`): tornar os cabeçalhos de grupo colapsáveis (`button` com `aria-expanded`, chevron rotativo e contagem de conexões) com persistência em `localStorage`; exibir indicador verde discreto com contador e `Tooltip` listando conexões ativas quando um grupo recolhido possuir sessões abertas (`statuses`); adicionar botão global "Recolher todos / Expandir todos" ao lado do `+` no cabeçalho `Conexões (N)` quando houver 2+ grupos; expandir automaticamente grupos com resultados durante a busca (sem sobrescrever o estado salvo) e ao selecionar externamente uma conexão de um grupo recolhido (sinergia direta com `IDEIA-073`); animar abertura/fechamento em CSS puro (`grid-template-rows: 1fr` → `0fr`); implementar Modo "Foco de Grupo" via `Alt+Clique` no cabeçalho do grupo e Modo Lista Compacta dos cards (`Normal | Compacto`) com ações no *hover*, `Tooltip` reutilizando `buildConnectionTooltipData` e persistência em `localStorage`.
+   - Cobrir utilitários/regras de estado (colapso, persistência, foco de grupo, auto-expansão, conexões irmãs e cópia) com testes unitários em `tests/`.
+3. Validar a compilação/build com `npm run build` e os testes com `npm test`.
+4. Executar o linter com `npm run lint` e garantir 0 erros.
+5. Levar cada recurso para a fase de testes (`🧪 Em Testes`), seguindo a Fase 2.5 da skill `ciclo-vida-recursos`:
+   - Executar `npm run rec:testar -- --rec REC-XXX` para cada recurso promovido.
+   - Preencher `project_docs/novos_recursos/<recurso>/testes.md` com o roteiro de testes.
+   - Confirmar que `project_docs/checklist_master.md` (status `🧪` em `Recursos — Em Desenvolvimento`) e `status: em_testes` em `especificacao.md` estão sincronizados (`npm run sync:status`), além do campo `atualizado` (ISO).
+   - Atualizar `project_docs/especificacao_geral_sistema.md` (RF e seção 8.2 para `Em Testes`; histórico de versão).
+   - Atualizar `project_docs/glossario.md` se novos termos técnicos forem introduzidos.
+6. NÃO marcar nenhum recurso como `✅ Concluído`, NÃO criar arquivos em `project_docs/recursos_implementados/` e NÃO alterar o status das ideias de origem (permanecem `🚀 Promovida`). Encerrar apresentando o roteiro de testes de cada recurso e aguardar a homologação do usuário.
 7. Executar `npm run harness:lotes -- listar` e informar o progresso do plano e o próximo lote liberado.
 ```
