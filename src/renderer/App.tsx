@@ -5,7 +5,11 @@ import {
   Code2,
   Database,
   Download,
+  Eye,
+  EyeOff,
   FileCode2,
+  KeyRound,
+  Loader2,
   PanelBottomOpen,
   PanelLeftOpen,
   PanelRightClose,
@@ -18,8 +22,16 @@ import {
   Shield,
   ShieldCheck,
   Terminal,
+  Upload,
+  X,
+  XCircle,
 } from 'lucide-react';
-import type { ScriptStepState, TransactionIsolationLevel, TransactionMode } from '../shared/database';
+import type {
+  ConnectionConfig,
+  ScriptStepState,
+  TransactionIsolationLevel,
+  TransactionMode,
+} from '../shared/database';
 import type {
   AppInfo,
   ConnectionEnvironment,
@@ -41,6 +53,7 @@ import {
   type GridPendingEditsDialogState,
   type GridPendingEditsReason,
 } from './components/GridPendingEditsModal';
+import { ImportConnectionsModal } from './components/ImportConnectionsModal';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
 import { PanelResizer } from './components/PanelResizer';
@@ -195,6 +208,13 @@ export function App() {
   const sqlWorkspaceRef = useRef<HTMLDivElement | null>(null);
   const lastHorizontalVariantRef = useRef<'horizontal' | 'horizontal-reversed'>('horizontal');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [passwordPromptConn, setPasswordPromptConn] = useState<ConnectionConfig | null>(null);
+  const [promptPassword, setPromptPassword] = useState('');
+  const [promptShowPassword, setPromptShowPassword] = useState(false);
+  const [promptSaveInVault, setPromptSaveInVault] = useState(true);
+  const [promptSubmitting, setPromptSubmitting] = useState(false);
+  const [promptError, setPromptError] = useState<string | null>(null);
   const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
   const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
     null,
@@ -1181,11 +1201,106 @@ export function App() {
     [deleteConnection],
   );
 
-  const handleConnect = useCallback(
+  const requestConnect = useCallback(
     (id: string) => {
+      const state = useConnectionsStore.getState();
+      const conn = state.connections.find((c) => c.id === id);
+      const status = state.statuses[id] ?? 'disconnected';
+      if (conn && !conn.hasPassword && status !== 'connected') {
+        setPasswordPromptConn(conn);
+        setPromptPassword('');
+        setPromptShowPassword(false);
+        setPromptSaveInVault(true);
+        setPromptSubmitting(false);
+        setPromptError(null);
+        return;
+      }
       void connect(id);
     },
     [connect],
+  );
+
+  const closePasswordPrompt = useCallback(() => {
+    if (promptSubmitting) return;
+    setPasswordPromptConn(null);
+    setPromptPassword('');
+    setPromptShowPassword(false);
+    setPromptError(null);
+  }, [promptSubmitting]);
+
+  useEffect(() => {
+    if (!passwordPromptConn) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closePasswordPrompt();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [passwordPromptConn, closePasswordPrompt]);
+
+  const handlePasswordPromptSubmit = useCallback(
+    async (mode: 'with-password' | 'without-password') => {
+      const target = passwordPromptConn;
+      if (!target || promptSubmitting) return;
+
+      if (mode === 'without-password') {
+        setPasswordPromptConn(null);
+        setPromptPassword('');
+        setPromptError(null);
+        void connect(target.id, { transientPassword: '' });
+        return;
+      }
+
+      if (promptSaveInVault && promptPassword.length > 0) {
+        setPromptSubmitting(true);
+        setPromptError(null);
+        try {
+          await saveConnection({
+            id: target.id,
+            name: target.name,
+            engine: target.engine,
+            environment: target.environment,
+            destructivePolicy: target.destructivePolicy,
+            group: target.group,
+            host: target.host,
+            port: target.port,
+            database: target.database,
+            username: target.username,
+            password: promptPassword,
+            ssl: { ...target.ssl },
+            ssh: { ...target.ssh },
+          });
+          setPasswordPromptConn(null);
+          setPromptPassword('');
+          setPromptSubmitting(false);
+          void connect(target.id);
+        } catch (error) {
+          setPromptSubmitting(false);
+          setPromptError(
+            error instanceof Error
+              ? error.message
+              : 'Não foi possível salvar a senha no cofre seguro.',
+          );
+        }
+        return;
+      }
+
+      const transientPassword = promptPassword;
+      setPasswordPromptConn(null);
+      setPromptPassword('');
+      setPromptError(null);
+      void connect(target.id, { transientPassword });
+    },
+    [passwordPromptConn, promptSubmitting, promptSaveInVault, promptPassword, saveConnection, connect],
+  );
+
+  const handleConnect = useCallback(
+    (id: string) => {
+      requestConnect(id);
+    },
+    [requestConnect],
   );
 
   const handleCheckForUpdates = useCallback(() => {
@@ -1624,6 +1739,7 @@ export function App() {
           onDisconnect={handleSidebarDisconnect}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
+          onImportConnections={() => setIsImportModalOpen(true)}
         />
         {!isSidebarCollapsed && (
           <PanelResizer
@@ -2086,7 +2202,7 @@ export function App() {
                     type="button"
                     className="south-btn south-btn-primary"
                     disabled={selectedStatus === 'connecting'}
-                    onClick={() => void connect(selectedConnection.id)}
+                    onClick={() => requestConnect(selectedConnection.id)}
                   >
                     <Plug size={14} />
                     <span>
@@ -2171,7 +2287,7 @@ export function App() {
                 ))}
               </div>
 
-              <div>
+              <div className="south-welcome-actions">
                 <button
                   type="button"
                   className="south-btn south-btn-primary"
@@ -2179,6 +2295,14 @@ export function App() {
                 >
                   <Plus size={15} />
                   <span>Criar Primeira Conexão</span>
+                </button>
+                <button
+                  type="button"
+                  className="south-btn"
+                  onClick={() => setIsImportModalOpen(true)}
+                >
+                  <Upload size={15} />
+                  <span>Importar conexões</span>
                 </button>
               </div>
             </section>
@@ -2266,6 +2390,16 @@ export function App() {
         onSave={saveConnection}
         onTest={testConnection}
         onListDatabases={listDatabases}
+        onOpenImport={() => setIsImportModalOpen(true)}
+      />
+
+      <ImportConnectionsModal
+        isOpen={isImportModalOpen}
+        existingConnections={connections}
+        onClose={() => setIsImportModalOpen(false)}
+        onImported={async () => {
+          await loadConnections();
+        }}
       />
 
       <WhatsNewModal
@@ -2284,7 +2418,129 @@ export function App() {
         onInstallUpdate={handleInstallUpdate}
         windowPreferences={windowPreferences}
         onUpdateWindowPreferences={(patch) => handleUpdateWindowPreferences(patch, false)}
+        onOpenImportConnections={() => setIsImportModalOpen(true)}
       />
+
+      {passwordPromptConn && (
+        <div
+          className="south-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pwd-prompt-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closePasswordPrompt();
+            }
+          }}
+        >
+          <div className="south-modal south-pwd-prompt-modal">
+            <div className="south-modal-header">
+              <div className="south-pwd-prompt-header">
+                <span className="south-pwd-prompt-icon" aria-hidden="true">
+                  <KeyRound size={16} />
+                </span>
+                <div>
+                  <h2 id="pwd-prompt-title">Informar senha para conectar</h2>
+                  <p className="south-modal-subtitle">
+                    {passwordPromptConn.name} • {passwordPromptConn.host}:{passwordPromptConn.port}
+                    {passwordPromptConn.database ? ` / ${passwordPromptConn.database}` : ''}
+                  </p>
+                </div>
+              </div>
+              <Tooltip content="Cancelar (Esc)" placement="left">
+                <button
+                  type="button"
+                  className="south-icon-btn"
+                  onClick={closePasswordPrompt}
+                  disabled={promptSubmitting}
+                  aria-label="Fechar solicitação de senha"
+                >
+                  <X size={16} />
+                </button>
+              </Tooltip>
+            </div>
+
+            <form
+              className="south-modal-body"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handlePasswordPromptSubmit('with-password');
+              }}
+            >
+              <label className="south-field">
+                <span>Senha do usuário {passwordPromptConn.username || 'do banco'}</span>
+                <div className="south-input-with-action">
+                  <input
+                    type={promptShowPassword ? 'text' : 'password'}
+                    value={promptPassword}
+                    onChange={(event) => {
+                      setPromptPassword(event.target.value);
+                      setPromptError(null);
+                    }}
+                    placeholder="Digite a senha para abrir a sessão"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="south-input-eye-btn"
+                    onClick={() => setPromptShowPassword((prev) => !prev)}
+                    aria-label={promptShowPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  >
+                    {promptShowPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </label>
+
+              <label className="south-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={promptSaveInVault}
+                  onChange={(event) => setPromptSaveInVault(event.target.checked)}
+                />
+                <Shield size={14} />
+                <span>Salvar no cofre seguro</span>
+              </label>
+
+              {promptError && (
+                <div className="south-feedback south-feedback-error" role="alert">
+                  <XCircle size={15} />
+                  <span>{promptError}</span>
+                </div>
+              )}
+
+              <div className="south-modal-footer south-pwd-prompt-footer">
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact"
+                  onClick={() => void handlePasswordPromptSubmit('without-password')}
+                  disabled={promptSubmitting}
+                >
+                  Conectar sem senha
+                </button>
+
+                <div className="south-modal-footer-right">
+                  <button
+                    type="button"
+                    className="south-btn"
+                    onClick={closePasswordPrompt}
+                    disabled={promptSubmitting}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="south-btn south-btn-primary"
+                    disabled={promptSubmitting}
+                  >
+                    {promptSubmitting && <Loader2 size={14} className="south-spin" />}
+                    <span>{promptSubmitting ? 'Conectando...' : 'Conectar'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <PendingTransactionModal
         dialog={pendingTxDialog}

@@ -199,7 +199,7 @@ Implementar o Lote 6 do pacote v3 composto por IDEIA-061 (Inserção, Duplicaç�
 
 - **Itens:** IDEIA-072
 - **Depende de:** —
-- **Iniciado em:** —
+- **Iniciado em:** 30-12-2026
 - **Concluído em:** —
 
 ### Prompt

@@ -148,6 +148,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-055 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | Alta | Concluído | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura (REC-050) |
 | RF-056 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | Alta | Concluído | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) (REC-051) |
 | RF-057 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | Alta | Concluído | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados (REC-052) |
+| RF-058 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | Alta | Concluído | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) (REC-053) |
 
 ---
 
@@ -206,6 +207,7 @@ project_docs/       # Documentação canônica do projeto
 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | Implementação de Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura. | 29-12-2026 | `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` |
 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | Implementação de Comparador Visual de Resultados entre Duas Abas (Diff de Dados). | 30-12-2026 | `recursos_implementados/rec_051_comparador_resultados_abas.md` |
 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | Implementação de Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados. | 30-12-2026 | `recursos_implementados/rec_052_insercao_duplicacao_exclusao_linhas_grade.md` |
+| Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | Implementação de Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String). | 30-12-2026 | `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |

@@ -1,5 +1,6 @@
 import type {
   ColumnMetadata,
+  ConnectDatabaseOptions,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
@@ -222,7 +223,10 @@ export class ConnectionManager {
     }
   }
 
-  async connect(connectionId: string): Promise<ConnectionSessionResult> {
+  async connect(
+    connectionId: string,
+    options?: ConnectDatabaseOptions,
+  ): Promise<ConnectionSessionResult> {
     if (this.activeSessions.has(connectionId)) {
       return {
         connectionId,
@@ -237,7 +241,10 @@ export class ConnectionManager {
     }
 
     const adapter = this.registry.get(config.engine);
-    const password = this.repository.getDatabasePassword(connectionId);
+    const password =
+      options?.transientPassword !== undefined
+        ? options.transientPassword
+        : this.repository.getDatabasePassword(connectionId);
     const sshSecret = this.repository.getSshSecret(connectionId);
 
     let tunnel: ActiveSshTunnel | null = null;

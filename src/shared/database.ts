@@ -207,6 +207,89 @@ export interface ConnectionSessionResult {
   message: string;
 }
 
+export interface ConnectDatabaseOptions {
+  transientPassword?: string;
+}
+
+export type ImportSourceKind =
+  | 'dbeaver'
+  | 'mysql-workbench'
+  | 'pgadmin'
+  | 'heidisql'
+  | 'datagrip'
+  | 'env'
+  | 'docker-compose'
+  | 'connection-string';
+
+export interface ImportedConnectionCandidate {
+  candidateId: string;
+  source: ImportSourceKind;
+  sourceLabel: string;
+  sourcePath?: string;
+  name: string;
+  engine: DatabaseEngine;
+  environment: ConnectionEnvironment;
+  destructivePolicy?: DestructiveActionPolicy;
+  group?: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  ssl: SslConfig;
+  ssh: SshConfig;
+}
+
+export interface ImportUnsupportedSummary {
+  engineName: string;
+  count: number;
+  source: ImportSourceKind;
+}
+
+export interface ImportScanResult {
+  candidates: ImportedConnectionCandidate[];
+  unsupported: ImportUnsupportedSummary[];
+  scannedSources: string[];
+  warnings: string[];
+}
+
+export interface ImportPickSourceRequest {
+  mode: 'file' | 'directory';
+}
+
+export interface ImportParseContentRequest {
+  content: string;
+  fileName?: string;
+}
+
+export interface TcpProbeTarget {
+  candidateId: string;
+  host: string;
+  port: number;
+}
+
+export interface TcpProbeResult {
+  candidateId: string;
+  reachable: boolean;
+  latencyMs: number;
+  message: string;
+}
+
+export type ImportDuplicateResolution = 'skip' | 'copy' | 'update';
+
+export interface ImportCommitItem {
+  candidateId: string;
+  action: 'create' | 'copy' | 'update';
+  existingConnectionId?: string;
+  payload: ConnectionSavePayload;
+}
+
+export interface ImportCommitResult {
+  importedCount: number;
+  updatedCount: number;
+  failed: Array<{ candidateId: string; name: string; message: string }>;
+  connections: ConnectionConfig[];
+}
+
 export interface QueryColumn {
   name: string;
   dataType: string;

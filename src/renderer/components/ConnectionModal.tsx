@@ -1,5 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, Loader2, Shield, ShieldAlert, Terminal, X, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  ClipboardPaste,
+  Eye,
+  EyeOff,
+  Loader2,
+  Shield,
+  ShieldAlert,
+  Terminal,
+  Upload,
+  X,
+  XCircle,
+} from 'lucide-react';
+import {
+  inferConnectionEnvironment,
+  parseConnectionString,
+} from '../../shared/connectionStringParser';
 import {
   DEFAULT_PORTS,
   type ConnectionConfig,
@@ -24,6 +40,7 @@ interface ConnectionModalProps {
   onSave: (payload: ConnectionSavePayload) => Promise<ConnectionConfig>;
   onTest: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
   onListDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
+  onOpenImport?: () => void;
 }
 
 const ENGINE_OPTIONS: Array<{ value: DatabaseEngine; label: string }> = [
@@ -135,6 +152,7 @@ export function ConnectionModal({
   onSave,
   onTest,
   onListDatabases,
+  onOpenImport,
 }: ConnectionModalProps) {
   const destructivePolicies = useSettingsStore((state) => state.settings.security.destructivePolicies);
   const [form, setForm] = useState<FormState>(() => buildInitialState(editingConnection));
@@ -145,6 +163,12 @@ export function ConnectionModal({
   const [isSaving, setIsSaving] = useState(false);
   const [testResult, setTestResult] = useState<ConnectionTestResult | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [isPastePanelOpen, setIsPastePanelOpen] = useState(false);
+  const [pasteRaw, setPasteRaw] = useState('');
+  const [pasteFeedback, setPasteFeedback] = useState<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [databases, setDatabases] = useState<string[]>([]);
   const [isLoadingDatabases, setIsLoadingDatabases] = useState(false);
   const [databasesError, setDatabasesError] = useState<string | null>(null);
@@ -200,6 +224,9 @@ export function ConnectionModal({
       setShowSshSecret(false);
       setTestResult(null);
       setFormError(null);
+      setIsPastePanelOpen(false);
+      setPasteRaw('');
+      setPasteFeedback(null);
     }
   }, [isOpen, editingConnection]);
 
@@ -397,6 +424,45 @@ export function ConnectionModal({
     }
   };
 
+  const handleApplyConnectionString = (): void => {
+    const parsed = parseConnectionString(pasteRaw);
+    if (!parsed.ok) {
+      setPasteFeedback({ tone: 'error', message: parsed.error });
+      return;
+    }
+
+    const value = parsed.value;
+    setForm((prev) => {
+      const nextName = prev.name.trim() ? prev.name : value.name;
+      const inferred = inferConnectionEnvironment({
+        name: nextName,
+        group: prev.group,
+        host: value.host,
+        database: value.database,
+      });
+      return {
+        ...prev,
+        name: nextName,
+        engine: value.engine,
+        host: value.host,
+        port: String(value.port),
+        database: value.database,
+        username: value.username,
+        password: value.password ?? prev.password,
+        sslEnabled: value.ssl.enabled,
+        sslRejectUnauthorized: value.ssl.rejectUnauthorized,
+        environment: inferred.environment,
+        destructivePolicy: inferred.destructivePolicy ?? prev.destructivePolicy,
+      };
+    });
+    setTestResult(null);
+    setFormError(null);
+    setPasteFeedback({
+      tone: 'success',
+      message: 'Campos preenchidos com sucesso. Revise os dados e teste a conexão antes de salvar.',
+    });
+  };
+
   return (
     <div className="south-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="conn-modal-title">
       <div className="south-modal">
@@ -420,6 +486,89 @@ export function ConnectionModal({
         </div>
 
         <form className="south-modal-body" onSubmit={handleSubmit}>
+          <div className="south-conn-quick-actions">
+            <button
+              type="button"
+              className={`south-btn south-btn-compact ${isPastePanelOpen ? 'south-btn-primary' : ''}`}
+              onClick={() => {
+                setIsPastePanelOpen((prev) => !prev);
+                setPasteFeedback(null);
+              }}
+            >
+              <ClipboardPaste size={13} />
+              <span>Colar string de conexão</span>
+            </button>
+
+            {!editingConnection && onOpenImport && (
+              <button
+                type="button"
+                className="south-btn south-btn-compact"
+                onClick={() => {
+                  onClose();
+                  onOpenImport();
+                }}
+              >
+                <Upload size={13} />
+                <span>Importar de outro cliente</span>
+              </button>
+            )}
+          </div>
+
+          {isPastePanelOpen && (
+            <div className="south-paste-conn-panel">
+              <label className="south-field">
+                <span>Cadeia de conexão</span>
+                <textarea
+                  className="south-paste-conn-input"
+                  rows={2}
+                  value={pasteRaw}
+                  onChange={(e) => {
+                    setPasteRaw(e.target.value);
+                    setPasteFeedback(null);
+                  }}
+                  placeholder="Ex.: postgres://usuario:senha@servidor:5432/banco ou Server=servidor,1433;Database=erp;User Id=sa;"
+                />
+              </label>
+              <div className="south-paste-conn-actions">
+                <button
+                  type="button"
+                  className="south-btn south-btn-primary south-btn-compact"
+                  onClick={handleApplyConnectionString}
+                  disabled={!pasteRaw.trim()}
+                >
+                  Preencher campos
+                </button>
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact"
+                  onClick={() => {
+                    setIsPastePanelOpen(false);
+                    setPasteFeedback(null);
+                  }}
+                >
+                  Fechar painel
+                </button>
+              </div>
+              {pasteFeedback && (
+                <div
+                  className={`south-feedback ${
+                    pasteFeedback.tone === 'success'
+                      ? 'south-feedback-success'
+                      : 'south-feedback-error'
+                  }`}
+                  role="status"
+                >
+                  {pasteFeedback.tone === 'success' ? (
+                    <CheckCircle2 size={15} />
+                  ) : (
+                    <XCircle size={15} />
+                  )}
+                  <span>{pasteFeedback.message}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="south-form-grid">
             <label className="south-field south-col-span-2">
               <span>Nome da conexão</span>

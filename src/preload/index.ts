@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   ColumnMetadata,
+  ConnectDatabaseOptions,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
@@ -9,12 +10,19 @@ import type {
   DatabaseObjectNode,
   GridApplyEditsRequest,
   GridApplyEditsResult,
+  ImportCommitItem,
+  ImportCommitResult,
+  ImportParseContentRequest,
+  ImportPickSourceRequest,
+  ImportScanResult,
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryExecutionRequest,
   QueryExecutionResult,
   TableColumnsRequest,
+  TcpProbeResult,
+  TcpProbeTarget,
   TransactionActionResult,
   TransactionIsolationRequest,
   TransactionTabRequest,
@@ -57,6 +65,12 @@ const IPC_CHANNELS: typeof SharedIpcChannels = {
   CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   CONNECTIONS_ALL_DISCONNECTED: 'south:connections:all-disconnected',
+  CONNECTIONS_IMPORT_DETECT: 'south:connections:import-detect',
+  CONNECTIONS_IMPORT_PICK_SOURCE: 'south:connections:import-pick-source',
+  CONNECTIONS_IMPORT_PARSE_PATHS: 'south:connections:import-parse-paths',
+  CONNECTIONS_IMPORT_PARSE_CONTENT: 'south:connections:import-parse-content',
+  CONNECTIONS_IMPORT_PROBE_TCP: 'south:connections:import-probe-tcp',
+  CONNECTIONS_IMPORT_COMMIT: 'south:connections:import-commit',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
@@ -141,10 +155,25 @@ const southApi: SouthApi = {
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_LIST_DATABASES, payload),
   listSessionDatabases: (connectionId: string): Promise<string[]> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_LIST_SESSION_DATABASES, connectionId),
-  connectDatabase: (id: string): Promise<ConnectionSessionResult> =>
-    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id),
+  connectDatabase: (
+    id: string,
+    options?: ConnectDatabaseOptions,
+  ): Promise<ConnectionSessionResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_CONNECT, id, options),
   disconnectDatabase: (id: string): Promise<ConnectionSessionResult> =>
     ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_DISCONNECT, id),
+  detectLocalConnections: (): Promise<ImportScanResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_IMPORT_DETECT),
+  pickImportSource: (request: ImportPickSourceRequest): Promise<ImportScanResult | null> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_IMPORT_PICK_SOURCE, request),
+  parseImportPaths: (paths: string[]): Promise<ImportScanResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_IMPORT_PARSE_PATHS, paths),
+  parseImportContent: (request: ImportParseContentRequest): Promise<ImportScanResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_IMPORT_PARSE_CONTENT, request),
+  probeImportTcp: (targets: TcpProbeTarget[]): Promise<TcpProbeResult[]> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_IMPORT_PROBE_TCP, targets),
+  commitImportedConnections: (items: ImportCommitItem[]): Promise<ImportCommitResult> =>
+    ipcRenderer.invoke(IPC_CHANNELS.CONNECTIONS_IMPORT_COMMIT, items),
   onAllConnectionsDisconnected: (listener: () => void): (() => void) => {
     const handler = (): void => {
       listener();

@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
   nativeImage,
@@ -13,13 +14,18 @@ import {
 import fs from 'fs';
 import path from 'path';
 import type {
+  ConnectDatabaseOptions,
   ConnectionSavePayload,
   ConnectionTestPayload,
   GridApplyEditsRequest,
+  ImportCommitItem,
+  ImportParseContentRequest,
+  ImportPickSourceRequest,
   ListObjectsRequest,
   ObjectDetailsRequest,
   QueryExecutionRequest,
   TableColumnsRequest,
+  TcpProbeTarget,
   TransactionIsolationRequest,
   TransactionTabRequest,
 } from '../shared/database';
@@ -49,6 +55,13 @@ import { MysqlAdapter } from './adapters/mysqlAdapter';
 import { PostgresAdapter } from './adapters/postgresAdapter';
 import { ConnectionManager } from './connections/connectionManager';
 import { ConnectionRepository } from './connections/connectionRepository';
+import {
+  commitImportedConnections,
+  detectLocalConnections,
+  parseImportContent,
+  parseImportPaths,
+  probeImportTcp,
+} from './connections/importers/importService';
 import { createElectronCipherBackend, SecretStore } from './security/secretStore';
 import { restoreAndFocusWindow, setupSingleInstanceGuard } from './singleInstance';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
@@ -483,15 +496,77 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, async (_event, id: string) => {
-    const result = await manager.connect(id);
-    refreshTrayMenu();
-    return result;
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_CONNECT,
+    async (_event, id: string, options?: ConnectDatabaseOptions) => {
+      const result = await manager.connect(id, options);
+      refreshTrayMenu();
+      return result;
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DISCONNECT, async (_event, id: string) => {
     const result = await manager.disconnect(id);
     syncTransactionAlertsState();
+    return result;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_DETECT, () => {
+    return detectLocalConnections();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_IMPORT_PICK_SOURCE,
+    async (event, request: ImportPickSourceRequest) => {
+      const win = getSenderWindow(event) ?? getActiveMainWindow();
+      const isDirectory = request?.mode === 'directory';
+      const dialogOptions: Electron.OpenDialogOptions = isDirectory
+        ? {
+            title: 'Selecionar pasta de projeto para importar conexões',
+            properties: ['openDirectory'],
+          }
+        : {
+            title: 'Selecionar arquivos de conexões para importação',
+            properties: ['openFile', 'multiSelections'],
+            filters: [
+              {
+                name: 'Arquivos de conexões',
+                extensions: ['json', 'xml', 'txt', 'env', 'yml', 'yaml'],
+              },
+              { name: 'Todos os arquivos', extensions: ['*'] },
+            ],
+          };
+
+      const selection = win
+        ? await dialog.showOpenDialog(win, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+
+      if (selection.canceled || selection.filePaths.length === 0) {
+        return null;
+      }
+
+      return parseImportPaths(selection.filePaths);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_PARSE_PATHS, (_event, paths: string[]) => {
+    return parseImportPaths(Array.isArray(paths) ? paths : []);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_IMPORT_PARSE_CONTENT,
+    (_event, request: ImportParseContentRequest) => {
+      return parseImportContent(request?.content ?? '', request?.fileName);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_PROBE_TCP, (_event, targets: TcpProbeTarget[]) => {
+    return probeImportTcp(Array.isArray(targets) ? targets : []);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_COMMIT, (_event, items: ImportCommitItem[]) => {
+    const result = commitImportedConnections(Array.isArray(items) ? items : [], manager);
+    refreshTrayMenu();
     return result;
   });
 

@@ -73,7 +73,7 @@
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v11` | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
 | IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Payload tipado SerializedBinaryCell em querySerializer.ts (64 kilobytes) + alternador Hex/Texto (Auto/utf-8/windows-1252/utf-16le), formatação JSON/XML em 1 clique, persistência de modo, busca/cópia, descompressão gzip/zlib e prévia de imagens |
-| IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v3` | Assistente de importação (DBeaver, pgAdmin, HeidiSQL .txt, DataGrip, Connection String, .env e docker-compose.yml) com inferência de ambiente/proteção, prompt de senha sob demanda, grupos, duplicidades e verificação TCP em lote |
+| IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 🚀 Promovida | Média | Média | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` (REC-053) |
 | IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Selo do grupo + ambiente no cabeçalho da tela principal e da sessão ativa em App.tsx (preservando grid de 4 cards), truncamento com Tooltip, troca rápida entre conexões irmãs do grupo, cópia em 1 clique dos metadados e botão Testar |
 | IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Grupos colapsáveis em ConnectionsSidebar.tsx com persistência, indicador de conexões ativas no grupo recolhido, botão recolher/expandir todos, auto-expansão ao filtrar/selecionar, transição CSS pura, Foco de Grupo (Alt+Clique) e modo Lista Compacta dos cards |
 
@@ -758,52 +758,6 @@ Leitura instantânea de campos binários textuais sem alterar a consulta SQL, fu
 
 **Próximos Passos:**
 - Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v10`.
-
----
-
-### IDEIA-072: Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String)
-
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
-- **Prioridade:** Média
-- **Complexidade:** Média
-- **Esforço:** ⚡ Low
-- **Data de Registro:** 30-12-2026
-
-**Descrição:**
-Implementar um assistente de importação de conexões de banco de dados a partir de outros clientes de SGBD instalados na máquina ou de arquivos exportados pelo usuário, reaproveitando o fluxo de persistência já existente em `ConnectionRepository` (`src/main/connections/connectionRepository.ts`) e o cofre cifrado `SecretStore` (`src/main/security/secretStore.ts`):
-- **Dois modos de entrada na interface:** detecção automática em diretórios padrão do sistema operacional (Windows, macOS e Linux) e seleção manual de arquivo exportado pelo usuário.
-- **Fontes suportadas no escopo inicial:**
-  - **DBeaver:** leitura de `data-sources.json` (nome, motor, host, porta, banco padrão, usuário, pasta/grupo, SSL e túnel SSH).
-  - **pgAdmin 4:** importação de arquivo JSON exportado (`servers.json`), evitando adicionar dependência de leitura de banco SQLite interno apenas para essa tarefa.
-  - **HeidiSQL:** leitura de arquivo de configurações exportado (`.txt`) na versão inicial, deixando eventual leitura direta do Registro do Windows como evolução opcional.
-  - **DataGrip / JetBrains:** leitura de metadados estruturados em `dataSources.xml`.
-  - **String de Conexão (*Connection String*):** opção rápida para colar cadeias padronizadas (`postgres://...`, `mysql://...`, `Server=...`), cobrindo ferramentas diversas e arquivos de ambiente.
-- **Tela de prévia e triagem antes de salvar:** listagem com caixas de seleção para escolher quais conexões importar, filtragem automática dos motores compatíveis com o South (PostgreSQL, MySQL/MariaDB e MSSQL), sinalização de possíveis duplicidades (mesmo motor, host, porta, banco e usuário) e opção de ajuste rápido de nome, grupo e ambiente antes da confirmação.
-- **Tratamento seguro de senhas:** importar exclusivamente metadados de conexão sem tentar descriptografar cofres de terceiros. As conexões importadas ficam marcadas sem senha salva, permitindo informar a credencial já na tela de prévia ou na primeira tentativa de conexão, quando será cifrada via `safeStorage` no `SecretStore`.
-
-**Motivação:**
-Reduzir drasticamente o atrito de adoção e migração para o South por desenvolvedores, analistas e administradores que já possuem dezenas de servidores configurados em ferramentas como DBeaver, pgAdmin, HeidiSQL ou DataGrip.
-
-**Impacto Esperado:**
-Onboarding imediato com migração de ambientes de trabalho inteiros em poucos cliques, preservando integralmente o modelo de segurança de credenciais do South e mantendo o aplicativo leve e sem dependências nativas extras.
-
-**Notas da Discussão:**
-- **Separação arquitetural:** criar módulo dedicado no processo `main` (`src/main/connections/importers/`) com detectores de caminho padrão e *parsers* puros e isolados por cliente (fáceis de cobrir com testes unitários em Vitest), expondo apenas canais IPC tipados em `src/shared/ipc.ts` e `src/preload/index.ts`.
-- **Segurança em primeiro lugar:** não implementar rotinas para quebrar ou descriptografar cofres externos (alto risco de segurança e fragilidade frente a atualizações dos clientes de terceiros).
-- **Conformidade com o Design System:** utilizar exclusivamente tokens CSS (modos Clean e Dark), tooltips estilizadas (`Tooltip.tsx`) e seletores via `SearchableSelect` (sem `<select>` nativo nem atributo `title`).
-
-**Refinamento de ROI (30-12-2026):**
-- **Inferência automática de ambiente e proteção destrutiva:** detectar palavras-chave no nome, grupo ou endereço da conexão (`prod`/`prd`/`live` → `production`; `hml`/`homol`/`stg` → `staging`; demais → `development`) para preencher `environment` e `destructivePolicy` (`src/shared/database.ts`), evitando importar servidores de produção sem a guarda destrutiva (`REC-015`).
-- **Prompt de senha sob demanda na primeira conexão:** reaproveitar o campo já existente `hasPassword: boolean` em `ConnectionConfig` (`src/shared/database.ts`) para exibir um diálogo rápido "Informar senha para conectar" (com opção "Salvar no cofre seguro" via `SecretStore`) quando o usuário conectar em uma conexão importada sem senha, dispensando a abertura do modal completo de edição.
-- **Simplificação do HeidiSQL na versão inicial:** suportar apenas o arquivo `.txt` exportado nativamente pelo HeidiSQL na primeira entrega, eliminando chamadas a processos externos do Windows e parsing específico do Registro do Windows (deixando a leitura direta do Registro como evolução opcional).
-- **Reuso do parser puro de *Connection String* em `ConnectionModal.tsx`:** implementar o parser (`postgres://`, `mysql://`, `Server=...`) como utilitário puro em `src/shared/` para atender tanto o Assistente de Importação quanto um botão "Colar string de conexão" diretamente no cadastro manual de conexão (`ConnectionModal.tsx`), sem IPC adicional.
-- **Pontos de entrada naturais e resolução de duplicidades no *renderer*:** disponibilizar o acesso ao assistente no estado vazio da barra lateral (`ConnectionsSidebar.tsx`), no fluxo de nova conexão e na aba Backup das Configurações (`SettingsModal.tsx`); detectar duplicidades comparando contra `useConnectionsStore` com escolha por item ou em lote (**Ignorar**, **Importar como cópia** ou **Atualizar existente**).
-- **Preservação de grupos/pastas e resumo de motores ignorados:** mapear pastas do DBeaver, grupos do pgAdmin e pastas do HeidiSQL diretamente para o campo `group` já tratado por `groupConnections()` (`ConnectionsSidebar.tsx`), apresentando ao final um resumo discreto das conexões ignoradas por motor não suportado.
-- **Importação de arquivos `.env` e `docker-compose.yml` de projetos locais (✨ Me Surpreenda!!):** aceitar arraste ou seleção de arquivos `.env`, `docker-compose.yml` ou pasta raiz de projeto no mesmo assistente, com *parsers* puros em `src/main/connections/importers/` que identificam variáveis padrão (`DATABASE_URL`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` e variáveis nativas do PostgreSQL) e serviços de banco (`postgres`, `mysql`, `mariadb`, `mssql` com resolução da porta publicada no host).
-- **Teste de acessibilidade de rede em lote (TCP) na prévia de importação (✨ Me Surpreenda!!):** adicionar botão "Verificar disponibilidade" na tabela de prévia utilizando `net.createConnection` no processo `main` (timeout curto de ~2s e limite de concorrência) para validar se `host:port` responde na rede antes mesmo de informar senhas, sinalizando servidores acessíveis versus inacessíveis ou dependentes de VPN.
-
-**Próximos Passos:**
-- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 7).
 
 ---
 

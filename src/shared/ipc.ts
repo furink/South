@@ -1,5 +1,6 @@
 import type {
   ColumnMetadata,
+  ConnectDatabaseOptions,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
@@ -8,12 +9,19 @@ import type {
   DatabaseObjectNode,
   GridApplyEditsRequest,
   GridApplyEditsResult,
+  ImportCommitItem,
+  ImportCommitResult,
+  ImportParseContentRequest,
+  ImportPickSourceRequest,
+  ImportScanResult,
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryExecutionRequest,
   QueryExecutionResult,
   TableColumnsRequest,
+  TcpProbeResult,
+  TcpProbeTarget,
   TransactionActionResult,
   TransactionIsolationRequest,
   TransactionTabRequest,
@@ -57,6 +65,12 @@ export const IPC_CHANNELS = {
   CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   CONNECTIONS_ALL_DISCONNECTED: 'south:connections:all-disconnected',
+  CONNECTIONS_IMPORT_DETECT: 'south:connections:import-detect',
+  CONNECTIONS_IMPORT_PICK_SOURCE: 'south:connections:import-pick-source',
+  CONNECTIONS_IMPORT_PARSE_PATHS: 'south:connections:import-parse-paths',
+  CONNECTIONS_IMPORT_PARSE_CONTENT: 'south:connections:import-parse-content',
+  CONNECTIONS_IMPORT_PROBE_TCP: 'south:connections:import-probe-tcp',
+  CONNECTIONS_IMPORT_COMMIT: 'south:connections:import-commit',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
@@ -244,8 +258,14 @@ export interface SouthApi {
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
   listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
   listSessionDatabases: (connectionId: string) => Promise<string[]>;
-  connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  connectDatabase: (id: string, options?: ConnectDatabaseOptions) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  detectLocalConnections: () => Promise<ImportScanResult>;
+  pickImportSource: (request: ImportPickSourceRequest) => Promise<ImportScanResult | null>;
+  parseImportPaths: (paths: string[]) => Promise<ImportScanResult>;
+  parseImportContent: (request: ImportParseContentRequest) => Promise<ImportScanResult>;
+  probeImportTcp: (targets: TcpProbeTarget[]) => Promise<TcpProbeResult[]>;
+  commitImportedConnections: (items: ImportCommitItem[]) => Promise<ImportCommitResult>;
   onAllConnectionsDisconnected: (listener: () => void) => () => void;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;

@@ -16,6 +16,7 @@ import {
   Settings,
   Sun,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import type { ConnectionConfig, ConnectionStatus } from '../../shared/database';
 import type {
@@ -51,6 +52,7 @@ interface ConnectionsSidebarProps {
   onDisconnect: (id: string) => void;
   onOpenSettings?: () => void;
   onOpenWhatsNew?: () => void;
+  onImportConnections?: () => void;
   isCollapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
   width?: number;
@@ -123,6 +125,7 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
   onDisconnect,
   onOpenSettings,
   onOpenWhatsNew,
+  onImportConnections,
   isCollapsed: controlledCollapsed,
   onCollapsedChange,
   width,
@@ -204,16 +207,30 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
         {!isCollapsed && (
           <span className="south-section-title">Conexões ({connections.length})</span>
         )}
-        <Tooltip content="Nova conexão" placement={isCollapsed ? 'right' : 'top'}>
-          <button
-            type="button"
-            className="south-icon-btn"
-            onClick={onNewConnection}
-            aria-label="Criar nova conexão"
-          >
-            <Plus size={15} />
-          </button>
-        </Tooltip>
+        <div className="south-sidebar-header-actions">
+          {!isCollapsed && onImportConnections && (
+            <Tooltip content="Importar conexões" placement="top">
+              <button
+                type="button"
+                className="south-icon-btn"
+                onClick={onImportConnections}
+                aria-label="Importar conexões"
+              >
+                <Upload size={14} />
+              </button>
+            </Tooltip>
+          )}
+          <Tooltip content="Nova conexão" placement={isCollapsed ? 'right' : 'top'}>
+            <button
+              type="button"
+              className="south-icon-btn"
+              onClick={onNewConnection}
+              aria-label="Criar nova conexão"
+            >
+              <Plus size={15} />
+            </button>
+          </Tooltip>
+        </div>
       </div>
 
       {!isCollapsed && connections.length > 0 && (
@@ -298,6 +315,16 @@ export const ConnectionsSidebar = memo(function ConnectionsSidebar({
             <Plus size={14} />
             <span>Adicionar Conexão</span>
           </button>
+          {onImportConnections && (
+            <button
+              type="button"
+              className="south-btn south-btn-compact"
+              onClick={onImportConnections}
+            >
+              <Upload size={14} />
+              <span>Importar conexões</span>
+            </button>
+          )}
         </div>
       ) : grouped.length === 0 ? (
         <div className="south-empty-card">

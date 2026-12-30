@@ -5,6 +5,7 @@
 | Sigla / Termo | Descrição | Aplicação no Projeto |
 |---|---|---|
 | ABNT2 | Padrão brasileiro de layout de teclado com tecla `Ç` e posições específicas para `/` e `;` | Compatibilidade nativa dos atalhos de comentário (`Ctrl+/`, `NumpadDivide` e fallback `Ctrl+;`) no Editor SQL (`REC-033`) |
+| ADO.NET | Padrão de acesso a dados e formato chave=valor (`Server=...;Database=...;`) usado por clientes e aplicações .NET/SQL Server | Formato suportado pelo parser puro de cadeias de conexão (`src/shared/connectionStringParser.ts`) na importação de conexões (`REC-053`) |
 | ASCII | *American Standard Code for Information Interchange* — tabela padrão de codificação de caracteres legíveis | Coluna de caracteres imprimíveis na visualização hexadecimal (modo Binário) do Painel de Valor de Célula (`REC-049`) |
 | AST | *Abstract Syntax Tree* — árvore sintática abstrata gerada pela análise estrutural de código-fonte | Base do extrator de símbolos (`harness:outline`) proposto para mapear código TypeScript/JavaScript no harness do South |
 | Auto-Close | Fechamento automático de pares de delimitadores e aspas durante a digitação, com suporte a wrap de seleção, overtype e remoção pareada | Motor de digitação do Editor SQL sincronizado com os modos South e Clássico e crase condicional em MySQL/MariaDB (`REC-034`) |
@@ -27,6 +28,7 @@
 | [OBSOLETO] IDE | *Integrated Development Environment* — ambiente integrado de desenvolvimento | Editor conectado ao escritório virtual, que recebe no chat os prompts disparados pelo painel |
 | IME | *Input Method Editor* — editor de método de entrada para composição de caracteres acentuados ou ideogramas | Estado tratado no cursor customizado do Editor SQL (`REC-030`) para exibir temporariamente o cursor nativo durante a composição |
 | IPC | *Inter-Process Communication* — comunicação entre processos do Electron | Ponte tipada entre a interface (`renderer`) e os drivers/serviços de banco no processo `main` |
+| JDBC | *Java Database Connectivity* — padrão de URLs de conexão (`jdbc:postgresql://`, `jdbc:mysql://`, `jdbc:sqlserver://`) utilizado por clientes baseados em JVM | Extração de metadados de conexão de arquivos `dataSources.xml` (DataGrip/JetBrains) no importador (`REC-053`) |
 | JSONPath | Notação padronizada de caminho para endereçar nós específicos em estruturas JSON (ex.: `$.items[0].valor`) | Exibição do caminho ativo na busca e cópia rápida de referência de nó na árvore interativa do Painel de Valor (`REC-049`) |
 | JVM | *Java Virtual Machine* — máquina virtual utilizada por aplicações Java | Referência comparativa de desempenho e leveza frente a ferramentas tradicionais como o DBeaver |
 | [OBSOLETO] LLM | *Large Language Model* — modelo de linguagem de grande porte | Agentes de inteligência artificial operados pelo harness do South e pelo Bounded Ralph Loop |
