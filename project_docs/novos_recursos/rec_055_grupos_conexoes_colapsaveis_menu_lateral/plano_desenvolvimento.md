@@ -43,5 +43,6 @@ atualizado: 2026-12-30
 ## Navegação do Recurso
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
-- **Ideia de Origem:** [IDEIA-074: Grupos de Conexões Colapsáveis no Menu Lateral](../../novas_ideias/registro_ideias.md#ideia-074)
+- **Registro de Implementação:** [rec_055_grupos_conexoes_colapsaveis_menu_lateral.md](../../recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md)
+- **Ideia de Origem:** [IDEIA-074: Grupos de Conexões Colapsáveis no Menu Lateral](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-074)
 - **Requisito Funcional:** [RF-060: Grupos de Conexões Colapsáveis no Menu Lateral](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

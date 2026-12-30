@@ -466,3 +466,40 @@ Identificação imediata do contexto (cliente, projeto ou squad) na tela princip
 
 **Próximos Passos:**
 - Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 8).
+
+---
+
+### IDEIA-074: Grupos de Conexões Colapsáveis no Menu Lateral
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 30-12-2026
+
+**Descrição:**
+Permitir que o usuário recolha e expanda individualmente cada grupo de conexões no menu lateral expandido (`src/renderer/components/ConnectionsSidebar.tsx`, blocos gerados por `groupConnections(filtered)`):
+- **Cabeçalho de grupo interativo:** transformar o título de cada grupo em um controle clicável e acessível por teclado (`button` com `aria-expanded`) acompanhado de ícone chevron rotativo e contagem discreta de conexões do grupo (especialmente útil quando recolhido).
+- **Persistência da preferência do usuário:** salvar os grupos recolhidos em `localStorage` (no mesmo padrão de `SIDEBAR_COLLAPSED_STORAGE_KEY`) para manter a organização escolhida entre sessões do South.
+- **Comportamento inteligente durante a busca:** ao digitar no campo *Filtrar conexões...*, expandir temporariamente os grupos que possuírem resultados correspondentes sem sobrescrever o estado salvo pelo usuário.
+
+**Motivação:**
+À medida que o número de conexões e clientes cadastrados cresce (ex.: vários grupos com `Dev`, `Homol` e `Prod`), o menu lateral exige rolagem frequente. Permitir colapsar grupos fora do foco imediato deixa a barra lateral mais enxuta, organizada e customizável para a rotina diária do usuário.
+
+**Impacto Esperado:**
+Redução de poluição visual e de rolagem na barra lateral de conexões, mantendo acesso rápido aos grupos mais utilizados com esforço mínimo de implementação.
+
+**Notas da Discussão:**
+- Implementação restrita à camada `renderer` (`ConnectionsSidebar.tsx` e `src/renderer/styles/global.css`), sem impacto em IPC ou no processo `main`.
+- Respeitar integralmente os tokens CSS do Design System (modos Clean e Dark) e utilizar o componente oficial `Tooltip` (sem atributo `title` nativo).
+
+**Refinamento de ROI (30-12-2026):**
+- **Indicador de conexões ativas em grupos recolhidos:** reaproveitar `statuses` já disponível em `ConnectionsSidebar.tsx` para exibir um indicador verde discreto com contador (ex.: `● 1`) e `Tooltip` listando os nomes das conexões ativas quando um grupo recolhido possuir sessões abertas, evitando esquecer conexões de produção em segundo plano.
+- **Botão global "Recolher todos / Expandir todos":** adicionar ícone discreto ao lado do botão `+` no cabeçalho `Conexões (N)` (visível quando houver 2 ou mais grupos, com `Tooltip` dinâmica) para alternar todos os grupos em 1 clique.
+- **Auto-expansão ao selecionar externamente:** quando `selectedConnectionId` apontar para uma conexão de um grupo recolhido (ex.: via troca rápida de conexões irmãs da `IDEIA-073` ou paleta `Ctrl+K` da `IDEIA-016`), expandir automaticamente o grupo correspondente mantendo a barra lateral sincronizada.
+- **Transição suave em CSS puro (`grid-template-rows`):** animar a abertura e o fechamento dos grupos apenas com CSS (`1fr` → `0fr`) e tokens de transição de `global.css`, sem medir altura via JavaScript e mantendo compatibilidade futura com as transições customizáveis (`IDEIA-069`).
+- **Modo "Foco de Grupo" em 1 clique via `Alt+Clique` (✨ Me Surpreenda!!):** ao segurar `Alt` e clicar no cabeçalho de um grupo, recolher automaticamente todos os demais grupos e manter aberto apenas o grupo selecionado (com dica na `Tooltip`), facilitando a alternância rápida entre clientes.
+- **Modo Lista Compacta dos cards de conexão (`Normal | Compacto`) (✨ Me Surpreenda!!):** oferecer alternador de densidade no topo da barra lateral reduzindo cada card de 3 linhas para 1 linha densa (`● Nome [Prod]`, ações no *hover* e detalhes completos via `Tooltip` reutilizando `buildConnectionTooltipData`), com persistência em `localStorage`.
+
+**Próximos Passos:**
+- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 8).

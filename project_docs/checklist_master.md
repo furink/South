@@ -4,7 +4,7 @@
 
 | # | Recurso | Status | Esforço Agente | Criado em | Concluído em | Observações |
 |---|---|---|:---:|---|---|---|
-| REC-055 | Grupos de Conexões Colapsáveis no Menu Lateral | 🧪 | ⚡ Low | 30-12-2026 | — | Ver `novos_recursos/rec_055_grupos_conexoes_colapsaveis_menu_lateral/` |
+| — | Nenhum recurso em desenvolvimento no momento | — | — | — | — | — |
 
 ## Recursos — Implementados
 
@@ -64,6 +64,7 @@
 | REC-052 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | ✅ | 🧠 High | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_052_insercao_duplicacao_exclusao_linhas_grade.md` |
 | REC-053 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | ✅ | ⚡ Low | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` |
 | REC-054 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | ✅ | ⚡ Low | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` |
+| REC-055 | Grupos de Conexões Colapsáveis no Menu Lateral | ✅ | ⚡ Low | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -147,7 +148,7 @@
 | IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | 29-12-2026 | SerializedBinaryCell (teto seguro) + Hex/Texto (Auto/utf-8/windows-1252/utf-16le), encadeamento JSON/XML, persistência de modo, descompressão gzip/zlib e prévia de imagens |
 | IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 🚀 Promovida | Média | 30-12-2026 | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` (REC-053) |
 | IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 🚀 Promovida | Baixa | 30-12-2026 | Ver `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` (REC-054) |
-| IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 🚀 Promovida | Média | 30-12-2026 | Ver `novos_recursos/rec_055_grupos_conexoes_colapsaveis_menu_lateral/` (REC-055) |
+| IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 🚀 Promovida | Média | 30-12-2026 | Ver `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` (REC-055) |
 
 ## Correções e Melhorias (Bugs)
 

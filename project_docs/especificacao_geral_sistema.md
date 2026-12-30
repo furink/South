@@ -150,7 +150,7 @@ project_docs/       # Documentação canônica do projeto
 | RF-057 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | Alta | Concluído | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados (REC-052) |
 | RF-058 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | Alta | Concluído | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) (REC-053) |
 | RF-059 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | Alta | Concluído | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) (REC-054) |
-| RF-060 | Grupos de Conexões Colapsáveis no Menu Lateral | Alta | Em Testes | Grupos de Conexões Colapsáveis no Menu Lateral (REC-055) |
+| RF-060 | Grupos de Conexões Colapsáveis no Menu Lateral | Alta | Concluído | Grupos de Conexões Colapsáveis no Menu Lateral (REC-055) |
 
 ---
 
@@ -211,6 +211,7 @@ project_docs/       # Documentação canônica do projeto
 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | Implementação de Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados. | 30-12-2026 | `recursos_implementados/rec_052_insercao_duplicacao_exclusao_linhas_grade.md` |
 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | Implementação de Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String). | 30-12-2026 | `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` |
 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | Implementação de Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão). | 30-12-2026 | `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` |
+| Grupos de Conexões Colapsáveis no Menu Lateral | Implementação de Grupos de Conexões Colapsáveis no Menu Lateral. | 30-12-2026 | `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -244,7 +245,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| REC-055 (`RF-060`) | Grupos de Conexões Colapsáveis no Menu Lateral | 🧪 Em Testes |
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
