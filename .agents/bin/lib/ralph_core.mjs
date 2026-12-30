@@ -1,5 +1,6 @@
 // Núcleo do Bounded Ralph Loop (Nível 0): uma sessão limpa do agente por item da Inbox.
 // Dependências externas (agente e verificação) são injetadas para permitir teste determinístico.
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -14,6 +15,52 @@ import { coletarSnapshot, formatarSnapshotTexto } from '../harness_snapshot.mjs'
 
 const INBOX = '.agents/inbox.json';
 const PITFALLS = '.agents/memory/pitfalls.md';
+
+function assinaturaArquivo(cwd, relPath) {
+  const abs = path.join(cwd, relPath);
+  try {
+    const st = fs.lstatSync(abs);
+    if (st.isSymbolicLink()) {
+      return `symlink:${fs.readlinkSync(abs)}`;
+    }
+    if (!st.isFile()) {
+      return `dir:${st.mode}`;
+    }
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+    return `file:${hash}`;
+  } catch (e) {
+    if (e?.code === 'ENOENT') return 'missing';
+    return `err:${e?.code || 'unknown'}`;
+  }
+}
+
+export function capturarAssinaturasArquivos(cwd, arquivos = []) {
+  const mapa = new Map();
+  for (const rel of arquivos) {
+    mapa.set(rel, assinaturaArquivo(cwd, rel));
+  }
+  return mapa;
+}
+
+export function detectarArquivosAlteradosNaIteracao(cwd, assinaturasAntes, alteradosDepois = []) {
+  const depoisSet = new Set(alteradosDepois);
+  const modificados = [];
+  for (const rel of alteradosDepois) {
+    if (!assinaturasAntes.has(rel)) {
+      modificados.push(rel);
+      continue;
+    }
+    if (assinaturasAntes.get(rel) !== assinaturaArquivo(cwd, rel)) {
+      modificados.push(rel);
+    }
+  }
+  for (const [rel, sigAntes] of assinaturasAntes.entries()) {
+    if (!depoisSet.has(rel) && sigAntes !== assinaturaArquivo(cwd, rel)) {
+      modificados.push(rel);
+    }
+  }
+  return modificados;
+}
 const CABECALHO_PITFALLS = `# Memória Episódica — Armadilhas Conhecidas (pitfalls)
 
 Lições aprendidas permanentes do projeto. Cada entrada tem escopo de caminho para injeção seletiva
@@ -392,7 +439,7 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
           total: totalFila,
         });
         const ctxExec = { tentativa: tentativas, tier, model, stack: adapter.stack, stackAdapter: adapter, projeto };
-        const alteradosAntes = new Set(arquivosAlterados(cwd));
+        const assinaturasAntes = capturarAssinaturasArquivos(cwd, arquivosAlterados(cwd));
         const subtarefasAntes = (h.subtarefas_concluidas || []).length;
         const r = await executarAgente(
           montarPrompt(
@@ -458,8 +505,9 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
           return { resultado: 'bloqueada', motivo: 'bloqueado_agente', processados, diagnostico: lerHandoff(cwd).failed_attempts };
         }
         const alteradosDepois = arquivosAlterados(cwd);
+        const alteradosNaIteracao = detectarArquivosAlteradosNaIteracao(cwd, assinaturasAntes, alteradosDepois);
         let esc;
-        const alterouRegrasWriteJail = alteradosDepois.some((f) =>
+        const alterouRegrasWriteJail = alteradosNaIteracao.some((f) =>
           /(?:^|\/)(?:blast_radius|harness_layers|stack_adapters|nexus_profiles)\.mjs$/i.test(f),
         );
         const brLocal = ['scripts/lib/blast_radius.mjs', '.agents/bin/lib/blast_radius.mjs']
@@ -470,9 +518,9 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
           const cfgRecarregada = lerJson(path.join(cwd, '.agents/nexus.config.json'), null);
           const cfgAtual = cfgRecarregada ? { ...config, ...cfgRecarregada } : configItem;
           const polAtual = modBr.carregarPolitica(cfgAtual, { rootDir: cwd });
-          esc = modBr.verificarEscopo(alteradosDepois, polAtual, escopo, { escopoPersona });
+          esc = modBr.verificarEscopo(alteradosNaIteracao, polAtual, escopo, { escopoPersona });
         } else {
-          esc = verificarEscopo(alteradosDepois, politica, escopo, { escopoPersona });
+          esc = verificarEscopo(alteradosNaIteracao, politica, escopo, { escopoPersona });
         }
         let v = { ok: r.code === 0, falhas: r.code === 0 ? [] : [{ etapa: 'agente', erro: `código de saída ${r.code}` }] };
         if (!esc.ok) {
@@ -480,7 +528,7 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
           v = { ok: false, falhas: [{ etapa: 'write_jail', erro: `fora do escopo: ${resumoViol}` }] };
         } else if (v.ok) {
           if (exigirEntrega) {
-            const houveArquivoNovo = alteradosDepois.some((f) => !alteradosAntes.has(f));
+            const houveArquivoNovo = alteradosNaIteracao.length > 0;
             const houveSubtarefaNova = Array.isArray(hPos.subtarefas_concluidas) && hPos.subtarefas_concluidas.length > subtarefasAntes;
             const marcouConcluida = hPos.estado === 'concluida';
             if (!houveArquivoNovo && !houveSubtarefaNova && !marcouConcluida) {
@@ -532,7 +580,7 @@ export async function executarRalph({ cwd, config = {}, executarAgente, verifica
         });
         if (v.ok) {
           ok = true;
-          alteradosNaTentativaVencedora = alteradosDepois;
+          alteradosNaTentativaVencedora = alteradosNaIteracao;
           break;
         }
         // Rollback preserva o ledger (handoff.json é ignorado pelo Git e não é restaurado).

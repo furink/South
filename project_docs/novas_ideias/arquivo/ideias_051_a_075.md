@@ -430,3 +430,39 @@ Onboarding imediato com migração de ambientes de trabalho inteiros em poucos c
 
 **Próximos Passos:**
 - Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 7).
+
+---
+
+### IDEIA-073: Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
+- **Prioridade:** Baixa
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 30-12-2026
+
+**Descrição:**
+Exibir na tela principal de resumo da conexão selecionada (`src/renderer/App.tsx`, seção de detalhes antes de abrir a sessão) o grupo (`selectedConnection.group`) ao qual a conexão pertence:
+- **Visibilidade imediata no resumo da conexão:** apresentar o nome do grupo diretamente no cabeçalho da conexão (como selo discreto ou junto ao subtítulo `Motor • Ambiente • Grupo`) e/ou como item dedicado na grade de metadados (`.south-detail-grid`, ao lado de `Servidor`, `Banco de dados`, `Usuário` e `Segurança`).
+- **Tratamento para conexões sem grupo:** exibir um texto neutro (ex.: `Sem grupo`) ou ocultar o selo no cabeçalho quando o campo estiver vazio, mantendo o layout limpo e equilibrado.
+
+**Motivação:**
+É muito comum nomear conexões apenas pelo ambiente (`Dev`, `Homol`, `Prod`) diferenciando-as pelo grupo/cliente na barra lateral. Ao selecionar uma conexão (especialmente com a barra lateral recolhida ou com vários grupos abertos), a tela principal atual não informa a qual grupo aquele servidor pertence, exigindo checar o nome do banco ou voltar à barra lateral para confirmar o contexto antes de conectar.
+
+**Impacto Esperado:**
+Identificação imediata do contexto (cliente, projeto ou squad) na tela principal da conexão, reduzindo o risco de conectar no servidor errado com esforço mínimo de implementação.
+
+**Notas da Discussão:**
+- O campo `group?: string` já está disponível em `ConnectionConfig` (`src/shared/database.ts`) e hidratado no *renderer* sem necessidade de alteração no processo `main` ou IPC.
+- Seguir integralmente os tokens CSS do Design System (modos Clean e Dark) e utilizar o componente `Tooltip` caso o nome do grupo seja truncado por reticências.
+
+**Refinamento de ROI (30-12-2026):**
+- **Selo/breadcrumb no cabeçalho preservando a simetria do grid de 4 cards:** exibir o grupo no cabeçalho `.south-detail-title` (`src/renderer/App.tsx`) como selo discreto com ícone de pasta ao lado do título principal (`<h1>`), evitando criar um 5º card órfão em `.south-detail-grid` (`src/renderer/styles/global.css`).
+- **Replicação do grupo no cabeçalho da sessão ativa (pós-conexão):** exibir o grupo também no cabeçalho do workspace quando a conexão estiver ativa (`Grupo / Nome` ou selo discreto), eliminando ambiguidade entre conexões genéricas (`Dev`, `Homol`, `Prod`) durante o uso do Editor SQL com a barra lateral recolhida.
+- **Selo semântico de ambiente e omissão limpa quando sem grupo:** reaproveitar os tokens visuais de ambiente (`Dev`, `Homol`, `Prod` — `REC-024`) ao lado do selo do grupo para leitura imediata do contexto; quando `group` estiver vazio, omitir o selo mantendo o cabeçalho limpo.
+- **Truncamento seguro com `Tooltip` estilizada:** aplicar reticências (`text-overflow: ellipsis`) em nomes extensos de grupo e envolver o selo com o componente oficial `Tooltip` (sem atributo `title` nativo) exibindo o nome completo.
+- **Alternância rápida entre conexões irmãs do mesmo grupo (✨ Me Surpreenda!!):** quando houver outras conexões no mesmo grupo em `useConnectionsStore`, permitir clicar no selo do grupo (ou em pílulas discretas das conexões irmãs) para alternar em 1 clique entre ambientes do mesmo cliente (`Dev` → `Homol` → `Prod`) via `selectConnection`, sem IPC adicional.
+- **Cópia em 1 clique dos metadados e botão "Testar" na tela principal (✨ Me Surpreenda!!):** permitir clicar nos valores dos cards de `.south-detail-grid` (`Servidor`, `Banco de dados`, `Usuário`) para copiar rapidamente com `Tooltip` e feedback visual, além de adicionar botão discreto **Testar** ao lado de **Editar** reutilizando `testConnection` para validar conectividade e VPN antes de abrir a sessão.
+
+**Próximos Passos:**
+- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 8).

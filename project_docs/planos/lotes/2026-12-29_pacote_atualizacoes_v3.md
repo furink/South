@@ -232,7 +232,7 @@ Implementar o Lote 7 do pacote v3 composto por IDEIA-072 (Importação de Conex�
 
 - **Itens:** IDEIA-073, IDEIA-074
 - **Depende de:** —
-- **Iniciado em:** —
+- **Iniciado em:** 30-12-2026
 - **Concluído em:** —
 
 ### Prompt

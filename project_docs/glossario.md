@@ -6,6 +6,7 @@
 |---|---|---|
 | ABNT2 | Padrão brasileiro de layout de teclado com tecla `Ç` e posições específicas para `/` e `;` | Compatibilidade nativa dos atalhos de comentário (`Ctrl+/`, `NumpadDivide` e fallback `Ctrl+;`) no Editor SQL (`REC-033`) |
 | ADO.NET | Padrão de acesso a dados e formato chave=valor (`Server=...;Database=...;`) usado por clientes e aplicações .NET/SQL Server | Formato suportado pelo parser puro de cadeias de conexão (`src/shared/connectionStringParser.ts`) na importação de conexões (`REC-053`) |
+| ARIA | *Accessible Rich Internet Applications* — conjunto de atributos semânticos de acessibilidade para interfaces web | Atributo `aria-expanded` e navegação acessível por teclado nos cabeçalhos de grupo colapsáveis do menu lateral (`REC-055`) |
 | ASCII | *American Standard Code for Information Interchange* — tabela padrão de codificação de caracteres legíveis | Coluna de caracteres imprimíveis na visualização hexadecimal (modo Binário) do Painel de Valor de Célula (`REC-049`) |
 | AST | *Abstract Syntax Tree* — árvore sintática abstrata gerada pela análise estrutural de código-fonte | Base do extrator de símbolos (`harness:outline`) proposto para mapear código TypeScript/JavaScript no harness do South |
 | Auto-Close | Fechamento automático de pares de delimitadores e aspas durante a digitação, com suporte a wrap de seleção, overtype e remoção pareada | Motor de digitação do Editor SQL sincronizado com os modos South e Clássico e crase condicional em MySQL/MariaDB (`REC-034`) |

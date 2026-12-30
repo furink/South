@@ -145,6 +145,18 @@ function holdVisualAtivo(agente, agoraMs = Date.now()) {
   return Number.isFinite(ms) && ms > agoraMs;
 }
 
+function isPersonaHomologada(id) {
+  return Object.prototype.hasOwnProperty.call(PERSONAS_HOMOLOGADAS, id);
+}
+
+function obterIdsInvalidos(ids) {
+  return ids.filter((id) => !isPersonaHomologada(id));
+}
+
+function obterListaPersonasHomologadas() {
+  return Object.keys(PERSONAS_HOMOLOGADAS).join(', ');
+}
+
 function resolverListaColaboradores(valor, { permitirTodos = false } = {}) {
   if (typeof valor !== 'string' || !valor.trim()) return [];
   const norm = valor.trim().toLowerCase();
@@ -401,10 +413,15 @@ if (modoLiberar) {
     estado.colaboradores = {};
   }
 
-  const idsOrdenados = Array.from(new Set([
-    ...Object.keys(PERSONAS_HOMOLOGADAS),
-    ...Object.keys(estado.colaboradores)
-  ]));
+  const fantasmasRemovidos = [];
+  for (const agtId of Object.keys(estado.colaboradores)) {
+    if (!isPersonaHomologada(agtId)) {
+      delete estado.colaboradores[agtId];
+      fantasmasRemovidos.push(agtId);
+    }
+  }
+
+  const idsOrdenados = Object.keys(PERSONAS_HOMOLOGADAS);
 
   const liberados = [];
   const emHold = [];
@@ -449,15 +466,22 @@ if (modoLiberar) {
     iaAtualizada = resIA.alterado;
   }
 
-  if (liberados.length > 0 || forcarTodos || iaAtualizada) {
+  if (liberados.length > 0 || fantasmasRemovidos.length > 0 || forcarTodos || iaAtualizada) {
     estado.ultima_atualizacao = new Date().toISOString();
     if (!Array.isArray(estado.historico_atividades)) {
       estado.historico_atividades = [];
     }
-    if (liberados.length > 0 || forcarTodos) {
+    if (liberados.length > 0 || fantasmasRemovidos.length > 0 || forcarTodos) {
+      const partesMsg = [];
+      if (liberados.length > 0 || forcarTodos) {
+        partesMsg.push(`Tarefas concluídas e nenhum agente real em atuação. Liberados para ocioso: ${liberados.join(', ') || 'equipe completa'}.`);
+      }
+      if (fantasmasRemovidos.length > 0) {
+        partesMsg.push(`Colaborador(es) não homologado(s) removido(s): ${fantasmasRemovidos.join(', ')}.`);
+      }
       const mensagemFeed = typeof params.mensagem === 'string' && params.mensagem.trim()
         ? params.mensagem.trim()
-        : `Tarefas concluídas e nenhum agente real em atuação. Liberados para ocioso: ${liberados.join(', ') || 'equipe completa'}.`;
+        : partesMsg.join(' ');
 
       estado.historico_atividades.unshift({
         timestamp: estado.ultima_atualizacao,
@@ -470,6 +494,9 @@ if (modoLiberar) {
     salvarEstadoAtomico(rootDir, estado);
     if (liberados.length > 0 || forcarTodos) {
       console.log(`✅ Equipe liberada para o status ocioso (area_lazer): ${liberados.join(', ')}`);
+    }
+    if (fantasmasRemovidos.length > 0) {
+      console.log(`🧹 Colaborador(es) não homologado(s) removido(s): ${fantasmasRemovidos.join(', ')}`);
     }
     if (emHold.length > 0) {
       console.log(`⏳ Mantidos em hold visual até expiração: ${emHold.join(', ')}`);
@@ -487,6 +514,10 @@ if (modoLiberar) {
 
 const liberarId = typeof params['liberar-id'] === 'string' ? params['liberar-id'].trim().toUpperCase() : '';
 if (liberarId) {
+  if (!isPersonaHomologada(liberarId)) {
+    console.error(`❌ ID de colaborador inválido em --liberar-id: "${liberarId}". Use apenas IDs homologados (${obterListaPersonasHomologadas()}).`);
+    process.exit(1);
+  }
   if (!estado.colaboradores || typeof estado.colaboradores !== 'object') {
     estado.colaboradores = {};
   }
@@ -536,6 +567,11 @@ if (reuniaoRaw) {
   const participantes = resolverListaColaboradores(reuniaoRaw, { permitirTodos: true });
   if (participantes.length === 0) {
     console.error('❌ Parâmetro --reuniao inválido. Informe IDs separados por vírgula (ex.: AGT-003,AGT-004) ou "todos".');
+    process.exit(1);
+  }
+  const participantesInvalidos = obterIdsInvalidos(participantes);
+  if (participantesInvalidos.length > 0) {
+    console.error(`❌ ID(s) de colaborador inválido(s) em --reuniao: ${participantesInvalidos.join(', ')}. Use apenas IDs homologados (${obterListaPersonasHomologadas()}) ou "todos"; passe o título/pauta em --tarefa.`);
     process.exit(1);
   }
   const usarHolograma = params.holograma !== undefined ? parseBooleanFlag(params.holograma) : false;
@@ -594,6 +630,11 @@ if (dueloRaw) {
   const dupla = resolverListaColaboradores(dueloRaw);
   if (dupla.length !== 2 || dupla[0] === dupla[1]) {
     console.error('❌ Parâmetro --duelo/--disputa-pr requer exatamente 2 agentes distintos (ex.: AGT-001,AGT-002).');
+    process.exit(1);
+  }
+  const duplaInvalida = obterIdsInvalidos(dupla);
+  if (duplaInvalida.length > 0) {
+    console.error(`❌ ID(s) de colaborador inválido(s) em --duelo/--disputa-pr: ${duplaInvalida.join(', ')}. Use apenas IDs homologados (${obterListaPersonasHomologadas()}).`);
     process.exit(1);
   }
   const [autorId, revisorId] = dupla;
@@ -675,6 +716,11 @@ if (!id) {
     process.exit(0);
   }
   console.error('❌ Parâmetro --id é obrigatório para atualização (ou use --ia-ativa <true|false>).');
+  process.exit(1);
+}
+
+if (!isPersonaHomologada(id)) {
+  console.error(`❌ ID de colaborador inválido em --id: "${id}". Use apenas IDs homologados (${obterListaPersonasHomologadas()}).`);
   process.exit(1);
 }
 

@@ -74,8 +74,8 @@
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v11` | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
 | IDEIA-071 | Preservação de Bytes Reais e Decodificação de Campos Binários para Texto no Painel de Valor | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Payload tipado SerializedBinaryCell em querySerializer.ts (64 kilobytes) + alternador Hex/Texto (Auto/utf-8/windows-1252/utf-16le), formatação JSON/XML em 1 clique, persistência de modo, busca/cópia, descompressão gzip/zlib e prévia de imagens |
 | IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 🚀 Promovida | Média | Média | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` (REC-053) |
-| IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Selo do grupo + ambiente no cabeçalho da tela principal e da sessão ativa em App.tsx (preservando grid de 4 cards), truncamento com Tooltip, troca rápida entre conexões irmãs do grupo, cópia em 1 clique dos metadados e botão Testar |
-| IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v3` | Grupos colapsáveis em ConnectionsSidebar.tsx com persistência, indicador de conexões ativas no grupo recolhido, botão recolher/expandir todos, auto-expansão ao filtrar/selecionar, transição CSS pura, Foco de Grupo (Alt+Clique) e modo Lista Compacta dos cards |
+| IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 🚀 Promovida | Baixa | Baixa | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` (REC-054) |
+| IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 🚀 Promovida | Média | Baixa | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `novos_recursos/rec_055_grupos_conexoes_colapsaveis_menu_lateral/` (REC-055) |
 
 ## Registro Detalhado de Ideias
 
@@ -758,42 +758,6 @@ Leitura instantânea de campos binários textuais sem alterar a consulta SQL, fu
 
 **Próximos Passos:**
 - Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v10`.
-
----
-
-### IDEIA-073: Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão)
-
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v3`)
-- **Prioridade:** Baixa
-- **Complexidade:** Baixa
-- **Esforço:** ⚡ Low
-- **Data de Registro:** 30-12-2026
-
-**Descrição:**
-Exibir na tela principal de resumo da conexão selecionada (`src/renderer/App.tsx`, seção de detalhes antes de abrir a sessão) o grupo (`selectedConnection.group`) ao qual a conexão pertence:
-- **Visibilidade imediata no resumo da conexão:** apresentar o nome do grupo diretamente no cabeçalho da conexão (como selo discreto ou junto ao subtítulo `Motor • Ambiente • Grupo`) e/ou como item dedicado na grade de metadados (`.south-detail-grid`, ao lado de `Servidor`, `Banco de dados`, `Usuário` e `Segurança`).
-- **Tratamento para conexões sem grupo:** exibir um texto neutro (ex.: `Sem grupo`) ou ocultar o selo no cabeçalho quando o campo estiver vazio, mantendo o layout limpo e equilibrado.
-
-**Motivação:**
-É muito comum nomear conexões apenas pelo ambiente (`Dev`, `Homol`, `Prod`) diferenciando-as pelo grupo/cliente na barra lateral. Ao selecionar uma conexão (especialmente com a barra lateral recolhida ou com vários grupos abertos), a tela principal atual não informa a qual grupo aquele servidor pertence, exigindo checar o nome do banco ou voltar à barra lateral para confirmar o contexto antes de conectar.
-
-**Impacto Esperado:**
-Identificação imediata do contexto (cliente, projeto ou squad) na tela principal da conexão, reduzindo o risco de conectar no servidor errado com esforço mínimo de implementação.
-
-**Notas da Discussão:**
-- O campo `group?: string` já está disponível em `ConnectionConfig` (`src/shared/database.ts`) e hidratado no *renderer* sem necessidade de alteração no processo `main` ou IPC.
-- Seguir integralmente os tokens CSS do Design System (modos Clean e Dark) e utilizar o componente `Tooltip` caso o nome do grupo seja truncado por reticências.
-
-**Refinamento de ROI (30-12-2026):**
-- **Selo/breadcrumb no cabeçalho preservando a simetria do grid de 4 cards:** exibir o grupo no cabeçalho `.south-detail-title` (`src/renderer/App.tsx`) como selo discreto com ícone de pasta ao lado do título principal (`<h1>`), evitando criar um 5º card órfão em `.south-detail-grid` (`src/renderer/styles/global.css`).
-- **Replicação do grupo no cabeçalho da sessão ativa (pós-conexão):** exibir o grupo também no cabeçalho do workspace quando a conexão estiver ativa (`Grupo / Nome` ou selo discreto), eliminando ambiguidade entre conexões genéricas (`Dev`, `Homol`, `Prod`) durante o uso do Editor SQL com a barra lateral recolhida.
-- **Selo semântico de ambiente e omissão limpa quando sem grupo:** reaproveitar os tokens visuais de ambiente (`Dev`, `Homol`, `Prod` — `REC-024`) ao lado do selo do grupo para leitura imediata do contexto; quando `group` estiver vazio, omitir o selo mantendo o cabeçalho limpo.
-- **Truncamento seguro com `Tooltip` estilizada:** aplicar reticências (`text-overflow: ellipsis`) em nomes extensos de grupo e envolver o selo com o componente oficial `Tooltip` (sem atributo `title` nativo) exibindo o nome completo.
-- **Alternância rápida entre conexões irmãs do mesmo grupo (✨ Me Surpreenda!!):** quando houver outras conexões no mesmo grupo em `useConnectionsStore`, permitir clicar no selo do grupo (ou em pílulas discretas das conexões irmãs) para alternar em 1 clique entre ambientes do mesmo cliente (`Dev` → `Homol` → `Prod`) via `selectConnection`, sem IPC adicional.
-- **Cópia em 1 clique dos metadados e botão "Testar" na tela principal (✨ Me Surpreenda!!):** permitir clicar nos valores dos cards de `.south-detail-grid` (`Servidor`, `Banco de dados`, `Usuário`) para copiar rapidamente com `Tooltip` e feedback visual, além de adicionar botão discreto **Testar** ao lado de **Editar** reutilizando `testConnection` para validar conectividade e VPN antes de abrir a sessão.
-
-**Próximos Passos:**
-- Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v3` (Lote 8).
 
 ---
 
