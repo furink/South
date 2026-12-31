@@ -20,9 +20,9 @@
 - **Pastas de UI / Layouts / Componentes:** `src/renderer/`, `src/renderer/components/`
 
 ### Inventário Estrutural
-- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 20 arquivo(s)
-- **Componentes React/Vue (`src/` / `resources/`):** 27 arquivo(s)
-- **Testes (`tests/`):** 55 arquivo(s)
+- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 30 arquivo(s)
+- **Componentes React/Vue (`src/` / `resources/`):** 28 arquivo(s)
+- **Testes (`tests/`):** 61 arquivo(s)
 
 ## Scripts npm
 
@@ -78,8 +78,8 @@
 
 ## Estrutura
 
-- `src/` (91 arq.)
-  - `main/` (20 arq.)
+- `src/` (106 arq.)
+  - `main/` (30 arq.)
     - `adapters/` (8 arq.)
       - adapterRegistry.ts
       - ddlBuilder.ts
@@ -89,7 +89,8 @@
       - postgresAdapter.ts
       - querySerializer.ts
       - transactionUtils.ts
-    - `connections/` (2 arq.)
+    - `connections/` (12 arq.)
+      - `importers/` (10 arq.)
       - connectionManager.ts
       - connectionRepository.ts
     - `security/` (1 arq.)
@@ -106,11 +107,11 @@
     - windowPreferences.ts
   - `preload/` (1 arq.)
     - index.ts
-  - `renderer/` (65 arq.)
-    - `components/` (26 arq.)
+  - `renderer/` (69 arq.)
+    - `components/` (27 arq.)
       - `SplashScreen/` (1 arq.)
       - `WhatsNewModal/` (2 arq.)
-      - (23 arquivos)
+      - (24 arquivos)
     - `stores/` (5 arq.)
       - useConnectionsStore.ts
       - useObjectExplorerStore.ts
@@ -118,26 +119,27 @@
       - useSettingsStore.ts
       - useThemeStore.ts
     - `styles/` (0 arq.)
-    - `utils/` (31 arq.)
-      - (31 arquivos)
+    - `utils/` (34 arq.)
+      - (34 arquivos)
     - App.tsx
     - env.d.ts
     - main.tsx
-  - `shared/` (5 arq.)
+  - `shared/` (6 arq.)
+    - connectionStringParser.ts
     - database.ts
     - gridEditability.ts
     - ipc.ts
     - releases.ts
     - zoom.ts
-- `tests/` (55 arq.)
-  - (55 arquivos)
-- `project_docs/` (226 arq.)
+- `tests/` (61 arq.)
+  - (61 arquivos)
+- `project_docs/` (245 arq.)
   - `correcoes/` (1 arq.)
   - `historico_harness/` (4 arq.)
   - `novas_ideias/` (4 arq.)
-  - `novos_recursos/` (153 arq.)
+  - `novos_recursos/` (167 arq.)
   - `planos/` (2 arq.)
-  - `recursos_implementados/` (50 arq.)
+  - `recursos_implementados/` (55 arq.)
   - `releases/` (7 arq.)
   - checklist_master.md
   - convencoes.md
