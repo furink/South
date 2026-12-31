@@ -42,5 +42,5 @@ atualizado: 2026-12-23
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_030_customizacao_estilo_cor_cursor_editor_sql.md](../../recursos_implementados/rec_030_customizacao_estilo_cor_cursor_editor_sql.md)
-- **Ideia de Origem:** [IDEIA-045: Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão](../../novas_ideias/registro_ideias.md#ideia-045)
+- **Ideia de Origem:** [IDEIA-045: Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-045)
 - **Requisito Funcional:** [RF-035](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

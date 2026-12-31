@@ -54,9 +54,11 @@ export function criarGerenciadorLotes({
   travaMs = TRAVA_DISPARO_MS,
 } = {}) {
   const cfg = resolverConfigQa(rootDir);
+  const checklistPath = cfg.docsAbs ? path.join(cfg.docsAbs, 'checklist_master.md') : null;
   const disparos = new Map();
   const timersTrava = new Set();
   let watcher = null;
+  let watchFileAtivo = false;
   let debounce = null;
   let cache = null;
 
@@ -147,17 +149,34 @@ export function criarGerenciadorLotes({
     return { ...envio, prompt: lote.instrucao };
   }
 
-  if (enableWatchers && cfg.habilitado && fs.existsSync(cfg.docsAbs)) {
+  function agendarNotificacao() {
+    clearTimeout(debounce);
+    debounce = setTimeout(notificar, 200);
+  }
+
+  function onChecklistStat(curr, prev) {
+    if (curr.mtimeMs === prev.mtimeMs && curr.size === prev.size && curr.ino === prev.ino) return;
+    agendarNotificacao();
+  }
+
+  if (enableWatchers && cfg.habilitado && cfg.docsAbs && fs.existsSync(cfg.docsAbs)) {
     try {
       // Observa o diretório: gravações atômicas trocam o arquivo e encerrariam um watcher por arquivo.
       watcher = fs.watch(cfg.docsAbs, { recursive: true }, (_ev, nome) => {
         if (nome && !RE_ARQUIVO_RELEVANTE.test(String(nome).replace(/\\/g, '/'))) return;
-        clearTimeout(debounce);
-        debounce = setTimeout(notificar, 200);
+        agendarNotificacao();
       });
       watcher.on('error', () => {});
     } catch {
       watcher = null;
+    }
+    if (checklistPath) {
+      try {
+        fs.watchFile(checklistPath, { interval: 350 }, onChecklistStat);
+        watchFileAtivo = true;
+      } catch {
+        watchFileAtivo = false;
+      }
     }
   }
 
@@ -169,6 +188,12 @@ export function criarGerenciadorLotes({
       for (const t of timersTrava) clearTimeout(t);
       watcher?.close();
       watcher = null;
+      if (watchFileAtivo && checklistPath) {
+        try {
+          fs.unwatchFile(checklistPath, onChecklistStat);
+        } catch {}
+        watchFileAtivo = false;
+      }
     },
   };
 }

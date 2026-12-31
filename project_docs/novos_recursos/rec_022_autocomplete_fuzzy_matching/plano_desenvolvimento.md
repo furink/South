@@ -35,5 +35,5 @@ atualizado: 2026-12-21
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_022_autocomplete_fuzzy_matching.md](../../recursos_implementados/rec_022_autocomplete_fuzzy_matching.md)
-- **Ideia de Origem:** [IDEIA-036: Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL](../../novas_ideias/registro_ideias.md#ideia-036)
+- **Ideia de Origem:** [IDEIA-036: Busca Parcial e Difusa (Fuzzy Matching) nas Sugestões do Autocomplete SQL](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-036)
 - **Requisito Funcional:** [RF-027](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

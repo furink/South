@@ -56,5 +56,5 @@ Reposicionar o painel **Explorador de Objetos** (`ObjectExplorer.tsx`) do lado e
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_007_explorador_objetos_direita_ocultavel.md](../../recursos_implementados/rec_007_explorador_objetos_direita_ocultavel.md)
-- **Ideia de Origem:** [IDEIA-006: Explorador de Objetos no Painel Lateral Direito Ocultável](../../novas_ideias/registro_ideias.md#ideia-006)
+- **Ideia de Origem:** [IDEIA-006: Explorador de Objetos no Painel Lateral Direito Ocultável](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-006)
 - **Requisito Funcional:** [RF-012](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

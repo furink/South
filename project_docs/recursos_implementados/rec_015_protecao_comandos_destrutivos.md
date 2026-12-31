@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_015_protecao_comandos_destrutivos/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_015_protecao_comandos_destrutivos/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_015_protecao_comandos_destrutivos/testes.md)
-- **Ideia de Origem:** [IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa](../novas_ideias/registro_ideias.md#ideia-011)
+- **Ideia de Origem:** [IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-011)
 - **Requisito Funcional:** [RF-020](../especificacao_geral_sistema.md#6-requisitos-funcionais)

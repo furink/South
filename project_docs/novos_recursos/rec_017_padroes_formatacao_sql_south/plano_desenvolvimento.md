@@ -38,5 +38,5 @@ atualizado: 2026-12-18
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_017_padroes_formatacao_sql_south.md](../../recursos_implementados/rec_017_padroes_formatacao_sql_south.md)
-- **Ideia de Origem:** [IDEIA-025: Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema](../../novas_ideias/registro_ideias.md#ideia-025)
+- **Ideia de Origem:** [IDEIA-025: Padrões de Formatação SQL (Clássico e South) com Integração às Configurações do Sistema](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-025)
 - **Requisito Funcional:** [RF-022](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

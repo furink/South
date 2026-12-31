@@ -41,5 +41,5 @@ atualizado: 2026-12-21
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_023_editor_indentacao_automatica_contextual.md](../../recursos_implementados/rec_023_editor_indentacao_automatica_contextual.md)
-- **Ideia de Origem:** [IDEIA-037: Indentação Automática Contextual no Editor SQL com Opção nas Configurações](../../novas_ideias/registro_ideias.md#ideia-037)
+- **Ideia de Origem:** [IDEIA-037: Indentação Automática Contextual no Editor SQL com Opção nas Configurações](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-037)
 - **Requisito Funcional:** [RF-028](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type {
+  ConnectDatabaseOptions,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionStatus,
@@ -37,7 +38,7 @@ interface ConnectionsState {
   duplicateConnection: (id: string) => Promise<ConnectionConfig>;
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
   listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
-  connect: (id: string) => Promise<void>;
+  connect: (id: string, options?: ConnectDatabaseOptions) => Promise<void>;
   disconnect: (id: string) => Promise<void>;
   markAllDisconnected: () => void;
   clearError: () => void;
@@ -201,7 +202,7 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
     return api.listDatabases(payload);
   },
 
-  connect: async (id) => {
+  connect: async (id, options) => {
     const api = getBridge();
     if (!api) return;
 
@@ -212,7 +213,7 @@ export const useConnectionsStore = create<ConnectionsState>((set) => ({
     }));
 
     try {
-      const result = await api.connectDatabase(id);
+      const result = await api.connectDatabase(id, options);
       set((state) => ({
         statuses: { ...state.statuses, [id]: result.status },
       }));

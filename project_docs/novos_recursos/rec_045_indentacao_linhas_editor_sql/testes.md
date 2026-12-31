@@ -43,5 +43,5 @@ atualizado: 2026-12-29
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_045_indentacao_linhas_editor_sql.md](../../recursos_implementados/rec_045_indentacao_linhas_editor_sql.md)
-- **Ideia de Origem:** [IDEIA-060: Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL](../../novas_ideias/registro_ideias.md#ideia-060)
+- **Ideia de Origem:** [IDEIA-060: Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-060)
 - **Requisito Funcional:** [RF-050](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

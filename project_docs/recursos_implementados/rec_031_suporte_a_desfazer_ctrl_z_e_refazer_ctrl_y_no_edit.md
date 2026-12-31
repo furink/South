@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_031_suporte_a_desfazer_ctrl_z_e_refazer_ctrl_y_no_edit/testes.md)
-- **Ideia de Origem:** [IDEIA-042: Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL](../novas_ideias/registro_ideias.md#ideia-042)
+- **Ideia de Origem:** [IDEIA-042: Suporte a Desfazer (Ctrl+Z) e Refazer (Ctrl+Y) no Editor SQL](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-042)
 - **Requisito Funcional:** [RF-036](../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -53,5 +53,5 @@ Ao selecionar uma tabela, view ou CTE no pop-up de autocomplete do Editor SQL de
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md](../../recursos_implementados/rec_036_criacao_automatica_de_alias_de_tabela_ao_seleciona.md)
-- **Ideia de Origem:** [IDEIA-052: Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL](../../novas_ideias/registro_ideias.md#ideia-052)
+- **Ideia de Origem:** [IDEIA-052: Criação Automática de Alias de Tabela ao Selecionar Sugestão no Autocomplete SQL](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-052)
 - **Requisito Funcional:** [RF-041](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

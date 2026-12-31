@@ -42,5 +42,5 @@ atualizado: 2026-12-21
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_027_autocomplete_aliases_contextuais.md](../../recursos_implementados/rec_027_autocomplete_aliases_contextuais.md)
-- **Ideia de Origem:** [IDEIA-043: Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL](../../novas_ideias/registro_ideias.md#ideia-043)
+- **Ideia de Origem:** [IDEIA-043: Sugestão Contextual de Aliases Declarados na Instrução no Autocomplete SQL](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-043)
 - **Requisito Funcional:** [RF-032](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

@@ -55,5 +55,5 @@ Seleção rápida e pesquisável de bancos no cadastro e edição de conexões p
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_008_combobox_banco_dados_conexao/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_008_combobox_banco_dados_conexao/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_008_combobox_banco_dados_conexao/testes.md)
-- **Ideia de Origem:** [IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão](../novas_ideias/registro_ideias.md#ideia-019)
+- **Ideia de Origem:** [IDEIA-019: Seletor Pesquisável (Combobox) de Banco de Dados no Cadastro de Conexão](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-019)
 - **Requisito Funcional:** [RF-013](../especificacao_geral_sistema.md#6-requisitos-funcionais)

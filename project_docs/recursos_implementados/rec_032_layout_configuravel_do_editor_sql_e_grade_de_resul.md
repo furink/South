@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_032_layout_configuravel_do_editor_sql_e_grade_de_resul/testes.md)
-- **Ideia de Origem:** [IDEIA-047: Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis)](../novas_ideias/registro_ideias.md#ideia-047)
+- **Ideia de Origem:** [IDEIA-047: Layout Configurável do Editor SQL e Grade de Resultados (Vertical, Horizontal e Inversão de Painéis)](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-047)
 - **Requisito Funcional:** [RF-037](../especificacao_geral_sistema.md#6-requisitos-funcionais)

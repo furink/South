@@ -39,6 +39,7 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.OBJECTS_GET_COLUMNS).toBe('south:objects:get-columns');
     expect(IPC_CHANNELS.QUERY_EXECUTE).toBe('south:query:execute');
     expect(IPC_CHANNELS.QUERY_CANCEL).toBe('south:query:cancel');
+    expect(IPC_CHANNELS.QUERY_APPLY_GRID_EDITS).toBe('south:query:apply-grid-edits');
     expect(IPC_CHANNELS.TRANSACTION_BEGIN).toBe('south:transaction:begin');
     expect(IPC_CHANNELS.TRANSACTION_COMMIT).toBe('south:transaction:commit');
     expect(IPC_CHANNELS.TRANSACTION_ROLLBACK).toBe('south:transaction:rollback');
@@ -54,6 +55,32 @@ describe('Contratos IPC e Motores Suportados', () => {
     expect(IPC_CHANNELS.UPDATE_DOWNLOAD).toBe('south:update:download');
     expect(IPC_CHANNELS.UPDATE_INSTALL).toBe('south:update:install');
     expect(IPC_CHANNELS.UPDATE_STATUS_CHANGED).toBe('south:update:status-changed');
+  });
+
+  it('expõe os canais IPC do widget destacável de cálculo', () => {
+    expect(IPC_CHANNELS.CALC_WIDGET_OPEN).toBe('south:calc-widget:open');
+    expect(IPC_CHANNELS.CALC_WIDGET_CLOSE).toBe('south:calc-widget:close');
+    expect(IPC_CHANNELS.CALC_WIDGET_DOCK).toBe('south:calc-widget:dock');
+    expect(IPC_CHANNELS.CALC_WIDGET_DOCK_REQUESTED).toBe('south:calc-widget:dock-requested');
+    expect(IPC_CHANNELS.CALC_WIDGET_PUSH_STATE).toBe('south:calc-widget:push-state');
+    expect(IPC_CHANNELS.CALC_WIDGET_GET_STATE).toBe('south:calc-widget:get-state');
+    expect(IPC_CHANNELS.CALC_WIDGET_STATE_UPDATED).toBe('south:calc-widget:state-updated');
+    expect(IPC_CHANNELS.CALC_WIDGET_SET_ALWAYS_ON_TOP).toBe('south:calc-widget:set-always-on-top');
+    expect(IPC_CHANNELS.CALC_WIDGET_STATUS_CHANGED).toBe('south:calc-widget:status-changed');
+    expect(IPC_CHANNELS.CALC_WIDGET_UPDATE_OPTIONS).toBe('south:calc-widget:update-options');
+    expect(IPC_CHANNELS.CALC_WIDGET_OPTIONS_UPDATED).toBe('south:calc-widget:options-updated');
+  });
+
+  it('expõe os canais IPC do widget destacável de valor de célula', () => {
+    expect(IPC_CHANNELS.VALUE_WIDGET_OPEN).toBe('south:value-widget:open');
+    expect(IPC_CHANNELS.VALUE_WIDGET_CLOSE).toBe('south:value-widget:close');
+    expect(IPC_CHANNELS.VALUE_WIDGET_DOCK).toBe('south:value-widget:dock');
+    expect(IPC_CHANNELS.VALUE_WIDGET_DOCK_REQUESTED).toBe('south:value-widget:dock-requested');
+    expect(IPC_CHANNELS.VALUE_WIDGET_PUSH_STATE).toBe('south:value-widget:push-state');
+    expect(IPC_CHANNELS.VALUE_WIDGET_GET_STATE).toBe('south:value-widget:get-state');
+    expect(IPC_CHANNELS.VALUE_WIDGET_STATE_UPDATED).toBe('south:value-widget:state-updated');
+    expect(IPC_CHANNELS.VALUE_WIDGET_SET_ALWAYS_ON_TOP).toBe('south:value-widget:set-always-on-top');
+    expect(IPC_CHANNELS.VALUE_WIDGET_STATUS_CHANGED).toBe('south:value-widget:status-changed');
   });
 
   it('mantém o preload sem imports de runtime locais para compatibilidade com sandbox', () => {

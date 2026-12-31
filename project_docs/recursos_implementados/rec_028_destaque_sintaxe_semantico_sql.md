@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_028_destaque_sintaxe_semantico_sql/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_028_destaque_sintaxe_semantico_sql/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_028_destaque_sintaxe_semantico_sql/testes.md)
-- **Ideia de Origem:** [IDEIA-046: Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores)](../novas_ideias/registro_ideias.md#ideia-046)
+- **Ideia de Origem:** [IDEIA-046: Destaque de Sintaxe Semântico e Contextual no Editor SQL (Tabelas, Aliases, Colunas e Delimitadores)](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-046)
 - **Requisito Funcional:** [RF-033](../especificacao_geral_sistema.md#6-requisitos-funcionais)

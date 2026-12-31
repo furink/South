@@ -51,5 +51,5 @@ Modal de Novidades totalmente offline, acessível e aderente aos modos Clean, Da
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_011_modal_novidades_versao/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_011_modal_novidades_versao/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_011_modal_novidades_versao/testes.md)
-- **Ideia de Origem:** [IDEIA-029: Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização](../novas_ideias/registro_ideias.md#ideia-029)
+- **Ideia de Origem:** [IDEIA-029: Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-029)
 - **Requisito Funcional:** [RF-016](../especificacao_geral_sistema.md#6-requisitos-funcionais)

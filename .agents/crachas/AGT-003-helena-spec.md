@@ -10,6 +10,16 @@ ferramentas:
   - planejar-execucao
   - preparar-ralph
   - status-contexto
+writeScope:
+  - "{{docsDir}}/"
+  - "{{lifecycleDocsDir}}/"
+  - ".agents/"
+  - ".alerta.yaml"
+regras_curtas:
+  - "Produzir especificações claras com RFs, CTs e critérios de aceite objetivos"
+  - "Não escrever código de produção na stack da aplicação"
+  - "Redigir textos voltados ao usuário em linguagem corporativa sem jargões técnicos"
+  - "Respeitar regras de branch planejada, perfil ativo e convenções documentais"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

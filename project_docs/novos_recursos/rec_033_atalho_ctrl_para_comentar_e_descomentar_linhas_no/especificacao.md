@@ -69,5 +69,5 @@ Permitir que o usuário alterne comentários de linha (`-- `) e comentários de 
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md](../../recursos_implementados/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no.md)
-- **Ideia de Origem:** [IDEIA-049: Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL](../../novas_ideias/registro_ideias.md#ideia-049)
+- **Ideia de Origem:** [IDEIA-049: Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-049)
 - **Requisito Funcional:** [RF-038](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

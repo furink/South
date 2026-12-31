@@ -42,5 +42,5 @@ atualizado: 2026-12-17
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_010_auto_update_github_releases.md](../../recursos_implementados/rec_010_auto_update_github_releases.md)
-- **Ideia de Origem:** [IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)](../../novas_ideias/registro_ideias.md#ideia-001)
+- **Ideia de Origem:** [IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-001)
 - **Requisito Funcional:** [RF-015](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

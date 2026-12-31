@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_030_customizacao_estilo_cor_cursor_editor_sql/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_030_customizacao_estilo_cor_cursor_editor_sql/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_030_customizacao_estilo_cor_cursor_editor_sql/testes.md)
-- **Ideia de Origem:** [IDEIA-045: Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão](../novas_ideias/registro_ideias.md#ideia-045)
+- **Ideia de Origem:** [IDEIA-045: Customização do Estilo e Cor do Cursor do Editor SQL por Ambiente da Conexão](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-045)
 - **Requisito Funcional:** [RF-035](../especificacao_geral_sistema.md#6-requisitos-funcionais)

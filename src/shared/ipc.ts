@@ -1,17 +1,27 @@
 import type {
   ColumnMetadata,
+  ConnectDatabaseOptions,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseObjectNode,
+  GridApplyEditsRequest,
+  GridApplyEditsResult,
+  ImportCommitItem,
+  ImportCommitResult,
+  ImportParseContentRequest,
+  ImportPickSourceRequest,
+  ImportScanResult,
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryExecutionRequest,
   QueryExecutionResult,
   TableColumnsRequest,
+  TcpProbeResult,
+  TcpProbeTarget,
   TransactionActionResult,
   TransactionIsolationRequest,
   TransactionTabRequest,
@@ -55,11 +65,18 @@ export const IPC_CHANNELS = {
   CONNECTIONS_CONNECT: 'south:connections:connect',
   CONNECTIONS_DISCONNECT: 'south:connections:disconnect',
   CONNECTIONS_ALL_DISCONNECTED: 'south:connections:all-disconnected',
+  CONNECTIONS_IMPORT_DETECT: 'south:connections:import-detect',
+  CONNECTIONS_IMPORT_PICK_SOURCE: 'south:connections:import-pick-source',
+  CONNECTIONS_IMPORT_PARSE_PATHS: 'south:connections:import-parse-paths',
+  CONNECTIONS_IMPORT_PARSE_CONTENT: 'south:connections:import-parse-content',
+  CONNECTIONS_IMPORT_PROBE_TCP: 'south:connections:import-probe-tcp',
+  CONNECTIONS_IMPORT_COMMIT: 'south:connections:import-commit',
   OBJECTS_LIST: 'south:objects:list',
   OBJECTS_GET_DETAILS: 'south:objects:get-details',
   OBJECTS_GET_COLUMNS: 'south:objects:get-columns',
   QUERY_EXECUTE: 'south:query:execute',
   QUERY_CANCEL: 'south:query:cancel',
+  QUERY_APPLY_GRID_EDITS: 'south:query:apply-grid-edits',
   TRANSACTION_BEGIN: 'south:transaction:begin',
   TRANSACTION_COMMIT: 'south:transaction:commit',
   TRANSACTION_ROLLBACK: 'south:transaction:rollback',
@@ -72,6 +89,26 @@ export const IPC_CHANNELS = {
   UPDATE_DOWNLOAD: 'south:update:download',
   UPDATE_INSTALL: 'south:update:install',
   UPDATE_STATUS_CHANGED: 'south:update:status-changed',
+  CALC_WIDGET_OPEN: 'south:calc-widget:open',
+  CALC_WIDGET_CLOSE: 'south:calc-widget:close',
+  CALC_WIDGET_DOCK: 'south:calc-widget:dock',
+  CALC_WIDGET_DOCK_REQUESTED: 'south:calc-widget:dock-requested',
+  CALC_WIDGET_PUSH_STATE: 'south:calc-widget:push-state',
+  CALC_WIDGET_GET_STATE: 'south:calc-widget:get-state',
+  CALC_WIDGET_STATE_UPDATED: 'south:calc-widget:state-updated',
+  CALC_WIDGET_SET_ALWAYS_ON_TOP: 'south:calc-widget:set-always-on-top',
+  CALC_WIDGET_STATUS_CHANGED: 'south:calc-widget:status-changed',
+  CALC_WIDGET_UPDATE_OPTIONS: 'south:calc-widget:update-options',
+  CALC_WIDGET_OPTIONS_UPDATED: 'south:calc-widget:options-updated',
+  VALUE_WIDGET_OPEN: 'south:value-widget:open',
+  VALUE_WIDGET_CLOSE: 'south:value-widget:close',
+  VALUE_WIDGET_DOCK: 'south:value-widget:dock',
+  VALUE_WIDGET_DOCK_REQUESTED: 'south:value-widget:dock-requested',
+  VALUE_WIDGET_PUSH_STATE: 'south:value-widget:push-state',
+  VALUE_WIDGET_GET_STATE: 'south:value-widget:get-state',
+  VALUE_WIDGET_STATE_UPDATED: 'south:value-widget:state-updated',
+  VALUE_WIDGET_SET_ALWAYS_ON_TOP: 'south:value-widget:set-always-on-top',
+  VALUE_WIDGET_STATUS_CHANGED: 'south:value-widget:status-changed',
 } as const;
 
 export interface WindowBounds {
@@ -138,6 +175,71 @@ export interface TransactionAlertPreferencesPayload {
   reminderMinutes: number;
 }
 
+export type CalcMetricId =
+  | 'count'
+  | 'distinct'
+  | 'sum'
+  | 'min'
+  | 'max'
+  | 'avg'
+  | 'nulls'
+  | 'median'
+  | 'mode';
+
+export type CalcInterpretMode = 'auto' | 'numeric' | 'text';
+
+export type CalcDataKind = 'empty' | 'numeric' | 'datetime' | 'text' | 'mixed';
+
+export interface CalcMetricItem {
+  id: CalcMetricId;
+  label: string;
+  description: string;
+  value: string;
+  copyValue: string;
+  rawKind: 'number' | 'text' | 'datetime';
+}
+
+export interface CalcWidgetSnapshot {
+  cellCount: number;
+  nonNullCount: number;
+  nullCount: number;
+  dataKind: CalcDataKind;
+  effectiveKind: CalcDataKind;
+  interpretMode: CalcInterpretMode;
+  numericEligibleCount: number;
+  metrics: CalcMetricItem[];
+  visibleMetricIds: CalcMetricId[];
+  theme: ThemeMode;
+  isDev: boolean;
+  alwaysOnTop: boolean;
+  columnHint?: string;
+}
+
+export interface CalcWidgetOptionsPatch {
+  interpretMode?: CalcInterpretMode;
+  visibleMetricIds?: CalcMetricId[];
+}
+
+export interface CalcWidgetStatusSnapshot {
+  isOpen: boolean;
+  alwaysOnTop: boolean;
+}
+
+export interface ValueWidgetSnapshot {
+  hasSelection: boolean;
+  value: unknown;
+  columnName?: string;
+  rowNumber?: number;
+  theme: ThemeMode;
+  isDev: boolean;
+  alwaysOnTop: boolean;
+}
+
+export interface ValueWidgetStatusSnapshot {
+  isOpen: boolean;
+  alwaysOnTop: boolean;
+}
+
 export interface SouthApi {
   getAppInfo: () => Promise<AppInfo>;
   onBeforeAppClose: (listener: () => void) => () => void;
@@ -156,14 +258,21 @@ export interface SouthApi {
   testConnection: (payload: ConnectionTestPayload) => Promise<ConnectionTestResult>;
   listDatabases: (payload: ConnectionTestPayload) => Promise<string[]>;
   listSessionDatabases: (connectionId: string) => Promise<string[]>;
-  connectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  connectDatabase: (id: string, options?: ConnectDatabaseOptions) => Promise<ConnectionSessionResult>;
   disconnectDatabase: (id: string) => Promise<ConnectionSessionResult>;
+  detectLocalConnections: () => Promise<ImportScanResult>;
+  pickImportSource: (request: ImportPickSourceRequest) => Promise<ImportScanResult | null>;
+  parseImportPaths: (paths: string[]) => Promise<ImportScanResult>;
+  parseImportContent: (request: ImportParseContentRequest) => Promise<ImportScanResult>;
+  probeImportTcp: (targets: TcpProbeTarget[]) => Promise<TcpProbeResult[]>;
+  commitImportedConnections: (items: ImportCommitItem[]) => Promise<ImportCommitResult>;
   onAllConnectionsDisconnected: (listener: () => void) => () => void;
   listObjects: (request: ListObjectsRequest) => Promise<DatabaseObjectNode[]>;
   getObjectDetails: (request: ObjectDetailsRequest) => Promise<ObjectDetailsResult>;
   getTableColumns: (request: TableColumnsRequest) => Promise<ColumnMetadata[]>;
   executeQuery: (request: QueryExecutionRequest) => Promise<QueryExecutionResult>;
   cancelQuery: (queryId: string) => Promise<boolean>;
+  applyGridEdits: (request: GridApplyEditsRequest) => Promise<GridApplyEditsResult>;
   beginTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
   commitTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
   rollbackTransaction: (request: TransactionTabRequest) => Promise<TransactionActionResult>;
@@ -182,4 +291,30 @@ export interface SouthApi {
   downloadUpdate: () => Promise<UpdateStatusSnapshot>;
   installUpdate: () => Promise<UpdateStatusSnapshot>;
   onUpdateStatus: (listener: (snapshot: UpdateStatusSnapshot) => void) => () => void;
+  openCalcWidget: (initialState: CalcWidgetSnapshot) => Promise<CalcWidgetStatusSnapshot>;
+  closeCalcWidget: () => Promise<void>;
+  dockCalcWidget: () => Promise<void>;
+  pushCalcWidgetState: (state: CalcWidgetSnapshot) => Promise<void>;
+  getCalcWidgetState: () => Promise<CalcWidgetSnapshot | null>;
+  setCalcWidgetAlwaysOnTop: (alwaysOnTop: boolean) => Promise<boolean>;
+  updateCalcWidgetOptions: (patch: CalcWidgetOptionsPatch) => Promise<void>;
+  onCalcWidgetStateUpdated: (listener: (state: CalcWidgetSnapshot) => void) => () => void;
+  onCalcWidgetStatusChanged: (
+    listener: (status: CalcWidgetStatusSnapshot) => void,
+  ) => () => void;
+  onCalcWidgetDockRequested: (listener: () => void) => () => void;
+  onCalcWidgetOptionsUpdated: (
+    listener: (patch: CalcWidgetOptionsPatch) => void,
+  ) => () => void;
+  openValueWidget: (initialState: ValueWidgetSnapshot) => Promise<ValueWidgetStatusSnapshot>;
+  closeValueWidget: () => Promise<void>;
+  dockValueWidget: () => Promise<void>;
+  pushValueWidgetState: (state: ValueWidgetSnapshot) => Promise<void>;
+  getValueWidgetState: () => Promise<ValueWidgetSnapshot | null>;
+  setValueWidgetAlwaysOnTop: (alwaysOnTop: boolean) => Promise<boolean>;
+  onValueWidgetStateUpdated: (listener: (state: ValueWidgetSnapshot) => void) => () => void;
+  onValueWidgetStatusChanged: (
+    listener: (status: ValueWidgetStatusSnapshot) => void,
+  ) => () => void;
+  onValueWidgetDockRequested: (listener: () => void) => () => void;
 }

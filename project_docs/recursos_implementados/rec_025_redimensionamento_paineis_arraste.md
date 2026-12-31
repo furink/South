@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_025_redimensionamento_paineis_arraste/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_025_redimensionamento_paineis_arraste/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_025_redimensionamento_paineis_arraste/testes.md)
-- **Ideia de Origem:** [IDEIA-035: Redimensionamento de Painéis da Interface por Arraste do Mouse](../novas_ideias/registro_ideias.md#ideia-035)
+- **Ideia de Origem:** [IDEIA-035: Redimensionamento de Painéis da Interface por Arraste do Mouse](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-035)
 - **Requisito Funcional:** [RF-030](../especificacao_geral_sistema.md#6-requisitos-funcionais)
