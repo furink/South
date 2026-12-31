@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Gerador de snapshot dinâmico Nível 0 (zero novas dependências, meta < 50 ms no motor).
 // Coleta estado Git estritamente read-only via execFileSync('git', ...) sem shell: true
 // e sintetiza .agents/inbox.json e .agents/handoff.json com tolerância à ausência.
