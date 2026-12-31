@@ -22,16 +22,30 @@ Automatiza a extração e estruturação do histórico de alterações entre ver
 
 ### Passo 1 — Identificar Versão Alvo e Intervalo Git
 
-1. Consultar a última tag lançada:
+0. **Antes** dos comandos Git, acione `AGT-007` (`Dante Scout`) no escritório virtual:
+   ```bash
+   npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Geração de Changelog e Release Notes" --progresso "Identificando versão alvo e intervalo Git"
+   ```
+1. Consultar tags existentes e aplicar **regra de sanidade**:
    ```bash
    git describe --tags --abbrev=0
+   git tag --sort=-creatordate
+   git tag --sort=-v:refname
+   git for-each-ref --sort=-creatordate --format='%(refname:short) %(creatordate:short)' refs/tags
    ```
-2. Ler a versão atual de destino em `package.json` (`version`) ou a informada pelo usuário (ex: `1.8.0`).
-3. Mapear o intervalo de commits:
+   - Comparar a tag mais recente por **data** (`--sort=-creatordate`) com a mais recente por **ordem semântica** (`--sort=-v:refname`) e conferir se há salto anômalo em relação à penúltima tag por data.
+   - Se divergirem ou houver anomalia, **alertar** e confirmar qual tag-base utilizar via seleção de opções (`ask_question` no Antigravity, `AskUserQuestion` no Claude Code ou lista numerada no Cursor) antes de prosseguir.
+2. Obter e **sanitizar** a URL do remote antes de montar links de comparação ou releases:
+   ```bash
+   git remote get-url origin
+   ```
+   - Remover quaisquer credenciais/tokens embutidos (`https://<usuario>:<token>@host/...` → `https://host/...`, ou SSH `git@host:org/repo.git` → `https://host/org/repo`). **Nunca** gravar senha, token ou App Password nos markdowns.
+3. Ler a versão atual de destino em `package.json` (`version`) ou a informada pelo usuário (ex: `1.8.0`).
+4. Mapear o intervalo de commits:
    ```bash
    git log <ultima_tag>..HEAD --oneline
    ```
-4. **Mapear os arquivos realmente modificados/adicionados no intervalo:**
+5. **Mapear os arquivos realmente modificados/adicionados no intervalo:**
    ```bash
    git diff <ultima_tag>..HEAD --name-only
    ```
@@ -155,6 +169,11 @@ Exibir o resumo gerado e fornecer o comando pronto para criar a release no GitHu
 
 ```bash
 gh release create v<versao> -F project_docs/releases/v<versao>.md --title "v<versao> — <Destaque>"
+```
+
+**Obrigatório ao concluir (inclusive em caso de erro ou interrupção):** liberar `AGT-007` (`Dante Scout`) para a área de lazer:
+```bash
+npm run agt:status -- --liberar-id AGT-007 --mensagem "Geração de changelog concluída por Dante Scout."
 ```
 
 ---

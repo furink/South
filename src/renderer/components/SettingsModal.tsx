@@ -101,6 +101,7 @@ interface SettingsModalProps {
   onInstallUpdate?: () => void;
   windowPreferences?: WindowPreferences;
   onUpdateWindowPreferences?: (patch: WindowPreferencesPatch) => void;
+  onOpenImportConnections?: () => void;
 }
 
 const UPDATE_STATE_BADGE: Record<
@@ -328,6 +329,7 @@ export function SettingsModal({
   onInstallUpdate,
   windowPreferences,
   onUpdateWindowPreferences,
+  onOpenImportConnections,
 }: SettingsModalProps) {
   const { preference, setThemePreference } = useThemeStore();
   const {
@@ -2293,6 +2295,51 @@ export function SettingsModal({
                               onChange={handleImportFileChange}
                               aria-label="Selecionar arquivo de preferências"
                             />
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {onOpenImportConnections &&
+                      (!hasSearch ||
+                        searchQuery.toLowerCase().includes('import') ||
+                        searchQuery.toLowerCase().includes('conex')) && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Importar conexões de outros clientes"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Localize e traga conexões de DBeaver, pgAdmin, HeidiSQL, DataGrip, arquivos de ambiente ou texto colado sem copiar senhas."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Assistente de importação</strong>
+                            <span>
+                              Você poderá revisar nomes, grupos, ambientes e duplicidades antes de
+                              salvar.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <button
+                              type="button"
+                              className="south-btn south-btn-compact"
+                              onClick={() => {
+                                onClose();
+                                onOpenImportConnections();
+                              }}
+                            >
+                              <Upload size={13} />
+                              <span>Importar conexões</span>
+                            </button>
                           </div>
                         </div>
                       </section>

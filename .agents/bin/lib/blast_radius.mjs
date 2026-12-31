@@ -133,8 +133,44 @@ function casaEscopoEscrita(caminhoNorm, entradaEscopo) {
   return caminhoNorm === esc || caminhoNorm.startsWith(`${esc}/`);
 }
 
-export function verificarEscopo(arquivos, politica = POLITICA_PADRAO, escopoExtra) {
-  const escopo = escopoExtra && escopoExtra.length ? escopoExtra : politica.writeScope;
+/**
+ * Interseção de escopos de escrita global e da persona ativa.
+ * - `escopoPersona === null | undefined`: sem restrição adicional (retorna cópia de `escopoGlobal`).
+ * - `escopoPersona.length === 0`: persona somente leitura (retorna `[]`).
+ */
+export function intersecarWriteScopes(escopoGlobal = [], escopoPersona = null) {
+  if (escopoPersona === null || escopoPersona === undefined) {
+    return [...(Array.isArray(escopoGlobal) ? escopoGlobal : [])];
+  }
+  if (!Array.isArray(escopoPersona) || escopoPersona.length === 0) {
+    return [];
+  }
+  const globais = Array.isArray(escopoGlobal) ? escopoGlobal : [];
+  const resultado = [];
+  for (const g of globais) {
+    const gNorm = normalizarCaminho(g);
+    if (!gNorm) continue;
+    const gAlvo = gNorm.endsWith('/') ? gNorm.slice(0, -1) : gNorm;
+    for (const p of escopoPersona) {
+      const pNorm = normalizarCaminho(p);
+      if (!pNorm) continue;
+      const pAlvo = pNorm.endsWith('/') ? pNorm.slice(0, -1) : pNorm;
+      if (casaEscopoEscrita(pAlvo, gNorm)) {
+        if (!resultado.includes(pNorm)) resultado.push(pNorm);
+      } else if (casaEscopoEscrita(gAlvo, pNorm)) {
+        if (!resultado.includes(gNorm)) resultado.push(gNorm);
+      }
+    }
+  }
+  return resultado;
+}
+
+export function verificarEscopo(arquivos, politica = POLITICA_PADRAO, escopoExtra, opcoes = {}) {
+  const escopoBase = escopoExtra && escopoExtra.length ? escopoExtra : politica.writeScope;
+  const temRestricaoPersona = Array.isArray(opcoes?.escopoPersona);
+  const escopoEfetivo = temRestricaoPersona
+    ? intersecarWriteScopes(escopoBase, opcoes.escopoPersona)
+    : escopoBase;
   const sens = (politica.sensitivePatterns || POLITICA_PADRAO.sensitivePatterns).map((r) => new RegExp(r, 'i'));
   const violacoes = [];
   for (const raw of arquivos) {
@@ -149,9 +185,12 @@ export function verificarEscopo(arquivos, politica = POLITICA_PADRAO, escopoExtr
     if (isCaminhoIgnoradoWriteJail(f, politica)) {
       continue;
     }
-    // 3. Valida escopo de escrita do projeto
-    if (f.includes('/') && !escopo.some((d) => casaEscopoEscrita(f, d))) {
-      violacoes.push({ arquivo: f, motivo: 'fora do escopo de escrita' });
+    // 3. Valida escopo de escrita do projeto (e interseção com a persona ativa, quando declarada)
+    if (f.includes('/') && !escopoEfetivo.some((d) => casaEscopoEscrita(f, d))) {
+      const motivo = temRestricaoPersona && escopoBase.some((d) => casaEscopoEscrita(f, d))
+        ? 'fora do escopo da persona'
+        : 'fora do escopo de escrita';
+      violacoes.push({ arquivo: f, motivo });
     }
   }
   return { ok: violacoes.length === 0, violacoes };

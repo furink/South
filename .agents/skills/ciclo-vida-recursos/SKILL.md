@@ -72,9 +72,21 @@ Antes de promover qualquer ideia:
 
 **Automação CLI (recomendada):**
 ```bash
-npm run rec:promover -- --ideia IDEIA-XXX [--slug <slug>] [--titulo "<titulo>"] [--esforco ⚡|🧠]
+npm run rec:promover -- --ideia IDEIA-XXX [--slug <slug>] [--titulo "<titulo>"] [--esforco ⚡|🧠] [--com-arq] [--com-design]
 ```
-Executa atomicamente: valida branch vs `.alerta.yaml`, obtém REC/RF via `proximo_id.mjs`, cria `{{docsDir}}/novos_recursos/rec_<xxx>_<slug>/` (`especificacao.md` e `plano_desenvolvimento.md`), atualiza `registro_ideias.md` (`🚀 Promovida`), `checklist_master.md`, `especificacao_geral_sistema.md` (§6 e §8.2) e remove a ideia do `.alerta.yaml`.
+Executa atomicamente: valida branch vs `.alerta.yaml`, obtém REC/RF via `proximo_id.mjs`, cria `{{docsDir}}/novos_recursos/rec_<xxx>_<slug>/` (`especificacao.md` e `plano_desenvolvimento.md`), atualiza `registro_ideias.md` (`🚀 Promovida`), `checklist_master.md`, `especificacao_geral_sistema.md` (§6 e §8.2) e remove a ideia do `.alerta.yaml`. As flags `--com-arq` e `--com-design` (ou heurística automática sobre escopo/`{{uiDir}}`) ativam `AGT-004` (`arquitetando`) e `AGT-005` (`desenhando`), com liberação automática em `rec:testar` e `rec:concluir`.
+
+### Ativação de Personas (Arquitetura e UX/UI)
+Quando houver atuação manual direta fora do CLI (ou refinamento de plano/interface após a promoção), acione e libere explicitamente:
+- **Arquitetura, contratos IPC/dados e `plano_desenvolvimento.md` (`AGT-004` — Marcus Arch):**
+  ```bash
+  {{cmd:status}} -- --id AGT-004 --status arquitetando --local mesa_trabalho_4 --tarefa "REC-XXX: arquitetura e plano"
+  ```
+- **Interface em `{{uiDir}}`, Design System, tokens e acessibilidade (`AGT-005` — Maya Design):**
+  ```bash
+  {{cmd:status}} -- --id AGT-005 --status desenhando --local mesa_trabalho_5 --tarefa "REC-XXX: UX/UI e Design System"
+  ```
+- **Liberação ao concluir a etapa (ou automática via `rec:testar` / `rec:concluir`):** `{{cmd:status}} -- --liberar-id AGT-004` / `{{cmd:status}} -- --liberar-id AGT-005`.
 <!-- @if integrations.trello -->
 
 > **Passo pós-CLI obrigatório (Trello):** o script CLI não acessa o MCP do Trello. Imediatamente após `npm run rec:promover`, acione a skill `sincronizar-trello` para sincronizar o card na lista **Em Andamento**.

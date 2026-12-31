@@ -5327,15 +5327,150 @@ body[data-theme="dark"] .btn-qa-topbar {
 }
 
 /* ── Painel de Lotes (/planejar-goal) ────────────────────────────────────── */
-.lote-plano {
+.lote-proximo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.lote-proximo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.lote-proximo-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6EE7B7;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lote-proximo-titulo {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #F8FAFC;
+}
+
+.lote-proximo-plano {
+  font-size: 11.5px;
+  color: #CBD5E1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lote-proximo-acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lote-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lote-filtros {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lote-filtro-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #1E293B;
+  color: #CBD5E1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lote-filtro-btn:hover {
+  border-color: #475569;
+  color: #F8FAFC;
+}
+
+.lote-filtro-btn.ativo {
+  border-color: #10B981;
+  background: rgba(16, 185, 129, 0.2);
+  color: #A7F3D0;
+}
+
+.lote-filtro-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.7);
+  color: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+details.lote-plano {
+  display: block;
+}
+
+details.lote-plano + details.lote-plano {
+  padding-top: 14px;
+  border-top: 1px solid #334155;
+}
+
+summary.lote-plano-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+
+summary.lote-plano-summary::-webkit-details-marker {
+  display: none;
+}
+
+.lote-plano-titulo-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.lote-plano-chevron {
+  display: inline-block;
+  color: #94A3B8;
+  font-size: 12px;
+  line-height: 1;
+  transition: transform 0.16s ease;
+}
+
+details.lote-plano[open] .lote-plano-chevron {
+  transform: rotate(90deg);
+}
+
+.lote-plano-conteudo {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-.lote-plano + .lote-plano {
-  padding-top: 14px;
-  border-top: 1px solid #334155;
+  margin-top: 10px;
 }
 
 .lote-topo,
@@ -5361,12 +5496,14 @@ body[data-theme="dark"] .btn-qa-topbar {
   border-radius: 8px;
   background: #1E293B;
   font-size: 13px;
+  transition: box-shadow 0.2s ease;
 }
 
 .lote-card.lote-concluido { border-left-color: #22C55E; }
 .lote-card.lote-em_testes { border-left-color: #F59E0B; }
 .lote-card.lote-em_execucao { border-left-color: #38BDF8; }
 .lote-card.lote-proximo { box-shadow: 0 0 0 1px #34D399; }
+.lote-card.lote-destaque { box-shadow: 0 0 0 2px #38BDF8; }
 
 .lote-badge,
 .lote-item {
@@ -5423,4 +5560,11 @@ body[data-theme="dark"] .btn-qa-topbar {
 .lote-acoes button:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lote-plano-chevron,
+  .lote-card {
+    transition: none;
+  }
 }

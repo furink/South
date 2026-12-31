@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_033_atalho_ctrl_para_comentar_e_descomentar_linhas_no/testes.md)
-- **Ideia de Origem:** [IDEIA-049: Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL](../novas_ideias/registro_ideias.md#ideia-049)
+- **Ideia de Origem:** [IDEIA-049: Atalho Ctrl+/ para Comentar e Descomentar Linhas no Editor SQL](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-049)
 - **Requisito Funcional:** [RF-038](../especificacao_geral_sistema.md#6-requisitos-funcionais)

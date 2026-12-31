@@ -14,6 +14,11 @@ ferramentas:
   - descricao-commit
   - atualiza-repositorio
   - resolve-conflitos
+regras_curtas:
+  - "Mapear referências reais no código-fonte antes de concluir investigações"
+  - "Nunca executar git commit sem confirmação explícita do usuário"
+  - "Manter árvore Git limpa, mensagens executivas e resolução segura de conflitos"
+  - "Não substituir Builder em features nem QA na homologação final"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

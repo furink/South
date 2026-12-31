@@ -365,10 +365,21 @@ export function buildStackContextBlock(ctx) {
   const lintCmd = ctx.cmdMap?.lint || '(não configurado)';
   const testCmd = ctx.cmdMap?.test || '(não configurado)';
   const buildCmd = ctx.cmdMap?.build || '(não configurado)';
-  const statusCmd = ctx.cmdMap?.status || 'npm run agt:status';
-  const escritorioCmd = ctx.cmdMap?.escritorio || 'npm run nexus';
-  const syncCmd = ctx.cmdMap?.sync || 'npm run sync:harness';
-  const checkCmd = ctx.cmdMap?.check || 'npm run audit:harness';
+  const resolverComandoHarness = (chave, padraoNpm, subcomandoNexus) => {
+    const valor = ctx.cmdMap?.[chave];
+    if (typeof valor === 'string' && valor.trim() && !/\{\{[^{}\r\n]+\}\}/.test(valor)) {
+      return valor.trim();
+    }
+    if (ctx.isLocal) {
+      const entry = ctx.cliEntrypoint || '.agents/bin/nexus.mjs';
+      return `node ${entry} ${subcomandoNexus}`;
+    }
+    return padraoNpm;
+  };
+  const statusCmd = resolverComandoHarness('status', 'npm run agt:status', 'status');
+  const escritorioCmd = resolverComandoHarness('escritorio', 'npm run nexus', 'escritorio');
+  const syncCmd = resolverComandoHarness('sync', 'npm run sync:harness', 'sync');
+  const checkCmd = resolverComandoHarness('check', 'npm run audit:harness', 'check');
   const codeDirs = ctx.metaMap?.codeDirs || 'src';
   const uiDir = ctx.projeto?.uiSourceDir;
   const writeScope = Array.isArray(ctx.writeScope) && ctx.writeScope.length

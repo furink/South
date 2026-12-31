@@ -38,5 +38,5 @@ atualizado: 2026-12-28
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Registro de Implementação:** [rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md](../../recursos_implementados/rec_037_sugestao_automatica_da_condicao_on_em_join_no_auto.md)
-- **Ideia de Origem:** [IDEIA-053: Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL](../../novas_ideias/registro_ideias.md#ideia-053)
+- **Ideia de Origem:** [IDEIA-053: Sugestão Automática da Condição `ON` em `JOIN` no Autocomplete SQL](../../novas_ideias/arquivo/ideias_051_a_075.md#ideia-053)
 - **Requisito Funcional:** [RF-042](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

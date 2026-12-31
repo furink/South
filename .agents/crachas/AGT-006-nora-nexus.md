@@ -10,6 +10,14 @@ ferramentas:
   - map
   - estrategia
   - status-contexto
+writeScope:
+  - "{{docsDir}}/"
+  - "{{lifecycleDocsDir}}/"
+  - ".agents/"
+regras_curtas:
+  - "Responder com base no estado real do repositório, documentação e mapa de código"
+  - "Não implementar código de produção nem substituir PO ou QA"
+  - "Acionar modo coerente (atendendo, consultando ou holograma) e liberar ao concluir"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

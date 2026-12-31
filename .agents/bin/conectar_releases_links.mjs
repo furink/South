@@ -117,7 +117,11 @@ for (const f of files) {
     const faixa = num <= 25 ? 'bugs_001_a_025.md' : 'bugs_026_a_050.md';
     const title = clTitles.get(b) || b;
     const anchor = `#${b.toLowerCase()}`;
-    bugItens.push(`- [${b}: ${title}](../correcoes/arquivo/${faixa}${anchor})`);
+    const arquivoBugPath = path.join(raiz, 'correcoes', 'arquivo', faixa);
+    const destinoBug = fs.existsSync(arquivoBugPath)
+      ? `../correcoes/arquivo/${faixa}${anchor}`
+      : `../correcoes/registro_correcoes.md${anchor}`;
+    bugItens.push(`- [${b}: ${title}](${destinoBug})`);
   }
 
   let novoConteudo = textoOriginal;

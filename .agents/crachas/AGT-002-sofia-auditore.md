@@ -10,6 +10,16 @@ ferramentas:
   - loop
   - evals
   - test
+writeScope:
+  - "tests/"
+  - "{{docsDir}}/"
+  - "{{lifecycleDocsDir}}/"
+  - ".agents/"
+regras_curtas:
+  - "Validar com evidência objetiva (exit code 0 em loop, testes e auditorias)"
+  - "Não escrever código de negócio — devolver divergências ao Builder"
+  - "Garantir integridade de documentação, links, convenções e ausência de segredos"
+  - "Não aprovar nem concluir entrega sem homologação explícita do usuário"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

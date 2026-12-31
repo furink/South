@@ -39,5 +39,5 @@ atualizado: 2026-12-17
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_005_rodape_tema_dropdown_sistema.md](../../recursos_implementados/rec_005_rodape_tema_dropdown_sistema.md)
-- **Ideia de Origem:** [IDEIA-003: Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema](../../novas_ideias/registro_ideias.md#ideia-003)
+- **Ideia de Origem:** [IDEIA-003: Rodapé do Menu Lateral com Seletor de Tema (Clean/Dark/Auto) e Menu Dropdown do Sistema](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-003)
 - **Requisito Funcional:** [RF-010](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

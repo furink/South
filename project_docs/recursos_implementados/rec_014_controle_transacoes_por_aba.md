@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_014_controle_transacoes_por_aba/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_014_controle_transacoes_por_aba/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_014_controle_transacoes_por_aba/testes.md)
-- **Ideia de Origem:** [IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)](../novas_ideias/registro_ideias.md#ideia-010)
+- **Ideia de Origem:** [IDEIA-010: Controle de Transações por Aba do Editor SQL (Commit, Rollback, Modos e Log)](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-010)
 - **Requisito Funcional:** [RF-019](../especificacao_geral_sistema.md#6-requisitos-funcionais)

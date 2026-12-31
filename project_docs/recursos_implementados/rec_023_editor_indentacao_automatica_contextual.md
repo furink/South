@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_023_editor_indentacao_automatica_contextual/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_023_editor_indentacao_automatica_contextual/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_023_editor_indentacao_automatica_contextual/testes.md)
-- **Ideia de Origem:** [IDEIA-037: Indentação Automática Contextual no Editor SQL com Opção nas Configurações](../novas_ideias/registro_ideias.md#ideia-037)
+- **Ideia de Origem:** [IDEIA-037: Indentação Automática Contextual no Editor SQL com Opção nas Configurações](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-037)
 - **Requisito Funcional:** [RF-028](../especificacao_geral_sistema.md#6-requisitos-funcionais)

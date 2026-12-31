@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   ArrowUpCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
   Code2,
+  Copy,
   Database,
   Download,
+  Eye,
+  EyeOff,
   FileCode2,
+  Folder,
+  KeyRound,
+  Loader2,
   PanelBottomOpen,
   PanelLeftOpen,
   PanelRightClose,
@@ -18,11 +28,18 @@ import {
   Shield,
   ShieldCheck,
   Terminal,
+  Upload,
+  X,
+  XCircle,
 } from 'lucide-react';
-import type { ScriptStepState, TransactionIsolationLevel, TransactionMode } from '../shared/database';
+import type {
+  ConnectionConfig,
+  ScriptStepState,
+  TransactionIsolationLevel,
+  TransactionMode,
+} from '../shared/database';
 import type {
   AppInfo,
-  ConnectionEnvironment,
   DatabaseEngine,
   UpdateStatusSnapshot,
   WindowPreferences,
@@ -36,6 +53,12 @@ import {
 } from '../shared/zoom';
 import { ConnectionModal } from './components/ConnectionModal';
 import { ConnectionsSidebar, readInitialSidebarCollapsed } from './components/ConnectionsSidebar';
+import {
+  GridPendingEditsModal,
+  type GridPendingEditsDialogState,
+  type GridPendingEditsReason,
+} from './components/GridPendingEditsModal';
+import { ImportConnectionsModal } from './components/ImportConnectionsModal';
 import { ObjectExplorer } from './components/ObjectExplorer';
 import { ObjectInspector } from './components/ObjectInspector';
 import { PanelResizer } from './components/PanelResizer';
@@ -44,6 +67,7 @@ import {
   type PendingTransactionDialogState,
   type PendingTransactionItem,
 } from './components/PendingTransactionModal';
+import { ResultsDiffModal, type DiffTabOption } from './components/ResultsDiffModal';
 import { ResultsGrid } from './components/ResultsGrid';
 import { SettingsModal } from './components/SettingsModal';
 import { SplashScreen } from './components/SplashScreen/SplashScreen';
@@ -105,8 +129,21 @@ import {
   getUndoTooltip,
 } from './utils/sqlEditorHistory';
 import { buildSelectPreviewSql, type AutocompleteItem } from './utils/sqlTools';
+import { getGridStagingStats, hasPendingGridEdits } from './utils/gridInlineEdit';
 import { readSplashEnabled } from './utils/splashUtils';
 import { readLastSeenVersion, shouldAutoOpenWhatsNew } from './utils/whatsNewUtils';
+import {
+  buildConnectionTestPayload,
+  buildCopyableMetadataItems,
+  copyTextToClipboard,
+  formatConnectionTestFeedback,
+  getConnectionEnvironmentBadge,
+  getGroupConnections,
+  getSiblingConnections,
+  normalizeConnectionGroup,
+  type ConnectionMetadataField,
+} from './utils/connectionDetails';
+import { cleanErrorMessage } from './utils/errorMessage';
 
 const MVP_ENGINES = [
   {
@@ -127,12 +164,6 @@ const ENGINE_NAMES: Record<DatabaseEngine, string> = {
   postgresql: 'PostgreSQL',
   mysql: 'MySQL / MariaDB',
   mssql: 'SQL Server (MSSQL)',
-};
-
-const ENVIRONMENT_NAMES: Record<ConnectionEnvironment, string> = {
-  development: 'Desenvolvimento',
-  staging: 'Homologação',
-  production: 'Produção',
 };
 
 export function App() {
@@ -188,10 +219,32 @@ export function App() {
   const sqlWorkspaceRef = useRef<HTMLDivElement | null>(null);
   const lastHorizontalVariantRef = useRef<'horizontal' | 'horizontal-reversed'>('horizontal');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [passwordPromptConn, setPasswordPromptConn] = useState<ConnectionConfig | null>(null);
+  const [promptPassword, setPromptPassword] = useState('');
+  const [promptShowPassword, setPromptShowPassword] = useState(false);
+  const [promptSaveInVault, setPromptSaveInVault] = useState(true);
+  const [promptSubmitting, setPromptSubmitting] = useState(false);
+  const [promptError, setPromptError] = useState<string | null>(null);
   const [confirmDisconnectId, setConfirmDisconnectId] = useState<string | null>(null);
+  const [siblingMenuOpenAt, setSiblingMenuOpenAt] = useState<'detail' | 'session' | null>(null);
+  const siblingMenuDetailRef = useRef<HTMLDivElement | null>(null);
+  const siblingMenuSessionRef = useRef<HTMLDivElement | null>(null);
+  const [copiedDetailField, setCopiedDetailField] = useState<ConnectionMetadataField | null>(null);
+  const copiedDetailTimerRef = useRef<number | null>(null);
+  const [isQuickTesting, setIsQuickTesting] = useState(false);
+  const [quickTestFeedback, setQuickTestFeedback] = useState<{
+    connectionId: string;
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
   const [pendingTxDialog, setPendingTxDialog] = useState<PendingTransactionDialogState | null>(
     null,
   );
+  const [pendingGridEditsDialog, setPendingGridEditsDialog] = useState<{
+    dialog: GridPendingEditsDialogState;
+    onConfirmDiscard: () => void;
+  } | null>(null);
   const [editorJumpTarget, setEditorJumpTarget] = useState<{
     line: number;
     startOffset: number;
@@ -202,6 +255,7 @@ export function App() {
     useSettingsStore.getState().settings.general.autoOpenWhatsNew &&
     shouldAutoOpenWhatsNew(readLastSeenVersion(), VERSAO_ATUAL),
   );
+  const [isResultsDiffOpen, setIsResultsDiffOpen] = useState(false);
   const [isAppReady, setIsAppReady] = useState(false);
   const [showSplash, setShowSplash] = useState<boolean>(readSplashEnabled);
   const {
@@ -221,6 +275,7 @@ export function App() {
     layoutOverrideByTabId,
     autoRefreshByTabId,
     resultsDiffByTabId,
+    gridStagingByTabId,
     databasesByConnection,
     loadingDatabasesByConnection,
     databaseListErrorByConnection,
@@ -268,6 +323,18 @@ export function App() {
     commitTabTransaction,
     rollbackTabTransaction,
     clearTabTransactionLog,
+    stageGridCellEdit,
+    revertGridCellEdit,
+    insertGridRow,
+    duplicateGridRow,
+    stageInsertedRowCellEdit,
+    revertInsertedRow,
+    toggleDeleteGridRow,
+    markGridRowsForDelete,
+    unmarkGridRowsForDelete,
+    discardGridEdits,
+    clearGridStagingFeedback,
+    saveGridEdits,
   } = useQueryTabsStore();
 
   useEffect(() => {
@@ -342,27 +409,70 @@ export function App() {
       if (typeof window.southApi.onBeforeAppClose === 'function') {
         unsubscribeBeforeClose = window.southApi.onBeforeAppClose(() => {
           if (!active) return;
-          const allTabs = useQueryTabsStore.getState().tabs;
+          const storeState = useQueryTabsStore.getState();
+          const allTabs = storeState.tabs;
           const allConns = useConnectionsStore.getState().connections;
           const pendingTabs = allTabs.filter((t) => hasTabPendingTransaction(t));
-          if (pendingTabs.length === 0) {
-            void window.southApi?.confirmAppClose();
+          if (pendingTabs.length > 0) {
+            const items: PendingTransactionItem[] = pendingTabs.map((t) => ({
+              tabId: t.id,
+              tabTitle: t.title,
+              connectionId: t.connectionId,
+              connectionName:
+                allConns.find((c) => c.id === t.connectionId)?.name ?? 'Conexão ativa',
+              pendingCount: t.transaction.pendingCount,
+            }));
+            setPendingTxDialog({
+              reason: 'close-app',
+              items,
+              isProcessing: false,
+              errorMessage: null,
+            });
             return;
           }
-          const items: PendingTransactionItem[] = pendingTabs.map((t) => ({
-            tabId: t.id,
-            tabTitle: t.title,
-            connectionId: t.connectionId,
-            connectionName:
-              allConns.find((c) => c.id === t.connectionId)?.name ?? 'Conexão ativa',
-            pendingCount: t.transaction.pendingCount,
-          }));
-          setPendingTxDialog({
-            reason: 'close-app',
-            items,
-            isProcessing: false,
-            errorMessage: null,
-          });
+
+          let totalEditedCells = 0;
+          let totalEditedRows = 0;
+          let totalInsertedRows = 0;
+          let totalDeletedRows = 0;
+          let totalPending = 0;
+          const editedTabTitles: string[] = [];
+          for (const t of allTabs) {
+            const staging = storeState.gridStagingByTabId[t.id];
+            if (hasPendingGridEdits(staging)) {
+              const stats = getGridStagingStats(staging);
+              totalEditedCells += stats.editedCellCount;
+              totalEditedRows += stats.editedRowCount;
+              totalInsertedRows += stats.insertedRowCount;
+              totalDeletedRows += stats.deletedRowCount;
+              totalPending += stats.totalPendingCount;
+              editedTabTitles.push(t.title);
+            }
+          }
+          if (totalPending > 0) {
+            setPendingGridEditsDialog({
+              dialog: {
+                reason: 'close-app',
+                tabTitle:
+                  editedTabTitles.length === 1
+                    ? editedTabTitles[0]
+                    : `${editedTabTitles.length} abas com alterações`,
+                editedCellCount: totalEditedCells,
+                editedRowCount: totalEditedRows,
+                insertedRowCount: totalInsertedRows,
+                deletedRowCount: totalDeletedRows,
+              },
+              onConfirmDiscard: () => {
+                for (const t of allTabs) {
+                  discardGridEdits(t.id);
+                }
+                void window.southApi?.confirmAppClose();
+              },
+            });
+            return;
+          }
+
+          void window.southApi?.confirmAppClose();
         });
       }
     }
@@ -508,6 +618,231 @@ export function App() {
     : 'disconnected';
   const selectedError = selectedConnection ? connectionErrors[selectedConnection.id] : '';
   const connectedCount = Object.values(statuses).filter((s) => s === 'connected').length;
+
+  const selectedGroup = useMemo(
+    () => normalizeConnectionGroup(selectedConnection?.group),
+    [selectedConnection?.group],
+  );
+  const selectedGroupConnections = useMemo(
+    () => getGroupConnections(connections, selectedConnection),
+    [connections, selectedConnection],
+  );
+  const selectedSiblingConnections = useMemo(
+    () => getSiblingConnections(connections, selectedConnection),
+    [connections, selectedConnection],
+  );
+  const selectedEnvBadge = useMemo(
+    () =>
+      selectedConnection
+        ? getConnectionEnvironmentBadge(selectedConnection.environment)
+        : null,
+    [selectedConnection],
+  );
+  const copyableMetadata = useMemo(
+    () => (selectedConnection ? buildCopyableMetadataItems(selectedConnection) : null),
+    [selectedConnection],
+  );
+  const visibleSiblingStripConnections = useMemo(() => {
+    const MAX_PILLS = 6;
+    if (selectedGroupConnections.length <= MAX_PILLS) {
+      return selectedGroupConnections;
+    }
+    const slice = selectedGroupConnections.slice(0, MAX_PILLS);
+    if (selectedConnection && !slice.some((c) => c.id === selectedConnection.id)) {
+      slice[MAX_PILLS - 1] = selectedConnection;
+    }
+    return slice;
+  }, [selectedGroupConnections, selectedConnection]);
+  const hiddenSiblingStripCount = Math.max(
+    0,
+    selectedGroupConnections.length - visibleSiblingStripConnections.length,
+  );
+
+  useEffect(() => {
+    setSiblingMenuOpenAt(null);
+    setCopiedDetailField(null);
+    setQuickTestFeedback(null);
+    setIsQuickTesting(false);
+    if (copiedDetailTimerRef.current !== null) {
+      window.clearTimeout(copiedDetailTimerRef.current);
+      copiedDetailTimerRef.current = null;
+    }
+  }, [selectedConnectionId]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedDetailTimerRef.current !== null) {
+        window.clearTimeout(copiedDetailTimerRef.current);
+        copiedDetailTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!siblingMenuOpenAt) return;
+
+    const handleMouseDown = (event: MouseEvent) => {
+      const container =
+        siblingMenuOpenAt === 'detail'
+          ? siblingMenuDetailRef.current
+          : siblingMenuSessionRef.current;
+      if (container && event.target instanceof Node && !container.contains(event.target)) {
+        setSiblingMenuOpenAt(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSiblingMenuOpenAt(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [siblingMenuOpenAt]);
+
+  const handleSelectSiblingConnection = useCallback(
+    (id: string) => {
+      setSiblingMenuOpenAt(null);
+      selectConnection(id);
+    },
+    [selectConnection],
+  );
+
+  const handleCopyMetadataField = useCallback(
+    async (field: ConnectionMetadataField) => {
+      const item = copyableMetadata?.[field];
+      if (!item?.copyValue) return;
+      const copied = await copyTextToClipboard(item.copyValue);
+      if (!copied) return;
+      setCopiedDetailField(field);
+      if (copiedDetailTimerRef.current !== null) {
+        window.clearTimeout(copiedDetailTimerRef.current);
+      }
+      copiedDetailTimerRef.current = window.setTimeout(() => {
+        copiedDetailTimerRef.current = null;
+        setCopiedDetailField((curr) => (curr === field ? null : curr));
+      }, 1800);
+    },
+    [copyableMetadata],
+  );
+
+  const handleQuickTestConnection = useCallback(async () => {
+    const targetConn = selectedConnectionRef.current;
+    if (!targetConn || isQuickTesting) return;
+    const targetId = targetConn.id;
+    setIsQuickTesting(true);
+    setQuickTestFeedback(null);
+
+    try {
+      const result = await testConnection(buildConnectionTestPayload(targetConn));
+      if (selectedConnectionRef.current?.id !== targetId) return;
+      const feedback = formatConnectionTestFeedback(result);
+      setQuickTestFeedback({
+        connectionId: targetId,
+        kind: feedback.kind,
+        message: feedback.message,
+      });
+    } catch (error) {
+      if (selectedConnectionRef.current?.id !== targetId) return;
+      setQuickTestFeedback({
+        connectionId: targetId,
+        kind: 'error',
+        message: cleanErrorMessage(
+          error,
+          'Não foi possível testar a conexão com o servidor.',
+        ),
+      });
+    } finally {
+      if (selectedConnectionRef.current?.id === targetId) {
+        setIsQuickTesting(false);
+      }
+    }
+  }, [isQuickTesting, testConnection]);
+
+  const renderGroupBadge = (placement: 'detail' | 'session') => {
+    if (!selectedGroup || !selectedConnection) return null;
+    const tooltipPlacement = placement === 'session' ? 'bottom' : 'top';
+    const isMenuOpen = siblingMenuOpenAt === placement;
+
+    if (selectedSiblingConnections.length === 0) {
+      return (
+        <Tooltip content={`Grupo: ${selectedGroup}`} placement={tooltipPlacement}>
+          <span className="south-group-badge" tabIndex={0}>
+            <Folder size={12} aria-hidden="true" />
+            <span className="south-group-badge-text">{selectedGroup}</span>
+          </span>
+        </Tooltip>
+      );
+    }
+
+    const switcherRef = placement === 'detail' ? siblingMenuDetailRef : siblingMenuSessionRef;
+
+    return (
+      <div className="south-group-switcher" ref={switcherRef}>
+        <Tooltip
+          content={`Grupo: ${selectedGroup} — clique para alternar entre conexões do grupo`}
+          placement={tooltipPlacement}
+        >
+          <button
+            type="button"
+            className={`south-group-badge south-group-badge-interactive ${isMenuOpen ? 'is-open' : ''}`}
+            aria-haspopup="menu"
+            aria-expanded={isMenuOpen}
+            aria-label={`Grupo ${selectedGroup}. Alternar entre conexões do mesmo grupo`}
+            onClick={() =>
+              setSiblingMenuOpenAt((curr) => (curr === placement ? null : placement))
+            }
+          >
+            <Folder size={12} aria-hidden="true" />
+            <span className="south-group-badge-text">{selectedGroup}</span>
+            <ChevronDown size={11} className="south-group-badge-caret" aria-hidden="true" />
+          </button>
+        </Tooltip>
+
+        {isMenuOpen && (
+          <div
+            className="south-group-popover"
+            role="menu"
+            aria-label={`Conexões do grupo ${selectedGroup}`}
+          >
+            <div className="south-group-popover-header">
+              <span>{selectedGroup}</span>
+              <span>{selectedGroupConnections.length}</span>
+            </div>
+            {selectedGroupConnections.map((item) => {
+              const itemStatus = statuses[item.id] ?? 'disconnected';
+              const itemEnv = getConnectionEnvironmentBadge(item.environment);
+              const isCurrent = item.id === selectedConnection.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  className={`south-group-popover-item ${isCurrent ? 'is-current' : ''}`}
+                  aria-current={isCurrent ? 'true' : undefined}
+                  onClick={() => handleSelectSiblingConnection(item.id)}
+                >
+                  <span className="south-group-popover-item-main">
+                    <span className={`south-status-dot south-status-${itemStatus}`} />
+                    <span className="south-group-popover-item-name">{item.name}</span>
+                  </span>
+                  <span className="south-group-popover-item-meta">
+                    <span className={itemEnv.className}>{itemEnv.shortLabel}</span>
+                    {isCurrent && <Check size={12} aria-hidden="true" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   useEffect(() => {
     if (selectedConnection && selectedStatus === 'connected') {
@@ -720,16 +1055,51 @@ export function App() {
     );
   }, [effectiveWorkspaceLayout.mode, updatePanelLayout]);
 
+  const guardPendingGridEdits = useCallback(
+    (tabId: string, reason: GridPendingEditsReason, proceed: () => void) => {
+      const storeState = useQueryTabsStore.getState();
+      const staging = storeState.gridStagingByTabId[tabId];
+      if (!hasPendingGridEdits(staging)) {
+        proceed();
+        return;
+      }
+      const tab = storeState.tabs.find((t) => t.id === tabId);
+      const stats = getGridStagingStats(staging);
+      setPendingGridEditsDialog({
+        dialog: {
+          reason,
+          tabTitle: tab?.title,
+          editedCellCount: stats.editedCellCount,
+          editedRowCount: stats.editedRowCount,
+          insertedRowCount: stats.insertedRowCount,
+          deletedRowCount: stats.deletedRowCount,
+        },
+        onConfirmDiscard: () => {
+          discardGridEdits(tabId);
+          proceed();
+        },
+      });
+    },
+    [discardGridEdits],
+  );
+
   const handleClearTabResults = useCallback(
     (tabId?: string) => {
       const targetId = tabId ?? activeQueryTabRef.current?.id;
       if (!targetId) return;
-      const cleared = clearTabResults(targetId);
-      if (cleared && settings.editor.autoFocusEditorWhenResultsEmpty) {
-        handleCollapseResults();
-      }
+      guardPendingGridEdits(targetId, 'clear-results', () => {
+        const cleared = clearTabResults(targetId);
+        if (cleared && settings.editor.autoFocusEditorWhenResultsEmpty) {
+          handleCollapseResults();
+        }
+      });
     },
-    [clearTabResults, settings.editor.autoFocusEditorWhenResultsEmpty, handleCollapseResults],
+    [
+      guardPendingGridEdits,
+      clearTabResults,
+      settings.editor.autoFocusEditorWhenResultsEmpty,
+      handleCollapseResults,
+    ],
   );
 
   useEffect(() => {
@@ -873,9 +1243,9 @@ export function App() {
 
   const handleDisconnect = useCallback(
     async (id: string) => {
-      const pendingTabs = useQueryTabsStore
-        .getState()
-        .tabs.filter((t) => t.connectionId === id && hasTabPendingTransaction(t));
+      const storeState = useQueryTabsStore.getState();
+      const connTabs = storeState.tabs.filter((t) => t.connectionId === id);
+      const pendingTabs = connTabs.filter((t) => hasTabPendingTransaction(t));
       if (pendingTabs.length > 0) {
         const connName =
           useConnectionsStore.getState().connections.find((c) => c.id === id)?.name ??
@@ -894,37 +1264,82 @@ export function App() {
         });
         return;
       }
+
+      let editedCells = 0;
+      let editedRows = 0;
+      let insertedRows = 0;
+      let deletedRows = 0;
+      let pendingTotal = 0;
+      for (const tab of connTabs) {
+        const staging = storeState.gridStagingByTabId[tab.id];
+        if (hasPendingGridEdits(staging)) {
+          const stats = getGridStagingStats(staging);
+          editedCells += stats.editedCellCount;
+          editedRows += stats.editedRowCount;
+          insertedRows += stats.insertedRowCount;
+          deletedRows += stats.deletedRowCount;
+          pendingTotal += stats.totalPendingCount;
+        }
+      }
+      if (pendingTotal > 0) {
+        const connName =
+          useConnectionsStore.getState().connections.find((c) => c.id === id)?.name ??
+          'Conexão ativa';
+        setPendingGridEditsDialog({
+          dialog: {
+            reason: 'disconnect',
+            tabTitle: connName,
+            editedCellCount: editedCells,
+            editedRowCount: editedRows,
+            insertedRowCount: insertedRows,
+            deletedRowCount: deletedRows,
+          },
+          onConfirmDiscard: () => {
+            for (const tab of connTabs) {
+              discardGridEdits(tab.id);
+            }
+            void executeDisconnectNow(id);
+          },
+        });
+        return;
+      }
+
       await executeDisconnectNow(id);
     },
-    [executeDisconnectNow],
+    [executeDisconnectNow, discardGridEdits],
   );
 
   const requestCloseTab = useCallback(
     (tabId: string) => {
-      const tab = useQueryTabsStore.getState().tabs.find((t) => t.id === tabId);
-      if (tab && hasTabPendingTransaction(tab)) {
-        const connName =
-          useConnectionsStore.getState().connections.find((c) => c.id === tab.connectionId)
-            ?.name ?? 'Conexão ativa';
-        setPendingTxDialog({
-          reason: 'close-tab',
-          items: [
-            {
-              tabId: tab.id,
-              tabTitle: tab.title,
-              connectionId: tab.connectionId,
-              connectionName: connName,
-              pendingCount: tab.transaction.pendingCount,
-            },
-          ],
-          isProcessing: false,
-          errorMessage: null,
-        });
-        return;
-      }
-      closeTab(tabId);
+      const storeState = useQueryTabsStore.getState();
+      const tab = storeState.tabs.find((t) => t.id === tabId);
+      const proceedAfterGridCheck = () => {
+        if (tab && hasTabPendingTransaction(tab)) {
+          const connName =
+            useConnectionsStore.getState().connections.find((c) => c.id === tab.connectionId)
+              ?.name ?? 'Conexão ativa';
+          setPendingTxDialog({
+            reason: 'close-tab',
+            items: [
+              {
+                tabId: tab.id,
+                tabTitle: tab.title,
+                connectionId: tab.connectionId,
+                connectionName: connName,
+                pendingCount: tab.transaction.pendingCount,
+              },
+            ],
+            isProcessing: false,
+            errorMessage: null,
+          });
+          return;
+        }
+        closeTab(tabId);
+      };
+
+      guardPendingGridEdits(tabId, 'close-tab', proceedAfterGridCheck);
     },
-    [closeTab],
+    [closeTab, guardPendingGridEdits],
   );
 
   const requestTransactionModeChange = useCallback(
@@ -1033,11 +1448,106 @@ export function App() {
     [deleteConnection],
   );
 
-  const handleConnect = useCallback(
+  const requestConnect = useCallback(
     (id: string) => {
+      const state = useConnectionsStore.getState();
+      const conn = state.connections.find((c) => c.id === id);
+      const status = state.statuses[id] ?? 'disconnected';
+      if (conn && !conn.hasPassword && status !== 'connected') {
+        setPasswordPromptConn(conn);
+        setPromptPassword('');
+        setPromptShowPassword(false);
+        setPromptSaveInVault(true);
+        setPromptSubmitting(false);
+        setPromptError(null);
+        return;
+      }
       void connect(id);
     },
     [connect],
+  );
+
+  const closePasswordPrompt = useCallback(() => {
+    if (promptSubmitting) return;
+    setPasswordPromptConn(null);
+    setPromptPassword('');
+    setPromptShowPassword(false);
+    setPromptError(null);
+  }, [promptSubmitting]);
+
+  useEffect(() => {
+    if (!passwordPromptConn) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closePasswordPrompt();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [passwordPromptConn, closePasswordPrompt]);
+
+  const handlePasswordPromptSubmit = useCallback(
+    async (mode: 'with-password' | 'without-password') => {
+      const target = passwordPromptConn;
+      if (!target || promptSubmitting) return;
+
+      if (mode === 'without-password') {
+        setPasswordPromptConn(null);
+        setPromptPassword('');
+        setPromptError(null);
+        void connect(target.id, { transientPassword: '' });
+        return;
+      }
+
+      if (promptSaveInVault && promptPassword.length > 0) {
+        setPromptSubmitting(true);
+        setPromptError(null);
+        try {
+          await saveConnection({
+            id: target.id,
+            name: target.name,
+            engine: target.engine,
+            environment: target.environment,
+            destructivePolicy: target.destructivePolicy,
+            group: target.group,
+            host: target.host,
+            port: target.port,
+            database: target.database,
+            username: target.username,
+            password: promptPassword,
+            ssl: { ...target.ssl },
+            ssh: { ...target.ssh },
+          });
+          setPasswordPromptConn(null);
+          setPromptPassword('');
+          setPromptSubmitting(false);
+          void connect(target.id);
+        } catch (error) {
+          setPromptSubmitting(false);
+          setPromptError(
+            error instanceof Error
+              ? error.message
+              : 'Não foi possível salvar a senha no cofre seguro.',
+          );
+        }
+        return;
+      }
+
+      const transientPassword = promptPassword;
+      setPasswordPromptConn(null);
+      setPromptPassword('');
+      setPromptError(null);
+      void connect(target.id, { transientPassword });
+    },
+    [passwordPromptConn, promptSubmitting, promptSaveInVault, promptPassword, saveConnection, connect],
+  );
+
+  const handleConnect = useCallback(
+    (id: string) => {
+      requestConnect(id);
+    },
+    [requestConnect],
   );
 
   const handleCheckForUpdates = useCallback(() => {
@@ -1141,6 +1651,29 @@ export function App() {
     return connectionTabs.find((t) => t.id === activeTabId) ?? connectionTabs[0];
   }, [connectionTabs, activeTabId]);
 
+  const diffTabOptions = useMemo<DiffTabOption[]>(() => {
+    const connById = new Map(connections.map((c) => [c.id, c]));
+    return tabs
+      .filter((t) => t.result !== null && t.result.columns.length > 0)
+      .map((t) => {
+        const conn = connById.get(t.connectionId);
+        const connectionName = conn?.name ?? 'Conexão';
+        const databaseName = t.database ?? conn?.database ?? null;
+        const rowLabel = `${t.result!.rows.length.toLocaleString('pt-BR')} ${
+          t.result!.rows.length === 1 ? 'linha' : 'linhas'
+        }`;
+        const contextParts = [connectionName, databaseName, rowLabel].filter(Boolean);
+        return {
+          id: t.id,
+          label: `${t.title} — ${connectionName}`,
+          description: contextParts.join(' • '),
+          connectionName,
+          databaseName,
+          result: t.result!,
+        };
+      });
+  }, [tabs, connections]);
+
   const activeQueryTabRef = useRef(activeQueryTab);
   activeQueryTabRef.current = activeQueryTab;
   const selectedConnectionRef = useRef(selectedConnection);
@@ -1197,6 +1730,119 @@ export function App() {
       void rollbackTabTransaction(tab.id);
     }
   }, [rollbackTabTransaction]);
+
+  const handleClearActiveTabResults = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      handleClearTabResults(tab.id);
+    }
+  }, [handleClearTabResults]);
+
+  const handleStageGridCellEdit = useCallback(
+    (rowIdx: number, colName: string, newVal: unknown) => {
+      const tab = activeQueryTabRef.current;
+      if (!tab) return false;
+      return stageGridCellEdit(tab.id, rowIdx, colName, newVal);
+    },
+    [stageGridCellEdit],
+  );
+
+  const handleRevertGridCellEdit = useCallback(
+    (rowIdx: number, colName: string) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        revertGridCellEdit(tab.id, rowIdx, colName);
+      }
+    },
+    [revertGridCellEdit],
+  );
+
+  const handleInsertGridRow = useCallback(
+    (insertAfterRowIndex?: number | null) => {
+      const tab = activeQueryTabRef.current;
+      return tab ? insertGridRow(tab.id, insertAfterRowIndex) : null;
+    },
+    [insertGridRow],
+  );
+
+  const handleDuplicateGridRow = useCallback(
+    (sourceRowIndex: number) => {
+      const tab = activeQueryTabRef.current;
+      return tab ? duplicateGridRow(tab.id, sourceRowIndex) : null;
+    },
+    [duplicateGridRow],
+  );
+
+  const handleStageInsertedRowCellEdit = useCallback(
+    (draftId: string, colName: string, value: unknown, options?: { useDefault?: boolean }) => {
+      const tab = activeQueryTabRef.current;
+      return tab ? stageInsertedRowCellEdit(tab.id, draftId, colName, value, options) : false;
+    },
+    [stageInsertedRowCellEdit],
+  );
+
+  const handleRevertInsertedRow = useCallback(
+    (draftId: string) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        revertInsertedRow(tab.id, draftId);
+      }
+    },
+    [revertInsertedRow],
+  );
+
+  const handleToggleDeleteGridRow = useCallback(
+    (rowIndex: number) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        toggleDeleteGridRow(tab.id, rowIndex);
+      }
+    },
+    [toggleDeleteGridRow],
+  );
+
+  const handleMarkGridRowsForDelete = useCallback(
+    (rowIndices: readonly number[]) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        markGridRowsForDelete(tab.id, rowIndices);
+      }
+    },
+    [markGridRowsForDelete],
+  );
+
+  const handleUnmarkGridRowsForDelete = useCallback(
+    (rowIndices: readonly number[]) => {
+      const tab = activeQueryTabRef.current;
+      if (tab) {
+        unmarkGridRowsForDelete(tab.id, rowIndices);
+      }
+    },
+    [unmarkGridRowsForDelete],
+  );
+
+  const handleDiscardGridEdits = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      discardGridEdits(tab.id);
+    }
+  }, [discardGridEdits]);
+
+  const handleClearGridStagingFeedback = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    if (tab) {
+      clearGridStagingFeedback(tab.id);
+    }
+  }, [clearGridStagingFeedback]);
+
+  const handleSaveGridEdits = useCallback(() => {
+    const tab = activeQueryTabRef.current;
+    const conn = selectedConnectionRef.current;
+    if (!tab || !conn) {
+      return Promise.resolve({ ok: false, error: 'Nenhuma conexão ativa.' });
+    }
+    return saveGridEdits(tab.id, { engine: conn.engine });
+  }, [saveGridEdits]);
 
   const activeTabDatabase = useMemo(() => {
     if (!selectedConnection) return '';
@@ -1340,6 +1986,7 @@ export function App() {
           onDisconnect={handleSidebarDisconnect}
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenWhatsNew={() => setIsWhatsNewOpen(true)}
+          onImportConnections={() => setIsImportModalOpen(true)}
         />
         {!isSidebarCollapsed && (
           <PanelResizer
@@ -1357,10 +2004,20 @@ export function App() {
                 <div className="south-session-meta">
                   <span className="south-status-dot south-status-connected" />
                   <strong>{selectedConnection.name}</strong>
+                  {renderGroupBadge('session')}
+                  {selectedEnvBadge && (
+                    <Tooltip
+                      content={`Ambiente: ${selectedEnvBadge.fullLabel}`}
+                      placement="bottom"
+                    >
+                      <span className={selectedEnvBadge.className} tabIndex={0}>
+                        {selectedEnvBadge.shortLabel}
+                      </span>
+                    </Tooltip>
+                  )}
                   <span className="south-detail-subtitle">
                     {ENGINE_NAMES[selectedConnection.engine]} •{' '}
-                    {selectedConnection.database || 'Padrão do servidor'} •{' '}
-                    {ENVIRONMENT_NAMES[selectedConnection.environment]}
+                    {selectedConnection.database || 'Padrão do servidor'}
                   </span>
                 </div>
 
@@ -1553,7 +2210,24 @@ export function App() {
                       onUndo={undoTabSql}
                       onRedo={redoTabSql}
                       onMaxRowsChange={setTabMaxRows}
-                      onDatabaseContextChange={setTabDatabaseContext}
+                      onDatabaseContextChange={(tabId, context) => {
+                        const target = useQueryTabsStore
+                          .getState()
+                          .tabs.find((t) => t.id === tabId);
+                        const dbChanged =
+                          Object.prototype.hasOwnProperty.call(context, 'database') &&
+                          (context.database?.trim() || undefined) !== target?.database;
+                        const schemaChanged =
+                          Object.prototype.hasOwnProperty.call(context, 'schema') &&
+                          (context.schema?.trim() || undefined) !== target?.schema;
+                        if (dbChanged || schemaChanged) {
+                          guardPendingGridEdits(tabId, 'change-database', () => {
+                            setTabDatabaseContext(tabId, context);
+                          });
+                        } else {
+                          setTabDatabaseContext(tabId, context);
+                        }
+                      }}
                       onRefreshDatabases={() => {
                         void loadConnectionDatabases(selectedConnection.id, true);
                       }}
@@ -1569,16 +2243,20 @@ export function App() {
                       onFormat={formatTabSql}
                       onFormatterStyleChange={(formatterStyle) => updateEditor({ formatterStyle })}
                       onExecute={(tabId, opts) => {
-                        if (panelLayout.resultsCollapsed) {
-                          handleExpandResults();
-                        }
-                        void executeTabQuery(tabId, opts);
+                        guardPendingGridEdits(tabId, 're-execute', () => {
+                          if (panelLayout.resultsCollapsed) {
+                            handleExpandResults();
+                          }
+                          void executeTabQuery(tabId, opts);
+                        });
                       }}
                       onExecuteScript={(tabId, opts) => {
-                        if (panelLayout.resultsCollapsed) {
-                          handleExpandResults();
-                        }
-                        void executeTabScript(tabId, opts);
+                        guardPendingGridEdits(tabId, 're-execute', () => {
+                          if (panelLayout.resultsCollapsed) {
+                            handleExpandResults();
+                          }
+                          void executeTabScript(tabId, opts);
+                        });
                       }}
                       jumpToTarget={editorJumpTarget}
                       onEstimateAffectedRows={(tabId) => {
@@ -1656,6 +2334,18 @@ export function App() {
                           isRunning={activeQueryTab?.isRunning ?? false}
                           error={activeQueryTab?.error ?? null}
                           scriptExecution={activeQueryTab?.scriptExecution ?? null}
+                          isDev={appInfo?.isDev ?? false}
+                          engine={selectedConnection.engine}
+                          connectionEnvironment={selectedConnection.environment}
+                          connectionPolicyOverride={selectedConnection.destructivePolicy}
+                          connectionName={selectedConnection.name}
+                          transactionMode={activeQueryTab?.transaction.mode ?? 'auto'}
+                          inTransaction={activeQueryTab?.transaction.inTransaction ?? false}
+                          gridStaging={
+                            activeQueryTab
+                              ? (gridStagingByTabId[activeQueryTab.id] ?? null)
+                              : null
+                          }
                           resultsDiff={
                             activeQueryTab
                               ? (resultsDiffByTabId[activeQueryTab.id] ?? null)
@@ -1672,11 +2362,7 @@ export function App() {
                           workspaceLayoutMode={currentPreferredLayout}
                           effectiveLayoutMode={effectiveWorkspaceLayout.mode}
                           isAutoStacked={effectiveWorkspaceLayout.isAutoStacked}
-                          onClearResults={
-                            activeQueryTab
-                              ? () => handleClearTabResults(activeQueryTab.id)
-                              : undefined
-                          }
+                          onClearResults={activeQueryTab ? handleClearActiveTabResults : undefined}
                           onCollapseResults={handleCollapseResults}
                           onApplyPreset={handleApplyLayoutPreset}
                           onToggleMaximize={handleToggleMaximizeResults}
@@ -1687,6 +2373,28 @@ export function App() {
                           onResumeScriptFromStep={handleResumeScriptFromStep}
                           onCommitDryRun={handleCommitDryRun}
                           onRollbackDryRun={handleRollbackDryRun}
+                          onStageCellEdit={activeQueryTab ? handleStageGridCellEdit : undefined}
+                          onRevertCellEdit={activeQueryTab ? handleRevertGridCellEdit : undefined}
+                          onInsertRow={activeQueryTab ? handleInsertGridRow : undefined}
+                          onDuplicateRow={activeQueryTab ? handleDuplicateGridRow : undefined}
+                          onStageInsertedRowCellEdit={
+                            activeQueryTab ? handleStageInsertedRowCellEdit : undefined
+                          }
+                          onRevertInsertedRow={activeQueryTab ? handleRevertInsertedRow : undefined}
+                          onToggleDeleteRow={activeQueryTab ? handleToggleDeleteGridRow : undefined}
+                          onMarkRowsForDelete={activeQueryTab ? handleMarkGridRowsForDelete : undefined}
+                          onUnmarkRowsForDelete={
+                            activeQueryTab ? handleUnmarkGridRowsForDelete : undefined
+                          }
+                          onDiscardGridEdits={activeQueryTab ? handleDiscardGridEdits : undefined}
+                          onClearGridStagingFeedback={
+                            activeQueryTab ? handleClearGridStagingFeedback : undefined
+                          }
+                          onSaveGridEdits={activeQueryTab ? handleSaveGridEdits : undefined}
+                          onOpenResultsDiff={
+                            activeQueryTab ? () => setIsResultsDiffOpen(true) : undefined
+                          }
+                          comparableTabsCount={diffTabOptions.length}
                         />
                       </>
                     )}
@@ -1728,16 +2436,48 @@ export function App() {
                   <span className="south-brand-icon" aria-hidden="true">
                     <Database size={16} />
                   </span>
-                  <div>
-                    <h1>{selectedConnection.name}</h1>
+                  <div className="south-detail-title-content">
+                    <div className="south-detail-heading-row">
+                      <h1>{selectedConnection.name}</h1>
+                      {renderGroupBadge('detail')}
+                      {selectedEnvBadge && (
+                        <Tooltip
+                          content={`Ambiente: ${selectedEnvBadge.fullLabel}`}
+                          placement="top"
+                        >
+                          <span className={selectedEnvBadge.className} tabIndex={0}>
+                            {selectedEnvBadge.shortLabel}
+                          </span>
+                        </Tooltip>
+                      )}
+                    </div>
                     <span className="south-detail-subtitle">
-                      {ENGINE_NAMES[selectedConnection.engine]} •{' '}
-                      {ENVIRONMENT_NAMES[selectedConnection.environment]}
+                      {ENGINE_NAMES[selectedConnection.engine]}
+                      {selectedEnvBadge ? ` • ${selectedEnvBadge.fullLabel}` : ''}
                     </span>
                   </div>
                 </div>
 
                 <div className="south-detail-actions">
+                  <Tooltip
+                    content="Testar conectividade sem abrir a sessão"
+                    placement="top"
+                  >
+                    <button
+                      type="button"
+                      className="south-btn"
+                      disabled={isQuickTesting || selectedStatus === 'connecting'}
+                      onClick={() => void handleQuickTestConnection()}
+                    >
+                      {isQuickTesting ? (
+                        <Loader2 size={14} className="south-spin" />
+                      ) : (
+                        <Activity size={14} />
+                      )}
+                      <span>{isQuickTesting ? 'Testando...' : 'Testar'}</span>
+                    </button>
+                  </Tooltip>
+
                   <button
                     type="button"
                     className="south-btn"
@@ -1751,7 +2491,7 @@ export function App() {
                     type="button"
                     className="south-btn south-btn-primary"
                     disabled={selectedStatus === 'connecting'}
-                    onClick={() => void connect(selectedConnection.id)}
+                    onClick={() => requestConnect(selectedConnection.id)}
                   >
                     <Plug size={14} />
                     <span>
@@ -1760,6 +2500,58 @@ export function App() {
                   </button>
                 </div>
               </div>
+
+              {selectedSiblingConnections.length > 0 && (
+                <nav
+                  className="south-sibling-strip"
+                  aria-label="Conexões do mesmo grupo"
+                >
+                  <span className="south-sibling-strip-label">Mesmo grupo:</span>
+                  <div className="south-sibling-pills">
+                    {visibleSiblingStripConnections.map((item) => {
+                      const itemStatus = statuses[item.id] ?? 'disconnected';
+                      const itemEnv = getConnectionEnvironmentBadge(item.environment);
+                      const isCurrent = item.id === selectedConnection.id;
+                      return (
+                        <Tooltip
+                          key={item.id}
+                          content={
+                            isCurrent
+                              ? `Conexão selecionada • ${itemEnv.fullLabel}`
+                              : `Alternar para ${item.name} (${itemEnv.fullLabel})`
+                          }
+                          placement="top"
+                        >
+                          <button
+                            type="button"
+                            className={`south-sibling-pill ${isCurrent ? 'is-current' : ''}`}
+                            aria-current={isCurrent ? 'true' : undefined}
+                            onClick={() => handleSelectSiblingConnection(item.id)}
+                          >
+                            <span className={`south-status-dot south-status-${itemStatus}`} />
+                            <span className="south-sibling-pill-name">{item.name}</span>
+                            <span className={itemEnv.className}>{itemEnv.shortLabel}</span>
+                          </button>
+                        </Tooltip>
+                      );
+                    })}
+                    {hiddenSiblingStripCount > 0 && (
+                      <Tooltip
+                        content={`Ver todas as ${selectedGroupConnections.length} conexões deste grupo`}
+                        placement="top"
+                      >
+                        <button
+                          type="button"
+                          className="south-sibling-pill"
+                          onClick={() => setSiblingMenuOpenAt('detail')}
+                        >
+                          <span>+{hiddenSiblingStripCount}</span>
+                        </button>
+                      </Tooltip>
+                    )}
+                  </div>
+                </nav>
+              )}
 
               {selectedConnection.environment === 'production' &&
                 settings.security.showProductionBanner && (
@@ -1779,21 +2571,71 @@ export function App() {
                 </div>
               )}
 
+              {quickTestFeedback && quickTestFeedback.connectionId === selectedConnection.id && (
+                <div
+                  className={`south-feedback ${
+                    quickTestFeedback.kind === 'success'
+                      ? 'south-feedback-success'
+                      : 'south-feedback-error'
+                  }`}
+                  role={quickTestFeedback.kind === 'error' ? 'alert' : 'status'}
+                >
+                  {quickTestFeedback.kind === 'success' ? (
+                    <CheckCircle2 size={16} />
+                  ) : (
+                    <XCircle size={16} />
+                  )}
+                  <span>{quickTestFeedback.message}</span>
+                </div>
+              )}
+
               <div className="south-detail-grid">
-                <div className="south-engine-item">
-                  <span>Servidor</span>
-                  <strong>
-                    {selectedConnection.host}:{selectedConnection.port}
-                  </strong>
-                </div>
-                <div className="south-engine-item">
-                  <span>Banco de dados</span>
-                  <strong>{selectedConnection.database || 'Padrão do servidor'}</strong>
-                </div>
-                <div className="south-engine-item">
-                  <span>Usuário</span>
-                  <strong>{selectedConnection.username}</strong>
-                </div>
+                {(['server', 'database', 'username'] as const).map((field) => {
+                  const item = copyableMetadata?.[field];
+                  if (!item) return null;
+                  const isCopied = copiedDetailField === field;
+                  if (item.copyValue === null) {
+                    return (
+                      <Tooltip key={field} content={item.tooltip} placement="top">
+                        <div className="south-engine-item">
+                          <span className="south-detail-card-head">
+                            <span>{item.label}</span>
+                          </span>
+                          <strong className="south-detail-card-value">{item.displayValue}</strong>
+                        </div>
+                      </Tooltip>
+                    );
+                  }
+                  return (
+                    <Tooltip
+                      key={field}
+                      content={isCopied ? 'Copiado para a área de transferência' : item.tooltip}
+                      placement="top"
+                    >
+                      <button
+                        type="button"
+                        className={`south-engine-item south-detail-copy-card ${isCopied ? 'is-copied' : ''}`}
+                        aria-label={`Copiar ${item.label}: ${item.copyValue}`}
+                        onClick={() => void handleCopyMetadataField(field)}
+                      >
+                        <span className="south-detail-card-head">
+                          <span>{item.label}</span>
+                          <span className="south-detail-copy-indicator" aria-hidden="true">
+                            {isCopied ? (
+                              <>
+                                <Check size={11} />
+                                <span>Copiado</span>
+                              </>
+                            ) : (
+                              <Copy size={11} />
+                            )}
+                          </span>
+                        </span>
+                        <strong className="south-detail-card-value">{item.displayValue}</strong>
+                      </button>
+                    </Tooltip>
+                  );
+                })}
                 <div className="south-engine-item">
                   <span>Segurança</span>
                   <strong className="south-security-summary">
@@ -1836,7 +2678,7 @@ export function App() {
                 ))}
               </div>
 
-              <div>
+              <div className="south-welcome-actions">
                 <button
                   type="button"
                   className="south-btn south-btn-primary"
@@ -1844,6 +2686,14 @@ export function App() {
                 >
                   <Plus size={15} />
                   <span>Criar Primeira Conexão</span>
+                </button>
+                <button
+                  type="button"
+                  className="south-btn"
+                  onClick={() => setIsImportModalOpen(true)}
+                >
+                  <Upload size={15} />
+                  <span>Importar conexões</span>
                 </button>
               </div>
             </section>
@@ -1917,6 +2767,13 @@ export function App() {
         </div>
       </footer>
 
+      <ResultsDiffModal
+        isOpen={isResultsDiffOpen}
+        tabs={diffTabOptions}
+        initialLeftTabId={activeQueryTab?.id ?? null}
+        onClose={() => setIsResultsDiffOpen(false)}
+      />
+
       <ConnectionModal
         isOpen={isModalOpen}
         editingConnection={editingConnection}
@@ -1924,6 +2781,16 @@ export function App() {
         onSave={saveConnection}
         onTest={testConnection}
         onListDatabases={listDatabases}
+        onOpenImport={() => setIsImportModalOpen(true)}
+      />
+
+      <ImportConnectionsModal
+        isOpen={isImportModalOpen}
+        existingConnections={connections}
+        onClose={() => setIsImportModalOpen(false)}
+        onImported={async () => {
+          await loadConnections();
+        }}
       />
 
       <WhatsNewModal
@@ -1942,7 +2809,129 @@ export function App() {
         onInstallUpdate={handleInstallUpdate}
         windowPreferences={windowPreferences}
         onUpdateWindowPreferences={(patch) => handleUpdateWindowPreferences(patch, false)}
+        onOpenImportConnections={() => setIsImportModalOpen(true)}
       />
+
+      {passwordPromptConn && (
+        <div
+          className="south-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pwd-prompt-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closePasswordPrompt();
+            }
+          }}
+        >
+          <div className="south-modal south-pwd-prompt-modal">
+            <div className="south-modal-header">
+              <div className="south-pwd-prompt-header">
+                <span className="south-pwd-prompt-icon" aria-hidden="true">
+                  <KeyRound size={16} />
+                </span>
+                <div>
+                  <h2 id="pwd-prompt-title">Informar senha para conectar</h2>
+                  <p className="south-modal-subtitle">
+                    {passwordPromptConn.name} • {passwordPromptConn.host}:{passwordPromptConn.port}
+                    {passwordPromptConn.database ? ` / ${passwordPromptConn.database}` : ''}
+                  </p>
+                </div>
+              </div>
+              <Tooltip content="Cancelar (Esc)" placement="left">
+                <button
+                  type="button"
+                  className="south-icon-btn"
+                  onClick={closePasswordPrompt}
+                  disabled={promptSubmitting}
+                  aria-label="Fechar solicitação de senha"
+                >
+                  <X size={16} />
+                </button>
+              </Tooltip>
+            </div>
+
+            <form
+              className="south-modal-body"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handlePasswordPromptSubmit('with-password');
+              }}
+            >
+              <label className="south-field">
+                <span>Senha do usuário {passwordPromptConn.username || 'do banco'}</span>
+                <div className="south-input-with-action">
+                  <input
+                    type={promptShowPassword ? 'text' : 'password'}
+                    value={promptPassword}
+                    onChange={(event) => {
+                      setPromptPassword(event.target.value);
+                      setPromptError(null);
+                    }}
+                    placeholder="Digite a senha para abrir a sessão"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    className="south-input-eye-btn"
+                    onClick={() => setPromptShowPassword((prev) => !prev)}
+                    aria-label={promptShowPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                  >
+                    {promptShowPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                  </button>
+                </div>
+              </label>
+
+              <label className="south-checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={promptSaveInVault}
+                  onChange={(event) => setPromptSaveInVault(event.target.checked)}
+                />
+                <Shield size={14} />
+                <span>Salvar no cofre seguro</span>
+              </label>
+
+              {promptError && (
+                <div className="south-feedback south-feedback-error" role="alert">
+                  <XCircle size={15} />
+                  <span>{promptError}</span>
+                </div>
+              )}
+
+              <div className="south-modal-footer south-pwd-prompt-footer">
+                <button
+                  type="button"
+                  className="south-btn south-btn-compact"
+                  onClick={() => void handlePasswordPromptSubmit('without-password')}
+                  disabled={promptSubmitting}
+                >
+                  Conectar sem senha
+                </button>
+
+                <div className="south-modal-footer-right">
+                  <button
+                    type="button"
+                    className="south-btn"
+                    onClick={closePasswordPrompt}
+                    disabled={promptSubmitting}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="south-btn south-btn-primary"
+                    disabled={promptSubmitting}
+                  >
+                    {promptSubmitting && <Loader2 size={14} className="south-spin" />}
+                    <span>{promptSubmitting ? 'Conectando...' : 'Conectar'}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <PendingTransactionModal
         dialog={pendingTxDialog}
@@ -1956,6 +2945,16 @@ export function App() {
         }}
         onRollbackAndProceed={() => {
           void resolvePendingTransactionDialog('rollback');
+        }}
+      />
+
+      <GridPendingEditsModal
+        dialog={pendingGridEditsDialog?.dialog ?? null}
+        onCancel={() => setPendingGridEditsDialog(null)}
+        onDiscardAndProceed={() => {
+          const action = pendingGridEditsDialog?.onConfirmDiscard;
+          setPendingGridEditsDialog(null);
+          action?.();
         }}
       />
 

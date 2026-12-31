@@ -42,5 +42,5 @@ atualizado: 2026-12-23
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_029_coloracao_niveis_indentacao_indent_rainbow.md](../../recursos_implementados/rec_029_coloracao_niveis_indentacao_indent_rainbow.md)
-- **Ideia de Origem:** [IDEIA-044: Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow)](../../novas_ideias/registro_ideias.md#ideia-044)
+- **Ideia de Origem:** [IDEIA-044: Coloração de Níveis de Indentação no Editor SQL (Indent-Rainbow)](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-044)
 - **Requisito Funcional:** [RF-034](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

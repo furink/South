@@ -41,6 +41,8 @@ Execute os passos abaixo sequencialmente:
 
 ### Passo 2 — Matriz de Análise e Triagem Técnica
 
+> **Personas no Escritório Virtual:** durante a triagem, acione `AGT-004` (`Marcus Arch`) para dependências, contratos e viabilidade arquitetural (`{{cmd:status}} -- --id AGT-004 --status arquitetando --local mesa_trabalho_4 --tarefa "Triagem arquitetural do pacote"`) e `AGT-005` (`Maya Design`) para ideias de **UI & Customização** em `{{uiDir}}`, Design System ou temas (`{{cmd:status}} -- --id AGT-005 --status desenhando --local mesa_trabalho_5 --tarefa "Triagem UX/UI do pacote"`). Ao concluir a análise, libere via `{{cmd:status}} -- --liberar-id AGT-004` e `--liberar-id AGT-005` (ou `{{cmd:status}} -- --liberar`).
+
 Avaliar cada ideia candidata segundo 4 eixos essenciais:
 
 #### 1. Autonomia vs. Dependência Externa (Portal Web / APIs):
@@ -107,8 +109,11 @@ Deseja **aprovar este pacote**, ajustar a lista de ideias ou alterar o nome da b
 
 ### Passo 4 — Validação e Confirmação com o Usuário
 
-- Aguardar a resposta e confirmação do usuário.
-- Se o usuário solicitar alterações (adicionar ideia, remover ideia, alterar nome da branch), ajustar a proposta e revalidar.
+- Solicitar aprovação via seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question` com `(Recomendado)` primeiro; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
+  - `(Recomendado) Aprovar pacote e gravar no .alerta.yaml`
+  - `Ajustar lista de ideias ou nome da branch`
+  - `Cancelar`
+- Se o usuário solicitar alterações (adicionar ideia, remover ideia, alterar nome da branch), ajustar a proposta e revalidar antes de gravar.
 
 ---
 

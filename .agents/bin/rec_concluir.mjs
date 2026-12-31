@@ -4,6 +4,8 @@
  * 
  * Conclui um recurso após a homologação de testes de forma atômica e transacional.
  * Cria o registro em recursos_implementados/ e atualiza o checklist e especificação geral.
+ * Libera automaticamente AGT-004 (Marcus Arch) e AGT-005 (Maya Design) quando ativos,
+ * mantendo a invariante de nenhum colaborador preso em estado ativo.
  * 
  * Uso:
  *   node scripts/rec_concluir.mjs --rec REC-XXX [--data YYYY-MM-DD] [--versao <vX.Y.Z>] [--dry-run] [--root <dir>]

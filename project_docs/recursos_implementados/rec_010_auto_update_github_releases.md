@@ -48,5 +48,5 @@ Recurso funcional, protegido para ambiente de desenvolvimento, testado unitariam
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_010_auto_update_github_releases/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_010_auto_update_github_releases/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_010_auto_update_github_releases/testes.md)
-- **Ideia de Origem:** [IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)](../novas_ideias/registro_ideias.md#ideia-001)
+- **Ideia de Origem:** [IDEIA-001: Atualização Automática Multiplataforma (Auto-Update via GitHub Releases)](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-001)
 - **Requisito Funcional:** [RF-015](../especificacao_geral_sistema.md#6-requisitos-funcionais)

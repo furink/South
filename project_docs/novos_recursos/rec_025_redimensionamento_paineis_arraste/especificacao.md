@@ -44,5 +44,5 @@ Implementação do recurso baseado na IDEIA-035.
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_025_redimensionamento_paineis_arraste.md](../../recursos_implementados/rec_025_redimensionamento_paineis_arraste.md)
-- **Ideia de Origem:** [IDEIA-035: Redimensionamento de Painéis da Interface por Arraste do Mouse](../../novas_ideias/registro_ideias.md#ideia-035)
+- **Ideia de Origem:** [IDEIA-035: Redimensionamento de Painéis da Interface por Arraste do Mouse](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-035)
 - **Requisito Funcional:** [RF-030](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

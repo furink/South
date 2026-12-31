@@ -5,6 +5,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { carregarPolitica, classificarComando, verificarBranch, verificarEscopo, branchAtual, arquivosAlterados } from './lib/blast_radius.mjs';
+import { carregarCracha } from './lib/crachas.mjs';
 import { carregarNexusConfig } from './lib/stack_adapters.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -29,10 +30,14 @@ if (args.includes('--cmd')) {
   process.exit(r.ok ? 0 : 5);
 } else if (args.includes('--scope')) {
   const extra = val('--scope')?.split(',');
-  const r = verificarEscopo(arquivosAlterados(RAIZ), politica, extra);
+  const personaId = val('--persona');
+  const cracha = personaId ? carregarCracha(RAIZ, personaId, { config }) : null;
+  const r = verificarEscopo(arquivosAlterados(RAIZ), politica, extra, {
+    escopoPersona: cracha?.writeScope ?? null,
+  });
   console.log(JSON.stringify(r));
   process.exit(r.ok ? 0 : 6);
 } else {
-  console.error('Uso: blast_radius.mjs --cmd "<comando>" [--stack nome] | --branch | --scope [dirs]');
+  console.error('Uso: blast_radius.mjs --cmd "<comando>" [--stack nome] | --branch | --scope [dirs] [--persona AGT-XXX]');
   process.exit(2);
 }

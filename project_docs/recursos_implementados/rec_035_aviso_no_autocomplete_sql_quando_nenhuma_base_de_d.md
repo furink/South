@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d/testes.md)
-- **Ideia de Origem:** [IDEIA-048: Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada](../novas_ideias/registro_ideias.md#ideia-048)
+- **Ideia de Origem:** [IDEIA-048: Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-048)
 - **Requisito Funcional:** [RF-040](../especificacao_geral_sistema.md#6-requisitos-funcionais)

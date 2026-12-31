@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_020_controle_zoom_geral_aplicacao/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_020_controle_zoom_geral_aplicacao/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_020_controle_zoom_geral_aplicacao/testes.md)
-- **Ideia de Origem:** [IDEIA-039: Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência)](../novas_ideias/registro_ideias.md#ideia-039)
+- **Ideia de Origem:** [IDEIA-039: Controle de Zoom Geral da Aplicação (Atalhos, Configurações e Persistência)](../novas_ideias/arquivo/ideias_026_a_050.md#ideia-039)
 - **Requisito Funcional:** [RF-025](../especificacao_geral_sistema.md#6-requisitos-funcionais)

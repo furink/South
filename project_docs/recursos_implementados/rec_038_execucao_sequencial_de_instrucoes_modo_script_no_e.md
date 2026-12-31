@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_038_execucao_sequencial_de_instrucoes_modo_script_no_e/testes.md)
-- **Ideia de Origem:** [IDEIA-051: Execução Sequencial de Instruções (Modo Script no Editor SQL)](../novas_ideias/registro_ideias.md#ideia-051)
+- **Ideia de Origem:** [IDEIA-051: Execução Sequencial de Instruções (Modo Script no Editor SQL)](../novas_ideias/arquivo/ideias_051_a_075.md#ideia-051)
 - **Requisito Funcional:** [RF-043](../especificacao_geral_sistema.md#6-requisitos-funcionais)

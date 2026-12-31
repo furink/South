@@ -207,6 +207,89 @@ export interface ConnectionSessionResult {
   message: string;
 }
 
+export interface ConnectDatabaseOptions {
+  transientPassword?: string;
+}
+
+export type ImportSourceKind =
+  | 'dbeaver'
+  | 'mysql-workbench'
+  | 'pgadmin'
+  | 'heidisql'
+  | 'datagrip'
+  | 'env'
+  | 'docker-compose'
+  | 'connection-string';
+
+export interface ImportedConnectionCandidate {
+  candidateId: string;
+  source: ImportSourceKind;
+  sourceLabel: string;
+  sourcePath?: string;
+  name: string;
+  engine: DatabaseEngine;
+  environment: ConnectionEnvironment;
+  destructivePolicy?: DestructiveActionPolicy;
+  group?: string;
+  host: string;
+  port: number;
+  database: string;
+  username: string;
+  ssl: SslConfig;
+  ssh: SshConfig;
+}
+
+export interface ImportUnsupportedSummary {
+  engineName: string;
+  count: number;
+  source: ImportSourceKind;
+}
+
+export interface ImportScanResult {
+  candidates: ImportedConnectionCandidate[];
+  unsupported: ImportUnsupportedSummary[];
+  scannedSources: string[];
+  warnings: string[];
+}
+
+export interface ImportPickSourceRequest {
+  mode: 'file' | 'directory';
+}
+
+export interface ImportParseContentRequest {
+  content: string;
+  fileName?: string;
+}
+
+export interface TcpProbeTarget {
+  candidateId: string;
+  host: string;
+  port: number;
+}
+
+export interface TcpProbeResult {
+  candidateId: string;
+  reachable: boolean;
+  latencyMs: number;
+  message: string;
+}
+
+export type ImportDuplicateResolution = 'skip' | 'copy' | 'update';
+
+export interface ImportCommitItem {
+  candidateId: string;
+  action: 'create' | 'copy' | 'update';
+  existingConnectionId?: string;
+  payload: ConnectionSavePayload;
+}
+
+export interface ImportCommitResult {
+  importedCount: number;
+  updatedCount: number;
+  failed: Array<{ candidateId: string; name: string; message: string }>;
+  connections: ConnectionConfig[];
+}
+
 export interface QueryColumn {
   name: string;
   dataType: string;
@@ -295,6 +378,102 @@ export interface QueryExecutionOptions extends QueryTabDatabaseContext {
   isolationLevel?: TransactionIsolationLevel;
 }
 
+export type GridEditabilityKeyKind = 'primary_key' | 'unique_index';
+
+export type GridReadOnlyReasonCode =
+  | 'not_select'
+  | 'multiple_statements'
+  | 'multiple_tables_or_join'
+  | 'set_operation'
+  | 'aggregation_or_group_by'
+  | 'distinct_query'
+  | 'derived_or_cte_source'
+  | 'view_or_non_base_table'
+  | 'missing_key_column'
+  | 'key_columns_not_selected'
+  | 'duplicate_column_names'
+  | 'unresolvable_source';
+
+export interface GridEditableTableRef {
+  table: string;
+  schema?: string;
+  database?: string;
+}
+
+export interface GridEditableColumnBinding {
+  resultColumnName: string;
+  sourceColumnName: string;
+  editable: boolean;
+  readOnlyReason?: string;
+  isKeyColumn: boolean;
+  isUnique?: boolean;
+  isAutoIncrement?: boolean;
+  hasDefault?: boolean;
+  defaultValue?: string | null;
+  dataType?: string;
+  nullable?: boolean;
+}
+
+export interface QueryEditabilityMetadata {
+  editable: boolean;
+  reason?: string;
+  reasonCode?: GridReadOnlyReasonCode;
+  target?: GridEditableTableRef;
+  keyKind?: GridEditabilityKeyKind;
+  keyConstraintName?: string;
+  keyColumns: string[];
+  keyResultColumns: string[];
+  columns: GridEditableColumnBinding[];
+}
+
+export interface GridCellChangePayload {
+  column: string;
+  value: unknown;
+}
+
+export interface GridKeyMatchValue {
+  column: string;
+  value: unknown;
+}
+
+export interface GridRowUpdatePayload {
+  rowIndex: number;
+  keys: GridKeyMatchValue[];
+  changes: GridCellChangePayload[];
+}
+
+export interface GridRowInsertPayload {
+  draftId: string;
+  values: GridCellChangePayload[];
+  omitColumns: string[];
+}
+
+export interface GridRowDeletePayload {
+  rowIndex: number;
+  keys: GridKeyMatchValue[];
+}
+
+export interface GridApplyEditsRequest extends QueryTabDatabaseContext {
+  connectionId: string;
+  tabId?: string;
+  target: GridEditableTableRef;
+  updates: GridRowUpdatePayload[];
+  inserts?: GridRowInsertPayload[];
+  deletes?: GridRowDeletePayload[];
+  useTransaction?: boolean;
+  isolationLevel?: TransactionIsolationLevel;
+}
+
+export interface GridApplyEditsResult {
+  updatedRows: number;
+  updatedCells: number;
+  insertedRows?: number;
+  deletedRows?: number;
+  executionTimeMs: number;
+  inTabTransaction: boolean;
+  message: string;
+}
+
 export interface QueryExecutionResult {
   columns: QueryColumn[];
   rows: Record<string, unknown>[];
@@ -303,6 +482,7 @@ export interface QueryExecutionResult {
   truncated: boolean;
   affectedRows?: number;
   message?: string;
+  editability?: QueryEditabilityMetadata;
 }
 
 export type DatabaseObjectKind =
@@ -367,6 +547,8 @@ export interface ColumnMetadata {
   isPrimaryKey: boolean;
   isForeignKey: boolean;
   foreignKeyTarget?: string;
+  isAutoIncrement?: boolean;
+  hasDefault?: boolean;
 }
 
 export interface IndexMetadata {
@@ -432,6 +614,10 @@ export interface DatabaseAdapter {
     sql: string,
     options?: QueryExecutionOptions,
   ): Promise<QueryExecutionResult>;
+  applyGridEdits?(
+    connectionId: string,
+    request: Omit<GridApplyEditsRequest, 'connectionId'>,
+  ): Promise<GridApplyEditsResult>;
   beginTransaction?(
     connectionId: string,
     tabId: string,

@@ -20,6 +20,10 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 
 ### Passo 1 — Identificar a Branch Atual e Estado de Trabalho
 
+0. **Antes** dos comandos Git, acione `AGT-007` (`Dante Scout`) no escritório virtual:
+   ```bash
+   {{cmd:status}} -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Sincronização de branches e tags (push)" --progresso "Verificando branch atual e estado de trabalho"
+   ```
 1. Guarde o nome da branch atualmente ativa:
    ```bash
    git rev-parse --abbrev-ref HEAD
@@ -57,8 +61,11 @@ git for-each-ref --format="%(refname:short) %(upstream:track)" refs/heads/
    git push origin <nome-da-branch>
    ```
 2. **Para branches locais sem upstream configurado:**
-   - **Apenas liste** as branches sem rastreamento remoto ao usuário e **pergunte explicitamente** se deseja publicá-las agora com `git push -u origin <nome-da-branch>`.
-   - Só execute `git push -u origin <nome-da-branch>` após confirmação afirmativa explícita do usuário na sessão.
+   - **Apenas liste** as branches sem rastreamento remoto ao usuário e pergunte via seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question`; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
+     - `(Recomendado) Não publicar branches sem upstream`
+     - `Publicar todas as branches sem upstream`
+     - `Escolher quais branches publicar`
+   - Só execute `git push -u origin <nome-da-branch>` após escolha explícita e afirmativa do usuário na sessão.
 
 ### Passo 5 — Enviar Tags Locais
 
@@ -80,6 +87,11 @@ Apresente um resumo claro e conciso contendo:
 - **Branches enviadas:** Lista das branches que foram sincronizadas com o remoto e quantidade de commits/hashes.
 - **Tags sincronizadas:** Status do envio das tags locais (`git push origin --tags`).
 - **Branch ativa:** Confirmação da branch atual.
+
+**Obrigatório ao concluir (inclusive em caso de erro ou cancelamento):** libere `AGT-007` (`Dante Scout`) para a área de lazer:
+```bash
+{{cmd:status}} -- --liberar-id AGT-007 --mensagem "Sincronização de branches e tags concluída por Dante Scout."
+```
 
 ---
 

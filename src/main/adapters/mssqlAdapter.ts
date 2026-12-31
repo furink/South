@@ -6,11 +6,14 @@ import type {
   ConnectionTestResult,
   DatabaseAdapter,
   DatabaseObjectNode,
+  GridApplyEditsRequest,
+  GridApplyEditsResult,
   IndexMetadata,
   ListObjectsParent,
   ObjectDetailsRequest,
   ObjectDetailsResult,
   QueryColumn,
+  QueryEditabilityMetadata,
   QueryExecutionOptions,
   QueryExecutionResult,
   QueryTabDatabaseContext,
@@ -20,6 +23,11 @@ import type {
   TransactionIsolationLevel,
   TriggerMetadata,
 } from '../../shared/database';
+import {
+  analyzeSqlForGridEditability,
+  evaluateGridEditability,
+  type GridTableEditabilityContext,
+} from '../../shared/gridEditability';
 import { sanitizeDatabaseError } from './adapterRegistry';
 import {
   buildIndexDdl,
@@ -29,6 +37,13 @@ import {
   buildViewFolders,
   formatQualifiedName,
 } from './ddlBuilder';
+import {
+  assertSingleAffectedRowForOperation,
+  buildParameterizedGridMutationBatch,
+  formatGridApplyEditsMessage,
+  GridEditValidationError,
+  type BuiltParameterizedMutation,
+} from './gridUpdateBuilder';
 import {
   clampMaxRows,
   disambiguateColumnNames,
@@ -262,6 +277,7 @@ export class MssqlAdapter implements DatabaseAdapter {
         precision: number;
         scale: number;
         is_nullable: boolean;
+        is_identity?: boolean;
         default_definition: string | null;
       }>(
         `SELECT
@@ -271,6 +287,7 @@ export class MssqlAdapter implements DatabaseAdapter {
            c.precision,
            c.scale,
            c.is_nullable,
+           c.is_identity,
            dc.definition AS default_definition
          FROM sys.columns c
          JOIN sys.types tp ON tp.user_type_id = c.user_type_id
@@ -328,6 +345,10 @@ export class MssqlAdapter implements DatabaseAdapter {
 
     return colRes.recordset.map((row) => {
       const fkTarget = fkTargets.get(row.column_name);
+      const isAutoIncrement = Boolean(row.is_identity);
+      const hasDefault =
+        isAutoIncrement ||
+        (typeof row.default_definition === 'string' && row.default_definition.trim().length > 0);
       return {
         name: row.column_name,
         dataType: formatMssqlColumnType(row),
@@ -336,6 +357,8 @@ export class MssqlAdapter implements DatabaseAdapter {
         isPrimaryKey: pkColumns.has(row.column_name),
         isForeignKey: fkTargets.has(row.column_name),
         foreignKeyTarget: fkTarget,
+        isAutoIncrement,
+        hasDefault,
       };
     });
   }
@@ -388,6 +411,162 @@ export class MssqlAdapter implements DatabaseAdapter {
     }
 
     return Array.from(grouped.values());
+  }
+
+  private async fetchEditabilityIndexes(
+    pool: sql.ConnectionPool,
+    schema: string,
+    tableName: string,
+  ): Promise<IndexMetadata[]> {
+    const res = await pool
+      .request()
+      .input('schema', sql.NVarChar, schema)
+      .input('objectName', sql.NVarChar, tableName)
+      .query<{
+        index_name: string;
+        is_unique: boolean;
+        is_primary_key: boolean;
+        column_name: string;
+      }>(
+        `SELECT
+           i.name AS index_name,
+           i.is_unique,
+           i.is_primary_key,
+           c.name AS column_name
+         FROM sys.indexes i
+         JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+         JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+         JOIN sys.objects o ON o.object_id = i.object_id
+         JOIN sys.schemas s ON s.schema_id = o.schema_id
+         WHERE s.name = @schema
+           AND o.name = @objectName
+           AND i.name IS NOT NULL
+           AND (i.is_primary_key = 1 OR i.is_unique = 1)
+           AND i.is_disabled = 0
+           AND i.has_filter = 0
+           AND ic.is_included_column = 0
+         ORDER BY i.is_primary_key DESC, i.name, ic.key_ordinal`,
+      );
+
+    const grouped = new Map<string, IndexMetadata>();
+    for (const row of res.recordset) {
+      const existing = grouped.get(row.index_name);
+      if (existing) {
+        existing.columns.push(row.column_name);
+      } else {
+        grouped.set(row.index_name, {
+          name: row.index_name,
+          columns: [row.column_name],
+          isUnique: Boolean(row.is_unique),
+          isPrimary: Boolean(row.is_primary_key),
+        });
+      }
+    }
+
+    return Array.from(grouped.values());
+  }
+
+  private async resolveQueryEditability(
+    connectionId: string,
+    pool: sql.ConnectionPool,
+    sqlText: string,
+    resultColumns: QueryColumn[],
+    options?: QueryExecutionOptions,
+  ): Promise<QueryEditabilityMetadata> {
+    const parsed = analyzeSqlForGridEditability(sqlText);
+    if (!parsed.eligible) {
+      return evaluateGridEditability({ sql: sqlText, resultColumns });
+    }
+
+    let tableMeta: GridTableEditabilityContext | null = null;
+    try {
+      const targetDatabase = parsed.target.database?.trim() || options?.database?.trim() || undefined;
+      const metaPool = parsed.target.database?.trim()
+        ? await this.resolvePoolForDatabase(connectionId, parsed.target.database)
+        : pool;
+
+      const explicitSchema = parsed.target.schema?.trim();
+      const objRes = explicitSchema
+        ? await metaPool
+            .request()
+            .input('schema', sql.NVarChar, explicitSchema)
+            .input('objectName', sql.NVarChar, parsed.target.table)
+            .query<{ schema_name?: string; object_name?: string; object_type?: string }>(
+              `SELECT TOP 1
+                 s.name AS schema_name,
+                 o.name AS object_name,
+                 o.type AS object_type
+               FROM sys.objects o
+               JOIN sys.schemas s ON s.schema_id = o.schema_id
+               WHERE LOWER(s.name) = LOWER(@schema)
+                 AND LOWER(o.name) = LOWER(@objectName)
+                 AND o.type IN ('U', 'V')
+               ORDER BY CASE WHEN o.name = @objectName THEN 0 ELSE 1 END`,
+            )
+        : await metaPool
+            .request()
+            .input('preferredSchema', sql.NVarChar, options?.schema?.trim() || 'dbo')
+            .input('objectName', sql.NVarChar, parsed.target.table)
+            .query<{ schema_name?: string; object_name?: string; object_type?: string }>(
+              `SELECT TOP 1
+                 s.name AS schema_name,
+                 o.name AS object_name,
+                 o.type AS object_type
+               FROM sys.objects o
+               JOIN sys.schemas s ON s.schema_id = o.schema_id
+               WHERE LOWER(o.name) = LOWER(@objectName)
+                 AND o.type IN ('U', 'V')
+                 AND s.name IN (@preferredSchema, SCHEMA_NAME(), 'dbo')
+               ORDER BY
+                 CASE
+                   WHEN LOWER(s.name) = LOWER(@preferredSchema) THEN 0
+                   WHEN s.name = SCHEMA_NAME() THEN 1
+                   WHEN s.name = 'dbo' THEN 2
+                   ELSE 3
+                 END,
+                 CASE WHEN o.name = @objectName THEN 0 ELSE 1 END`,
+            );
+
+      const row = objRes.recordset?.[0];
+      const objectType = typeof row?.object_type === 'string' ? row.object_type.trim().toUpperCase() : '';
+      if (row?.schema_name && row?.object_name && (objectType === 'U' || objectType === 'V')) {
+        const objectKind: GridTableEditabilityContext['objectKind'] =
+          objectType === 'U' ? 'table' : 'view';
+        const resolvedTarget = {
+          ...(targetDatabase ? { database: targetDatabase } : {}),
+          schema: row.schema_name,
+          table: row.object_name,
+        };
+
+        if (objectKind === 'table') {
+          const [tableColumns, indexes] = await Promise.all([
+            this.fetchColumns(metaPool, row.schema_name, row.object_name),
+            this.fetchEditabilityIndexes(metaPool, row.schema_name, row.object_name),
+          ]);
+          tableMeta = {
+            objectKind,
+            target: resolvedTarget,
+            tableColumns,
+            indexes,
+          };
+        } else {
+          tableMeta = {
+            objectKind,
+            target: resolvedTarget,
+            tableColumns: [],
+            indexes: [],
+          };
+        }
+      }
+    } catch {
+      tableMeta = null;
+    }
+
+    return evaluateGridEditability({
+      sql: sqlText,
+      resultColumns,
+      tableMeta,
+    });
   }
 
   private async fetchTriggers(
@@ -1049,7 +1228,7 @@ export class MssqlAdapter implements DatabaseAdapter {
     const collectedRows: Record<string, unknown>[] = [];
     let totalAffectedRows = 0;
 
-    return await new Promise<QueryExecutionResult>((resolve, reject) => {
+    const queryResult = await new Promise<QueryExecutionResult>((resolve, reject) => {
       const cleanup = () => {
         options?.signal?.removeEventListener('abort', cancelHandler);
       };
@@ -1154,5 +1333,130 @@ export class MssqlAdapter implements DatabaseAdapter {
 
       request.query(sqlText);
     });
+
+    if (queryResult.columns.length > 0 || queryResult.rows.length > 0) {
+      queryResult.editability = await this.resolveQueryEditability(
+        connectionId,
+        pool,
+        sqlText,
+        queryResult.columns,
+        options,
+      );
+    }
+
+    return queryResult;
+  }
+
+  private async executeParameterizedGridMutation(
+    transaction: sql.Transaction,
+    stmt: BuiltParameterizedMutation,
+  ): Promise<void> {
+    const req = transaction.request();
+    for (const param of stmt.namedParams) {
+      req.input(param.name, param.value);
+    }
+    const res = await req.query(stmt.sql);
+    const affected =
+      Array.isArray(res.rowsAffected) && res.rowsAffected.length > 0
+        ? Number(res.rowsAffected[0])
+        : 0;
+    assertSingleAffectedRowForOperation(affected, stmt.operation, stmt.rowIndex);
+  }
+
+  async applyGridEdits(
+    connectionId: string,
+    request: Omit<GridApplyEditsRequest, 'connectionId'>,
+  ): Promise<GridApplyEditsResult> {
+    const batch = buildParameterizedGridMutationBatch('mssql', request);
+    const { statements, updateCount, insertCount, deleteCount, updatedCells } = batch;
+    const startedAt = Date.now();
+
+    const targetDatabase = request.target.database?.trim() || request.database?.trim();
+    const tabId = request.tabId?.trim();
+    const txKey = tabId ? buildTabTransactionKey(connectionId, tabId) : null;
+    let activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+    let startedNewTabTx = false;
+
+    if (!activeTx && tabId && request.useTransaction) {
+      await this.beginTransaction(connectionId, tabId, {
+        database: targetDatabase,
+        schema: request.schema,
+        isolationLevel: request.isolationLevel,
+      });
+      activeTx = txKey ? this.tabTransactions.get(txKey) : undefined;
+      startedNewTabTx = Boolean(activeTx);
+    }
+
+    if (activeTx) {
+      const savepoint = '_south_grid_edit';
+      try {
+        await activeTx.transaction.request().query(`SAVE TRANSACTION ${savepoint}`);
+        for (const stmt of statements) {
+          await this.executeParameterizedGridMutation(activeTx.transaction, stmt);
+        }
+
+        const executionTimeMs = Date.now() - startedAt;
+        return {
+          updatedRows: updateCount,
+          updatedCells,
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
+          executionTimeMs,
+          inTabTransaction: true,
+          message: formatGridApplyEditsMessage(updateCount, updatedCells, true, {
+            insertedRows: insertCount,
+            deletedRows: deleteCount,
+          }),
+        };
+      } catch (error) {
+        if (startedNewTabTx && tabId) {
+          await this.rollbackTransaction(connectionId, tabId).catch(() => undefined);
+        } else {
+          await activeTx.transaction
+            .request()
+            .query(`ROLLBACK TRANSACTION ${savepoint}`)
+            .catch(() => undefined);
+        }
+        if (error instanceof GridEditValidationError) {
+          throw error;
+        }
+        throw new Error(sanitizeDatabaseError(error));
+      }
+    }
+
+    const pool = await this.resolvePoolForDatabase(connectionId, targetDatabase);
+    const atomicTx = this.transactionFactory(pool);
+    let begun = false;
+
+    try {
+      await atomicTx.begin();
+      begun = true;
+      for (const stmt of statements) {
+        await this.executeParameterizedGridMutation(atomicTx, stmt);
+      }
+      await atomicTx.commit();
+
+      const executionTimeMs = Date.now() - startedAt;
+      return {
+        updatedRows: updateCount,
+        updatedCells,
+        insertedRows: insertCount,
+        deletedRows: deleteCount,
+        executionTimeMs,
+        inTabTransaction: false,
+        message: formatGridApplyEditsMessage(updateCount, updatedCells, false, {
+          insertedRows: insertCount,
+          deletedRows: deleteCount,
+        }),
+      };
+    } catch (error) {
+      if (begun) {
+        await atomicTx.rollback().catch(() => undefined);
+      }
+      if (error instanceof GridEditValidationError) {
+        throw error;
+      }
+      throw new Error(sanitizeDatabaseError(error));
+    }
   }
 }

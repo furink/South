@@ -10,6 +10,11 @@ ferramentas:
   - test
   - build
   - harness:loop
+regras_curtas:
+  - "Seguir estritamente a especificação e o plano aprovado sem escopo extra"
+  - "Blindar a UI contra termos técnicos, campos de código ou rotas internas"
+  - "Validar lint, testes e build antes de declarar implementação pronta"
+  - "Não aprovar testes nem concluir entrega sem homologação do usuário"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
 **Versão do Documento:** 1.2  
-**Última atualização:** 29-12-2026  
+**Última atualização:** 30-12-2026  
 **Status:** MVP Concluído
 
 ---
@@ -141,6 +141,16 @@ project_docs/       # Documentação canônica do projeto
 | RF-048 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Alta | Concluído | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO (REC-043) |
 | RF-049 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Alta | Concluído | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) (REC-044) |
 | RF-050 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Alta | Concluído | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL (REC-045) |
+| RF-051 | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | Alta | Concluído | Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) (REC-046) |
+| RF-052 | Destaque de Valores Iguais na Grade de Resultados | Alta | Concluído | Destaque de Valores Iguais na Grade de Resultados (REC-047) |
+| RF-053 | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | Alta | Concluído | Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) (REC-048) |
+| RF-054 | Painel de Visualização e Formatação de Valor de Célula | Alta | Concluído | Painel de Visualização e Formatação de Valor de Célula (REC-049) |
+| RF-055 | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | Alta | Concluído | Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura (REC-050) |
+| RF-056 | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | Alta | Concluído | Comparador Visual de Resultados entre Duas Abas (Diff de Dados) (REC-051) |
+| RF-057 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | Alta | Concluído | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados (REC-052) |
+| RF-058 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | Alta | Concluído | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) (REC-053) |
+| RF-059 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | Alta | Concluído | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) (REC-054) |
+| RF-060 | Grupos de Conexões Colapsáveis no Menu Lateral | Alta | Concluído | Grupos de Conexões Colapsáveis no Menu Lateral (REC-055) |
 
 ---
 
@@ -192,6 +202,16 @@ project_docs/       # Documentação canônica do projeto
 | Aviso de Conexão Ativa com Transação Pendente via Notificação do SO | Implementação de Aviso de Conexão Ativa com Transação Pendente via Notificação do SO. | 28-12-2026 | `recursos_implementados/rec_043_aviso_de_conexao_ativa_com_transacao_pendente_via.md` |
 | Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes) | Implementação de Modos de Efeito Visual do Live Diff no Auto-Refresh (Realce Fixo, Piscar Suave e Variantes). | 28-12-2026 | `recursos_implementados/rec_044_modos_de_efeito_visual_do_live_diff_no_auto_refres.md` |
 | Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL | Implementação de Avançar e Recuar Indentação de Linhas por Atalhos de Teclado no Editor SQL. | 29-12-2026 | `recursos_implementados/rec_045_indentacao_linhas_editor_sql.md` |
+| Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção) | Implementação de Modos de Operação do Cursor na Grade de Resultados (Padrão, Pan e Seleção). | 29-12-2026 | `recursos_implementados/rec_046_modos_cursor_grade_resultados.md` |
+| Destaque de Valores Iguais na Grade de Resultados | Implementação de Destaque de Valores Iguais na Grade de Resultados. | 29-12-2026 | `recursos_implementados/rec_047_destaque_valores_iguais_grade.md` |
+| Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável) | Implementação de Painel de Cálculo de Células Selecionadas (Acoplado e Widget Destacável). | 29-12-2026 | `recursos_implementados/rec_048_painel_calculo_widget_destacavel.md` |
+| Painel de Visualização e Formatação de Valor de Célula | Implementação de Painel de Visualização e Formatação de Valor de Célula. | 29-12-2026 | `recursos_implementados/rec_049_painel_valor_celula.md` |
+| Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura | Implementação de Edição Inline de Registros na Grade de Resultados com Indicador Editável/Somente Leitura. | 29-12-2026 | `recursos_implementados/rec_050_edicao_inline_grade_resultados.md` |
+| Comparador Visual de Resultados entre Duas Abas (Diff de Dados) | Implementação de Comparador Visual de Resultados entre Duas Abas (Diff de Dados). | 30-12-2026 | `recursos_implementados/rec_051_comparador_resultados_abas.md` |
+| Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | Implementação de Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados. | 30-12-2026 | `recursos_implementados/rec_052_insercao_duplicacao_exclusao_linhas_grade.md` |
+| Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | Implementação de Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String). | 30-12-2026 | `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` |
+| Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | Implementação de Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão). | 30-12-2026 | `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` |
+| Grupos de Conexões Colapsáveis no Menu Lateral | Implementação de Grupos de Conexões Colapsáveis no Menu Lateral. | 30-12-2026 | `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -225,7 +245,7 @@ project_docs/       # Documentação canônica do projeto
 
 | Recurso | Descrição | Status |
 |---|---|---|
-| — | Nenhum recurso em desenvolvimento no momento | — | — | — |
+| — | Nenhum recurso em desenvolvimento no momento | — |
 
 ### 8.3 Recursos Planejados em Pacotes de Atualização
 
@@ -233,10 +253,12 @@ project_docs/       # Documentação canônica do projeto
 |---|---|---|---|
 | `feature/pacote-atualizacoes-v1` | `REC-001` a `REC-012` (pacote integral concluído) | Shell do Sistema, Identidade Visual, Auto-Update, Modal de Novidades e Animação de Abertura | ✅ Concluído |
 | `feature/pacote-atualizacoes-v2` | `REC-013` a `REC-017` (`IDEIA-008`, `IDEIA-010`, `IDEIA-011`, `IDEIA-020`, `IDEIA-025`) | Editor SQL Pro, Base Ativa por Aba, Transações, Proteção Destrutiva, Autocomplete Contextual e Formatador South | ✅ Concluído |
-| `feature/pacote-atualizacoes-v3` | IDEIA-012, IDEIA-013, IDEIA-014, IDEIA-015, IDEIA-018, IDEIA-021 | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas e Edição Inline | 📋 Planejada |
+| `feature/pacote-atualizacoes-v3` | IDEIA-012 (`REC-048`), IDEIA-013 (`REC-046`), IDEIA-014 (`REC-047`), IDEIA-015 (`REC-049`), IDEIA-018 (`REC-051`), IDEIA-021 (`REC-050`), IDEIA-061 (`REC-052`), IDEIA-072 (`REC-053`), IDEIA-073 (`REC-054`), IDEIA-074 (`REC-055`) | Grade de Resultados Pro, Painel de Cálculo/Valor, Modos de Cursor, Highlight, Diff entre Abas, Edição Inline, CRUD de Linhas, Importação de Conexões de Outros SGBDs, Grupo na Tela Principal e Grupos Colapsáveis na Barra Lateral | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v4` | IDEIA-022, IDEIA-023, IDEIA-024 | Inspetor de Objetos Avançado (Aba Dados, Aba Chaves Unificada e Criação/Edição de Colunas e Chaves com Preview DDL) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v5` | IDEIA-016, IDEIA-017, IDEIA-027, IDEIA-028, IDEIA-038 | Produtividade, Paleta de Comandos (Ctrl+K), Histórico/Favoritos, Gerenciador de Scripts SQLite, Customização Visual e Atalhos Customizáveis | 📋 Planejada |
 | `feature/pacote-atualizacoes-v6` | `REC-018` a `REC-025` (`IDEIA-031` a `IDEIA-037`, `IDEIA-039`) | Ergonomia Desktop, Shell & Refinamento do Editor SQL (Barra Recolhida, Splitters, Autocomplete South/Fuzzy e Auto-Indent) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v8` | `REC-026` a `REC-035` (`IDEIA-041` a `IDEIA-050`) | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053, IDEIA-054, IDEIA-055, IDEIA-056, IDEIA-057, IDEIA-058, IDEIA-059, IDEIA-060 | Execução Sequencial de Instruções (Modo Script no Editor SQL), Autocomplete Assistido de `JOIN` (Alias Automático e Condição `ON`), Atalhos de Linha (Clonar/Mover/Excluir), Formatação Automática ao Executar, Auto-Refresh Somente Leitura, Aviso de Transação Pendente via Notificação do SO, Botão Limpar/Recolher Grade de Resultados, Modos de Efeito Visual do Live Diff e Avançar/Recuar Indentação por Atalhos | 🔄 Em Andamento |
+| `feature/pacote-atualizacoes-v10` | IDEIA-062, IDEIA-064, IDEIA-065, IDEIA-066, IDEIA-067, IDEIA-071 | Grade de Resultados Pro (Fase 2) — Visualização de Registro em Lista Vertical em Widget Destacável, Navegação por Setas e Salto Rápido, Filtragem por Clique na Badge de Valores Iguais, Efeitos Visuais do Destaque de Valores Iguais, Estilo Padrão de Cópia Ctrl+C e Preservação e Decodificação de Campos Binários no Painel de Valor | 📋 Planejada |
+| `feature/pacote-atualizacoes-v11` | IDEIA-063, IDEIA-068, IDEIA-069, IDEIA-070 | Editor SQL Pro (Fase 2) & Fluidez Visual — Localizar/Substituir Ctrl+F/Ctrl+H, Ajuste Automático de Alias Linked Rename com Detecção de Colisão, Efeito Gaveta Suave na Grade/Painel Auxiliar e Transições de Tela Customizáveis | 📋 Planejada |

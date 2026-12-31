@@ -11,6 +11,11 @@ ferramentas:
   - loop
   - test
   - evals
+regras_curtas:
+  - "Garantir migrações atômicas, integridade de contratos e baixo acoplamento"
+  - "Validar segurança de fronteiras, desempenho e guardrails sem bypass"
+  - "Não implementar componentes visuais ou estilização CSS"
+  - "Evitar novas dependências pesadas sem justificativa técnica"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

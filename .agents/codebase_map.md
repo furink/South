@@ -20,9 +20,9 @@
 - **Pastas de UI / Layouts / Componentes:** `src/renderer/`, `src/renderer/components/`
 
 ### Inventário Estrutural
-- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 16 arquivo(s)
-- **Componentes React/Vue (`src/` / `resources/`):** 20 arquivo(s)
-- **Testes (`tests/`):** 37 arquivo(s)
+- **Serviços (`src/main/` / `app/Services/` / `app/services/`):** 30 arquivo(s)
+- **Componentes React/Vue (`src/` / `resources/`):** 28 arquivo(s)
+- **Testes (`tests/`):** 61 arquivo(s)
 
 ## Scripts npm
 
@@ -43,7 +43,10 @@
 - `harness:loop`
 - `harness:lotes`
 - `harness:map`
+- `harness:outline`
 - `harness:safepoint`
+- `harness:search`
+- `harness:snapshot`
 - `icons:generate`
 - `lint`
 - `migrar:titulo`
@@ -75,17 +78,19 @@
 
 ## Estrutura
 
-- `src/` (66 arq.)
-  - `main/` (16 arq.)
-    - `adapters/` (7 arq.)
+- `src/` (106 arq.)
+  - `main/` (30 arq.)
+    - `adapters/` (8 arq.)
       - adapterRegistry.ts
       - ddlBuilder.ts
+      - gridUpdateBuilder.ts
       - mssqlAdapter.ts
       - mysqlAdapter.ts
       - postgresAdapter.ts
       - querySerializer.ts
       - transactionUtils.ts
-    - `connections/` (2 arq.)
+    - `connections/` (12 arq.)
+      - `importers/` (10 arq.)
       - connectionManager.ts
       - connectionRepository.ts
     - `security/` (1 arq.)
@@ -94,16 +99,19 @@
       - sshTunnelManager.ts
     - appEnvironment.ts
     - autoUpdater.ts
+    - calcWidgetManager.ts
     - index.ts
     - singleInstance.ts
+    - transactionAlerts.ts
+    - valueWidgetManager.ts
     - windowPreferences.ts
   - `preload/` (1 arq.)
     - index.ts
-  - `renderer/` (45 arq.)
-    - `components/` (19 arq.)
+  - `renderer/` (69 arq.)
+    - `components/` (27 arq.)
       - `SplashScreen/` (1 arq.)
       - `WhatsNewModal/` (2 arq.)
-      - (16 arquivos)
+      - (24 arquivos)
     - `stores/` (5 arq.)
       - useConnectionsStore.ts
       - useObjectExplorerStore.ts
@@ -111,37 +119,39 @@
       - useSettingsStore.ts
       - useThemeStore.ts
     - `styles/` (0 arq.)
-    - `utils/` (18 arq.)
-      - (18 arquivos)
+    - `utils/` (34 arq.)
+      - (34 arquivos)
     - App.tsx
     - env.d.ts
     - main.tsx
-  - `shared/` (4 arq.)
+  - `shared/` (6 arq.)
+    - connectionStringParser.ts
     - database.ts
+    - gridEditability.ts
     - ipc.ts
     - releases.ts
     - zoom.ts
-- `tests/` (37 arq.)
-  - (37 arquivos)
-- `project_docs/` (136 arq.)
+- `tests/` (61 arq.)
+  - (61 arquivos)
+- `project_docs/` (245 arq.)
   - `correcoes/` (1 arq.)
-  - `historico_harness/` (1 arq.)
-  - `novas_ideias/` (1 arq.)
-  - `novos_recursos/` (90 arq.)
-  - `planos/` (3 arq.)
-  - `recursos_implementados/` (30 arq.)
-  - `releases/` (5 arq.)
+  - `historico_harness/` (4 arq.)
+  - `novas_ideias/` (4 arq.)
+  - `novos_recursos/` (167 arq.)
+  - `planos/` (2 arq.)
+  - `recursos_implementados/` (55 arq.)
+  - `releases/` (7 arq.)
   - checklist_master.md
   - convencoes.md
   - especificacao_geral_sistema.md
   - glossario.md
   - INDEX.md
-- `.agents/` (52 arq.)
+- `.agents/` (53 arq.)
   - `crachas/` (9 arq.)
   - `logs/` (0 arq.)
   - `memory/` (2 arq.)
   - `rules/` (2 arq.)
-  - `skills/` (22 arq.)
+  - `skills/` (23 arq.)
   - `skills-custom/` (0 arq.)
   - `subagentes/` (5 arq.)
   - AGENTS.md

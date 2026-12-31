@@ -63,5 +63,5 @@ Evoluir o mecanismo de detecção de SQL destrutivo (`detectDestructiveSql` em `
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_015_protecao_comandos_destrutivos.md](../../recursos_implementados/rec_015_protecao_comandos_destrutivos.md)
-- **Ideia de Origem:** [IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa](../../novas_ideias/registro_ideias.md#ideia-011)
+- **Ideia de Origem:** [IDEIA-011: Proteção Avançada contra Comandos Destrutivos e Alterações em Massa](../../novas_ideias/arquivo/ideias_001_a_025.md#ideia-011)
 - **Requisito Funcional:** [RF-020](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

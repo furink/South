@@ -7,7 +7,8 @@ import { fileURLToPath } from 'url';
 import { executarRalph, montarPrompt } from './lib/ralph_core.mjs';
 import { lerJson, gravarHandoff, lerHandoff } from './lib/handoff.mjs';
 import { resolverExecucaoRunner, obterEnvRunner } from './lib/agent_runner.mjs';
-import { carregarPolitica, verificarBranch, branchAtual } from './lib/blast_radius.mjs';
+import { carregarPolitica, verificarBranch, branchAtual, intersecarWriteScopes } from './lib/blast_radius.mjs';
+import { carregarCracha } from './lib/crachas.mjs';
 import { carregarNexusConfig } from './lib/stack_adapters.mjs';
 import { limparLiveLog, registrarEventoRalphLive, removerAnsi, extrairProgressoDeLinha } from './lib/ralph_live.mjs';
 import { criarWorktreeTemporario, limparWorktreeTemporario } from './lib/ralph_worktree.mjs';
@@ -225,7 +226,11 @@ async function main() {
           estado: 'aguardando_sessao',
           proximo_passo_exato: lerHandoff(workDir).proximo_passo_exato || proximo.texto,
         });
-        fs.writeFileSync(ARQ_PROMPT, montarPrompt(workDir, proximo, h, politica.writeScope, config));
+        const crachaProximo = carregarCracha(workDir, proximo.personaSugerida || 'AGT-001', { config });
+        const escopoProximo = crachaProximo?.writeScope !== null && crachaProximo?.writeScope !== undefined
+          ? intersecarWriteScopes(politica.writeScope, crachaProximo.writeScope)
+          : politica.writeScope;
+        fs.writeFileSync(ARQ_PROMPT, montarPrompt(workDir, proximo, h, escopoProximo, config, { cracha: crachaProximo }));
         console.log(JSON.stringify({
           ralph: 'PREPARADO',
           modo: execInicial.modo,

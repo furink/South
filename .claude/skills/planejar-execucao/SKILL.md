@@ -38,7 +38,10 @@ Apresente ao usuário uma tabela comparativa enxuta baseada no payload de `detal
 | **🔁 Ralph Loop (`nexus:ralph`)** | ... | ... | ... | ... |
 | **🐝 Multi-Agente Paralelo** | ... | ... | ... | ... |
 
-Destaque o **`modo` recomendado**, a **confiança**, os **motivos** objetivos e eventuais **alertas de `writeScope`** (`fora_write_scope`). Solicite confirmação explícita do usuário sobre a estratégia escolhida.
+Destaque o **`modo` recomendado**, a **confiança**, os **motivos** objetivos e eventuais **alertas de `writeScope`** (`fora_write_scope`). Solicite confirmação explícita via seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question` com a estratégia recomendada primeiro prefixada com `(Recomendado)`; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
+- `(Recomendado) <estratégia recomendada>`
+- Demais estratégias entre `Sessão Única`, `Ralph Loop` e `Multi-Agente Paralelo`
+- `Cancelar`
 
 ### Passo 4 — Gerar Artefato Operacional Após Confirmação
 Conforme a estratégia confirmada:

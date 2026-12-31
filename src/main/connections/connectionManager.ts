@@ -1,11 +1,14 @@
 import type {
   ColumnMetadata,
+  ConnectDatabaseOptions,
   ConnectionConfig,
   ConnectionSavePayload,
   ConnectionSessionResult,
   ConnectionTestPayload,
   ConnectionTestResult,
   DatabaseObjectNode,
+  GridApplyEditsRequest,
+  GridApplyEditsResult,
   ListObjectsRequest,
   ObjectDetailsRequest,
   ObjectDetailsResult,
@@ -220,7 +223,10 @@ export class ConnectionManager {
     }
   }
 
-  async connect(connectionId: string): Promise<ConnectionSessionResult> {
+  async connect(
+    connectionId: string,
+    options?: ConnectDatabaseOptions,
+  ): Promise<ConnectionSessionResult> {
     if (this.activeSessions.has(connectionId)) {
       return {
         connectionId,
@@ -235,7 +241,10 @@ export class ConnectionManager {
     }
 
     const adapter = this.registry.get(config.engine);
-    const password = this.repository.getDatabasePassword(connectionId);
+    const password =
+      options?.transientPassword !== undefined
+        ? options.transientPassword
+        : this.repository.getDatabasePassword(connectionId);
     const sshSecret = this.repository.getSshSecret(connectionId);
 
     let tunnel: ActiveSshTunnel | null = null;
@@ -427,6 +436,43 @@ export class ConnectionManager {
     } finally {
       this.runningQueries.delete(request.queryId);
     }
+  }
+
+  async applyGridEdits(request: GridApplyEditsRequest): Promise<GridApplyEditsResult> {
+    const session = this.activeSessions.get(request.connectionId);
+    if (!session) {
+      throw new Error('Conecte-se ao servidor antes de salvar alterações na grade.');
+    }
+    const adapter = this.registry.get(session.engine);
+    if (typeof adapter.applyGridEdits !== 'function') {
+      throw new Error('Edição inline na grade não é suportada por este motor.');
+    }
+
+    const targetTabId = request.tabId?.trim();
+    const targetDatabase = request.database?.trim();
+    const targetSchema = request.schema?.trim();
+
+    const result = await adapter.applyGridEdits(request.connectionId, {
+      target: request.target,
+      updates: Array.isArray(request.updates) ? request.updates : [],
+      ...(Array.isArray(request.inserts) && request.inserts.length > 0
+        ? { inserts: request.inserts }
+        : {}),
+      ...(Array.isArray(request.deletes) && request.deletes.length > 0
+        ? { deletes: request.deletes }
+        : {}),
+      ...(targetTabId ? { tabId: targetTabId } : {}),
+      ...(request.useTransaction !== undefined ? { useTransaction: request.useTransaction } : {}),
+      ...(request.isolationLevel ? { isolationLevel: request.isolationLevel } : {}),
+      ...(targetDatabase ? { database: targetDatabase } : {}),
+      ...(targetSchema ? { schema: targetSchema } : {}),
+    });
+
+    if (targetTabId && result.inTabTransaction) {
+      this.recordTabTransaction(request.connectionId, targetTabId, true);
+    }
+
+    return result;
   }
 
   async beginTransaction(request: TransactionTabRequest): Promise<TransactionActionResult> {

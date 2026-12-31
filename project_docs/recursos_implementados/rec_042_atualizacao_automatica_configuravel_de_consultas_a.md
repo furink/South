@@ -37,5 +37,5 @@ Recurso totalmente funcional e integrado ao sistema.
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_042_atualizacao_automatica_configuravel_de_consultas_a/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_042_atualizacao_automatica_configuravel_de_consultas_a/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_042_atualizacao_automatica_configuravel_de_consultas_a/testes.md)
-- **Ideia de Origem:** [IDEIA-056: Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura](../novas_ideias/registro_ideias.md#ideia-056)
+- **Ideia de Origem:** [IDEIA-056: Atualização Automática Configurável de Consultas (Auto-Refresh) com Trava Somente Leitura](../novas_ideias/arquivo/ideias_051_a_075.md#ideia-056)
 - **Requisito Funcional:** [RF-047](../especificacao_geral_sistema.md#6-requisitos-funcionais)

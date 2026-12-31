@@ -86,5 +86,5 @@ WhatsNewModal.tsx (React Portal + histórico de versões + filtros por categoria
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_011_modal_novidades_versao.md](../../recursos_implementados/rec_011_modal_novidades_versao.md)
-- **Ideia de Origem:** [IDEIA-029: Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização](../../novas_ideias/registro_ideias.md#ideia-029)
+- **Ideia de Origem:** [IDEIA-029: Modal de Novidades da Versão (WhatsNewModal) com Automação de Sincronização](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-029)
 - **Requisito Funcional:** [RF-016](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

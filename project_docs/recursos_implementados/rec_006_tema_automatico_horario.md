@@ -44,5 +44,5 @@ Tema automático integrado diretamente ao seletor segmentado `Clean | Dark | Aut
 - **Especificação Técnica:** [especificacao.md](../novos_recursos/rec_006_tema_automatico_horario/especificacao.md)
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](../novos_recursos/rec_006_tema_automatico_horario/plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](../novos_recursos/rec_006_tema_automatico_horario/testes.md)
-- **Ideia de Origem:** [IDEIA-005: Modo de Tema Automático por Horário do Dia (Clean/Dark)](../novas_ideias/registro_ideias.md#ideia-005)
+- **Ideia de Origem:** [IDEIA-005: Modo de Tema Automático por Horário do Dia (Clean/Dark)](../novas_ideias/arquivo/ideias_001_a_025.md#ideia-005)
 - **Requisito Funcional:** [RF-011](../especificacao_geral_sistema.md#6-requisitos-funcionais)

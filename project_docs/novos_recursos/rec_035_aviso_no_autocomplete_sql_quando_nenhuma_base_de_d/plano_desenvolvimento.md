@@ -40,5 +40,5 @@ atualizado: 2026-12-28
 - **Especificação Técnica:** [especificacao.md](especificacao.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md](../../recursos_implementados/rec_035_aviso_no_autocomplete_sql_quando_nenhuma_base_de_d.md)
-- **Ideia de Origem:** [IDEIA-048: Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada](../../novas_ideias/registro_ideias.md#ideia-048)
+- **Ideia de Origem:** [IDEIA-048: Aviso no Autocomplete SQL quando nenhuma base de dados estiver selecionada](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-048)
 - **Requisito Funcional:** [RF-040](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

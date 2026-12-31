@@ -46,5 +46,5 @@ Ao abrir o modal Nova Conexão, o campo Banco de dados passa a iniciar vazio (an
 - **Plano de Desenvolvimento:** [plano_desenvolvimento.md](plano_desenvolvimento.md)
 - **Roteiro de Testes:** [testes.md](testes.md)
 - **Registro de Implementação:** [rec_026_banco_dados_vazio_padrao.md](../../recursos_implementados/rec_026_banco_dados_vazio_padrao.md)
-- **Ideia de Origem:** [IDEIA-041: Campo "Banco de dados" em branco por padrão ao criar nova conexão](../../novas_ideias/registro_ideias.md#ideia-041)
+- **Ideia de Origem:** [IDEIA-041: Campo "Banco de dados" em branco por padrão ao criar nova conexão](../../novas_ideias/arquivo/ideias_026_a_050.md#ideia-041)
 - **Requisito Funcional:** [RF-031](../../especificacao_geral_sistema.md#6-requisitos-funcionais)

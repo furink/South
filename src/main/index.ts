@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
   nativeImage,
@@ -13,20 +14,29 @@ import {
 import fs from 'fs';
 import path from 'path';
 import type {
+  ConnectDatabaseOptions,
   ConnectionSavePayload,
   ConnectionTestPayload,
+  GridApplyEditsRequest,
+  ImportCommitItem,
+  ImportParseContentRequest,
+  ImportPickSourceRequest,
   ListObjectsRequest,
   ObjectDetailsRequest,
   QueryExecutionRequest,
   TableColumnsRequest,
+  TcpProbeTarget,
   TransactionIsolationRequest,
   TransactionTabRequest,
 } from '../shared/database';
 import {
   IPC_CHANNELS,
   type AppInfo,
+  type CalcWidgetOptionsPatch,
+  type CalcWidgetSnapshot,
   type TransactionAlertPreferencesPayload,
   type UpdateStatusSnapshot,
+  type ValueWidgetSnapshot,
   type WindowPreferences,
   type WindowPreferencesPatch,
 } from '../shared/ipc';
@@ -37,12 +47,21 @@ import {
   resolveIconAssetPath,
 } from './appEnvironment';
 import { AutoUpdaterService } from './autoUpdater';
+import { CalcWidgetManager } from './calcWidgetManager';
+import { ValueWidgetManager } from './valueWidgetManager';
 import { AdapterRegistry } from './adapters/adapterRegistry';
 import { MssqlAdapter } from './adapters/mssqlAdapter';
 import { MysqlAdapter } from './adapters/mysqlAdapter';
 import { PostgresAdapter } from './adapters/postgresAdapter';
 import { ConnectionManager } from './connections/connectionManager';
 import { ConnectionRepository } from './connections/connectionRepository';
+import {
+  commitImportedConnections,
+  detectLocalConnections,
+  parseImportContent,
+  parseImportPaths,
+  probeImportTcp,
+} from './connections/importers/importService';
 import { createElectronCipherBackend, SecretStore } from './security/secretStore';
 import { restoreAndFocusWindow, setupSingleInstanceGuard } from './singleInstance';
 import { SshTunnelManager } from './ssh/sshTunnelManager';
@@ -74,6 +93,9 @@ if (devUserDataPath) {
 
 let connectionManager: ConnectionManager | null = null;
 let autoUpdaterService: AutoUpdaterService | null = null;
+let calcWidgetManager: CalcWidgetManager | null = null;
+let valueWidgetManager: ValueWidgetManager | null = null;
+let mainWindowRef: BrowserWindow | null = null;
 let unsubscribeAutoUpdater: (() => void) | null = null;
 let appTray: Tray | null = null;
 let allowWindowClose = false;
@@ -105,7 +127,7 @@ function showPendingTransactionOsNotification(
     });
     notification.on('click', () => {
       focusMainWindow();
-      const targetWin = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+      const targetWin = getActiveMainWindow();
       if (targetWin) {
         targetWin.webContents.send(IPC_CHANNELS.TRANSACTION_FOCUS_PENDING, {
           connectionId: payload.targetConnectionId,
@@ -138,7 +160,7 @@ function updateTaskbarBadge(): void {
   const hasProd = pending.some((item) => item.environment === 'production');
 
   if (process.platform === 'win32') {
-    const win = BrowserWindow.getAllWindows().find((item) => !item.isDestroyed());
+    const win = getActiveMainWindow();
     if (!win) return;
     if (count === 0) {
       win.setOverlayIcon(null, '');
@@ -186,12 +208,54 @@ function persistCurrentWindowPreferences(): void {
   }
 }
 
-function applyZoomFactorToAllWindows(zoomFactor: number): void {
-  for (const win of BrowserWindow.getAllWindows()) {
-    if (!win.isDestroyed()) {
-      win.webContents.setZoomFactor(zoomFactor);
-    }
+function getActiveMainWindow(): BrowserWindow | null {
+  if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+    return mainWindowRef;
   }
+  return null;
+}
+
+function getCalcWidgetManager(): CalcWidgetManager {
+  if (!calcWidgetManager) {
+    const iconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+    calcWidgetManager = new CalcWidgetManager({
+      prefsPath: path.join(app.getPath('userData'), 'storage', 'calc-widget-prefs.json'),
+      preloadPath: path.join(__dirname, '..', 'preload', 'index.js'),
+      iconPath: resolveAppIcon(iconFilename),
+      isDev,
+      devServerUrl: DEV_SERVER_URL,
+      rendererHtmlPath: path.join(__dirname, '..', '..', 'dist', 'index.html'),
+      getZoomFactor: () => windowPreferences.zoomFactor,
+      getMainWindow: getActiveMainWindow,
+    });
+  }
+  return calcWidgetManager;
+}
+
+function getValueWidgetManager(): ValueWidgetManager {
+  if (!valueWidgetManager) {
+    const iconFilename = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+    valueWidgetManager = new ValueWidgetManager({
+      prefsPath: path.join(app.getPath('userData'), 'storage', 'value-widget-prefs.json'),
+      preloadPath: path.join(__dirname, '..', 'preload', 'index.js'),
+      iconPath: resolveAppIcon(iconFilename),
+      isDev,
+      devServerUrl: DEV_SERVER_URL,
+      rendererHtmlPath: path.join(__dirname, '..', '..', 'dist', 'index.html'),
+      getZoomFactor: () => windowPreferences.zoomFactor,
+      getMainWindow: getActiveMainWindow,
+    });
+  }
+  return valueWidgetManager;
+}
+
+function applyZoomFactorToAllWindows(zoomFactor: number): void {
+  const mainWin = getActiveMainWindow();
+  if (mainWin) {
+    mainWin.webContents.setZoomFactor(zoomFactor);
+  }
+  calcWidgetManager?.applyZoomFactor(zoomFactor);
+  valueWidgetManager?.applyZoomFactor(zoomFactor);
 }
 
 function captureAndSaveWindowBounds(win: BrowserWindow, immediate = false): void {
@@ -254,10 +318,9 @@ function refreshTrayMenu(): void {
       }
       void connectionManager.disconnectAll().finally(() => {
         syncTransactionAlertsState();
-        for (const win of BrowserWindow.getAllWindows()) {
-          if (!win.isDestroyed()) {
-            win.webContents.send(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED);
-          }
+        const mainWin = getActiveMainWindow();
+        if (mainWin) {
+          mainWin.webContents.send(IPC_CHANNELS.CONNECTIONS_ALL_DISCONNECTED);
         }
       });
     },
@@ -312,10 +375,9 @@ function getAutoUpdaterService(): AutoUpdaterService {
     });
 
     unsubscribeAutoUpdater = autoUpdaterService.onStatusChange((snapshot: UpdateStatusSnapshot) => {
-      for (const win of BrowserWindow.getAllWindows()) {
-        if (!win.isDestroyed()) {
-          win.webContents.send(IPC_CHANNELS.UPDATE_STATUS_CHANGED, snapshot);
-        }
+      const mainWin = getActiveMainWindow();
+      if (mainWin) {
+        mainWin.webContents.send(IPC_CHANNELS.UPDATE_STATUS_CHANGED, snapshot);
       }
     });
   }
@@ -434,15 +496,77 @@ function registerIpcHandlers(): void {
     },
   );
 
-  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_CONNECT, async (_event, id: string) => {
-    const result = await manager.connect(id);
-    refreshTrayMenu();
-    return result;
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_CONNECT,
+    async (_event, id: string, options?: ConnectDatabaseOptions) => {
+      const result = await manager.connect(id, options);
+      refreshTrayMenu();
+      return result;
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.CONNECTIONS_DISCONNECT, async (_event, id: string) => {
     const result = await manager.disconnect(id);
     syncTransactionAlertsState();
+    return result;
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_DETECT, () => {
+    return detectLocalConnections();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_IMPORT_PICK_SOURCE,
+    async (event, request: ImportPickSourceRequest) => {
+      const win = getSenderWindow(event) ?? getActiveMainWindow();
+      const isDirectory = request?.mode === 'directory';
+      const dialogOptions: Electron.OpenDialogOptions = isDirectory
+        ? {
+            title: 'Selecionar pasta de projeto para importar conexões',
+            properties: ['openDirectory'],
+          }
+        : {
+            title: 'Selecionar arquivos de conexões para importação',
+            properties: ['openFile', 'multiSelections'],
+            filters: [
+              {
+                name: 'Arquivos de conexões',
+                extensions: ['json', 'xml', 'txt', 'env', 'yml', 'yaml'],
+              },
+              { name: 'Todos os arquivos', extensions: ['*'] },
+            ],
+          };
+
+      const selection = win
+        ? await dialog.showOpenDialog(win, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+
+      if (selection.canceled || selection.filePaths.length === 0) {
+        return null;
+      }
+
+      return parseImportPaths(selection.filePaths);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_PARSE_PATHS, (_event, paths: string[]) => {
+    return parseImportPaths(Array.isArray(paths) ? paths : []);
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CONNECTIONS_IMPORT_PARSE_CONTENT,
+    (_event, request: ImportParseContentRequest) => {
+      return parseImportContent(request?.content ?? '', request?.fileName);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_PROBE_TCP, (_event, targets: TcpProbeTarget[]) => {
+    return probeImportTcp(Array.isArray(targets) ? targets : []);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CONNECTIONS_IMPORT_COMMIT, (_event, items: ImportCommitItem[]) => {
+    const result = commitImportedConnections(Array.isArray(items) ? items : [], manager);
+    refreshTrayMenu();
     return result;
   });
 
@@ -467,6 +591,15 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.QUERY_CANCEL, (_event, queryId: string) => {
     return manager.cancelQuery(queryId);
   });
+
+  ipcMain.handle(
+    IPC_CHANNELS.QUERY_APPLY_GRID_EDITS,
+    async (_event, request: GridApplyEditsRequest) => {
+      const result = await manager.applyGridEdits(request);
+      syncTransactionAlertsState();
+      return result;
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.TRANSACTION_BEGIN, async (_event, request: TransactionTabRequest) => {
     const result = await manager.beginTransaction(request);
@@ -528,6 +661,77 @@ function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.UPDATE_INSTALL, () => {
     return updater.installUpdate();
   });
+
+  const widgetManager = getCalcWidgetManager();
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_OPEN, (_event, initialState: CalcWidgetSnapshot) => {
+    return widgetManager.open(initialState);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_CLOSE, (): void => {
+    widgetManager.close();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_DOCK, (): void => {
+    widgetManager.dockToMain();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_PUSH_STATE, (_event, state: CalcWidgetSnapshot): void => {
+    widgetManager.pushState(state);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.CALC_WIDGET_GET_STATE, (): CalcWidgetSnapshot | null => {
+    return widgetManager.getLastState();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.CALC_WIDGET_SET_ALWAYS_ON_TOP,
+    (_event, alwaysOnTop: boolean): boolean => {
+      return widgetManager.setAlwaysOnTop(alwaysOnTop);
+    },
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.CALC_WIDGET_UPDATE_OPTIONS,
+    (_event, patch: CalcWidgetOptionsPatch): void => {
+      widgetManager.forwardOptionsToMain(patch);
+    },
+  );
+
+  const valWidgetManager = getValueWidgetManager();
+
+  ipcMain.handle(
+    IPC_CHANNELS.VALUE_WIDGET_OPEN,
+    (_event, initialState: ValueWidgetSnapshot) => {
+      return valWidgetManager.open(initialState);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.VALUE_WIDGET_CLOSE, (): void => {
+    valWidgetManager.close();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.VALUE_WIDGET_DOCK, (): void => {
+    valWidgetManager.dockToMain();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.VALUE_WIDGET_PUSH_STATE,
+    (_event, state: ValueWidgetSnapshot): void => {
+      valWidgetManager.pushState(state);
+    },
+  );
+
+  ipcMain.handle(IPC_CHANNELS.VALUE_WIDGET_GET_STATE, (): ValueWidgetSnapshot | null => {
+    return valWidgetManager.getLastState();
+  });
+
+  ipcMain.handle(
+    IPC_CHANNELS.VALUE_WIDGET_SET_ALWAYS_ON_TOP,
+    (_event, alwaysOnTop: boolean): boolean => {
+      return valWidgetManager.setAlwaysOnTop(alwaysOnTop);
+    },
+  );
 }
 
 function createMainWindow(): BrowserWindow {
@@ -631,6 +835,16 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
+  mainWindow.on('closed', () => {
+    if (mainWindowRef === mainWindow) {
+      mainWindowRef = null;
+    }
+    calcWidgetManager?.dispose();
+    valueWidgetManager?.dispose();
+  });
+
+  mainWindowRef = mainWindow;
+
   if (isDev) {
     void mainWindow.loadURL(DEV_SERVER_URL);
   } else {
@@ -641,8 +855,8 @@ function createMainWindow(): BrowserWindow {
 }
 
 function focusMainWindow(): void {
-  const existing = BrowserWindow.getAllWindows()[0];
-  if (restoreAndFocusWindow(existing)) {
+  const existing = getActiveMainWindow();
+  if (restoreAndFocusWindow(existing ?? undefined)) {
     return;
   }
   if (app.isReady()) {
@@ -691,7 +905,7 @@ if (hasSingleInstanceLock) {
     getAutoUpdaterService().start();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
+      if (!getActiveMainWindow()) {
         createMainWindow();
       }
     });
@@ -699,7 +913,7 @@ if (hasSingleInstanceLock) {
 
   app.on('before-quit', (event) => {
     quitRequested = true;
-    const activeWindow = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+    const activeWindow = getActiveMainWindow();
     if (activeWindow) {
       captureAndSaveWindowBounds(activeWindow, true);
     }
@@ -752,6 +966,14 @@ if (hasSingleInstanceLock) {
     }
     if (autoUpdaterService) {
       autoUpdaterService.dispose();
+    }
+    if (calcWidgetManager) {
+      calcWidgetManager.dispose();
+      calcWidgetManager = null;
+    }
+    if (valueWidgetManager) {
+      valueWidgetManager.dispose();
+      valueWidgetManager = null;
     }
     if (appTray) {
       appTray.destroy();

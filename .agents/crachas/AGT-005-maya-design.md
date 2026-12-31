@@ -10,6 +10,15 @@ ferramentas:
   - build
   - test
   - evals
+writeScope:
+  - "{{uiDir}}/"
+  - "tests/"
+  - "{{docsDir}}/"
+regras_curtas:
+  - "Usar exclusivamente tokens do Design System (paridade de temas e hierarquia)"
+  - "Auditar acessibilidade WCAG, contraste e suporte a prefers-reduced-motion"
+  - "Blindar a UI contra termos técnicos, campos de código ou rotas internas"
+  - "Não alterar serviços de backend nem queries de banco de dados"
 ---
 
 # Crachá Corporativo — GruppeNexus / Gruppe Labs

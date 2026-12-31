@@ -94,6 +94,7 @@ export const MANIFESTO_PADRAO = {
         'scripts/lib/harness_doctor.mjs',
         'scripts/lib/migrate_local.mjs',
         'scripts/lib/blast_radius.mjs',
+        'scripts/lib/crachas.mjs',
         'scripts/lib/handoff.mjs',
         'scripts/lib/harness_status.mjs',
         'scripts/lib/ralph_core.mjs',
