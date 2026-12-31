@@ -5,6 +5,23 @@ Todas as mudanças notáveis do projeto **South** serão documentadas neste arqu
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [1.6.0] - 2026-12-30
+
+### Adicionado
+- **Modos de Operação do Cursor na Grade de Resultados (`REC-046`):** Controle segmentado `[Padrão | Pan | Seleção]`, seleção múltipla, rolagem por arraste (incluindo Pan temporário) e cópia inteligente em Tabela HTML/TSV, `IN (...)`, CSV, JSON, Markdown e `INSERT`.
+- **Destaque de Valores Iguais na Grade de Resultados (`REC-047`):** Realce automático de todas as células visíveis iguais à célula selecionada em qualquer coluna, com contador de ocorrências.
+- **Painel de Cálculo de Células Selecionadas (`REC-048`):** Painel auxiliar acoplado e destacável com detecção automática de tipo e estatísticas em tempo real (Contagem, Distintos, Soma, Média, Mínimo, Máximo, Mediana, Moda e Nulos).
+- **Painel de Visualização e Formatação de Valor de Célula (`REC-049`):** Aba **Valor** no painel auxiliar para inspecionar, formatar, pesquisar e copiar o conteúdo da célula ativa.
+- **Edição Inline de Registros na Grade de Resultados (`REC-050`):** Edição direta de células com indicador Editável/Somente Leitura, alterações pendentes antes da gravação, prévia SQL, integração com transações e proteção de Produção.
+- **Comparador Visual de Resultados entre Duas Abas (`REC-051`):** Comparação lado a lado de resultados de duas abas com destaque de diferenças, pareamento por índice ou chave, filtro *Somente diferenças* e exportação de resumo.
+- **Inserção, Duplicação e Exclusão de Linhas na Grade (`REC-052`):** Manutenção completa de registros diretamente na grade com confirmação em lote e prévia SQL unificada (`DELETE`, `UPDATE` e `INSERT`).
+- **Importação de Conexões de Outros Clientes de SGBD (`REC-053`):** Detecção local (como DBeaver), importação de arquivos, `.env`, `docker-compose.yml` e *Connection Strings* com armazenamento seguro de segredos.
+- **Exibir o Grupo da Conexão na Tela Principal (`REC-054`):** Selo do grupo no resumo e na sessão ativa, alternância rápida entre conexões do mesmo grupo, cópia de metadados e teste rápido de conectividade.
+- **Grupos de Conexões Colapsáveis no Menu Lateral (`REC-055`):** Expansão/recolhimento individual com persistência, indicador de conexões ativas, recolher/expandir todos, auto-expansão na busca, Foco de Grupo (`Alt+Clique`) e Modo Compacto.
+
+### Infraestrutura e Documentação
+- Melhorias de usabilidade no painel de lotes do escritório virtual (`GruppeNexus`), adição da skill `auditar-releases`, evolução de `sugerir-versao`/`gerar-changelog` e fluxos guiados por seleção de opções.
+
 ## [1.5.0] - 2026-12-29
 
 ### Adicionado
@@ -112,6 +129,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 - Isolamento completo entre processos Electron (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`).
 - Confirmação adicional em ambiente de Produção para comandos destrutivos (`DROP`, `TRUNCATE` e `DELETE`/`UPDATE` sem `WHERE`).
 
+[1.6.0]: https://github.com/furink/South/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/furink/South/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/furink/South/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/furink/South/compare/v1.2.1...v1.3.0
