@@ -164,6 +164,11 @@
         "profiles": ["lite", "enterprise"],
         "category": "observability"
       },
+      "auditar-releases": {
+        "tier": "core",
+        "profiles": ["enterprise"],
+        "category": "release"
+      },
       "auditoria-docs": {
         "tier": "core",
         "profiles": ["enterprise"],

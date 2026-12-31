@@ -109,8 +109,11 @@ Deseja **aprovar este pacote**, ajustar a lista de ideias ou alterar o nome da b
 
 ### Passo 4 — Validação e Confirmação com o Usuário
 
-- Aguardar a resposta e confirmação do usuário.
-- Se o usuário solicitar alterações (adicionar ideia, remover ideia, alterar nome da branch), ajustar a proposta e revalidar.
+- Solicitar aprovação via seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question` com `(Recomendado)` primeiro; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
+  - `(Recomendado) Aprovar pacote e gravar no .alerta.yaml`
+  - `Ajustar lista de ideias ou nome da branch`
+  - `Cancelar`
+- Se o usuário solicitar alterações (adicionar ideia, remover ideia, alterar nome da branch), ajustar a proposta e revalidar antes de gravar.
 
 ---
 

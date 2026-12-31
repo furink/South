@@ -61,8 +61,11 @@ git for-each-ref --format="%(refname:short) %(upstream:track)" refs/heads/
    git push origin <nome-da-branch>
    ```
 2. **Para branches locais sem upstream configurado:**
-   - **Apenas liste** as branches sem rastreamento remoto ao usuário e **pergunte explicitamente** se deseja publicá-las agora com `git push -u origin <nome-da-branch>`.
-   - Só execute `git push -u origin <nome-da-branch>` após confirmação afirmativa explícita do usuário na sessão.
+   - **Apenas liste** as branches sem rastreamento remoto ao usuário e pergunte via seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question`; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
+     - `(Recomendado) Não publicar branches sem upstream`
+     - `Publicar todas as branches sem upstream`
+     - `Escolher quais branches publicar`
+   - Só execute `git push -u origin <nome-da-branch>` após escolha explícita e afirmativa do usuário na sessão.
 
 ### Passo 5 — Enviar Tags Locais
 

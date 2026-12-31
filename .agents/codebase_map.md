@@ -146,12 +146,12 @@
   - especificacao_geral_sistema.md
   - glossario.md
   - INDEX.md
-- `.agents/` (52 arq.)
+- `.agents/` (53 arq.)
   - `crachas/` (9 arq.)
   - `logs/` (0 arq.)
   - `memory/` (2 arq.)
   - `rules/` (2 arq.)
-  - `skills/` (22 arq.)
+  - `skills/` (23 arq.)
   - `skills-custom/` (0 arq.)
   - `subagentes/` (5 arq.)
   - AGENTS.md

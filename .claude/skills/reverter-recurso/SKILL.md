@@ -33,13 +33,18 @@ Gerencia o fluxo reverso do ciclo de vida de recursos: congelamento, despromoç�
 3. Ler `especificacao.md` e `plano_desenvolvimento.md` para entender o contexto.
 4. Identificar a(s) ideia(s) de origem: campo `ideia` (lista de `IDEIA-XXX`) do frontmatter da `especificacao.md`. Se a lista for vazia (`ideia: []`), o recurso não tem ideia de origem e as etapas que atualizam o status da ideia são ignoradas; se houver mais de uma, aplicar o status a cada uma.
 
-### Passo 2 — Solicitar Ação e Justificativa
+### Passo 2 — Solicitar Ação, Justificativa e Confirmação
 
-Perguntar ao usuário:
-1. **Qual ação deseja?** (Congelar / Despromover / Abandonar)
-2. **Qual a justificativa?** (texto livre explicando o motivo da reversão)
+Conduzir com seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question`; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
 
-Apresentar o que será feito e obter a confirmação explícita do usuário antes de executar o Passo 3.
+1. **Qual ação deseja?**
+   - `Congelar (⏸️ Pausado)` — pausa temporária, mantém diretório intacto.
+   - `Despromover para ideia (⬅️ com backup)` — cria backup em `_backup/` e remove original.
+   - `Abandonar (❌ Cancelado)` — move para `_backup/` como registro histórico.
+2. **Qual a justificativa?** (solicitar texto livre explicando o motivo da reversão).
+3. Apresentar o resumo exato do que será alterado e solicitar confirmação via seleção de opções:
+   - `Confirmar reversão` → executar o Passo 3.
+   - `Cancelar` → encerrar sem alterar arquivos.
 
 ---
 

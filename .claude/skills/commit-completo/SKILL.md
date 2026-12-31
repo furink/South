@@ -55,10 +55,12 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
     npm run agt:status -- --id AGT-007 --status versionando --local mesa_trabalho_6 --tarefa "Commit Completo" --progresso "Aguardando confirmação do commit pelo usuário"
     ```
   - Mostre ao usuário a mensagem de commit completa (título + corpo) gerada no passo anterior.
-  - Pergunte explicitamente: **"Posso commitar com essa mensagem?"**
-  - **NÃO execute `git commit` até receber uma confirmação clara do usuário** (ex: "sim", "pode", "confirmado").
-  - Se o usuário pedir ajustes na mensagem, refaça o texto e pergunte novamente antes de prosseguir.
-  - Se o usuário cancelar o commit, libere Dante com `npm run agt:status -- --liberar-id AGT-007`.
+  - Solicite a decisão via seleção de opções nativa da plataforma (**Antigravity:** ferramenta `ask_question` com a opção recomendada primeiro prefixada com `(Recomendado)`; **Claude Code:** ferramenta `AskUserQuestion`; **Cursor:** lista numerada no chat):
+    - `(Recomendado) Commitar com esta mensagem` → seguir para o Passo 4 (apenas commit local).
+    - `Commitar e fazer push` → executar o Passo 4 e também o Passo 5.
+    - `Ajustar mensagem` → refazer o texto conforme orientação do usuário e perguntar novamente antes de prosseguir.
+    - `Cancelar` → não executar commit e liberar Dante com `npm run agt:status -- --liberar-id AGT-007`.
+  - **NÃO execute `git commit` até receber uma escolha explícita do usuário.**
 
 ## Passo 4 — Commit
 
@@ -67,7 +69,7 @@ Execute os passos abaixo, **em ordem, sem pular etapas**:
 git commit -m "<título gerado>" -m "<corpo gerado>"
 ```
 
-## Passo 5 — Push (somente no modo `+ push`)
+## Passo 5 — Push (modo `+ push` ou escolha "Commitar e fazer push")
 
 - Só execute se o commit do Passo 4 foi criado com sucesso.
 - **Antes** do `git push`, atualize `AGT-007`:
