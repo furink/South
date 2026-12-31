@@ -28,7 +28,7 @@ let ralphCore: RalphCoreModule;
 
 beforeAll(async () => {
   const caminho = path.resolve(process.cwd(), '.agents/bin/lib/ralph_core.mjs');
-  ralphCore = (await import(pathToFileURL(caminho).href)) as RalphCoreModule;
+  ralphCore = (await import(/* @vite-ignore */ pathToFileURL(caminho).href)) as RalphCoreModule;
 });
 
 const tempDirs: string[] = [];

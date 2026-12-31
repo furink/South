@@ -11,5 +11,10 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx'],
+    server: {
+      deps: {
+        external: [/\.agents[\\/]bin[\\/]/, /scripts[\\/]/],
+      },
+    },
   },
 });
