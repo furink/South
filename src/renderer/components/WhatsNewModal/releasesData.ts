@@ -1,8 +1,77 @@
 import type { VersaoRelease } from '../../../shared/releases';
 
-export const VERSAO_ATUAL = '1.5.0';
+export const VERSAO_ATUAL = '1.6.0';
 
 export const RELEASES_DATA: VersaoRelease[] = [
+  {
+    versao: '1.6.0',
+    data: '30-12-2026',
+    titulo: 'Edição Completa na Grade, Comparador de Abas, Importação de Conexões e Organização por Grupos',
+    destaque:
+      'A versão 1.6.0 do South transforma a Grade de Resultados em um ambiente completo de análise e manutenção de dados, com modos de cursor dedicados, destaque automático de valores iguais, painéis auxiliares de cálculo e visualização de células, edição direta com inserção, duplicação e exclusão de registros e comparador visual entre duas abas. Também facilita o dia a dia na gestão de ambientes com a importação de conexões de outros clientes de banco de dados, exibição do grupo da conexão na tela principal e grupos colapsáveis no menu lateral.',
+    itens: [
+      {
+        tipo: 'recurso',
+        titulo: 'Modos de Operação do Cursor na Grade de Resultados (REC-046)',
+        descricao:
+          'Controle segmentado [Padrão | Pan | Seleção] na barra da grade, com seleção múltipla por faixa ou alternada, rolagem por arraste (incluindo Pan temporário com Espaço ou botão do meio do mouse) e cópia inteligente como Tabela formatada, Tabela com cabeçalho, IN (...), CSV, JSON, Tabela Markdown e INSERT.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Destaque de Valores Iguais na Grade de Resultados (REC-047)',
+        descricao:
+          'Ao selecionar uma única célula, todas as demais células visíveis com o mesmo valor são realçadas automaticamente em todas as colunas (ignorando valores vazios ou nulos), com contador discreto de ocorrências na barra da grade.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Painel de Cálculo de Células Selecionadas (REC-048)',
+        descricao:
+          'Painel lateral auxiliar acoplado (com opção de destacar em widget flutuante) que detecta automaticamente o tipo de dado e calcula em tempo real Contagem, Distintos, Soma, Média, Mínimo, Máximo, Mediana, Moda e Nulos.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Painel de Visualização e Formatação de Valor de Célula (REC-049)',
+        descricao:
+          'Aba Valor no painel auxiliar da grade para inspecionar, formatar (automático ou manual), pesquisar e copiar em detalhe o conteúdo da célula ativa.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Edição Inline de Registros na Grade de Resultados (REC-050)',
+        descricao:
+          'Edição direta de células existentes com indicador claro de Editável ou Somente Leitura (com o motivo em tooltip), armazenamento local pendente antes da gravação, prévia SQL (Ver SQL), botões Salvar e Cancelar, aviso de pendências ao sair e integração com o controle de transações e proteções de Produção.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Comparador Visual de Resultados entre Duas Abas (REC-051)',
+        descricao:
+          'Modal amplo que compara lado a lado os resultados de duas abas abertas (mesmo de conexões ou bases diferentes), destacando linhas iguais, modificadas, adicionadas e removidas, com pareamento por índice ou chave, filtro Somente diferenças, exportação de resumo e inspeção detalhada de valores.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados (REC-052)',
+        descricao:
+          'Ciclo completo de manutenção de registros diretamente na grade, permitindo inserir novas linhas, duplicar ou excluir registros existentes com confirmação em lote e prévia SQL unificada (DELETE, UPDATE e INSERT).',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Importação de Conexões de Outros Clientes de SGBD (REC-053)',
+        descricao:
+          'Assistente para importar conexões a partir de detecção local (como DBeaver, sem tentar ler cofres de credenciais externos), arquivos exportados, arquivos .env, docker-compose.yml e cadeias de conexão (Connection Strings), gravando segredos com segurança no cofre do aplicativo.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Exibir o Grupo da Conexão na Tela Principal (REC-054)',
+        descricao:
+          'Exibe o grupo da conexão no resumo da tela principal e no cabeçalho da sessão ativa, com selo de ambiente, alternância rápida entre conexões do mesmo grupo, cópia rápida de metadados e teste rápido de conectividade.',
+      },
+      {
+        tipo: 'recurso',
+        titulo: 'Grupos de Conexões Colapsáveis no Menu Lateral (REC-055)',
+        descricao:
+          'Permite recolher e expandir grupos individualmente com memorização do estado, indicador de conexões ativas em grupos recolhidos, botão global para recolher ou expandir todos, expansão automática durante buscas, Modo Foco de Grupo (Alt+Clique) e Modo Lista Compacta.',
+      },
+    ],
+  },
   {
     versao: '1.5.0',
     data: '29-12-2026',
