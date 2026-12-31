@@ -58,6 +58,227 @@ export function getColumnCellKeys(colIdx: number, rowCount: number): Set<string>
   return keys;
 }
 
+export function getRowCellKeys(rowIdx: number, colCount: number): Set<string> {
+  const keys = new Set<string>();
+  if (rowIdx < 0 || colCount <= 0) return keys;
+  for (let c = 0; c < colCount; c += 1) {
+    keys.add(getCellKey(rowIdx, c));
+  }
+  return keys;
+}
+
+export type GridMoveDirection =
+  | 'up'
+  | 'down'
+  | 'left'
+  | 'right'
+  | 'row-start'
+  | 'row-end'
+  | 'col-start'
+  | 'col-end'
+  | 'grid-start'
+  | 'grid-end'
+  | 'page-up'
+  | 'page-down'
+  | 'next-cell'
+  | 'prev-cell'
+  | 'next-row';
+
+export interface GridBounds {
+  rowCount: number;
+  colCount: number;
+}
+
+export interface GridSelectionMoveResult {
+  target: GridCellCoord;
+  keys: Set<string>;
+}
+
+/**
+ * Move a coordenada ativa na grade respeitando os limites e quebras de linha do Tab.
+ */
+export function moveGridCell(
+  current: GridCellCoord | null,
+  direction: GridMoveDirection,
+  bounds: GridBounds,
+  pageStep = 10,
+): GridCellCoord | null {
+  if (bounds.rowCount <= 0 || bounds.colCount <= 0) return null;
+  const maxRow = bounds.rowCount - 1;
+  const maxCol = bounds.colCount - 1;
+  const step = Math.max(1, Math.floor(pageStep));
+
+  const base: GridCellCoord = current
+    ? {
+        rowIdx: Math.max(0, Math.min(current.rowIdx, maxRow)),
+        colIdx: Math.max(0, Math.min(current.colIdx, maxCol)),
+      }
+    : { rowIdx: 0, colIdx: 0 };
+
+  if (!current) {
+    if (direction === 'grid-end') return { rowIdx: maxRow, colIdx: maxCol };
+    return base;
+  }
+
+  switch (direction) {
+    case 'up':
+      return { rowIdx: Math.max(0, base.rowIdx - 1), colIdx: base.colIdx };
+    case 'down':
+    case 'next-row':
+      return { rowIdx: Math.min(maxRow, base.rowIdx + 1), colIdx: base.colIdx };
+    case 'left':
+      return { rowIdx: base.rowIdx, colIdx: Math.max(0, base.colIdx - 1) };
+    case 'right':
+      return { rowIdx: base.rowIdx, colIdx: Math.min(maxCol, base.colIdx + 1) };
+    case 'row-start':
+      return { rowIdx: base.rowIdx, colIdx: 0 };
+    case 'row-end':
+      return { rowIdx: base.rowIdx, colIdx: maxCol };
+    case 'col-start':
+      return { rowIdx: 0, colIdx: base.colIdx };
+    case 'col-end':
+      return { rowIdx: maxRow, colIdx: base.colIdx };
+    case 'grid-start':
+      return { rowIdx: 0, colIdx: 0 };
+    case 'grid-end':
+      return { rowIdx: maxRow, colIdx: maxCol };
+    case 'page-up':
+      return { rowIdx: Math.max(0, base.rowIdx - step), colIdx: base.colIdx };
+    case 'page-down':
+      return { rowIdx: Math.min(maxRow, base.rowIdx + step), colIdx: base.colIdx };
+    case 'next-cell': {
+      if (base.colIdx < maxCol) {
+        return { rowIdx: base.rowIdx, colIdx: base.colIdx + 1 };
+      }
+      if (base.rowIdx < maxRow) {
+        return { rowIdx: base.rowIdx + 1, colIdx: 0 };
+      }
+      return base;
+    }
+    case 'prev-cell': {
+      if (base.colIdx > 0) {
+        return { rowIdx: base.rowIdx, colIdx: base.colIdx - 1 };
+      }
+      if (base.rowIdx > 0) {
+        return { rowIdx: base.rowIdx - 1, colIdx: maxCol };
+      }
+      return base;
+    }
+  }
+}
+
+/**
+ * Move o destino e expande a seleção retangular a partir da âncora reutilizando `getRangeCellKeys`.
+ */
+export function extendGridSelection(
+  anchor: GridCellCoord | null,
+  current: GridCellCoord | null,
+  direction: GridMoveDirection,
+  bounds: GridBounds,
+  pageStep = 10,
+): GridSelectionMoveResult | null {
+  const target = moveGridCell(current ?? anchor, direction, bounds, pageStep);
+  if (!target) return null;
+  const effectiveAnchor = anchor
+    ? {
+        rowIdx: Math.max(0, Math.min(anchor.rowIdx, bounds.rowCount - 1)),
+        colIdx: Math.max(0, Math.min(anchor.colIdx, bounds.colCount - 1)),
+      }
+    : target;
+  return {
+    target,
+    keys: getRangeCellKeys(effectiveAnchor, target),
+  };
+}
+
+export interface StickyScrollRect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/**
+ * Calcula ajuste mínimo de rolagem mantendo a célula visível sem ficar oculta
+ * atrás do cabeçalho fixo (`thead`) ou da coluna de índice `#`.
+ */
+export function computeStickySafeScrollOffset(
+  containerRect: StickyScrollRect,
+  cellRect: StickyScrollRect,
+  stickyTopHeight: number,
+  stickyLeftWidth: number,
+  currentScrollTop: number,
+  currentScrollLeft: number,
+): { scrollTop: number; scrollLeft: number } {
+  const safeTop = containerRect.top + Math.max(0, stickyTopHeight);
+  const safeBottom = containerRect.bottom;
+  const safeLeft = containerRect.left + Math.max(0, stickyLeftWidth);
+  const safeRight = containerRect.right;
+
+  let scrollTop = currentScrollTop;
+  let scrollLeft = currentScrollLeft;
+
+  if (cellRect.top < safeTop) {
+    scrollTop -= safeTop - cellRect.top;
+  } else if (cellRect.bottom > safeBottom) {
+    scrollTop += cellRect.bottom - safeBottom;
+  }
+
+  if (cellRect.left < safeLeft) {
+    scrollLeft -= safeLeft - cellRect.left;
+  } else if (cellRect.right > safeRight) {
+    scrollLeft += cellRect.right - safeRight;
+  }
+
+  return {
+    scrollTop: Math.max(0, scrollTop),
+    scrollLeft: Math.max(0, scrollLeft),
+  };
+}
+
+/**
+ * Localiza a próxima ou anterior célula com o mesmo valor normalizado (`REC-047`),
+ * com retorno circular (wrap-around). Suporta escopo na coluna atual ou grade inteira.
+ */
+export function findMatchingCellCoord(
+  rows: ReadonlyArray<Record<string, unknown>>,
+  columns: ReadonlyArray<QueryColumn>,
+  current: GridCellCoord,
+  activeMatchKey: string | null,
+  direction: 'next' | 'prev' = 'next',
+  scope: 'column' | 'grid' = 'grid',
+): GridCellCoord | null {
+  if (!activeMatchKey || rows.length === 0 || columns.length === 0) return null;
+  const rowCount = rows.length;
+  const colCount = columns.length;
+  const safeRow = Math.max(0, Math.min(current.rowIdx, rowCount - 1));
+  const safeCol = Math.max(0, Math.min(current.colIdx, colCount - 1));
+  const step = direction === 'next' ? 1 : -1;
+
+  if (scope === 'column') {
+    const colName = columns[safeCol].name;
+    for (let offset = 1; offset <= rowCount; offset += 1) {
+      const r = (safeRow + step * offset + rowCount * offset) % rowCount;
+      if (normalizeMatchValue(rows[r][colName]) === activeMatchKey) {
+        return { rowIdx: r, colIdx: safeCol };
+      }
+    }
+    return null;
+  }
+
+  const total = rowCount * colCount;
+  const startLinear = safeRow * colCount + safeCol;
+  for (let offset = 1; offset <= total; offset += 1) {
+    const linear = (startLinear + step * offset + total * offset) % total;
+    const r = Math.floor(linear / colCount);
+    const c = linear % colCount;
+    if (normalizeMatchValue(rows[r][columns[c].name]) === activeMatchKey) {
+      return { rowIdx: r, colIdx: c };
+    }
+  }
+  return null;
+}
+
 export function toggleCellSelection(
   current: ReadonlySet<string>,
   coord: GridCellCoord,

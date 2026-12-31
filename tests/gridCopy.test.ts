@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_GRID_COPY_FORMAT,
+  GRID_COPY_FORMAT_OPTIONS,
   buildGridClipboardPayload,
+  buildGridCopyPreview,
   formatCellPlainText,
   formatGridSelection,
   formatSelectionAsCsv,
@@ -11,7 +14,10 @@ import {
   formatSelectionAsMarkdown,
   formatSelectionAsTsv,
   formatSqlLiteral,
+  getGridCopyFormatLabel,
+  isGridCopyFormat,
 } from '../src/renderer/utils/gridCopy';
+import { sanitizeSettings } from '../src/renderer/stores/useSettingsStore';
 
 describe('gridCopy', () => {
   it('formata literais SQL com escape seguro de aspas simples', () => {
@@ -146,5 +152,52 @@ describe('gridCopy', () => {
     const csvPayload = buildGridClipboardPayload('csv', ['id'], [[1]], [1]);
     expect(csvPayload.html).toBeUndefined();
     expect(csvPayload.text).toBe('id\n1');
+  });
+
+  it('expõe catálogo único GRID_COPY_FORMAT_OPTIONS, type guard e rótulos', () => {
+    expect(DEFAULT_GRID_COPY_FORMAT).toBe('table');
+    expect(GRID_COPY_FORMAT_OPTIONS.map((o) => o.value)).toEqual([
+      'table',
+      'table-headers',
+      'in',
+      'csv',
+      'tsv',
+      'json',
+      'markdown',
+      'insert',
+    ]);
+    expect(isGridCopyFormat('json')).toBe(true);
+    expect(isGridCopyFormat('xml')).toBe(false);
+    expect(getGridCopyFormatLabel('in')).toBe('Cláusula IN (...)');
+  });
+
+  it('gera prévia ao vivo 2×2 e respeita célula única em texto puro', () => {
+    const jsonPreview = buildGridCopyPreview('json');
+    expect(JSON.parse(jsonPreview)).toEqual([
+      { cliente: 'Ana Silva', status: 'Ativo' },
+      { cliente: 'Bruno Lima', status: 'Pendente' },
+    ]);
+    expect(buildGridCopyPreview('json', { singleCellOnly: true, singleCellPlainText: true })).toBe(
+      'Ana Silva',
+    );
+    expect(
+      JSON.parse(
+        buildGridCopyPreview('json', { singleCellOnly: true, singleCellPlainText: false }),
+      ),
+    ).toEqual([{ cliente: 'Ana Silva' }]);
+  });
+
+  it('persiste e sanitiza defaultCopyFormat e copySingleCellPlainText no useSettingsStore', () => {
+    const valid = sanitizeSettings({
+      editor: { defaultCopyFormat: 'markdown', copySingleCellPlainText: false },
+    });
+    expect(valid.editor.defaultCopyFormat).toBe('markdown');
+    expect(valid.editor.copySingleCellPlainText).toBe(false);
+
+    const invalid = sanitizeSettings({
+      editor: { defaultCopyFormat: 'formato_invalido', copySingleCellPlainText: 'sim' },
+    });
+    expect(invalid.editor.defaultCopyFormat).toBe('table');
+    expect(invalid.editor.copySingleCellPlainText).toBe(true);
   });
 });

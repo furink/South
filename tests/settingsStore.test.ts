@@ -227,6 +227,8 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       workspaceLayoutMode: 'vertical',
       autoFocusEditorWhenResultsEmpty: false,
       liveDiffEffectMode: 'flash',
+      defaultCopyFormat: 'table',
+      copySingleCellPlainText: true,
     });
     expect(lastSavedAt).not.toBeNull();
     expect(styleProps.get('--editor-font-family')).toBe(EDITOR_FONT_STACKS.fira.stack);

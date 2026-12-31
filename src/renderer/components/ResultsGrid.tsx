@@ -33,7 +33,9 @@ import {
   RotateCcw,
   Rows2,
   Save,
+  Search,
   SkipForward,
+  Star,
   Table2,
   Trash2,
   Undo2,
@@ -70,22 +72,30 @@ import {
   type ResultsDiffSummary,
 } from '../utils/resultsDiff';
 import {
+  computeStickySafeScrollOffset,
   countMatchingCells,
+  extendGridSelection,
+  findMatchingCellCoord,
   getCellKey,
   getColumnCellKeys,
   getRangeCellKeys,
+  getRowCellKeys,
   getSelectedMatrix,
   isCellValueMatch,
   loadGridCursorMode,
+  moveGridCell,
   normalizeMatchValue,
   saveGridCursorMode,
   toggleCellSelection,
   type GridCellCoord,
   type GridCursorMode,
+  type GridMoveDirection,
 } from '../utils/gridSelection';
 import {
   buildGridClipboardPayload,
   formatCellPlainText,
+  getGridCopyFormatLabel,
+  GRID_COPY_FORMAT_OPTIONS,
   type GridCopyFormat,
 } from '../utils/gridCopy';
 import {
@@ -171,16 +181,22 @@ const CURSOR_MODE_OPTIONS: ReadonlyArray<{
   },
 ];
 
-const COPY_FORMAT_LABELS: Record<GridCopyFormat, string> = {
-  table: 'Tabela',
-  'table-headers': 'Tabela (com cabeçalho)',
-  in: 'Cláusula IN (...)',
-  csv: 'CSV',
-  tsv: 'Tabulação (TSV)',
-  json: 'JSON',
-  markdown: 'Tabela Markdown',
-  insert: 'Comandos INSERT',
-};
+function renderCopyFormatIcon(format: GridCopyFormat) {
+  switch (format) {
+    case 'table':
+    case 'table-headers':
+      return <Table2 size={12} />;
+    case 'csv':
+    case 'tsv':
+      return <FileSpreadsheet size={12} />;
+    case 'json':
+      return <Braces size={12} />;
+    case 'markdown':
+      return <FileText size={12} />;
+    default:
+      return <Copy size={12} />;
+  }
+}
 
 function getNativeSelectedCellKeys(tableBody: HTMLTableSectionElement | null): Set<string> {
   const keys = new Set<string>();
@@ -925,6 +941,10 @@ export const ResultsGrid = memo(function ResultsGrid({
   const [contextMenuCellCount, setContextMenuCellCount] = useState(0);
   const [contextMenuTargetCoord, setContextMenuTargetCoord] = useState<GridCellCoord | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [quickJumpValue, setQuickJumpValue] = useState('');
+  const quickJumpInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingScrollToActiveRef = useRef(false);
 
   // Edição inline e modal Ver SQL / Confirmação Produção (REC-050 / IDEIA-021)
   const [editingCell, setEditingCell] = useState<(GridCellCoord & { initialValue: string }) | null>(null);
@@ -945,6 +965,8 @@ export const ResultsGrid = memo(function ResultsGrid({
   const [valueWidgetAlwaysOnTop, setValueWidgetAlwaysOnTop] = useState(true);
 
   const liveDiffEffectMode = useSettingsStore((s) => s.settings.editor.liveDiffEffectMode);
+  const defaultCopyFormat = useSettingsStore((s) => s.settings.editor.defaultCopyFormat);
+  const copySingleCellPlainText = useSettingsStore((s) => s.settings.editor.copySingleCellPlainText);
   const destructivePolicies = useSettingsStore((s) => s.settings.security.destructivePolicies);
   const updateEditor = useSettingsStore((s) => s.updateEditor);
   const activeTheme = useThemeStore((s) => s.theme);
@@ -1137,6 +1159,8 @@ export const ResultsGrid = memo(function ResultsGrid({
     setEditingCell(null);
     setEditingDraftCell(null);
     setSqlModalMode(null);
+    setQuickJumpOpen(false);
+    setQuickJumpValue('');
     closeContextMenu();
   }, [effectiveResult, closeContextMenu]);
 
@@ -1431,7 +1455,15 @@ export const ResultsGrid = memo(function ResultsGrid({
   // Suporte global a Espaço para Pan temporário e encerramento de arrastes
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.code === 'Space' && !event.repeat && !isEditableKeyboardTarget(event.target)) {
+      if (
+        event.code === 'Space' &&
+        !event.repeat &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !isEditableKeyboardTarget(event.target)
+      ) {
         setIsSpacePressed(true);
       }
       if (event.key === 'Escape') {
@@ -1801,7 +1833,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       if (matrix.cellCount === 0) return;
 
       try {
-        if (matrix.cellCount === 1 && (format === 'table' || format === 'tsv')) {
+        if (matrix.cellCount === 1 && (copySingleCellPlainText || format === 'table' || format === 'tsv')) {
           const singleText = formatCellPlainText(matrix.flatValues[0]);
           await writeGridClipboard(singleText);
           showCopyFeedback('Copiado: valor da célula');
@@ -1814,7 +1846,11 @@ export const ResultsGrid = memo(function ResultsGrid({
           );
           if (!payload.text && !payload.html) return;
           await writeGridClipboard(payload.text, payload.html);
-          showCopyFeedback(`Copiado: ${COPY_FORMAT_LABELS[format]}`);
+          if (format === 'in' && !matrix.isSingleColumn) {
+            showCopyFeedback(`Copiado: ${getGridCopyFormatLabel(format)} (múltiplas colunas agrupadas)`);
+          } else {
+            showCopyFeedback(`Copiado: ${getGridCopyFormatLabel(format)}`);
+          }
         }
       } catch {
         showCopyFeedback('Falha ao copiar');
@@ -1831,6 +1867,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       effectiveDisplayRows,
       selectedCells,
       activeCell,
+      copySingleCellPlainText,
       closeContextMenu,
       cursorMode,
       showCopyFeedback,
@@ -1988,49 +2025,308 @@ export const ResultsGrid = memo(function ResultsGrid({
     [cursorMode, selectedCells],
   );
 
+  // Mantém a célula ativa visível via rolagem mínima segura (thead sticky e coluna #)
+  useEffect(() => {
+    if (!pendingScrollToActiveRef.current || !activeCell) return;
+    pendingScrollToActiveRef.current = false;
+    const wrap = tableWrapRef.current;
+    const tbody = tableBodyRef.current;
+    if (!wrap || !tbody) return;
+    const cellEl = tbody.querySelector(
+      `td[data-row-idx="${activeCell.rowIdx}"][data-col-idx="${activeCell.colIdx}"]`,
+    );
+    if (!(cellEl instanceof HTMLTableCellElement)) return;
+
+    const tableEl = wrap.querySelector('table');
+    const theadEl = tableEl?.querySelector('thead');
+    const indexHeaderEl = theadEl?.querySelector('th.south-results-row-index');
+    const stickyTopHeight = theadEl instanceof HTMLElement ? theadEl.getBoundingClientRect().height : 0;
+    const stickyLeftWidth =
+      indexHeaderEl instanceof HTMLElement ? indexHeaderEl.getBoundingClientRect().width : 0;
+
+    const next = computeStickySafeScrollOffset(
+      wrap.getBoundingClientRect(),
+      cellEl.getBoundingClientRect(),
+      stickyTopHeight,
+      stickyLeftWidth,
+      wrap.scrollTop,
+      wrap.scrollLeft,
+    );
+    if (Math.abs(next.scrollTop - wrap.scrollTop) > 0.5) {
+      wrap.scrollTop = next.scrollTop;
+    }
+    if (Math.abs(next.scrollLeft - wrap.scrollLeft) > 0.5) {
+      wrap.scrollLeft = next.scrollLeft;
+    }
+  }, [activeCell]);
+
+  useEffect(() => {
+    if (quickJumpOpen) {
+      quickJumpInputRef.current?.focus();
+      quickJumpInputRef.current?.select();
+    }
+  }, [quickJumpOpen]);
+
+  const applyKeyboardMove = useCallback(
+    (direction: GridMoveDirection, extend: boolean) => {
+      const bounds = { rowCount: effectiveDisplayRows.length, colCount: activeColumns.length };
+      if (bounds.rowCount === 0 || bounds.colCount === 0) return;
+
+      const wrap = tableWrapRef.current;
+      const theadHeight =
+        wrap?.querySelector('thead')?.getBoundingClientRect().height ?? 28;
+      const visibleHeight = wrap ? Math.max(28, wrap.clientHeight - theadHeight) : 280;
+      const pageStep = Math.max(1, Math.floor(visibleHeight / 28));
+
+      setSelectedColumnIdx(null);
+      pendingScrollToActiveRef.current = true;
+
+      if (extend) {
+        const res = extendGridSelection(selectionAnchor ?? activeCell, activeCell, direction, bounds, pageStep);
+        if (!res) return;
+        if (!selectionAnchor) {
+          setSelectionAnchor(activeCell ?? res.target);
+        }
+        setActiveCell(res.target);
+        setSelectedCells(res.keys);
+      } else {
+        const target = moveGridCell(activeCell, direction, bounds, pageStep);
+        if (!target) return;
+        setActiveCell(target);
+        setSelectionAnchor(target);
+        setSelectedCells(new Set([getCellKey(target.rowIdx, target.colIdx)]));
+      }
+    },
+    [effectiveDisplayRows.length, activeColumns.length, selectionAnchor, activeCell],
+  );
+
+  const handleJumpToMatch = useCallback(
+    (direction: 'next' | 'prev') => {
+      if (!activeCell || !activeMatchKey) return;
+      const found = findMatchingCellCoord(
+        effectiveDisplayRows,
+        activeColumns,
+        activeCell,
+        activeMatchKey,
+        direction,
+        'grid',
+      );
+      if (!found || (found.rowIdx === activeCell.rowIdx && found.colIdx === activeCell.colIdx)) {
+        showCopyFeedback('Nenhuma outra ocorrência igual');
+        return;
+      }
+      pendingScrollToActiveRef.current = true;
+      setSelectedColumnIdx(null);
+      setActiveCell(found);
+      setSelectionAnchor(found);
+      setSelectedCells(new Set([getCellKey(found.rowIdx, found.colIdx)]));
+    },
+    [activeCell, activeMatchKey, effectiveDisplayRows, activeColumns, showCopyFeedback],
+  );
+
+  const quickJumpMatches = useMemo(() => {
+    const query = quickJumpValue.trim().toLowerCase();
+    if (!query || /^\d+$/.test(query)) return [];
+    return activeColumns
+      .map((col, idx) => ({ name: col.name, idx }))
+      .filter((item) => item.name.toLowerCase().includes(query))
+      .slice(0, 8);
+  }, [quickJumpValue, activeColumns]);
+
+  const executeQuickJump = useCallback(
+    (rawValue?: string, explicitColIdx?: number) => {
+      const rowCount = effectiveDisplayRows.length;
+      const colCount = activeColumns.length;
+      if (rowCount === 0 || colCount === 0) return;
+
+      let target: GridCellCoord | null = null;
+      if (typeof explicitColIdx === 'number' && explicitColIdx >= 0 && explicitColIdx < colCount) {
+        target = {
+          rowIdx: activeCell ? Math.max(0, Math.min(activeCell.rowIdx, rowCount - 1)) : 0,
+          colIdx: explicitColIdx,
+        };
+      } else {
+        const trimmed = (rawValue ?? quickJumpValue).trim();
+        if (/^\d+$/.test(trimmed)) {
+          const parsedRow = Number(trimmed) - 1;
+          target = {
+            rowIdx: Math.max(0, Math.min(parsedRow, rowCount - 1)),
+            colIdx: activeCell ? Math.max(0, Math.min(activeCell.colIdx, colCount - 1)) : 0,
+          };
+        } else if (trimmed.length > 0) {
+          const lowered = trimmed.toLowerCase();
+          const colIdx = activeColumns.findIndex((c) => c.name.toLowerCase().includes(lowered));
+          if (colIdx >= 0) {
+            target = {
+              rowIdx: activeCell ? Math.max(0, Math.min(activeCell.rowIdx, rowCount - 1)) : 0,
+              colIdx,
+            };
+          }
+        }
+      }
+
+      if (target) {
+        pendingScrollToActiveRef.current = true;
+        setSelectedColumnIdx(null);
+        setActiveCell(target);
+        setSelectionAnchor(target);
+        setSelectedCells(new Set([getCellKey(target.rowIdx, target.colIdx)]));
+        setQuickJumpOpen(false);
+        setQuickJumpValue('');
+        resultsPaneRef.current?.focus({ preventScroll: true });
+      }
+    },
+    [effectiveDisplayRows.length, activeColumns, activeCell, quickJumpValue],
+  );
+
   const handleGridKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
-      if (editingCell) return;
+      if (editingCell || editingDraftCell) return;
       if (isEditableKeyboardTarget(event.target)) return;
 
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'c') {
-        if (cursorMode === 'select' && selectedCells.size > 0) {
+      const isCtrlOrMeta = event.ctrlKey || event.metaKey;
+      const lowerKey = event.key.toLowerCase();
+
+      if (isCtrlOrMeta && lowerKey === 'g') {
+        if (effectiveDisplayRows.length > 0 && activeColumns.length > 0) {
           event.preventDefault();
-          void handleCopySelection('table', selectedCells);
+          setQuickJumpOpen(true);
+          setQuickJumpValue('');
         }
         return;
       }
 
+      if (event.key === 'F3' && activeCell && activeMatchKey) {
+        event.preventDefault();
+        handleJumpToMatch(event.shiftKey ? 'prev' : 'next');
+        return;
+      }
+
+      if (isCtrlOrMeta && lowerKey === 'c') {
+        if (event.shiftKey) {
+          if (selectedCells.size > 0 || activeCell) {
+            event.preventDefault();
+            void handleCopySelection('table-headers', selectedCells.size > 0 ? selectedCells : null);
+          }
+          return;
+        }
+        if (cursorMode === 'select' && (selectedCells.size > 0 || activeCell)) {
+          event.preventDefault();
+          void handleCopySelection(defaultCopyFormat, selectedCells.size > 0 ? selectedCells : null);
+          return;
+        }
+        if (cursorMode === 'default' && activeCell) {
+          const nativeSelectionText = window.getSelection()?.toString() ?? '';
+          if (!nativeSelectionText) {
+            event.preventDefault();
+            void handleCopySelection(defaultCopyFormat, selectedCells.size > 0 ? selectedCells : null);
+          }
+        }
+        return;
+      }
+
+      if (isCtrlOrMeta && lowerKey === 's' && hasStagedEdits) {
+        event.preventDefault();
+        handleRequestSaveEdits();
+        return;
+      }
+
       if (activeCell && isResultEditable && !isSavingEdits) {
-        if (event.key === 'F2' || (event.key === 'Enter' && !event.ctrlKey && !event.metaKey)) {
+        if (event.key === 'F2') {
           event.preventDefault();
           startEditingCell(activeCell.rowIdx, activeCell.colIdx);
           return;
         }
-        if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key === 'Delete') {
+        if (isCtrlOrMeta && event.shiftKey && event.key === 'Delete') {
           event.preventDefault();
           handleSetCellNull(activeCell.rowIdx, activeCell.colIdx);
           return;
         }
       }
 
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' && hasStagedEdits) {
+      if (effectiveDisplayRows.length === 0 || activeColumns.length === 0) return;
+
+      // Seleção de linha (Shift+Espaço) ou coluna (Ctrl+Espaço)
+      if (event.code === 'Space' && event.shiftKey && !isCtrlOrMeta && activeCell) {
         event.preventDefault();
-        handleRequestSaveEdits();
+        setSelectedColumnIdx(null);
+        setSelectedCells(getRowCellKeys(activeCell.rowIdx, activeColumns.length));
+        return;
+      }
+      if (event.code === 'Space' && isCtrlOrMeta && !event.shiftKey && activeCell) {
+        event.preventDefault();
+        setSelectedColumnIdx(activeCell.colIdx);
+        setSelectedCells(getColumnCellKeys(activeCell.colIdx, effectiveDisplayRows.length));
+        return;
+      }
+
+      // Navegação por setas, extremos, páginas, Tab e Enter
+      switch (event.key) {
+        case 'ArrowUp':
+          event.preventDefault();
+          applyKeyboardMove(isCtrlOrMeta ? 'col-start' : 'up', event.shiftKey);
+          return;
+        case 'ArrowDown':
+          event.preventDefault();
+          applyKeyboardMove(isCtrlOrMeta ? 'col-end' : 'down', event.shiftKey);
+          return;
+        case 'ArrowLeft':
+          event.preventDefault();
+          applyKeyboardMove(isCtrlOrMeta ? 'row-start' : 'left', event.shiftKey);
+          return;
+        case 'ArrowRight':
+          event.preventDefault();
+          applyKeyboardMove(isCtrlOrMeta ? 'row-end' : 'right', event.shiftKey);
+          return;
+        case 'Home':
+          event.preventDefault();
+          applyKeyboardMove(isCtrlOrMeta ? 'grid-start' : 'row-start', event.shiftKey);
+          return;
+        case 'End':
+          event.preventDefault();
+          applyKeyboardMove(isCtrlOrMeta ? 'grid-end' : 'row-end', event.shiftKey);
+          return;
+        case 'PageUp':
+          event.preventDefault();
+          applyKeyboardMove('page-up', event.shiftKey);
+          return;
+        case 'PageDown':
+          event.preventDefault();
+          applyKeyboardMove('page-down', event.shiftKey);
+          return;
+        case 'Tab':
+          if (activeCell) {
+            event.preventDefault();
+            applyKeyboardMove(event.shiftKey ? 'prev-cell' : 'next-cell', false);
+          }
+          return;
+        case 'Enter':
+          if (!isCtrlOrMeta) {
+            event.preventDefault();
+            applyKeyboardMove('next-row', false);
+          }
+          return;
       }
     },
     [
       editingCell,
+      editingDraftCell,
+      effectiveDisplayRows.length,
+      activeColumns.length,
+      activeCell,
+      activeMatchKey,
+      handleJumpToMatch,
       cursorMode,
       selectedCells,
+      defaultCopyFormat,
       handleCopySelection,
-      activeCell,
       isResultEditable,
       isSavingEdits,
       startEditingCell,
       handleSetCellNull,
       hasStagedEdits,
       handleRequestSaveEdits,
+      applyKeyboardMove,
     ],
   );
 
@@ -2429,86 +2725,61 @@ export const ResultsGrid = memo(function ResultsGrid({
               ? 'Copiar célula selecionada'
               : `Copiar ${contextMenuCellCount.toLocaleString('pt-BR')} células`}
           </div>
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('table')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <Table2 size={12} />
-              <span>Copiar como Tabela</span>
-            </span>
-            <span className="south-grid-context-menu-hint">Ctrl+C</span>
-          </button>
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('table-headers')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <Table2 size={12} />
-              <span>Tabela com cabeçalho</span>
-            </span>
-          </button>
-          <div className="south-grid-context-menu-sep" />
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('in')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <Copy size={12} />
-              <span>Copiar como IN (...)</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('csv')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <FileSpreadsheet size={12} />
-              <span>Copiar como CSV</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('json')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <Braces size={12} />
-              <span>Copiar como JSON</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('markdown')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <FileText size={12} />
-              <span>Copiar como Markdown</span>
-            </span>
-          </button>
-          <div className="south-grid-context-menu-sep" />
-          <button
-            type="button"
-            className="south-grid-context-menu-item"
-            role="menuitem"
-            onClick={() => void handleCopySelection('insert')}
-          >
-            <span className="south-grid-context-menu-item-label">
-              <Copy size={12} />
-              <span>Copiar como INSERT</span>
-            </span>
-          </button>
+          {GRID_COPY_FORMAT_OPTIONS.map((opt) => {
+            const isDefault = opt.value === defaultCopyFormat;
+            const shortcutHint = isDefault
+              ? 'Ctrl+C'
+              : opt.value === 'table-headers'
+                ? 'Ctrl+Shift+C'
+                : undefined;
+            return (
+              <div key={opt.value}>
+                <div className="south-grid-context-menu-row">
+                  <button
+                    type="button"
+                    className="south-grid-context-menu-item"
+                    role="menuitem"
+                    onClick={() => void handleCopySelection(opt.value)}
+                  >
+                    <span className="south-grid-context-menu-item-label">
+                      {renderCopyFormatIcon(opt.value)}
+                      <span>{opt.menuLabel}</span>
+                    </span>
+                    {shortcutHint && (
+                      <span className="south-grid-context-menu-hint">{shortcutHint}</span>
+                    )}
+                  </button>
+                  <Tooltip
+                    content={
+                      isDefault
+                        ? 'Estilo padrão atual do Ctrl+C'
+                        : `Definir "${opt.label}" como padrão do Ctrl+C`
+                    }
+                    placement="right"
+                  >
+                    <button
+                      type="button"
+                      className={`south-grid-context-menu-pin ${isDefault ? 'is-default' : ''}`}
+                      aria-label={
+                        isDefault
+                          ? `${opt.label} já é o padrão do Ctrl+C`
+                          : `Definir ${opt.label} como padrão do Ctrl+C`
+                      }
+                      aria-pressed={isDefault}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        updateEditor({ defaultCopyFormat: opt.value });
+                        showCopyFeedback(`Padrão Ctrl+C: ${opt.label}`);
+                      }}
+                    >
+                      <Star size={12} fill={isDefault ? 'currentColor' : 'none'} />
+                    </button>
+                  </Tooltip>
+                </div>
+                {opt.separatorAfter && <div className="south-grid-context-menu-sep" />}
+              </div>
+            );
+          })}
         </div>,
         document.body,
       )
@@ -3203,6 +3474,89 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const statusBarDoubleClick = onToggleMaximize ? () => onToggleMaximize() : undefined;
 
+  const quickJumpNode = quickJumpOpen ? (
+    <div
+      className="south-grid-quick-jump"
+      role="dialog"
+      aria-label="Ir para linha ou coluna"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="south-grid-quick-jump-input-row">
+        <Search size={12} />
+        <input
+          ref={quickJumpInputRef}
+          type="text"
+          className="south-grid-quick-jump-input"
+          placeholder="Nº da linha ou nome da coluna..."
+          value={quickJumpValue}
+          onChange={(e) => setQuickJumpValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              setQuickJumpOpen(false);
+              setQuickJumpValue('');
+              resultsPaneRef.current?.focus({ preventScroll: true });
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              e.stopPropagation();
+              executeQuickJump();
+            }
+          }}
+        />
+        <Tooltip content="Fechar (Esc)" placement="left">
+          <button
+            type="button"
+            className="south-icon-btn south-icon-btn-sm"
+            aria-label="Fechar salto rápido"
+            onClick={() => {
+              setQuickJumpOpen(false);
+              setQuickJumpValue('');
+              resultsPaneRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            <X size={11} />
+          </button>
+        </Tooltip>
+      </div>
+      {quickJumpMatches.length > 0 ? (
+        <div className="south-grid-quick-jump-list" role="listbox" aria-label="Colunas encontradas">
+          {quickJumpMatches.map((col) => (
+            <button
+              key={col.idx}
+              type="button"
+              className="south-grid-quick-jump-item"
+              onClick={() => executeQuickJump(col.name, col.idx)}
+            >
+              <span>{col.name}</span>
+              <span className="south-grid-context-menu-hint">Col {col.idx + 1}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <span className="south-grid-quick-jump-hint">
+          Digite um número (1–{effectiveDisplayRows.length}) ou parte do nome da coluna e pressione Enter.
+        </span>
+      )}
+    </div>
+  ) : null;
+
+  const activeColName = activeCell ? activeColumns[activeCell.colIdx]?.name : undefined;
+  const gridFooterNode = (
+    <div className="south-results-footer" aria-label="Coordenada da célula ativa">
+      <span className="south-results-coord-indicator">
+        {activeCell && activeColName
+          ? `L${activeCell.rowIdx + 1} • Col ${activeCell.colIdx + 1}/${activeColumns.length} (${activeColName})`
+          : `${effectiveDisplayRows.length.toLocaleString('pt-BR')} linhas • ${activeColumns.length} colunas`}
+      </span>
+      <span className="south-results-footer-hints">
+        <span>Setas: navegar</span>
+        <span>Ctrl+G: ir para</span>
+        {matchCount > 1 && <span>F3: próximo igual</span>}
+      </span>
+    </div>
+  );
+
   if (scriptExecution) {
     const selectedStep =
       scriptExecution.selectedStepIndex !== null
@@ -3217,7 +3571,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         ref={resultsPaneRef}
         className="south-results-pane"
         aria-label="Resultados da execução do script"
-        tabIndex={-1}
+        tabIndex={0}
         onKeyDown={handleGridKeyDown}
       >
         <div className="south-results-statusbar" onDoubleClick={statusBarDoubleClick}>
@@ -3466,6 +3820,8 @@ export const ResultsGrid = memo(function ResultsGrid({
             <span>{displayResult.message}</span>
           </div>
         ) : null}
+        {hasTabularData && gridFooterNode}
+        {quickJumpNode}
         {cellTooltipPortal}
         {contextMenuPortal}
         {sqlPreviewModalNode}
@@ -3544,7 +3900,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       ref={resultsPaneRef}
       className="south-results-pane"
       aria-label="Resultados da consulta"
-      tabIndex={-1}
+      tabIndex={0}
       onKeyDown={handleGridKeyDown}
     >
       <div className="south-results-statusbar" onDoubleClick={statusBarDoubleClick}>
@@ -3722,6 +4078,8 @@ export const ResultsGrid = memo(function ResultsGrid({
           <span>{result.message || 'Comando concluído com sucesso.'}</span>
         </div>
       )}
+      {hasTabularData && gridFooterNode}
+      {quickJumpNode}
       {cellTooltipPortal}
       {contextMenuPortal}
       {sqlPreviewModalNode}

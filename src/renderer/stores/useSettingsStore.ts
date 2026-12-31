@@ -35,6 +35,11 @@ import {
   type LiveDiffEffectMode,
 } from '../utils/liveDiffEffect';
 import {
+  DEFAULT_GRID_COPY_FORMAT,
+  isGridCopyFormat,
+  type GridCopyFormat,
+} from '../utils/gridCopy';
+import {
   isSqlWorkspaceLayoutMode,
   type SqlWorkspaceLayoutMode,
 } from '../utils/panelLayout';
@@ -89,6 +94,8 @@ export interface EditorSettings {
   workspaceLayoutMode: SqlWorkspaceLayoutMode;
   autoFocusEditorWhenResultsEmpty: boolean;
   liveDiffEffectMode: LiveDiffEffectMode;
+  defaultCopyFormat: GridCopyFormat;
+  copySingleCellPlainText: boolean;
 }
 
 export interface SecuritySettings {
@@ -178,6 +185,8 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     workspaceLayoutMode: 'vertical',
     autoFocusEditorWhenResultsEmpty: false,
     liveDiffEffectMode: DEFAULT_LIVE_DIFF_EFFECT_MODE,
+    defaultCopyFormat: DEFAULT_GRID_COPY_FORMAT,
+    copySingleCellPlainText: true,
   },
   security: {
     destructivePolicies: {
@@ -270,6 +279,10 @@ function readLiveDiffEffectMode(value: unknown): LiveDiffEffectMode {
   return isLiveDiffEffectMode(value)
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.liveDiffEffectMode;
+}
+
+function readDefaultCopyFormat(value: unknown): GridCopyFormat {
+  return isGridCopyFormat(value) ? value : DEFAULT_SYSTEM_SETTINGS.editor.defaultCopyFormat;
 }
 
 function readPendingTxReminderMinutes(value: unknown): number {
@@ -465,6 +478,11 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         DEFAULT_SYSTEM_SETTINGS.editor.autoFocusEditorWhenResultsEmpty,
       ),
       liveDiffEffectMode: readLiveDiffEffectMode(editor.liveDiffEffectMode),
+      defaultCopyFormat: readDefaultCopyFormat(editor.defaultCopyFormat),
+      copySingleCellPlainText: readBoolean(
+        editor.copySingleCellPlainText,
+        DEFAULT_SYSTEM_SETTINGS.editor.copySingleCellPlainText,
+      ),
     },
     security: {
       destructivePolicies: readEnvironmentPolicies(security),

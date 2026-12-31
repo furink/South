@@ -3775,6 +3775,7 @@ body,
 
 /* Grade de Resultados */
 .south-results-pane {
+  position: relative;
   flex: 1 1 var(--south-results-ratio, 48%);
   display: flex;
   flex-direction: column;
@@ -4171,12 +4172,197 @@ body.south-is-resizing-row * {
 .south-grid-context-menu-hint {
   font-size: 10px;
   color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.south-grid-context-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.south-grid-context-menu-row > .south-grid-context-menu-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.south-grid-context-menu-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background var(--transition-instant) var(--ease-in-out-smooth),
+    color var(--transition-instant) var(--ease-in-out-smooth);
+}
+
+.south-grid-context-menu-pin:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text-primary);
+}
+
+.south-grid-context-menu-pin.is-default {
+  color: var(--color-brand);
 }
 
 .south-grid-context-menu-sep {
   height: 1px;
   background: var(--color-border-subtle);
   margin: 2px 4px;
+}
+
+/* Foco acessível, rodapé de coordenada e salto rápido Ctrl+G (IDEIA-064) */
+.south-results-pane:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: -2px;
+}
+
+.south-results-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 3px 10px;
+  min-height: 22px;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-secondary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+  flex-shrink: 0;
+}
+
+.south-results-coord-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.south-results-footer-hints {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.south-grid-quick-jump {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 40;
+  width: 280px;
+  max-width: calc(100% - 24px);
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: var(--color-dropdown-bg);
+  border: 1px solid var(--color-dropdown-border);
+  box-shadow: var(--color-dropdown-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.south-grid-quick-jump-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-primary);
+  color: var(--color-text-muted);
+}
+
+.south-grid-quick-jump-input-row:focus-within {
+  border-color: var(--color-brand);
+}
+
+.south-grid-quick-jump-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  outline: none;
+}
+
+.south-grid-quick-jump-hint {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+
+.south-grid-quick-jump-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.south-grid-quick-jump-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-xs);
+  text-align: left;
+  cursor: pointer;
+}
+
+.south-grid-quick-jump-item:hover {
+  background: var(--color-surface-hover);
+}
+
+/* Prévia do estilo padrão de cópia nas Configurações (IDEIA-067) */
+.south-copy-preview-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: var(--space-2);
+}
+
+.south-copy-preview-label {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+}
+
+.south-copy-preview-box {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--editor-font-family, var(--font-family-mono));
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre;
 }
 
 .south-tree-show-more {

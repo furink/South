@@ -65,10 +65,10 @@
 | IDEIA-061 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | 🚀 Promovida | Alta | Alta | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_052_insercao_duplicacao_exclusao_linhas_grade.md` (REC-052) |
 | IDEIA-062 | Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável | 📋 Planejada | Média | Média | ⚡ Low | `feature/pacote-atualizacoes-v10` | Widget destacável (reuso do REC-048) + aba Registro no painel auxiliar com filtro/ocultar nulos, navegação, cópia, colunas favoritas no topo e congelar/comparar diferenças ao vivo |
 | IDEIA-063 | Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL | 📋 Planejada | Alta | Média | ⚡ Low | `feature/pacote-atualizacoes-v11` | Barra de busca/substituição no Editor SQL (motor puro + reuso de replace no histórico e tokens semânticos) com busca na seleção, preservar caixa, F3/histórico, modo Apenas Código SQL e marcadores na rolagem |
-| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 📋 Planejada | Alta | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Navegação por setas (reuso de activeCell/gridSelection.ts), seleção Shift+Setas/linha/coluna, saltos Ctrl+Setas/Home/End/PageUp/Down, Tab/Enter, rolagem sticky-safe, indicador de coordenada, salto rápido Ctrl+G e próximo valor igual (F3) |
+| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 🚀 Promovida | Alta | Baixa | 31-12-2026 | `feature/pacote-atualizacoes-v10` | Ver `recursos_implementados/rec_056_navegacao_teclado_grade_resultados.md` (REC-056) |
 | IDEIA-065 | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Evolução do REC-047: clique na badge filtra inline (reversível, preservando índice #), escopo mesma/qualquer coluna, inverter (= / ≠), empilhar filtros em funil, copiar como WHERE e ação secundária em modal |
 | IDEIA-066 | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Reuso integral de liveDiffEffect.ts (REC-044) no REC-047 com prévia ao vivo nas Configurações, re-disparo do flash, troca rápida na grade, badge preservada em off, modo Seguir Auto-Refresh e distinção célula origem vs ocorrências |
-| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 📋 Planejada | Média | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v10` | Catálogo único em gridCopy.ts como padrão do Ctrl+C nas Configurações (com prévia ao vivo), toggle célula única em texto puro, tag Ctrl+C e promoção a padrão direto no menu de contexto, toast com formato e Ctrl+Shift+C |
+| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 🚀 Promovida | Média | Baixa | 31-12-2026 | `feature/pacote-atualizacoes-v10` | Ver `recursos_implementados/rec_057_configuracao_estilo_padrao_copia_grade.md` (REC-057) |
 | IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Efeito gaveta com tokens --transition-normal/--ease-in-out-smooth na grade (4 layouts REC-032) e no ResultsAuxPanel, trava is-resizing (REC-025), atalho Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | Baixa | ⚡ Low | `feature/pacote-atualizacoes-v11` | Motor CSS puro via data-transition-style/speed e --motion-scale (4 estilos × 3 velocidades), escopo em modais/abas/seções/gavetas (sinergia IDEIA-068), palco interativo de prévia em SettingsModal e deslize direcional inteligente |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | Média | 🧠 High | `feature/pacote-atualizacoes-v11` | Propagação automática de alias via sessão por spans (sqlAliasLinkedEdit.ts + aliasDeclarationSpans/findStatementAtCursor), alerta contínuo duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique de colisão e toggle nas Configurações |
@@ -76,6 +76,7 @@
 | IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 🚀 Promovida | Média | Média | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` (REC-053) |
 | IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 🚀 Promovida | Baixa | Baixa | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` (REC-054) |
 | IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 🚀 Promovida | Média | Baixa | 30-12-2026 | `feature/pacote-atualizacoes-v3` | Ver `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` (REC-055) |
+| IDEIA-075 | Inserir Data/Hora Atual no Menu de Edição Inline Conforme o Formato da Coluna | 💡 Nova | Média | Baixa | ⚡ Low | — | Ação no menu de contexto de edição inline (e linhas rascunho) para preencher colunas temporais com a data/hora atual no formato nativo do tipo (`date`, `datetime`/`timestamp`, `timestamptz`/`datetimeoffset`, `time`, `year`) |
 
 ## Registro Detalhado de Ideias
 
@@ -464,46 +465,6 @@ Ganho imediato de produtividade na edição e refatoração de consultas SQL lon
 
 ---
 
-### IDEIA-064: Navegação nas Células da Grade de Resultados pelas Setas do Teclado
-
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
-- **Prioridade:** Alta
-- **Complexidade:** Baixa
-- **Esforço:** ⚡ Low
-- **Data de Registro:** 29-12-2026
-
-**Descrição:**
-Permitir navegar entre as células da Grade de Resultados (`ResultsGrid`) utilizando as setas direcionais do teclado (`↑`, `↓`, `←`, `→`), movendo o foco e a célula ativa de forma fluida sem depender do mouse:
-- Ao mover a célula ativa com as setas, manter a célula sempre visível com rolagem automática (horizontal e vertical) dentro da área de visualização da grade.
-- Garantir compatibilidade com a seleção retangular de células (`Shift + Setas`), cópia rápida (`Ctrl+C`), atalhos de início/fim de linha ou coluna (`Home`/`End`/`PageUp`/`PageDown`) e respeito aos limites da grade.
-- Atualizar automaticamente os recursos reativos à célula/linha ativa, como o Destaque de Valores Iguais (`REC-047`), o Painel de Cálculo (`REC-048`), o futuro Visualizador de Valor (`IDEIA-015`) e a Visualização de Registro em Lista Vertical (`IDEIA-062`).
-
-**Motivação:**
-Analistas e desenvolvedores inspecionam resultados tabulares rapidamente percorrendo colunas e linhas pelo teclado (comportamento padrão em planilhas e clientes de banco como DBeaver e DataGrip). Exigir cliques manuais a cada célula reduz a fluidez da leitura e da cópia de dados.
-
-**Impacto Esperado:**
-Experiência de navegação tabular ágil, ergonômica e previsível, potencializando também todos os painéis auxiliares acoplados e destacáveis da Grade de Resultados.
-
-**Notas da Discussão:**
-- Integrar ao modelo atual de seleção de células (`src/renderer/utils/gridSelection.ts` e `src/renderer/components/ResultsGrid.tsx`), respeitando o modo de cursor ativo (`REC-046`) e prevenindo conflito de foco com o Editor SQL ou campos de entrada (filtros/edição inline futura da `IDEIA-021`).
-- Garantir foco acessível na grade (contorno sutil via tokens CSS nos modos Clean e Dark) e rolagem suave sem causar re-renderizações custosas em grades extensas.
-
-**Refinamento de ROI (29-12-2026):**
-- **Motor puro em `gridSelection.ts` reaproveitando `activeCell` e `selectionAnchor`:** adicionar funções puras de movimentação (`moveGridCell`, `extendGridSelection`) em `src/renderer/utils/gridSelection.ts` e um handler `onKeyDown` no container focalizável (`tabIndex={0}`) de `src/renderer/components/ResultsGrid.tsx`, reaproveitando integralmente `activeCell`, `selectionAnchor`, `activeCellRef` e `selectedCells` (preservando o Pan temporário com `Espaço` e mantendo a atualização reativa de `REC-047` e `REC-048`).
-- **Seleção retangular (`Shift + Setas`), linha/coluna (`Shift+Espaço` / `Ctrl+Espaço`) e cópia (`Ctrl+C`):** reutilizar `getRangeCellKeys(selectionAnchor, target)` já existente em `gridSelection.ts` para expandir a seleção pelo teclado, alimentando instantaneamente o Painel de Cálculo (`REC-048`) e a cópia via `gridCopy.ts`.
-- **Saltos rápidos (`Ctrl + Setas`, `Home`/`End`, `PageUp`/`PageDown`):** `Home`/`End` para primeira e última coluna da linha, `Ctrl+Home`/`Ctrl+End` para início e fim da grade, `Ctrl + Setas` para extremos na direção escolhida e `PageUp`/`PageDown` para avançar uma página visível.
-- **Navegação `Tab` / `Shift+Tab` com quebra de linha e `Enter`:** `Tab` na última coluna avança para a primeira coluna da linha seguinte (`Shift+Tab` faz o inverso) e `Enter` desce uma linha, preparando o fluxo natural para a Edição Inline (`IDEIA-021`).
-- **Rolagem mínima respeitando cabeçalho fixo (`sticky`) e coluna `#`:** calcular o ajuste exato de `scrollTop`/`scrollLeft` para manter a célula ativa totalmente visível sem ficar encoberta pelo `<thead>` nem pela coluna de índice `#`, evitando saltos bruscos de tela.
-- **Indicador discreto de coordenada no rodapé da grade:** exibir a posição atual (ex.: `L12 • Col 4/18 (status)`) no rodapé da `ResultsGrid` para orientação imediata em tabelas largas.
-- **Salto Rápido para Coluna ou Linha (`Ctrl+G` na Grade) (✨ Me Surpreenda!!):** com foco na `ResultsGrid`, abrir um mini-campo flutuante no topo da grade aceitando número de linha ou parte do nome da coluna (filtro leve sobre `activeColumns` em memória) para saltar diretamente à célula desejada ao pressionar `Enter`.
-- **Saltar para Próximo / Anterior Valor Igual (`F3` / `Shift+F3`) (✨ Me Surpreenda!!):** integrado ao Destaque de Valores Iguais (`REC-047`), permitir saltar a célula ativa diretamente para a próxima ou anterior ocorrência do mesmo valor normalizado na coluna atual (ou na grade inteira), via função pura em `gridSelection.ts`.
-
-**Próximos Passos:**
-- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
-- Na especificação, detalhar o comportamento de `Shift + Setas`, `Ctrl + Setas` (salto para extremos/próximo preenchido), `Tab`/`Shift+Tab` e cobertura de testes unitários no Vitest.
-
----
-
 ### IDEIA-065: Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal)
 
 - **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
@@ -572,42 +533,6 @@ Maior coerência visual entre os destaques da Grade de Resultados, melhor percep
 - **Badge preservada no modo `Desativado` (`off`) e acessibilidade (`prefers-reduced-motion`):** em `off`, manter o contador de iguais visível e clicável (totalmente compatível com a filtragem da `IDEIA-065`), ocultando apenas o realce nas células; com movimento reduzido do sistema operacional ativo, degradar `flash`/`smooth` automaticamente para `solid`/`border`.
 - **Modo "Seguir o mesmo efeito do Auto-Refresh" (✨ Me Surpreenda!!):** oferecer a opção `'inherit'` nas Configurações do Destaque de Valores Iguais além dos 5 modos independentes, permitindo manter paridade automática com o `REC-044` em um único ajuste ou personalizar cada recurso separadamente.
 - **Distinção Visual entre Célula Origem (Âncora) e Ocorrências Iguais (✨ Me Surpreenda!!):** aplicar o efeito animado escolhido (`Piscar suave`, `Flash gradual`, `Borda discreta`) nas demais células correspondentes enquanto a célula originalmente selecionada mantém um contorno âncora fixo diferenciado via tokens CSS nos modos Clean e Dark.
-
-**Próximos Passos:**
-- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
-
----
-
-### IDEIA-067: Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados
-
-- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
-- **Prioridade:** Média
-- **Complexidade:** Baixa
-- **Esforço:** ⚡ Low
-- **Data de Registro:** 29-12-2026
-
-**Descrição:**
-Adicionar uma preferência na Página de Configurações do sistema (`SettingsModal.tsx` / `useSettingsStore.ts`) permitindo ao usuário definir qual dos formatos de cópia já oferecidos no menu de contexto da Grade de Resultados (`src/renderer/utils/gridCopy.ts`) será utilizado como padrão ao pressionar `Ctrl+C` (ou copiar diretamente) com células ou linhas selecionadas na grade.
-
-**Motivação:**
-Usuários diferentes têm fluxos dominantes distintos — alguns colam resultados em planilhas (texto tabulado com ou sem cabeçalho), outros em consultas SQL (cláusula `IN`, valores separados por vírgula) ou em documentos e chamados (JSON, CSV, Markdown). Permitir configurar o formato padrão do `Ctrl+C` elimina a necessidade de abrir o menu de contexto repetidamente a cada cópia.
-
-**Impacto Esperado:**
-Maior agilidade no fluxo diário de extração e transferência de dados da Grade de Resultados, reaproveitando integralmente os formatadores já existentes em `gridCopy.ts`.
-
-**Notas da Discussão:**
-- Reaproveitar diretamente os formatos e funções puras de `src/renderer/utils/gridCopy.ts` e o handler de `Ctrl+C` da `ResultsGrid.tsx`, persistindo a preferência no `useSettingsStore.ts` (compatível com exportação/importação de backup de configurações do `REC-009`).
-- Utilizar exclusivamente `SearchableSelect` na Página de Configurações (sem `<select>` nativo), tooltips estilizadas (`Tooltip.tsx`) e tokens CSS nos modos Clean e Dark.
-- Garantir retrocompatibilidade preservando o formato atual como padrão inicial caso o usuário não tenha alterado a preferência.
-
-**Refinamento de ROI (29-12-2026):**
-- **Catálogo único `GRID_COPY_FORMAT_OPTIONS` em `gridCopy.ts`:** reutilizar diretamente o tipo `GridCopyFormat` (`table`, `table-headers`, `in`, `csv`, `json`, `markdown`, `insert`, `tsv`) como fonte única entre o menu de contexto da `ResultsGrid`, o `SearchableSelect` de `SettingsModal.tsx` e `useSettingsStore.ts` (com inclusão automática no backup e restauração de configurações do `REC-009`).
-- **Toggle "Célula única sempre em texto puro":** quando o formato padrão configurado for estruturado (como JSON, Markdown, `INSERT` ou tabela com cabeçalho), copiar uma única célula isolada continua retornando o valor limpo em texto puro, evitando envolver um único valor em estruturas extensas.
-- **Indicador `Ctrl+C` no menu de contexto e toast com o formato aplicado:** exibir a tag `Ctrl+C` ao lado do formato padrão no menu de contexto de `ResultsGrid.tsx` e informar o estilo utilizado no toast de confirmação da cópia.
-- **Atalho complementar `Ctrl+Shift+C`:** manter `Ctrl+C` no padrão configurado e oferecer `Ctrl+Shift+C` para cópia com cabeçalho (ou formato secundário rápido), cobrindo os dois fluxos mais frequentes sem abrir o menu.
-- **Fallback seguro para `IN` e seleção nativa de texto:** preservar a cópia nativa quando o usuário selecionar texto livre dentro de uma célula no modo Padrão (`REC-046`) e aplicar comportamento previsível com aviso discreto no toast quando o formato `in` for acionado sobre múltiplas colunas.
-- **Prévia Real do Texto Copiado na Página de Configurações (✨ Me Surpreenda!!):** logo abaixo do `SearchableSelect` em `SettingsModal.tsx`, exibir uma mini-prévia em fonte monoespaçada gerada em tempo real pelas próprias funções de `gridCopy.ts` sobre um conjunto de exemplo (2 linhas por 2 colunas), estilizada via tokens CSS nos modos Clean e Dark.
-- **Promover Qualquer Estilo a Padrão (`Ctrl+C`) Direto no Menu de Contexto (✨ Me Surpreenda!!):** adicionar um ícone discreto de estrela/alfinete à direita de cada opção de cópia no menu de contexto da `ResultsGrid` (com tooltip estilizada via `Tooltip.tsx`) para definir o formato padrão do `Ctrl+C` em um clique sem precisar abrir as Configurações.
 
 **Próximos Passos:**
 - Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
@@ -758,3 +683,35 @@ Leitura instantânea de campos binários textuais sem alterar a consulta SQL, fu
 
 **Próximos Passos:**
 - Promover e implementar no ciclo da branch `feature/pacote-atualizacoes-v10`.
+
+---
+
+### IDEIA-075: Inserir Data/Hora Atual no Menu de Edição Inline Conforme o Formato da Coluna
+
+- **Status:** 💡 Nova
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 31-12-2026
+
+**Descrição:**
+Adicionar uma opção contextual no menu de edição inline da grade de resultados (`ResultsGrid.tsx`) — por exemplo, **"Inserir data/hora atual"** — que preenche a célula alvo no staging com o instante atual formatado automaticamente de acordo com o tipo de dado (`dataType`) da coluna retornado pela introspecção do banco (`gridEditability.ts`), mesmo quando a célula estiver atualmente `NULL`:
+- `date` → `YYYY-MM-DD`
+- `datetime`, `datetime2`, `smalldatetime`, `timestamp` (sem fuso) → `YYYY-MM-DD HH:mm:ss` (ou `YYYY-MM-DDTHH:mm:ss` no MSSQL para imunidade a `SET DATEFORMAT`)
+- `timestamptz`, `timestamp with time zone`, `datetimeoffset` → formato ISO 8601 com deslocamento de fuso (`YYYY-MM-DDTHH:mm:ss±HH:MM`)
+- `time`, `timetz` → `HH:mm:ss` (com offset em `timetz`)
+- `year` (MySQL/MariaDB) → `YYYY`
+
+**Motivação:**
+Ao realizar ajustes rápidos ou marcações de exclusão lógica (como preencher `deleted_at`, `updated_at` ou campos de horário) diretamente pela grade de resultados (`REC-050`), o usuário hoje precisa digitar manualmente a data e a hora no formato aceito pelo SGBD, o que é lento e sujeito a erros de digitação ou de formatação entre PostgreSQL, MySQL/MariaDB e MSSQL.
+
+**Impacto Esperado:**
+Acelera significativamente edições operacionais em colunas temporais na grade de resultados, reduz erros de formatação entre motores de banco de dados e complementa naturalmente as ações rápidas já existentes no menu de edição inline (`Definir como NULL`, `Editar célula`, `Inserir nova linha`).
+
+**Notas da Discussão:**
+- Os metadados de `dataType` já estão disponíveis em `columnsMeta` no `ResultsGrid.tsx` via `gridEditability.ts`, permitindo detectar o formato esperado mesmo em células `NULL`.
+- Abordagem recomendada inicialmente: gerar o valor formatado a partir do relógio local diretamente no staging (valor visível de imediato na célula e no preview SQL parametrizado de `gridUpdateBuilder.ts`, sem exigir alteração nos adaptadores e compatível com linhas rascunho de `INSERT`).
+- Avaliar na fase de refinamento/especificação: (i) exibir a opção apenas em colunas de tipo temporal nativo (ou também detectar máscara em colunas texto via `cellValueFormatter.ts`); (ii) estender o mesmo utilitário em `gridInlineEdit.ts` para linhas rascunho (`Inserir nova linha` / `Duplicar linha`) e atalho de teclado dedicado; (iii) eventual opção futura para expressão nativa do servidor (`CURRENT_TIMESTAMP` / `NOW()` / `GETDATE()`).
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.

@@ -76,6 +76,11 @@ import {
   type LiveDiffEffectMode,
 } from '../utils/liveDiffEffect';
 import {
+  GRID_COPY_FORMAT_OPTIONS,
+  buildGridCopyPreview,
+  type GridCopyFormat,
+} from '../utils/gridCopy';
+import {
   VALID_INDENT_RAINBOW_STEPS,
   decorateTokensWithIndentRainbow,
   type IndentRainbowDisplayMode,
@@ -1999,6 +2004,81 @@ export function SettingsModal({
                               </tbody>
                             </table>
                           </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-grid-copy') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Estilo Padrão de Cópia na Grade (Ctrl+C)"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Escolha o formato aplicado automaticamente ao copiar células ou linhas da Grade de Resultados com Ctrl+C."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Formato padrão do Ctrl+C</strong>
+                            <span>
+                              O atalho Ctrl+Shift+C copia sempre com cabeçalho. Você também pode
+                              definir o padrão direto no menu de contexto da grade usando o ícone de
+                              estrela.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Formato padrão de cópia da grade"
+                              value={settings.editor.defaultCopyFormat}
+                              options={GRID_COPY_FORMAT_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(format: GridCopyFormat) =>
+                                updateEditor({ defaultCopyFormat: format })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <strong>Célula única sempre em texto puro</strong>
+                            <span>
+                              Quando ativado, copiar uma única célula isolada retorna apenas o valor
+                              limpo, mesmo em formatos estruturados como JSON, Markdown ou INSERT.
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <ToggleSwitch
+                              checked={settings.editor.copySingleCellPlainText}
+                              label="Copiar célula única sempre em texto puro"
+                              onChange={(checked) =>
+                                updateEditor({ copySingleCellPlainText: checked })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-copy-preview-wrap">
+                          <span className="south-copy-preview-label">
+                            Prévia do texto copiado (exemplo 2×2)
+                          </span>
+                          <pre className="south-copy-preview-box" aria-label="Prévia do formato de cópia">
+                            {buildGridCopyPreview(settings.editor.defaultCopyFormat, {
+                              singleCellPlainText: settings.editor.copySingleCellPlainText,
+                            })}
+                          </pre>
                         </div>
                       </section>
                     )}

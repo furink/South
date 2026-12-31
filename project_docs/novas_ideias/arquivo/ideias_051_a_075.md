@@ -1,7 +1,7 @@
 # Arquivo de Ideias — GruppeDesktop (Faixa 051 a 075)
 
 > **Criado em:** 09-11-2026  
-> **Última atualização:** 2026-12-30  
+> **Última atualização:** 2026-12-31  
 > **Versão:** 1.0  
 > **Status das Ideias:** Ideias concluídas ou descartadas (histórico consolidado)
 
@@ -384,6 +384,82 @@ Produtividade completa de manutenção de tabelas diretamente na Grade de Result
 **Próximos Passos:**
 - Promover e implementar no **Lote 6** do plano `project_docs/planos/lotes/2026-12-29_pacote_atualizacoes_v3.md`, após o Lote 4 (`IDEIA-021`) atingir `🧪 Em Testes`.
 - Cobrir geração de `INSERT`/`DELETE`, duplicação com limpeza de PK/UNIQUE, *staging*/reversão granular e validações dos adaptadores com testes unitários no Vitest.
+
+---
+
+### IDEIA-064: Navegação nas Células da Grade de Resultados pelas Setas do Teclado
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
+- **Prioridade:** Alta
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Permitir navegar entre as células da Grade de Resultados (`ResultsGrid`) utilizando as setas direcionais do teclado (`↑`, `↓`, `←`, `→`), movendo o foco e a célula ativa de forma fluida sem depender do mouse:
+- Ao mover a célula ativa com as setas, manter a célula sempre visível com rolagem automática (horizontal e vertical) dentro da área de visualização da grade.
+- Garantir compatibilidade com a seleção retangular de células (`Shift + Setas`), cópia rápida (`Ctrl+C`), atalhos de início/fim de linha ou coluna (`Home`/`End`/`PageUp`/`PageDown`) e respeito aos limites da grade.
+- Atualizar automaticamente os recursos reativos à célula/linha ativa, como o Destaque de Valores Iguais (`REC-047`), o Painel de Cálculo (`REC-048`), o futuro Visualizador de Valor (`IDEIA-015`) e a Visualização de Registro em Lista Vertical (`IDEIA-062`).
+
+**Motivação:**
+Analistas e desenvolvedores inspecionam resultados tabulares rapidamente percorrendo colunas e linhas pelo teclado (comportamento padrão em planilhas e clientes de banco como DBeaver e DataGrip). Exigir cliques manuais a cada célula reduz a fluidez da leitura e da cópia de dados.
+
+**Impacto Esperado:**
+Experiência de navegação tabular ágil, ergonômica e previsível, potencializando também todos os painéis auxiliares acoplados e destacáveis da Grade de Resultados.
+
+**Notas da Discussão:**
+- Integrar ao modelo atual de seleção de células (`src/renderer/utils/gridSelection.ts` e `src/renderer/components/ResultsGrid.tsx`), respeitando o modo de cursor ativo (`REC-046`) e prevenindo conflito de foco com o Editor SQL ou campos de entrada (filtros/edição inline futura da `IDEIA-021`).
+- Garantir foco acessível na grade (contorno sutil via tokens CSS nos modos Clean e Dark) e rolagem suave sem causar re-renderizações custosas em grades extensas.
+
+**Refinamento de ROI (29-12-2026):**
+- **Motor puro em `gridSelection.ts` reaproveitando `activeCell` e `selectionAnchor`:** adicionar funções puras de movimentação (`moveGridCell`, `extendGridSelection`) em `src/renderer/utils/gridSelection.ts` e um handler `onKeyDown` no container focalizável (`tabIndex={0}`) de `src/renderer/components/ResultsGrid.tsx`, reaproveitando integralmente `activeCell`, `selectionAnchor`, `activeCellRef` e `selectedCells` (preservando o Pan temporário com `Espaço` e mantendo a atualização reativa de `REC-047` e `REC-048`).
+- **Seleção retangular (`Shift + Setas`), linha/coluna (`Shift+Espaço` / `Ctrl+Espaço`) e cópia (`Ctrl+C`):** reutilizar `getRangeCellKeys(selectionAnchor, target)` já existente em `gridSelection.ts` para expandir a seleção pelo teclado, alimentando instantaneamente o Painel de Cálculo (`REC-048`) e a cópia via `gridCopy.ts`.
+- **Saltos rápidos (`Ctrl + Setas`, `Home`/`End`, `PageUp`/`PageDown`):** `Home`/`End` para primeira e última coluna da linha, `Ctrl+Home`/`Ctrl+End` para início e fim da grade, `Ctrl + Setas` para extremos na direção escolhida e `PageUp`/`PageDown` para avançar uma página visível.
+- **Navegação `Tab` / `Shift+Tab` com quebra de linha e `Enter`:** `Tab` na última coluna avança para a primeira coluna da linha seguinte (`Shift+Tab` faz o inverso) e `Enter` desce uma linha, preparando o fluxo natural para a Edição Inline (`IDEIA-021`).
+- **Rolagem mínima respeitando cabeçalho fixo (`sticky`) e coluna `#`:** calcular o ajuste exato de `scrollTop`/`scrollLeft` para manter a célula ativa totalmente visível sem ficar encoberta pelo `<thead>` nem pela coluna de índice `#`, evitando saltos bruscos de tela.
+- **Indicador discreto de coordenada no rodapé da grade:** exibir a posição atual (ex.: `L12 • Col 4/18 (status)`) no rodapé da `ResultsGrid` para orientação imediata em tabelas largas.
+- **Salto Rápido para Coluna ou Linha (`Ctrl+G` na Grade) (✨ Me Surpreenda!!):** com foco na `ResultsGrid`, abrir um mini-campo flutuante no topo da grade aceitando número de linha ou parte do nome da coluna (filtro leve sobre `activeColumns` em memória) para saltar diretamente à célula desejada ao pressionar `Enter`.
+- **Saltar para Próximo / Anterior Valor Igual (`F3` / `Shift+F3`) (✨ Me Surpreenda!!):** integrado ao Destaque de Valores Iguais (`REC-047`), permitir saltar a célula ativa diretamente para a próxima ou anterior ocorrência do mesmo valor normalizado na coluna atual (ou na grade inteira), via função pura em `gridSelection.ts`.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+- Na especificação, detalhar o comportamento de `Shift + Setas`, `Ctrl + Setas` (salto para extremos/próximo preenchido), `Tab`/`Shift+Tab` e cobertura de testes unitários no Vitest.
+
+---
+
+### IDEIA-067: Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Adicionar uma preferência na Página de Configurações do sistema (`SettingsModal.tsx` / `useSettingsStore.ts`) permitindo ao usuário definir qual dos formatos de cópia já oferecidos no menu de contexto da Grade de Resultados (`src/renderer/utils/gridCopy.ts`) será utilizado como padrão ao pressionar `Ctrl+C` (ou copiar diretamente) com células ou linhas selecionadas na grade.
+
+**Motivação:**
+Usuários diferentes têm fluxos dominantes distintos — alguns colam resultados em planilhas (texto tabulado com ou sem cabeçalho), outros em consultas SQL (cláusula `IN`, valores separados por vírgula) ou em documentos e chamados (JSON, CSV, Markdown). Permitir configurar o formato padrão do `Ctrl+C` elimina a necessidade de abrir o menu de contexto repetidamente a cada cópia.
+
+**Impacto Esperado:**
+Maior agilidade no fluxo diário de extração e transferência de dados da Grade de Resultados, reaproveitando integralmente os formatadores já existentes em `gridCopy.ts`.
+
+**Notas da Discussão:**
+- Reaproveitar diretamente os formatos e funções puras de `src/renderer/utils/gridCopy.ts` e o handler de `Ctrl+C` da `ResultsGrid.tsx`, persistindo a preferência no `useSettingsStore.ts` (compatível com exportação/importação de backup de configurações do `REC-009`).
+- Utilizar exclusivamente `SearchableSelect` na Página de Configurações (sem `<select>` nativo), tooltips estilizadas (`Tooltip.tsx`) e tokens CSS nos modos Clean e Dark.
+- Garantir retrocompatibilidade preservando o formato atual como padrão inicial caso o usuário não tenha alterado a preferência.
+
+**Refinamento de ROI (29-12-2026):**
+- **Catálogo único `GRID_COPY_FORMAT_OPTIONS` em `gridCopy.ts`:** reutilizar diretamente o tipo `GridCopyFormat` (`table`, `table-headers`, `in`, `csv`, `json`, `markdown`, `insert`, `tsv`) como fonte única entre o menu de contexto da `ResultsGrid`, o `SearchableSelect` de `SettingsModal.tsx` e `useSettingsStore.ts` (com inclusão automática no backup e restauração de configurações do `REC-009`).
+- **Toggle "Célula única sempre em texto puro":** quando o formato padrão configurado for estruturado (como JSON, Markdown, `INSERT` ou tabela com cabeçalho), copiar uma única célula isolada continua retornando o valor limpo em texto puro, evitando envolver um único valor em estruturas extensas.
+- **Indicador `Ctrl+C` no menu de contexto e toast com o formato aplicado:** exibir a tag `Ctrl+C` ao lado do formato padrão no menu de contexto de `ResultsGrid.tsx` e informar o estilo utilizado no toast de confirmação da cópia.
+- **Atalho complementar `Ctrl+Shift+C`:** manter `Ctrl+C` no padrão configurado e oferecer `Ctrl+Shift+C` para cópia com cabeçalho (ou formato secundário rápido), cobrindo os dois fluxos mais frequentes sem abrir o menu.
+- **Fallback seguro para `IN` e seleção nativa de texto:** preservar a cópia nativa quando o usuário selecionar texto livre dentro de uma célula no modo Padrão (`REC-046`) e aplicar comportamento previsível com aviso discreto no toast quando o formato `in` for acionado sobre múltiplas colunas.
+- **Prévia Real do Texto Copiado na Página de Configurações (✨ Me Surpreenda!!):** logo abaixo do `SearchableSelect` em `SettingsModal.tsx`, exibir uma mini-prévia em fonte monoespaçada gerada em tempo real pelas próprias funções de `gridCopy.ts` sobre um conjunto de exemplo (2 linhas por 2 colunas), estilizada via tokens CSS nos modos Clean e Dark.
+- **Promover Qualquer Estilo a Padrão (`Ctrl+C`) Direto no Menu de Contexto (✨ Me Surpreenda!!):** adicionar um ícone discreto de estrela/alfinete à direita de cada opção de cópia no menu de contexto da `ResultsGrid` (com tooltip estilizada via `Tooltip.tsx`) para definir o formato padrão do `Ctrl+C` em um clique sem precisar abrir as Configurações.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
 
 ---
 

@@ -8,6 +8,122 @@ export type GridCopyFormat =
   | 'insert'
   | 'tsv';
 
+export interface GridCopyFormatOption {
+  value: GridCopyFormat;
+  label: string;
+  menuLabel: string;
+  description: string;
+  structured: boolean;
+  separatorAfter?: boolean;
+}
+
+export const DEFAULT_GRID_COPY_FORMAT: GridCopyFormat = 'table';
+
+/**
+ * Catálogo único de formatos de cópia da Grade de Resultados, compartilhado entre
+ * Configurações, store e menu de contexto (IDEIA-067).
+ */
+export const GRID_COPY_FORMAT_OPTIONS: ReadonlyArray<GridCopyFormatOption> = [
+  {
+    value: 'table',
+    label: 'Tabela (sem cabeçalho)',
+    menuLabel: 'Copiar como Tabela',
+    description: 'Ideal para colar direto em planilhas preservando células e linhas.',
+    structured: false,
+  },
+  {
+    value: 'table-headers',
+    label: 'Tabela com cabeçalho',
+    menuLabel: 'Tabela com cabeçalho',
+    description: 'Inclui os nomes das colunas na primeira linha ao colar em planilhas.',
+    structured: true,
+    separatorAfter: true,
+  },
+  {
+    value: 'in',
+    label: 'Cláusula IN (...)',
+    menuLabel: 'Copiar como IN (...)',
+    description: 'Gera lista de valores únicos pronta para usar em filtros de consulta.',
+    structured: true,
+  },
+  {
+    value: 'csv',
+    label: 'CSV',
+    menuLabel: 'Copiar como CSV',
+    description: 'Valores separados por vírgula com cabeçalho na primeira linha.',
+    structured: true,
+  },
+  {
+    value: 'tsv',
+    label: 'Tabulação (TSV)',
+    menuLabel: 'Copiar como TSV',
+    description: 'Texto puro separado por tabulações com cabeçalho na primeira linha.',
+    structured: false,
+  },
+  {
+    value: 'json',
+    label: 'JSON',
+    menuLabel: 'Copiar como JSON',
+    description: 'Lista estruturada de objetos com pares de coluna e valor.',
+    structured: true,
+  },
+  {
+    value: 'markdown',
+    label: 'Tabela Markdown',
+    menuLabel: 'Copiar como Markdown',
+    description: 'Formatação pronta para documentação, chamados e mensagens.',
+    structured: true,
+    separatorAfter: true,
+  },
+  {
+    value: 'insert',
+    label: 'Comandos INSERT',
+    menuLabel: 'Copiar como INSERT',
+    description: 'Gera instruções de inserção para reutilizar os registros selecionados.',
+    structured: true,
+  },
+] as const;
+
+const GRID_COPY_FORMAT_MAP = new Map<GridCopyFormat, GridCopyFormatOption>(
+  GRID_COPY_FORMAT_OPTIONS.map((opt) => [opt.value, opt]),
+);
+
+export function isGridCopyFormat(value: unknown): value is GridCopyFormat {
+  return typeof value === 'string' && GRID_COPY_FORMAT_MAP.has(value as GridCopyFormat);
+}
+
+export function getGridCopyFormatOption(format: GridCopyFormat): GridCopyFormatOption {
+  return GRID_COPY_FORMAT_MAP.get(format) ?? GRID_COPY_FORMAT_OPTIONS[0];
+}
+
+export function getGridCopyFormatLabel(format: GridCopyFormat): string {
+  return getGridCopyFormatOption(format).label;
+}
+
+export const GRID_COPY_PREVIEW_COLUMNS: ReadonlyArray<string> = ['cliente', 'status'];
+export const GRID_COPY_PREVIEW_ROWS: ReadonlyArray<ReadonlyArray<unknown>> = [
+  ['Ana Silva', 'Ativo'],
+  ['Bruno Lima', 'Pendente'],
+];
+
+/**
+ * Gera a prévia em tempo real do texto copiado usando os mesmos formatadores reais
+ * sobre um exemplo compacto de 2 linhas por 2 colunas.
+ */
+export function buildGridCopyPreview(
+  format: GridCopyFormat,
+  options: { singleCellPlainText?: boolean; singleCellOnly?: boolean } = {},
+): string {
+  const { singleCellPlainText = true, singleCellOnly = false } = options;
+  if (singleCellOnly && (singleCellPlainText || format === 'table' || format === 'tsv')) {
+    return formatCellPlainText(GRID_COPY_PREVIEW_ROWS[0][0]);
+  }
+  const rows = singleCellOnly ? [[GRID_COPY_PREVIEW_ROWS[0][0]]] : GRID_COPY_PREVIEW_ROWS;
+  const cols = singleCellOnly ? [GRID_COPY_PREVIEW_COLUMNS[0]] : GRID_COPY_PREVIEW_COLUMNS;
+  const flat = rows.flat();
+  return formatGridSelection(format, cols, rows, flat, { tableName: 'clientes' });
+}
+
 export interface InClauseOptions {
   unique?: boolean;
   includeNull?: boolean;

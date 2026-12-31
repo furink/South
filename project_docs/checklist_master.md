@@ -65,6 +65,8 @@
 | REC-053 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | ✅ | ⚡ Low | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` |
 | REC-054 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | ✅ | ⚡ Low | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` |
 | REC-055 | Grupos de Conexões Colapsáveis no Menu Lateral | ✅ | ⚡ Low | 30-12-2026 | 30-12-2026 | Ver `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` |
+| REC-056 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | ✅ | ⚡ Low | 31-12-2026 | 31-12-2026 | Ver `recursos_implementados/rec_056_navegacao_teclado_grade_resultados.md` |
+| REC-057 | Configuração do Estilo Padrão de Cópia na Grade de Resultados | ✅ | ⚡ Low | 31-12-2026 | 31-12-2026 | Ver `recursos_implementados/rec_057_configuracao_estilo_padrao_copia_grade.md` |
 | RF-001 | Gerenciador de Conexões (PostgreSQL, MySQL/MariaDB, MSSQL, SSL, SSH, safeStorage) | ✅ Concluído | 🧠 High | 11-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-002 | Navegador de Objetos (Árvore Lazy) e Inspeção de DDL | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
 | RF-003 | Editor SQL (Abas, Destaque, Autocomplete, Formatação, Execução/Cancelamento) | ✅ Concluído | 🧠 High | 16-12-2026 | 16-12-2026 | Homologado em 16-12-2026 |
@@ -138,10 +140,10 @@
 | IDEIA-061 | Inserção, Duplicação e Exclusão de Linhas na Grade de Resultados | 🚀 Promovida | Alta | 30-12-2026 | Ver `recursos_implementados/rec_052_insercao_duplicacao_exclusao_linhas_grade.md` (REC-052) |
 | IDEIA-062 | Visualização de Registro em Lista Vertical (Colunas por Linha) em Widget Destacável | 📋 Planejada | Média | 29-12-2026 | Widget destacável (reuso REC-048) + aba Registro com filtro/ocultar nulos, navegação, cópia, colunas favoritas e congelar/comparar diferenças |
 | IDEIA-063 | Localizar (`Ctrl+F`) e Substituir (`Ctrl+H`) Texto no Editor SQL | 📋 Planejada | Alta | 29-12-2026 | Busca/substituição no Editor SQL (na seleção, preservar caixa, F3/histórico, Apenas Código SQL, marcadores na rolagem e integração ao Ctrl+Z/Ctrl+Y) |
-| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 📋 Planejada | Alta | 29-12-2026 | Navegação por setas, Shift+Setas, Ctrl+Setas/Home/End/Tab, rolagem sticky-safe, indicador de coordenada, salto rápido Ctrl+G e próximo valor igual (F3) |
+| IDEIA-064 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | 🚀 Promovida | Alta | 31-12-2026 | Ver `recursos_implementados/rec_056_navegacao_teclado_grade_resultados.md` (REC-056) |
 | IDEIA-065 | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | 📋 Planejada | Média | 29-12-2026 | Evolução do REC-047: filtro inline reversível via badge (índice #, mesma/qualquer coluna, = / ≠), funil de chips, copiar como WHERE e modal opcional |
 | IDEIA-066 | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | 📋 Planejada | Média | 29-12-2026 | Reuso de liveDiffEffect.ts (REC-044) no REC-047: prévia ao vivo, re-disparo de flash, troca rápida na grade, modo Seguir Auto-Refresh e distinção âncora vs ocorrências |
-| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 📋 Planejada | Média | 29-12-2026 | Formato padrão do Ctrl+C via gridCopy.ts nas Configurações (com prévia ao vivo), célula única em texto puro, tag/promoção no menu de contexto e Ctrl+Shift+C |
+| IDEIA-067 | Configuração do Estilo Padrão de Cópia (`Ctrl+C`) na Grade de Resultados | 🚀 Promovida | Média | 31-12-2026 | Ver `recursos_implementados/rec_057_configuracao_estilo_padrao_copia_grade.md` (REC-057) |
 | IDEIA-068 | Efeito Gaveta Suave ao Recolher e Exibir a Grade de Resultados | 📋 Planejada | Baixa | 29-12-2026 | Efeito gaveta na grade (4 layouts REC-032) e ResultsAuxPanel, trava is-resizing, Ctrl+J preservando scroll/seleção e tirinha recolhida com resumo |
 | IDEIA-069 | Efeitos Suaves de Transição de Tela com Customização nas Configurações | 📋 Planejada | Baixa | 29-12-2026 | Motor CSS puro (4 estilos × 3 velocidades, --motion-scale), escopo em modais/abas/seções/gavetas, palco interativo em Configurações e deslize direcional |
 | IDEIA-070 | Ajuste Automático de Alias na Consulta SQL (Linked Rename) com Detecção de Alias Repetido | 📋 Planejada | Alta | 29-12-2026 | Linked rename de alias via sessão por spans, alerta duplicate-alias, Esc/Ctrl+Z atômico, F2 em qualquer referência, correção em 1 clique e toggle nas Configurações |
@@ -149,6 +151,7 @@
 | IDEIA-072 | Importação de Conexões de Outros Clientes de SGBD (Detecção Local, Arquivo e Connection String) | 🚀 Promovida | Média | 30-12-2026 | Ver `recursos_implementados/rec_053_importacao_de_conexoes_de_outros_clientes_de_sgbd.md` (REC-053) |
 | IDEIA-073 | Exibir o Grupo da Conexão na Tela Principal (Resumo da Conexão) | 🚀 Promovida | Baixa | 30-12-2026 | Ver `recursos_implementados/rec_054_exibir_grupo_conexao_tela_principal.md` (REC-054) |
 | IDEIA-074 | Grupos de Conexões Colapsáveis no Menu Lateral | 🚀 Promovida | Média | 30-12-2026 | Ver `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` (REC-055) |
+| IDEIA-075 | Inserir Data/Hora Atual no Menu de Edição Inline Conforme o Formato da Coluna | 💡 Nova | Média | 31-12-2026 | Ação contextual na edição inline para preencher colunas temporais com data/hora atual no formato do tipo (`date`, `datetime`/`timestamp`, `timestamptz`, `time`, `year`) |
 
 ## Correções e Melhorias (Bugs)
 
