@@ -34,7 +34,7 @@ atualizado: 2026-12-30
 | Falha silenciosa ao copiar metadado para a área de transferência | Baixo | Tratar rejeição da Clipboard API com fallback seguro e exibir feedback `Copiado` apenas em caso de sucesso confirmado |
 
 ## Notas de Implementação
-- Recurso iniciado a partir da `IDEIA-073` no **Lote 8** do pacote v3 ([2026-12-29_pacote_atualizacoes_v3.md](../../planos/lotes/2026-12-29_pacote_atualizacoes_v3.md)).
+- Recurso iniciado a partir da `IDEIA-073` no **Lote 8** do pacote v3 ([2026-12-29_pacote_atualizacoes_v3.md](../../historico_harness/2026-12-29_pacote_atualizacoes_v3.md)).
 - Possui sinergia direta com `IDEIA-074` (`REC-055`): ao alternar para uma conexão irmã via `selectConnection`, o menu lateral deverá expandir automaticamente o grupo caso esteja recolhido.
 - **Restrições obrigatórias para a etapa de implementação:** sem `title=` nativo, sem `<select>` nativo, sem cores hardcoded e sem alterações em `src/main/`, `src/preload/` ou contratos IPC.
 

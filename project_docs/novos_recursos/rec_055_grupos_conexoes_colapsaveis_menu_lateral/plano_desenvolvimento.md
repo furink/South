@@ -34,7 +34,7 @@ atualizado: 2026-12-30
 | Chaves órfãs após renomeação ou exclusão de grupos | Baixo | Ignorar nomes de grupos inexistentes ao computar o estado efetivo e ao executar "Recolher todos / Expandir todos" |
 
 ## Notas de Implementação
-- Recurso iniciado a partir da `IDEIA-074` no **Lote 8** do pacote v3 ([2026-12-29_pacote_atualizacoes_v3.md](../../planos/lotes/2026-12-29_pacote_atualizacoes_v3.md)).
+- Recurso iniciado a partir da `IDEIA-074` no **Lote 8** do pacote v3 ([2026-12-29_pacote_atualizacoes_v3.md](../../historico_harness/2026-12-29_pacote_atualizacoes_v3.md)).
 - Possui sinergia direta com `IDEIA-073` (`REC-054`): a seleção externa de uma conexão irmã expande automaticamente o grupo recolhido no menu lateral.
 - **Restrições obrigatórias para a etapa de implementação:** sem `title=` nativo, sem `<select>` nativo, sem cores hardcoded e sem alterações em `src/main/`, `src/preload/` ou contratos IPC.
 

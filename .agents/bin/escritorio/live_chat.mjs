@@ -513,6 +513,10 @@ export function criarGerenciadorLiveChat({
   function removerConexaoSseBridge(bridgeId) {
     sseBridgeIds.delete(bridgeId);
     ideClients.delete(bridgeId);
+    limparClientesExpirados();
+    if (sseBridgeIds.size === 0 && ideClients.size === 0) {
+      telemetry.diagnostics = { errors: 0, warnings: 0 };
+    }
     onIdeTelemetry(obterStatusIdeBridge());
   }
 

@@ -19,76 +19,76 @@
     hatchCross: null
   };
 
+  function criarCanvasPatternHQ(w, h, drawFn) {
+    const shared = root.GruppeRendererShared;
+    if (shared && typeof shared.criarCanvasPattern === 'function') {
+      return shared.criarCanvasPattern(w, h, drawFn, 'repeat');
+    }
+    if (typeof document === 'undefined' || !document.createElement) return null;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    drawFn(g);
+    return typeof g.createPattern === 'function' ? g.createPattern(c, 'repeat') : null;
+  }
+
   function ensurePatterns() {
     if (PATTERNS.halftoneDark || typeof document === 'undefined') return;
 
     // 1. Retícula Ben-Day / Halftone Escura
-    const c1 = document.createElement('canvas');
-    c1.width = 10;
-    c1.height = 10;
-    const g1 = c1.getContext('2d');
-    g1.fillStyle = 'rgba(9, 13, 22, 0.11)';
-    g1.beginPath();
-    g1.arc(2.5, 2.5, 1.35, 0, Math.PI * 2);
-    g1.arc(7.5, 7.5, 1.35, 0, Math.PI * 2);
-    g1.fill();
-    PATTERNS.halftoneDark = g1.createPattern(c1, 'repeat');
+    PATTERNS.halftoneDark = criarCanvasPatternHQ(10, 10, (g1) => {
+      g1.fillStyle = 'rgba(9, 13, 22, 0.11)';
+      g1.beginPath();
+      g1.arc(2.5, 2.5, 1.35, 0, Math.PI * 2);
+      g1.arc(7.5, 7.5, 1.35, 0, Math.PI * 2);
+      g1.fill();
+    });
 
     // 2. Retícula Ben-Day / Halftone Clara
-    const c2 = document.createElement('canvas');
-    c2.width = 10;
-    c2.height = 10;
-    const g2 = c2.getContext('2d');
-    g2.fillStyle = 'rgba(255, 255, 255, 0.16)';
-    g2.beginPath();
-    g2.arc(2.5, 2.5, 1.3, 0, Math.PI * 2);
-    g2.arc(7.5, 7.5, 1.3, 0, Math.PI * 2);
-    g2.fill();
-    PATTERNS.halftoneLight = g2.createPattern(c2, 'repeat');
+    PATTERNS.halftoneLight = criarCanvasPatternHQ(10, 10, (g2) => {
+      g2.fillStyle = 'rgba(255, 255, 255, 0.16)';
+      g2.beginPath();
+      g2.arc(2.5, 2.5, 1.3, 0, Math.PI * 2);
+      g2.arc(7.5, 7.5, 1.3, 0, Math.PI * 2);
+      g2.fill();
+    });
 
     // 3. Retícula Ben-Day Ciano Holográfica
-    const c3 = document.createElement('canvas');
-    c3.width = 8;
-    c3.height = 8;
-    const g3 = c3.getContext('2d');
-    g3.fillStyle = 'rgba(56, 189, 248, 0.20)';
-    g3.beginPath();
-    g3.arc(2, 2, 1.2, 0, Math.PI * 2);
-    g3.arc(6, 6, 1.2, 0, Math.PI * 2);
-    g3.fill();
-    PATTERNS.halftoneCyan = g3.createPattern(c3, 'repeat');
+    PATTERNS.halftoneCyan = criarCanvasPatternHQ(8, 8, (g3) => {
+      g3.fillStyle = 'rgba(56, 189, 248, 0.20)';
+      g3.beginPath();
+      g3.arc(2, 2, 1.2, 0, Math.PI * 2);
+      g3.arc(6, 6, 1.2, 0, Math.PI * 2);
+      g3.fill();
+    });
 
     // 4. Hachura Simples 45° em Nanquim
-    const c4 = document.createElement('canvas');
-    c4.width = 8;
-    c4.height = 8;
-    const g4 = c4.getContext('2d');
-    g4.strokeStyle = 'rgba(9, 13, 22, 0.24)';
-    g4.lineWidth = 1.1;
-    g4.beginPath();
-    g4.moveTo(0, 8);
-    g4.lineTo(8, 0);
-    g4.moveTo(-4, 4);
-    g4.lineTo(4, -4);
-    g4.moveTo(4, 12);
-    g4.lineTo(12, 4);
-    g4.stroke();
-    PATTERNS.hatch45 = g4.createPattern(c4, 'repeat');
+    PATTERNS.hatch45 = criarCanvasPatternHQ(8, 8, (g4) => {
+      g4.strokeStyle = 'rgba(9, 13, 22, 0.24)';
+      g4.lineWidth = 1.1;
+      g4.beginPath();
+      g4.moveTo(0, 8);
+      g4.lineTo(8, 0);
+      g4.moveTo(-4, 4);
+      g4.lineTo(4, -4);
+      g4.moveTo(4, 12);
+      g4.lineTo(12, 4);
+      g4.stroke();
+    });
 
     // 5. Hachura Cruzada (Cross-Hatching) em Nanquim
-    const c5 = document.createElement('canvas');
-    c5.width = 8;
-    c5.height = 8;
-    const g5 = c5.getContext('2d');
-    g5.strokeStyle = 'rgba(9, 13, 22, 0.28)';
-    g5.lineWidth = 1;
-    g5.beginPath();
-    g5.moveTo(0, 8);
-    g5.lineTo(8, 0);
-    g5.moveTo(0, 0);
-    g5.lineTo(8, 8);
-    g5.stroke();
-    PATTERNS.hatchCross = g5.createPattern(c5, 'repeat');
+    PATTERNS.hatchCross = criarCanvasPatternHQ(8, 8, (g5) => {
+      g5.strokeStyle = 'rgba(9, 13, 22, 0.28)';
+      g5.lineWidth = 1;
+      g5.beginPath();
+      g5.moveTo(0, 8);
+      g5.lineTo(8, 0);
+      g5.moveTo(0, 0);
+      g5.lineTo(8, 8);
+      g5.stroke();
+    });
   }
 
   // Utilitário de Caixa Narrativa Amarela Clássica de HQ
@@ -3485,6 +3485,12 @@
     ctx.restore();
   }
 
+  function limparCacheSpritesHQ() {
+    Object.keys(CACHE_SPRITE_HQ).forEach((k) => {
+      delete CACHE_SPRITE_HQ[k];
+    });
+  }
+
   root.GruppeQuadrinhosHQ = {
     desenharPisoCleanHQ,
     desenharJanelaPanoramicaHQ,
@@ -3500,6 +3506,7 @@
     desenharRingueBoxeBaseHQ,
     desenharRingueBoxeFrenteEHUDBatalhaHQ,
     obterSpriteAgenteHQ,
+    limparCacheSpritesHQ,
     desenharEmoteBubbleHQ,
     desenharTextBoxAgenteHQ,
     desenharCrachaAgenteHQ,

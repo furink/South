@@ -133,14 +133,14 @@
     - zoom.ts
 - `tests/` (61 arq.)
   - (61 arquivos)
-- `project_docs/` (245 arq.)
+- `project_docs/` (255 arq.)
   - `correcoes/` (1 arq.)
-  - `historico_harness/` (4 arq.)
+  - `historico_harness/` (6 arq.)
   - `novas_ideias/` (4 arq.)
-  - `novos_recursos/` (167 arq.)
-  - `planos/` (2 arq.)
-  - `recursos_implementados/` (55 arq.)
-  - `releases/` (7 arq.)
+  - `novos_recursos/` (173 arq.)
+  - `planos/` (1 arq.)
+  - `recursos_implementados/` (57 arq.)
+  - `releases/` (8 arq.)
   - checklist_master.md
   - convencoes.md
   - especificacao_geral_sistema.md

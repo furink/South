@@ -373,6 +373,8 @@
       }
       window.AudioGBA?.playSuccessFanfare?.();
       window.GruppeEngineAPI?.dispararEmoteAgente?.('AGT-002', '🏆');
+      window.GruppeMicroInteracoes?.dispararCelebracao?.(410, 150, 'QA Homologado!');
+      window.GruppeNotificacoes?.notificar?.(`qa_homologado_${rec.rec}`, `${rec.rec} homologado!`, 'Pronto para conclusão na Fase 3.');
       exibirToast(`${rec.rec} homologado! Você já pode concluir a entrega na Fase 3.`, 'ok');
     } catch {
       window.AudioGBA?.playErrorBuzz?.();
@@ -447,6 +449,8 @@
 
   function receberEstado(payload, { forcarRender = false } = {}) {
     if (!payload || typeof payload !== 'object') return;
+    const cargaInicialFeita = Boolean(qaEstado.ultimoHashEstado);
+    const recsAnteriores = new Set(qaEstado.roteiros.map((r) => r.rec));
     const novoHash = calcularAssinaturaEstado(payload);
     const mudou = novoHash !== qaEstado.ultimoHashEstado || Boolean(payload.habilitado) !== qaEstado.habilitado;
     qaEstado.ultimoHashEstado = novoHash;
@@ -454,6 +458,13 @@
     qaEstado.habilitado = Boolean(payload.habilitado);
     qaEstado.perfil = payload.perfil || 'enterprise';
     qaEstado.roteiros = Array.isArray(payload.roteiros) ? payload.roteiros : [];
+    if (cargaInicialFeita) {
+      for (const r of qaEstado.roteiros) {
+        if (!recsAnteriores.has(r.rec)) {
+          window.GruppeNotificacoes?.notificar?.(`qa_novo_${r.rec}`, `Novo roteiro QA: ${r.rec}`, 'Aguardando validação na Prancheta QA.');
+        }
+      }
+    }
     qaEstado.resumo = payload.resumo || {
       totalRecursos: qaEstado.roteiros.length,
       totalCts: 0,

@@ -537,6 +537,8 @@
     if (ev.evento === 'concluida') {
       window.AudioGBA?.playSuccessFanfare?.();
       window.GruppeEngineAPI?.dispararEmoteAgente?.(persona, '✅');
+      window.GruppeMicroInteracoes?.dispararCelebracao?.(600, 220, `Ralph concluiu ${ev.id || 'entrega'}!`);
+      window.GruppeNotificacoes?.notificar?.(`ralph_ok_${ev.id || 'item'}`, `Ralph concluiu ${ev.id || 'entrega'}`, `Finalizado em ${ev.tentativas || 1} tentativa(s).`);
       window.GruppeNexusUI?.notificarEventoDock?.({
         icone: '⚡',
         autor: `Ralph (${ev.id || 'Item'})`,
@@ -545,6 +547,7 @@
     } else if (ev.evento === 'rollback_safepoint' || ev.evento === 'circuit_breaker') {
       window.AudioGBA?.playErrorBuzz?.();
       window.GruppeEngineAPI?.dispararEmoteAgente?.(persona, '⚠️');
+      window.GruppeNotificacoes?.notificar?.(`ralph_alerta_${ev.id || 'item'}`, `Ralph pausou/bloqueou (${ev.id || 'Item'})`, ev.motivo || 'Verifique o Handoff Interativo.');
       window.GruppeNexusUI?.notificarEventoDock?.({
         icone: '⚠️',
         autor: `Ralph (${ev.id || 'Item'})`,
@@ -564,6 +567,9 @@
       if (payload.state) {
         store.state = { ...store.state, ...payload.state };
       }
+      window.GruppeClima?.atualizarSaudeAmbiente?.({
+        ralphBloqueado: ['bloqueada', 'pausado', 'aguardando_humano'].includes(store.state.status)
+      });
       renderizarTodas();
       return;
     }
@@ -576,6 +582,9 @@
       if (payload.state) {
         store.state = { ...store.state, ...payload.state };
       }
+      window.GruppeClima?.atualizarSaudeAmbiente?.({
+        ralphBloqueado: ['bloqueada', 'pausado', 'aguardando_humano'].includes(store.state.status)
+      });
       renderizarTodas();
       if (!silencioso) {
         notificarFeedbackAoVivo(payload.event);
@@ -890,6 +899,7 @@
     isModalHandoffAberto: () => store.handoffAberto,
     alternarPausaControlada,
     renderizarTodas,
+    isBloqueado: () => ['bloqueada', 'pausado', 'aguardando_humano'].includes(store.state.status),
     obterEstado: () => ({ ...store.state }),
     descreverEvento,
     filtrarEventos

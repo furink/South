@@ -36,10 +36,11 @@ let horaSimuladaSono = 'real';
 
 // ── Seletor de Estilo Visual em Tempo Real (16-Bit GBA vs Quadrinhos HQ — REC-178) ─
 const STORAGE_KEY_ESTILO_VISUAL = 'gruppenexus_estilo_visual';
+const ESTILOS_VISUAIS_ORDEM = ['gba', 'quadrinhos', 'cyberpunk'];
 let estiloVisualAtual = (() => {
   try {
     const salvo = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY_ESTILO_VISUAL) : null;
-    return salvo === 'quadrinhos' ? 'quadrinhos' : 'gba';
+    return ESTILOS_VISUAIS_ORDEM.includes(salvo) ? salvo : 'gba';
   } catch {
     return 'gba';
   }
@@ -49,35 +50,59 @@ function isModoQuadrinhosHQ() {
   return estiloVisualAtual === 'quadrinhos' && Boolean(window.GruppeQuadrinhosHQ);
 }
 
+function isModoCyberpunk() {
+  return estiloVisualAtual === 'cyberpunk';
+}
+
+function isModoAnimeCyber() {
+  return estiloVisualAtual === 'cyberpunk' && Boolean(window.GruppeAnimeCyber);
+}
+
 function sincronizarEstiloVisualUI() {
   const isHQ = isModoQuadrinhosHQ();
-  ctx.imageSmoothingEnabled = isHQ;
+  const isCyber = isModoCyberpunk();
+  ctx.imageSmoothingEnabled = isHQ || isCyber;
   if (document.body) {
-    document.body.dataset.estilo = isHQ ? 'quadrinhos' : 'gba';
+    document.body.dataset.estilo = isHQ ? 'quadrinhos' : (isCyber ? 'cyberpunk' : 'gba');
   }
   const btn = document.getElementById('btnEstiloVisual');
   if (btn) {
-    btn.textContent = isHQ ? '💥 Estilo: Quadrinhos HQ' : '🕹️ Estilo: 16-Bit';
+    btn.textContent = isHQ
+      ? '💥 Estilo: Quadrinhos HQ'
+      : (isCyber ? '🌆 Estilo: Anime Cyberpunk' : '🕹️ Estilo: 16-Bit');
   }
   const badge = document.getElementById('editionBadge');
   if (badge) {
-    badge.textContent = isHQ ? 'GRAPHIC NOVEL HQ' : 'HOENN 16-BIT';
+    badge.textContent = isHQ ? 'GRAPHIC NOVEL HQ' : (isCyber ? 'ANIME CYBERPUNK' : 'HOENN 16-BIT');
   }
   const splashStatus = document.getElementById('splashSaudacao');
   if (splashStatus && splashStatus.textContent.includes('Escritório Virtual')) {
-    splashStatus.textContent = isHQ ? 'Escritório Virtual Graphic Novel HQ' : 'Escritório Virtual 16-Bit';
+    splashStatus.textContent = isHQ
+      ? 'Escritório Virtual Graphic Novel HQ'
+      : (isCyber ? 'Escritório Virtual Anime Cyberpunk' : 'Escritório Virtual 16-Bit');
+  }
+  if (typeof MODOS_CICLO !== 'undefined' && typeof sincronizarBotaoCicloDia === 'function') {
+    sincronizarBotaoCicloDia();
   }
 }
 
 function alternarEstiloVisual() {
   AudioGBA.playSelect();
-  estiloVisualAtual = estiloVisualAtual === 'quadrinhos' ? 'gba' : 'quadrinhos';
+  const idx = ESTILOS_VISUAIS_ORDEM.indexOf(estiloVisualAtual);
+  estiloVisualAtual = ESTILOS_VISUAIS_ORDEM[(idx + 1) % ESTILOS_VISUAIS_ORDEM.length];
+  if (typeof limparCachesSpritesInativos === 'function') {
+    limparCachesSpritesInativos(estiloVisualAtual);
+  }
+  if (!isModoAnimeCyber()) {
+    window.GruppeAnimeCyber?.limparCutInAnime?.();
+  }
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(STORAGE_KEY_ESTILO_VISUAL, estiloVisualAtual);
     }
   } catch {}
   sincronizarEstiloVisualUI();
+  window.GruppeMusicaAmbiente?.sugerirEstiloPorVisual?.(estiloVisualAtual);
 }
 
 // ── Seletor de Perfil de Desempenho (Econômico 30 FPS vs Fluido 60 FPS — REC-179) ─
@@ -137,6 +162,7 @@ let hoveredAgentId = null;
 let sidebarHoveredAgentId = null;
 let hoveredTerminal = false;
 let hoveredQuadroQa = false;
+let hoveredQuadroKanban = false;
 const emotesContextuais = new Map();
 
 function dispararEmoteAgente(agentId, icone = '💡', duracaoMs = 4200) {
@@ -504,6 +530,14 @@ const AudioGBA = {
   playArcadeBlip(combo = false) {
     const base = combo ? 880 : 660;
     this.tone(base, 'square', 0.05, 0.045, 0, base * 1.25);
+  },
+
+  // Trovão grave para o clima Tempestade
+  playThunder() {
+    if (!this.enabled) return;
+    if (window.GruppeMusicaAmbiente?.tocarTrovao?.()) return;
+    this.tone(92, 'sawtooth', 0.28, 0.06, 0, 42);
+    this.tone(68, 'triangle', 0.45, 0.07, 0.14, 34);
   }
 };
 if (typeof window !== 'undefined') {
@@ -560,12 +594,13 @@ function sincronizarBotaoCicloDia() {
   const modo = MODOS_CICLO[indiceModoCiclo];
   const fase = obterFaseDiaAtual();
   const mostrarControleHora = deveExibirControleHorarioSimulado(fase);
-  const chaveUI = `${modo}|${fase}|${mostrarControleHora ? 1 : 0}`;
+  const isCyber = isModoCyberpunk();
+  const chaveUI = `${modo}|${fase}|${mostrarControleHora ? 1 : 0}|${isCyber ? 1 : 0}`;
   if (chaveUI === ultimaChaveCicloDiaUI) return;
   ultimaChaveCicloDiaUI = chaveUI;
 
   const meta = META_FASE_DIA[fase] || META_FASE_DIA.dia;
-  const temaEscuro = fase === 'entardecer' || fase === 'anoitecer';
+  const temaEscuro = isCyber || fase === 'entardecer' || fase === 'anoitecer';
   if (document.body) {
     document.body.dataset.ciclo = fase;
     document.body.dataset.theme = temaEscuro ? 'dark' : 'light';
@@ -1765,8 +1800,8 @@ const vidaOciosa = {
     'AGT-005': {
       acao: 'descansar_sofa',
       timer: 180,
-      destX: 734,
-      destY: 358,
+      destX: 729,
+      destY: 360,
       dirParado: 'down',
       texto: 'Explorando referências de design no sofá 🎨',
       zonaLabel: 'Sofá do Lounge',
@@ -2050,13 +2085,29 @@ function obterCatalogoAtividadesSolo(id) {
     },
     {
       acao: 'descansar_sofa',
-      destX: 696 + (idx % 3) * 34,
-      destY: 358,
+      destX: ((window.GruppeRendererShared?.LAYOUT_ESCRITORIO?.sofa?.x ?? 682) + 19 + (idx % 3) * 28),
+      destY: ((window.GruppeRendererShared?.LAYOUT_ESCRITORIO?.sofa?.y ?? 342) + 18),
       dirParado: 'down',
       icone: '♪',
       zonaLabel: 'Sofá do Lounge',
       texto: 'Pausa tranquila no sofá do Lounge...',
       duracao: 520
+    },
+    {
+      acao: 'pausa_bistro',
+      destX: (() => {
+        const mb = window.GruppeRendererShared?.LAYOUT_ESCRITORIO?.mesaBistro || { cx: 805, cy: 134 };
+        return [mb.cx - 29, mb.cx, mb.cx + 29][idx % 3];
+      })(),
+      destY: (() => {
+        const mb = window.GruppeRendererShared?.LAYOUT_ESCRITORIO?.mesaBistro || { cx: 805, cy: 134 };
+        return [mb.cy, mb.cy + 26, mb.cy][idx % 3];
+      })(),
+      dirParado: ['right', 'up', 'left'][idx % 3],
+      icone: '☕',
+      zonaLabel: 'Mesa Bistrô',
+      texto: 'Pausa leve na mesa bistrô do Lounge ☕',
+      duracao: 460
     },
     {
       acao: 'conferir_kanban',
@@ -2672,6 +2723,16 @@ function atualizarRotinaOciosa() {
 
 // ── 6. Sincronização SSE e Atualização de Estado ────────────────────────────
 let sseConectado = false;
+let ultimoErroBuildIde = null;
+
+function dispararCutInOverdrive(opcoes = {}) {
+  if (!isModoAnimeCyber()) return false;
+  const disparou = Boolean(window.GruppeAnimeCyber?.dispararCutInAnime?.(opcoes));
+  if (disparou) {
+    window.GruppeMusicaAmbiente?.tocarCutInAnime?.({ tipo: opcoes.tipo || 'overdrive' });
+  }
+  return disparou;
+}
 
 function conectarSSE() {
   const evtSource = new EventSource('/events');
@@ -2704,12 +2765,69 @@ function conectarSSE() {
   });
   evtSource.addEventListener('ide_telemetry', (event) => {
     try {
-      window.GruppeLiveChat?.receberTelemetriaIde?.(JSON.parse(event.data));
+      const dados = JSON.parse(event.data);
+      window.GruppeLiveChat?.receberTelemetriaIde?.(dados);
+      window.GruppeClima?.atualizarSaudePorTelemetriaIde?.(dados);
+
+      const brutoErr = dados?.telemetry?.diagnostics?.errors ?? dados?.alertasHarness;
+      const errs = Number(brutoErr);
+      if (Number.isFinite(errs)) {
+        if (ultimoErroBuildIde !== null && ultimoErroBuildIde > 0 && errs === 0) {
+          dispararCutInOverdrive({
+            personaId: 'AGT-001',
+            tipo: 'verde',
+            etiqueta: 'TUDO VERDE',
+            titulo: 'Verificações Aprovadas',
+            subtitulo: 'Ambiente voltou ao estado verde sem erros'
+          });
+        } else if (errs > 0 && (ultimoErroBuildIde === null || ultimoErroBuildIde === 0)) {
+          dispararCutInOverdrive({
+            personaId: 'AGT-002',
+            tipo: 'alerta',
+            etiqueta: 'ALERTA CRÍTICO',
+            titulo: 'Atenção na Verificação',
+            subtitulo: `${errs} ocorrência(s) aguardando revisão`
+          });
+        }
+        ultimoErroBuildIde = errs;
+      }
     } catch {}
   });
   evtSource.addEventListener('ralph_stream', (event) => {
     try {
-      window.GruppeRalphLive?.receberStream?.(JSON.parse(event.data));
+      const payload = JSON.parse(event.data);
+      window.GruppeRalphLive?.receberStream?.(payload);
+      if (payload?.kind === 'event' && payload?.event?.tipo === 'evento') {
+        const ev = payload.event;
+        if (ev.evento === 'concluida' || (ev.evento === 'fim_run' && ev.resultado === 'ok')) {
+          dispararCutInOverdrive({
+            personaId: ev.persona || 'AGT-001',
+            tipo: 'overdrive',
+            etiqueta: 'OVERDRIVE',
+            titulo: ev.evento === 'fim_run' ? 'Lote Finalizado' : 'Entrega Concluída',
+            subtitulo: ev.evento === 'fim_run'
+              ? `${ev.processados || 0} item(ns) concluído(s) com sucesso`
+              : `${ev.id || 'Item'} finalizado em ${ev.tentativas || 1} tentativa(s)`
+          });
+        } else if (ev.evento === 'rollback_safepoint' || ev.evento === 'circuit_breaker') {
+          dispararCutInOverdrive({
+            personaId: ev.persona || 'AGT-001',
+            tipo: 'alerta',
+            etiqueta: 'ALERTA CRÍTICO',
+            titulo: 'Execução Pausada',
+            subtitulo: ev.evento === 'rollback_safepoint'
+              ? 'Ponto seguro restaurado para revisão'
+              : 'Interrupção preventiva acionada'
+          });
+        }
+      }
+    } catch {}
+  });
+  evtSource.addEventListener('pacotes_update', (event) => {
+    try {
+      const dados = JSON.parse(event.data);
+      window.GruppePacotesPainel?.receberEstado?.(dados);
+      window.GruppeKanban?.invalidarEAtualizar?.();
     } catch {}
   });
   evtSource.addEventListener('lotes_update', (event) => {
@@ -2810,7 +2928,10 @@ function atualizarIndicadorParalelismoHeader(colabs) {
 }
 
 function atualizarEstado(data) {
+  const estadoAnterior = estadoAtual;
   estadoAtual = data;
+  window.GruppeNotificacoes?.processarMudancaEstado?.(estadoAnterior, data);
+  window.GruppeTelemetria?.registrarSnapshot?.(data);
   renderizarCards(data.colaboradores || {});
   renderizarFeed(data.historico_atividades || []);
   atualizarIndicadorProjetorHeader();
@@ -3140,6 +3261,11 @@ function pontoSobreQuadroQA(mx, my) {
   return mx >= 380 && mx <= 436 && my >= 114 && my <= 176;
 }
 
+function pontoSobreQuadroKanban(mx, my) {
+  // Quadro Kanban na parede superior da Engenharia (x: 28..204, y: 12..72)
+  return mx >= 28 && mx <= 204 && my >= 12 && my <= 72;
+}
+
 function encontrarAgenteSobPonto(mx, my) {
   const agentesFrenteParaTras = Object.entries(agentesRender).sort(([, a], [, b]) => {
     const ay = a.renderY ?? a.y;
@@ -3205,13 +3331,15 @@ canvas.addEventListener('pointermove', (e) => {
   hoveredAgentId = agenteSobMouse;
   hoveredTerminal = !agenteSobMouse && pontoSobreTerminalNexusPC(ponto.x, ponto.y);
   hoveredQuadroQa = !agenteSobMouse && !hoveredTerminal && pontoSobreQuadroQA(ponto.x, ponto.y);
-  canvas.style.cursor = (agenteSobMouse || hoveredTerminal || hoveredQuadroQa) ? 'pointer' : 'grab';
+  hoveredQuadroKanban = !agenteSobMouse && !hoveredTerminal && !hoveredQuadroQa && pontoSobreQuadroKanban(ponto.x, ponto.y);
+  canvas.style.cursor = (agenteSobMouse || hoveredTerminal || hoveredQuadroQa || hoveredQuadroKanban) ? 'pointer' : 'grab';
 });
 
 canvas.addEventListener('pointerleave', () => {
   hoveredAgentId = null;
   hoveredTerminal = false;
   hoveredQuadroQa = false;
+  hoveredQuadroKanban = false;
 });
 
 canvas.addEventListener('wheel', (e) => {
@@ -3269,6 +3397,13 @@ canvas.addEventListener('click', (e) => {
   const agenteId = encontrarAgenteSobPonto(ponto.x, ponto.y);
   if (agenteId) {
     abrirTrainerCard(agenteId);
+    return;
+  }
+  if (window.GruppeMicroInteracoes?.tratarCliquePet?.(ponto.x, ponto.y)) {
+    return;
+  }
+  if (pontoSobreQuadroKanban(ponto.x, ponto.y)) {
+    window.GruppeKanban?.abrir?.();
     return;
   }
   if (pontoSobreTerminalNexusPC(ponto.x, ponto.y)) {
@@ -6425,10 +6560,18 @@ function atualizarEDesenharAgentes(opcoes = {}) {
       }
 
       const isHQSleep = isModoQuadrinhosHQ();
+      const isAnimeSleep = isModoAnimeCyber();
       if (isHQSleep) {
         const spriteSonoHQ = window.GruppeQuadrinhosHQ.obterSpriteAgenteHQ(id, 'down', 0, true);
         ctx.save();
         ctx.drawImage(spriteSonoHQ, 16, 4, 64, 52, sx - 24, sy - 34, 48, 36);
+        ctx.restore();
+      } else if (isAnimeSleep) {
+        const spriteSonoAnime = window.GruppeAnimeCyber.obterSpriteAgenteAnime(id, 'down', 0, true);
+        ctx.save();
+        if (spriteSonoAnime) {
+          ctx.drawImage(spriteSonoAnime, 16, 4, 64, 52, sx - 24, sy - 34, 48, 36);
+        }
         ctx.restore();
       } else {
         const spriteSono = criarSpriteGBA(id, 'down', 0, true);
@@ -6437,7 +6580,7 @@ function atualizarEDesenharAgentes(opcoes = {}) {
         ctx.restore();
       }
 
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isAnimeSleep ? '#E2E8F0' : '#FFFFFF';
       ctx.fillRect(camaSono.x + 6, camaSono.y + 34, camaSono.w - 12, 5);
       ctx.fillStyle = camaSono.cor;
       ctx.fillRect(camaSono.x + 6, camaSono.y + 39, camaSono.w - 12, 28);
@@ -6446,6 +6589,11 @@ function atualizarEDesenharAgentes(opcoes = {}) {
         ctx.lineWidth = 2;
         ctx.strokeRect(camaSono.x + 6, camaSono.y + 34, camaSono.w - 12, 33);
         window.GruppeQuadrinhosHQ.desenharCrachaAgenteHQ(ctx, sx, sy + 16, id, ag.nome, ag.cor, null, false);
+      } else if (isAnimeSleep) {
+        ctx.strokeStyle = '#22D3EE';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(camaSono.x + 6, camaSono.y + 34, camaSono.w - 12, 33);
+        window.GruppeAnimeCyber.desenharCrachaAgenteAnime(ctx, sx, sy + 16, id, ag.nome, ag.cor, null, false);
       } else {
         const tagW = 68;
         const tagH = 15;
@@ -6501,12 +6649,9 @@ function atualizarEDesenharAgentes(opcoes = {}) {
       ctx.stroke();
     }
 
-    // Sombra oval sob os pés
+    // Sombra oval sob os pés (+ reflexo especular em tempo real no piso polido do modo Anime)
     const isHQAgente = isModoQuadrinhosHQ();
-    ctx.fillStyle = isHQAgente ? '#090D16' : 'rgba(15, 23, 42, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(px + (isHQAgente ? 2 : 0), ag.y + 13, 15, 6.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const isAnimeAgente = isModoAnimeCyber();
 
     // Piscada natural assíncrona entre os agentes (6 frames a cada ~3 segundos)
     const blinkSeed = (parseInt(id.slice(-1), 10) || 1) * 37;
@@ -6514,9 +6659,20 @@ function atualizarEDesenharAgentes(opcoes = {}) {
 
     const spriteCanvas = isHQAgente
       ? window.GruppeQuadrinhosHQ.obterSpriteAgenteHQ(id, ag.dir, ag.walkFrame, isBlinking)
-      : criarSpriteGBA(id, ag.dir, ag.walkFrame, isBlinking);
-    const sw = isHQAgente ? 52 : 44;
-    const sh = isHQAgente ? 72 : 66;
+      : (isAnimeAgente
+        ? window.GruppeAnimeCyber.obterSpriteAgenteAnime(id, ag.dir, ag.walkFrame, isBlinking)
+        : criarSpriteGBA(id, ag.dir, ag.walkFrame, isBlinking));
+    const sw = (isHQAgente || isAnimeAgente) ? 52 : 44;
+    const sh = (isHQAgente || isAnimeAgente) ? 72 : 66;
+
+    if (isAnimeAgente && window.GruppeAnimeCyber?.desenharSombraContatoEReflexoAnime) {
+      window.GruppeAnimeCyber.desenharSombraContatoEReflexoAnime(ctx, spriteCanvas, px, py, ag.y, sw, sh);
+    } else {
+      ctx.fillStyle = isHQAgente ? '#090D16' : (isAnimeAgente ? 'rgba(6, 10, 26, 0.56)' : 'rgba(15, 23, 42, 0.24)');
+      ctx.beginPath();
+      ctx.ellipse(px + (isHQAgente ? 2 : 0), ag.y + 13, 15, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     const isFlashing = noRingue && (
       (isPrimeiroLutador && batalhaGBA.flashAlex > 0 && batalhaGBA.flashAlex % 2 === 0) ||
@@ -6608,11 +6764,13 @@ function atualizarEDesenharAgentes(opcoes = {}) {
     const opcoesBalao = {
       abaixo: balaoAbaixo,
       dx: dxBalaoRadial,
-      offsetAbaixo: crachaAbaixo ? 36 : (isHQAgente ? 38 : 23)
+      offsetAbaixo: crachaAbaixo ? 36 : ((isHQAgente || isAnimeAgente) ? 38 : 23)
     };
 
     if (isHQAgente) {
       window.GruppeQuadrinhosHQ.desenharCrachaAgenteHQ(ctx, px, py, id, ag.nome, ag.cor, infoModo, opcoesCracha);
+    } else if (isAnimeAgente) {
+      window.GruppeAnimeCyber.desenharCrachaAgenteAnime(ctx, px, py, id, ag.nome, ag.cor, infoModo, opcoesCracha);
     } else {
       const tagW = 68;
       const tagH = 15;
@@ -6646,12 +6804,16 @@ function atualizarEDesenharAgentes(opcoes = {}) {
       if (!apenasDesenhar) ag.emoteTimer--;
       if (isHQAgente) {
         window.GruppeQuadrinhosHQ.desenharEmoteBubbleHQ(ctx, px, py, ag.emote, opcoesBalao, globalTick);
+      } else if (isAnimeAgente) {
+        window.GruppeAnimeCyber.desenharEmoteBubbleAnime(ctx, px, py, ag.emote, opcoesBalao, globalTick);
       } else {
         desenharEmoteBubbleGBA(px, py, ag.emote, opcoesBalao);
       }
     } else if (!noRingue && !emMovimento && fullText) {
       if (isHQAgente) {
         window.GruppeQuadrinhosHQ.desenharTextBoxAgenteHQ(ctx, px, py, id, ag.nome, ag.cor, fullText, ag.typedLen, opcoesBalao, WORLD_WIDTH);
+      } else if (isAnimeAgente) {
+        window.GruppeAnimeCyber.desenharTextBoxAgenteAnime(ctx, px, py, id, ag.nome, ag.cor, fullText, ag.typedLen, opcoesBalao, WORLD_WIDTH);
       } else {
         desenharTextBoxAgenteGBA(px, py, id, ag.nome, ag.cor, fullText, ag.typedLen, opcoesBalao);
       }
@@ -6711,57 +6873,25 @@ function atualizarEDesenharParticulas(opcoes = {}) {
 let staticWorldCanvas = null;
 let staticWorldKey = '';
 
-function comContextoCanvas(tempCtx, fn) {
-  const prevCtx = ctx;
-  ctx = tempCtx;
-  try {
-    return fn();
-  } finally {
-    ctx = prevCtx;
-  }
+function limparCacheSpritesGBA() {
+  Object.keys(SPRITE_CACHE).forEach((k) => {
+    delete SPRITE_CACHE[k];
+  });
 }
 
-function obterCacheCenarioEstatico(modoHQ, faseDia) {
-  if (!staticWorldCanvas) {
-    staticWorldCanvas = document.createElement('canvas');
-    staticWorldCanvas.width = WORLD_WIDTH;
-    staticWorldCanvas.height = WORLD_HEIGHT;
+function obterChaveRenderizador(estiloChave) {
+  if (estiloChave === true || estiloChave === 'hq' || estiloChave === 'quadrinhos') {
+    return window.GruppeQuadrinhosHQ ? 'hq' : 'gba';
   }
-  const key = `${modoHQ ? 'hq' : 'gba'}|${faseDia}`;
-  if (staticWorldKey === key) return staticWorldCanvas;
+  if (estiloChave === 'anime' || estiloChave === 'cyberpunk') {
+    return window.GruppeAnimeCyber ? 'anime' : 'gba';
+  }
+  return 'gba';
+}
 
-  const sCtx = staticWorldCanvas.getContext('2d');
-  sCtx.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  const hq = window.GruppeQuadrinhosHQ;
-
-  comContextoCanvas(sCtx, () => {
-    if (modoHQ) {
-      hq.desenharPisoCleanHQ(sCtx, WORLD_WIDTH, WORLD_HEIGHT);
-      hq.desenharParedeSuperiorPanoramicaHQ(sCtx, WORLD_WIDTH, faseDia, 0);
-      desenharFeixesLuzJanelas();
-      hq.desenharDivisoriasEPortasHQ(sCtx, WORLD_HEIGHT);
-
-      hq.desenharMesaTrabalhoHQ(sCtx, 52, 124, 'Bancada Alex', '#0047BB', false, faseDia, 0, null);
-      hq.desenharMesaTrabalhoHQ(sCtx, 252, 124, 'Bancada Sofia', '#059669', false, faseDia, 0, null);
-      hq.desenharMesaTrabalhoHQ(sCtx, 452, 124, 'Bancada Helena', '#7C3AED', false, faseDia, 0, null);
-      hq.desenharMesaTrabalhoHQ(sCtx, 52, 272, 'Bancada Marcus', '#D97706', false, faseDia, 0, null);
-      hq.desenharMesaTrabalhoHQ(sCtx, 252, 272, 'Bancada Maya', '#DB2777', false, faseDia, 0, null);
-      hq.desenharMesaTrabalhoHQ(sCtx, 452, 272, 'Bancada Dante', '#EA580C', false, faseDia, 0, null);
-
-      hq.desenharSalaReuniaoHQ(sCtx, { colaboradores: {} }, 0);
-      hq.desenharLoungePingPongHQ(
-        sCtx, 0, pingPong, ['AGT-001', 'AGT-002'], false, {}, null, null,
-        { prontos: false, modo: '1p', jogadores: [] }, FLIPERAMA_POS, fliperamaState,
-        { atualizarLogica: false }
-      );
-      hq.desenharRingueBoxeBaseHQ(sCtx);
-      hq.desenharDormitorioHQ(sCtx, CAMAS_DORMITORIO, desenharMicroAcessorioCriadoMudo);
-      hq.desenharPlantaHQ(sCtx, 18, 96);
-      hq.desenharPlantaHQ(sCtx, 594, 372);
-      hq.desenharBebedouroHQ(sCtx, 602, 92, 1);
-      hq.desenharPlantaHQ(sCtx, 18, 705);
-      hq.desenharPlantaHQ(sCtx, 1160, 372);
-    } else {
+const RENDERIZADORES = {
+  gba: {
+    desenharCenarioEstatico(sCtx) {
       desenharPisoCleanGBA();
       desenharParedeSuperiorPanoramica();
       desenharFeixesLuzJanelas();
@@ -6790,7 +6920,247 @@ function obterCacheCenarioEstatico(modoHQ, faseDia) {
       desenharBebedouroGBA(602, 92);
       desenharPlantaGBA(18, 705);
       desenharPlantaGBA(1160, 372);
+    },
+    desenharJanelaPanoramica(_ctx, wx, ww, idx, faseDia, _globalTick, cor) {
+      desenharJanelaPanoramicaGBA(wx, ww, idx, faseDia, cor);
+    },
+    desenharRelogioPonteiros() {
+      desenharRelogioPonteirosGBA();
+    },
+    desenharQuadroQa(_ctx, _globalTick, qaInfo, hovered) {
+      desenharQuadroQaGBA(qaInfo, hovered);
+    },
+    desenharPainelLanetteDinamico() {
+      desenharPainelLanetteDinamicoGBA();
+    },
+    desenharMesaTrabalhoAtivaOverlay(_ctx, x, y, cor) {
+      desenharMesaTrabalhoAtivaOverlayGBA(x, y, cor);
+    },
+    desenharSalaReuniaoDinamica() {
+      desenharHologramaSalaReuniaoGBA();
+      desenharBaseProjetorIAAoPiso();
+    },
+    desenharLoungeDinamico() {
+      desenharLoungeDinamicoGBA();
+    },
+    desenharRingueFrente() {
+      desenharRingueBoxeFrenteEHUDBatalha({ atualizarLogica: false });
+    },
+    limparCacheSprites: limparCacheSpritesGBA
+  },
+  hq: {
+    desenharCenarioEstatico(sCtx, faseDia) {
+      const hq = window.GruppeQuadrinhosHQ;
+      hq.desenharPisoCleanHQ(sCtx, WORLD_WIDTH, WORLD_HEIGHT);
+      hq.desenharParedeSuperiorPanoramicaHQ(sCtx, WORLD_WIDTH, faseDia, 0);
+      desenharFeixesLuzJanelas();
+      hq.desenharDivisoriasEPortasHQ(sCtx, WORLD_HEIGHT);
+
+      hq.desenharMesaTrabalhoHQ(sCtx, 52, 124, 'Bancada Alex', '#0047BB', false, faseDia, 0, null);
+      hq.desenharMesaTrabalhoHQ(sCtx, 252, 124, 'Bancada Sofia', '#059669', false, faseDia, 0, null);
+      hq.desenharMesaTrabalhoHQ(sCtx, 452, 124, 'Bancada Helena', '#7C3AED', false, faseDia, 0, null);
+      hq.desenharMesaTrabalhoHQ(sCtx, 52, 272, 'Bancada Marcus', '#D97706', false, faseDia, 0, null);
+      hq.desenharMesaTrabalhoHQ(sCtx, 252, 272, 'Bancada Maya', '#DB2777', false, faseDia, 0, null);
+      hq.desenharMesaTrabalhoHQ(sCtx, 452, 272, 'Bancada Dante', '#EA580C', false, faseDia, 0, null);
+
+      hq.desenharSalaReuniaoHQ(sCtx, { colaboradores: {} }, 0);
+      hq.desenharLoungePingPongHQ(
+        sCtx, 0, pingPong, ['AGT-001', 'AGT-002'], false, {}, null, null,
+        { prontos: false, modo: '1p', jogadores: [] }, FLIPERAMA_POS, fliperamaState,
+        { atualizarLogica: false }
+      );
+      hq.desenharRingueBoxeBaseHQ(sCtx);
+      hq.desenharDormitorioHQ(sCtx, CAMAS_DORMITORIO, desenharMicroAcessorioCriadoMudo);
+      hq.desenharPlantaHQ(sCtx, 18, 96);
+      hq.desenharPlantaHQ(sCtx, 594, 372);
+      hq.desenharBebedouroHQ(sCtx, 602, 92, 1);
+      hq.desenharPlantaHQ(sCtx, 18, 705);
+      hq.desenharPlantaHQ(sCtx, 1160, 372);
+    },
+    desenharJanelaPanoramica(targetCtx, wx, ww, idx, faseDia, tick, cor) {
+      window.GruppeQuadrinhosHQ.desenharJanelaPanoramicaHQ(targetCtx, wx, ww, idx, faseDia, tick, cor);
+    },
+    desenharRelogioPonteiros(targetCtx) {
+      window.GruppeQuadrinhosHQ.desenharRelogioPonteirosHQ(targetCtx);
+    },
+    desenharQuadroQa(targetCtx, tick, qaInfo, hovered) {
+      window.GruppeQuadrinhosHQ.desenharQuadroQaHQ(targetCtx, tick, qaInfo, hovered);
+    },
+    desenharPainelLanetteDinamico(targetCtx, tick, buildTelemetry) {
+      window.GruppeQuadrinhosHQ.desenharPainelLanetteDinamicoHQ(targetCtx, tick, buildTelemetry);
+    },
+    desenharMesaTrabalhoAtivaOverlay(targetCtx, x, y, cor, tick) {
+      window.GruppeQuadrinhosHQ.desenharMesaTrabalhoAtivaOverlayHQ(targetCtx, x, y, cor, tick);
+    },
+    desenharSalaReuniaoDinamica(targetCtx, estado, tick, projetorPos, intensidadeHolo) {
+      const hq = window.GruppeQuadrinhosHQ;
+      hq.desenharHologramaSalaReuniaoHQ(targetCtx, estado, tick);
+      hq.desenharBaseProjetorIAAoPisoHQ(targetCtx, projetorPos, intensidadeHolo, tick);
+    },
+    desenharLoungeDinamico(targetCtx, args) {
+      window.GruppeQuadrinhosHQ.desenharLoungeDinamicoHQ(
+        targetCtx,
+        args.globalTick,
+        args.pingPong,
+        args.duplaPingPong,
+        args.jogando,
+        args.agentesRender,
+        args.infoFliperama,
+        args.fliperamaPos,
+        args.fliperamaState
+      );
+    },
+    desenharRingueFrente(targetCtx, args) {
+      window.GruppeQuadrinhosHQ.desenharRingueBoxeFrenteEHUDBatalhaHQ(
+        targetCtx,
+        args.globalTick,
+        args.prontos,
+        args.sparAtivo,
+        args.duplaRingue,
+        args.agentesRender,
+        args.estadoAtual,
+        args.batalhaGBA,
+        args.AudioGBA,
+        args.adicionarParticula,
+        { atualizarLogica: false }
+      );
+    },
+    limparCacheSprites() {
+      window.GruppeQuadrinhosHQ?.limparCacheSpritesHQ?.();
     }
+  },
+  anime: {
+    desenharCenarioEstatico(sCtx, faseDia) {
+      const anime = window.GruppeAnimeCyber;
+      anime.desenharPisoAnime(sCtx, WORLD_WIDTH, WORLD_HEIGHT);
+      anime.desenharParedeSuperiorPanoramicaAnime(sCtx, WORLD_WIDTH, faseDia, 0);
+      desenharFeixesLuzJanelas();
+      anime.desenharDivisoriasEPortasAnime(sCtx, WORLD_HEIGHT);
+
+      anime.desenharMesaTrabalhoAnime(sCtx, 52, 124, 'Bancada Alex', '#2563EB', false, faseDia, 0, 'AGT-001');
+      anime.desenharMesaTrabalhoAnime(sCtx, 252, 124, 'Bancada Sofia', '#10B981', false, faseDia, 0, 'AGT-002');
+      anime.desenharMesaTrabalhoAnime(sCtx, 452, 124, 'Bancada Helena', '#7C3AED', false, faseDia, 0, 'AGT-003');
+      anime.desenharMesaTrabalhoAnime(sCtx, 52, 272, 'Bancada Marcus', '#D97706', false, faseDia, 0, 'AGT-004');
+      anime.desenharMesaTrabalhoAnime(sCtx, 252, 272, 'Bancada Maya', '#DB2777', false, faseDia, 0, 'AGT-005');
+      anime.desenharMesaTrabalhoAnime(sCtx, 452, 272, 'Bancada Dante', '#EA580C', false, faseDia, 0, 'AGT-007');
+
+      anime.desenharSalaReuniaoAnime(sCtx, { colaboradores: {} }, 0, faseDia);
+      anime.desenharLoungePingPongAnime(
+        sCtx, 0, pingPong, ['AGT-001', 'AGT-002'], false, {}, null,
+        { prontos: false, modo: '1p', jogadores: [] }, FLIPERAMA_POS, fliperamaState,
+        { atualizarLogica: false, faseDia }
+      );
+      anime.desenharRingueBoxeBaseAnime(sCtx);
+      anime.desenharDormitorioAnime(sCtx, CAMAS_DORMITORIO, desenharMicroAcessorioCriadoMudo, faseDia);
+      anime.desenharPlantaAnime(sCtx, 18, 96);
+      anime.desenharPlantaAnime(sCtx, 594, 372);
+      anime.desenharBebedouroAnime(sCtx, 602, 92, 1);
+      anime.desenharPlantaAnime(sCtx, 18, 705);
+      anime.desenharPlantaAnime(sCtx, 1160, 372);
+    },
+    desenharJanelaPanoramica(targetCtx, wx, ww, idx, faseDia, tick, cor, opcoes) {
+      window.GruppeAnimeCyber.desenharJanelaPanoramicaAnime(targetCtx, wx, ww, idx, faseDia, tick, cor, opcoes);
+    },
+    desenharRelogioPonteiros(targetCtx) {
+      window.GruppeAnimeCyber.desenharRelogioPonteirosAnime(targetCtx);
+    },
+    desenharQuadroQa(targetCtx, tick, qaInfo, hovered) {
+      window.GruppeAnimeCyber.desenharQuadroQaAnime(targetCtx, tick, qaInfo, hovered);
+    },
+    desenharPainelLanetteDinamico(targetCtx, tick, buildTelemetry) {
+      window.GruppeAnimeCyber.desenharPainelLanetteDinamicoAnime(targetCtx, tick, buildTelemetry);
+    },
+    desenharMesaTrabalhoAtivaOverlay(targetCtx, x, y, cor, tick) {
+      window.GruppeAnimeCyber.desenharMesaTrabalhoAtivaOverlayAnime(targetCtx, x, y, cor, tick);
+    },
+    desenharSalaReuniaoDinamica(targetCtx, estado, tick, projetorPos, intensidadeHolo) {
+      const anime = window.GruppeAnimeCyber;
+      anime.desenharHologramaSalaReuniaoAnime(targetCtx, estado, tick);
+      anime.desenharBaseProjetorIAAoPisoAnime(targetCtx, projetorPos, intensidadeHolo, tick);
+    },
+    desenharLoungeDinamico(targetCtx, args) {
+      window.GruppeAnimeCyber.desenharLoungeDinamicoAnime(
+        targetCtx,
+        args.globalTick,
+        args.pingPong,
+        args.duplaPingPong,
+        args.jogando,
+        args.agentesRender,
+        args.infoFliperama,
+        args.fliperamaPos,
+        args.fliperamaState
+      );
+    },
+    desenharLoungeFrente(targetCtx, args) {
+      window.GruppeAnimeCyber?.desenharOclusaoLoungeAnime?.(targetCtx, args.agentesRender);
+    },
+    desenharTrilhasNeurais(targetCtx, args) {
+      window.GruppeAnimeCyber?.desenharTrilhasNeuraisAnime?.(targetCtx, args);
+    },
+    desenharCutIn(targetCtx, viewW, viewH, args) {
+      return window.GruppeAnimeCyber?.desenharCutInAnime?.(targetCtx, viewW, viewH, args) || false;
+    },
+    desenharRingueFrente(targetCtx, args) {
+      window.GruppeAnimeCyber.desenharRingueBoxeFrenteEHUDBatalhaAnime(
+        targetCtx,
+        args.globalTick,
+        args.prontos,
+        args.sparAtivo,
+        args.duplaRingue,
+        args.agentesRender,
+        args.estadoAtual,
+        args.batalhaGBA,
+        args.AudioGBA,
+        args.adicionarParticula,
+        { atualizarLogica: false }
+      );
+    },
+    limparCacheSprites() {
+      window.GruppeAnimeCyber?.limparCacheSpritesAnime?.();
+    }
+  }
+};
+
+function obterRenderizador(estiloChave) {
+  return RENDERIZADORES[obterChaveRenderizador(estiloChave)] || RENDERIZADORES.gba;
+}
+
+function limparCachesSpritesInativos(estiloAtivo) {
+  const chaveAtiva = obterChaveRenderizador(estiloAtivo);
+  ['gba', 'hq', 'anime'].forEach((k) => {
+    if (k !== chaveAtiva) {
+      RENDERIZADORES[k].limparCacheSprites();
+    }
+  });
+  staticWorldKey = '';
+}
+
+function comContextoCanvas(tempCtx, fn) {
+  const prevCtx = ctx;
+  ctx = tempCtx;
+  try {
+    return fn();
+  } finally {
+    ctx = prevCtx;
+  }
+}
+
+function obterCacheCenarioEstatico(estiloChave, faseDia) {
+  if (!staticWorldCanvas) {
+    staticWorldCanvas = document.createElement('canvas');
+    staticWorldCanvas.width = WORLD_WIDTH;
+    staticWorldCanvas.height = WORLD_HEIGHT;
+  }
+  const modo = obterChaveRenderizador(estiloChave);
+  const key = `${modo}|${faseDia}`;
+  if (staticWorldKey === key) return staticWorldCanvas;
+
+  const sCtx = staticWorldCanvas.getContext('2d');
+  sCtx.clearRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  const renderizador = RENDERIZADORES[modo] || RENDERIZADORES.gba;
+
+  comContextoCanvas(sCtx, () => {
+    renderizador.desenharCenarioEstatico(sCtx, faseDia);
   });
 
   staticWorldKey = key;
@@ -7307,8 +7677,8 @@ function avancarLogicaTick() {
 
 function desenharVaporCafeLounge() {
   // Vapor sutil subindo da estação de café do Lounge (Onda 4.5.5)
-  const cx = 696;
-  const cy = 116;
+  const cx = isModoAnimeCyber() ? 677 : 696;
+  const cy = isModoAnimeCyber() ? 94 : 116;
   ctx.save();
   for (let i = 0; i < 3; i++) {
     const fase = ((globalTick * 0.035) + i * 0.33) % 1;
@@ -7398,11 +7768,13 @@ function renderizarCena(dtScale = 1) {
   ctx.translate(-camX, -camY);
 
   const modoHQ = isModoQuadrinhosHQ();
-  const hq = window.GruppeQuadrinhosHQ;
+  const modoAnime = isModoAnimeCyber();
   const faseAtualLoop = obterFaseDiaAtual();
+  const estiloChave = obterChaveRenderizador(estiloVisualAtual);
+  const renderizador = obterRenderizador(estiloChave);
 
   // 1. Cenário estático em cache offscreen (recortado exatamente para a área visível do mundo)
-  const staticCanvas = obterCacheCenarioEstatico(modoHQ, faseAtualLoop);
+  const staticCanvas = obterCacheCenarioEstatico(estiloChave, faseAtualLoop);
   const srcX = Math.max(0, camX);
   const srcY = Math.max(0, camY);
   const srcW = Math.max(0, Math.min(WORLD_WIDTH - srcX, effViewW - Math.max(0, -camX)));
@@ -7415,32 +7787,62 @@ function renderizarCena(dtScale = 1) {
   const janelasVisiveis = [
     { wx: 254, idx: 0, cor: '#0047BB' },
     { wx: 740, idx: 1, cor: '#0047BB' },
-    { wx: 1436, idx: 2, cor: modoHQ ? '#475569' : '#475569' }
+    { wx: 1436, idx: 2, cor: '#475569' }
   ];
+  const movimentoReduzidoLoop = prefereMovimentoReduzido();
   for (const j of janelasVisiveis) {
     if (j.wx + 265 >= camX && j.wx <= camRight) {
-      if (modoHQ) {
-        hq.desenharJanelaPanoramicaHQ(ctx, j.wx, 260, j.idx, faseAtualLoop, globalTick, j.cor);
-      } else {
-        desenharJanelaPanoramicaGBA(j.wx, 260, j.idx, faseAtualLoop, j.cor);
-      }
+      renderizador.desenharJanelaPanoramica(ctx, j.wx, 260, j.idx, faseAtualLoop, globalTick, j.cor, {
+        movimentoReduzido: movimentoReduzidoLoop
+      });
+    }
+  }
+  window.GruppeClima?.desenharClimaJanelas?.(ctx, janelasVisiveis, camX, camRight, globalTick, modoHQ, modoAnime);
+
+  if (204 >= camX && 28 <= camRight) {
+    const resumoKanban = window.GruppeKanban?.obterResumoVisual?.();
+    if (resumoKanban) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.fillRect(30, 56, 172, 14);
+      ctx.font = 'bold 8px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FDE68A';
+      ctx.fillText(`💡${resumoKanban.ideias ?? 0}`, 52, 66);
+      ctx.fillStyle = '#7DD3FC';
+      ctx.fillText(`🚧${resumoKanban.emDesenvolvimento ?? 0}`, 94, 66);
+      ctx.fillStyle = '#C4B5FD';
+      ctx.fillText(`🧪${resumoKanban.emTestes ?? 0}`, 136, 66);
+      ctx.fillStyle = '#FCA5A5';
+      ctx.fillText(`🐛${resumoKanban.correcoes ?? 0}`, 178, 66);
+      ctx.restore();
+    }
+    if (hoveredQuadroKanban) {
+      ctx.save();
+      ctx.strokeStyle = '#38BDF8';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(26, 10, 180, 64);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fillRect(46, 76, 140, 18);
+      ctx.fillStyle = '#38BDF8';
+      ctx.font = 'bold 9px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('📋 Abrir Quadro Kanban', 116, 88);
+      ctx.restore();
     }
   }
 
   if (554 + 24 >= camX && 554 - 24 <= camRight) {
-    if (modoHQ) hq.desenharRelogioPonteirosHQ(ctx);
-    else desenharRelogioPonteirosGBA();
+    renderizador.desenharRelogioPonteiros(ctx);
   }
 
   if (440 >= camX && 376 <= camRight) {
     const qaInfo = window.GruppeQA?.obterResumoVisual?.() || null;
-    if (modoHQ) hq.desenharQuadroQaHQ(ctx, globalTick, qaInfo, hoveredQuadroQa);
-    else desenharQuadroQaGBA(qaInfo, hoveredQuadroQa);
+    renderizador.desenharQuadroQa(ctx, globalTick, qaInfo, hoveredQuadroQa);
   }
 
   if (1172 >= camX && 1036 <= camRight) {
-    if (modoHQ) hq.desenharPainelLanetteDinamicoHQ(ctx, globalTick, obterTelemetriaBuildPainel());
-    else desenharPainelLanetteDinamicoGBA();
+    renderizador.desenharPainelLanetteDinamico(ctx, globalTick, obterTelemetriaBuildPainel());
     if (hoveredTerminal) {
       ctx.save();
       ctx.strokeStyle = '#38BDF8';
@@ -7481,44 +7883,44 @@ function renderizarCena(dtScale = 1) {
   ];
   for (const b of bancadasAtivas) {
     if (b.ativo && b.x + 115 >= camX && b.x <= camRight) {
-      if (modoHQ) {
-        hq.desenharMesaTrabalhoAtivaOverlayHQ(ctx, b.x, b.y, b.cor, globalTick);
-      } else {
-        desenharMesaTrabalhoAtivaOverlayGBA(b.x, b.y, b.cor);
-      }
+      renderizador.desenharMesaTrabalhoAtivaOverlay(ctx, b.x, b.y, b.cor, globalTick);
     }
   }
 
   if (camX < 640) {
-    if (modoHQ) {
-      hq.desenharHologramaSalaReuniaoHQ(ctx, estadoAtual, globalTick);
-      hq.desenharBaseProjetorIAAoPisoHQ(ctx, PROJETOR_IA_POS, intensidadeHoloIA, globalTick);
-    } else {
-      desenharHologramaSalaReuniaoGBA();
-      desenharBaseProjetorIAAoPiso();
-    }
+    renderizador.desenharSalaReuniaoDinamica(ctx, estadoAtual, globalTick, PROJETOR_IA_POS, intensidadeHoloIA);
   }
 
   if (camRight > 640 && camX < 1200) {
-    if (modoHQ) {
-      hq.desenharLoungeDinamicoHQ(
-        ctx,
-        globalTick,
-        pingPong,
-        obterDuplaPingPongAtiva(),
-        estaoNaMesaPingPongEmDupla(),
-        agentesRender,
-        obterJogadoresFliperamaAtivos(),
-        FLIPERAMA_POS,
-        fliperamaState
-      );
-    } else {
-      desenharLoungeDinamicoGBA();
-    }
+    renderizador.desenharLoungeDinamico(ctx, {
+      globalTick,
+      pingPong,
+      duplaPingPong: obterDuplaPingPongAtiva(),
+      jogando: estaoNaMesaPingPongEmDupla(),
+      agentesRender,
+      infoFliperama: obterJogadoresFliperamaAtivos(),
+      fliperamaPos: FLIPERAMA_POS,
+      fliperamaState
+    });
   }
 
   // 3. Atmosfera de Iluminação do Ciclo Dia/Noite (adaptada ao viewport efetivo com zoom)
   desenharAtmosferaCicloDiaNoite(camX, camY, effViewW, effViewH);
+  window.GruppeClima?.desenharIluminacaoAtmosferica?.(
+    ctx,
+    camX,
+    camY,
+    effViewW,
+    effViewH,
+    faseAtualLoop,
+    globalTick,
+    bancadasAtivas,
+    modoAnime,
+    { movimentoReduzido: movimentoReduzidoLoop }
+  );
+  if (isModoCyberpunk() && !modoAnime) {
+    window.GruppeClima?.desenharOverlayCyberpunk?.(ctx, camX, camY, effViewW, effViewH, globalTick, bancadasAtivas);
+  }
 
   // Projetor Holográfico da IA (visível apenas quando na Sala de Reunião)
   if (camX < 660) {
@@ -7526,34 +7928,68 @@ function renderizarCena(dtScale = 1) {
   }
   atualizarIndicadorProjetorHeader();
 
+  // Trilhas Neurais Diegéticas (rente ao piso, abaixo dos agentes — modo Anime Cyberpunk)
+  if (renderizador.desenharTrilhasNeurais) {
+    const ralphEstado = window.GruppeRalphLive?.obterEstado?.();
+    renderizador.desenharTrilhasNeurais(ctx, {
+      agentesRender,
+      estadoAtual,
+      globalTick,
+      movimentoReduzido: movimentoReduzidoLoop,
+      ralphAtivo: ['preparando', 'em_execucao', 'verificando'].includes(ralphEstado?.status),
+      ralphPersona: ralphEstado?.persona || 'AGT-001',
+      camX,
+      camRight
+    });
+  }
+
   // 4. Agentes (Quadrinhos HQ Hi-Fi ou Hi-Bit 32x48), Anel de Seleção, Emotes e Partículas
   desenharAnelDestaqueAgente();
   atualizarEDesenharAgentes({ atualizarLogica: false });
   desenharEmotesContextuais();
   atualizarEDesenharParticulas({ atualizarLogica: false });
+  window.GruppeMicroInteracoes?.atualizarERenderizar?.(ctx, {
+    dtScale,
+    tick: globalTick,
+    faseDia: faseAtualLoop,
+    modoHQ,
+    modoAnime,
+    movimentoReduzido: prefereMovimentoReduzido(),
+    agentesRender,
+    estadoAtual,
+    agenteSelecionadoId,
+    hoveredAgentId,
+    camX,
+    camRight
+  });
 
-  // 5. Camada Frontal 2.5D do Ringue + HUD de Batalha (visível quando arena está no enquadramento)
+  // 5. Camada Frontal 2.5D do Lounge (oclusão leve no modo Anime) e do Ringue + HUD de Batalha
+  if (camRight > 640 && camX < 1200) {
+    renderizador.desenharLoungeFrente?.(ctx, { agentesRender });
+  }
   if (camRight > 700 && camX < 1200) {
-    if (modoHQ) {
-      hq.desenharRingueBoxeFrenteEHUDBatalhaHQ(
-        ctx,
-        globalTick,
-        estaoNoRingueProntos(),
-        Boolean(vidaOciosa.atividadeDupla && vidaOciosa.atividadeDupla.tipo === 'spar_ringue'),
-        obterDuplaRingueAtiva(),
-        agentesRender,
-        estadoAtual,
-        batalhaGBA,
-        AudioGBA,
-        adicionarParticula,
-        { atualizarLogica: false }
-      );
-    } else {
-      desenharRingueBoxeFrenteEHUDBatalha({ atualizarLogica: false });
-    }
+    renderizador.desenharRingueFrente(ctx, {
+      globalTick,
+      prontos: estaoNoRingueProntos(),
+      sparAtivo: Boolean(vidaOciosa.atividadeDupla && vidaOciosa.atividadeDupla.tipo === 'spar_ringue'),
+      duplaRingue: obterDuplaRingueAtiva(),
+      agentesRender,
+      estadoAtual,
+      batalhaGBA,
+      AudioGBA,
+      adicionarParticula
+    });
   }
 
   ctx.restore();
+
+  // 6. Cut-In Anime ("Overdrive Banner") em espaço de tela (faixa superior da viewport)
+  if (renderizador.desenharCutIn) {
+    renderizador.desenharCutIn(ctx, VIEWPORT_WIDTH, VIEWPORT_HEIGHT, {
+      globalTick,
+      movimentoReduzido: movimentoReduzidoLoop
+    });
+  }
 }
 
 const BASE_TICK_MS = 1000 / 60;
@@ -8759,16 +9195,32 @@ if (typeof window !== 'undefined') {
     ajustarZoom,
     obterEstadoCamera: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom, targetZoom: camera.targetZoom }),
     centralizarCameraEmAgente,
+    obterPosicaoAgente: (id) => {
+      const ag = agentesRender[id];
+      return ag ? { x: ag.renderX ?? ag.x, y: ag.renderY ?? ag.y } : null;
+    },
     definirAgenteHoverExterno: (id) => { sidebarHoveredAgentId = id || null; },
     dispararEmoteAgente,
     definirVolumeAudio: (pct) => AudioGBA.setVolumePercent(pct),
     obterVolumeAudio: () => Math.round((AudioGBA.masterVolume ?? 0.7) * 100),
     reRenderizarFeed: () => renderizarFeed(estadoAtual?.historico_atividades || []),
     aplicarPreferenciasExternas: (prefs = {}) => {
-      if (prefs.visualStyle === 'quadrinhos' || prefs.visualStyle === 'gba') {
+      if (ESTILOS_VISUAIS_ORDEM.includes(prefs.visualStyle)) {
         estiloVisualAtual = prefs.visualStyle;
+        if (typeof limparCachesSpritesInativos === 'function') {
+          limparCachesSpritesInativos(estiloVisualAtual);
+        }
+        if (!isModoAnimeCyber()) {
+          window.GruppeAnimeCyber?.limparCutInAnime?.();
+        }
         try { localStorage.setItem(STORAGE_KEY_ESTILO_VISUAL, estiloVisualAtual); } catch {}
         sincronizarEstiloVisualUI();
+        window.GruppeMusicaAmbiente?.sugerirEstiloPorVisual?.(estiloVisualAtual);
+      }
+      if (typeof prefs.performanceMode === 'string' && (prefs.performanceMode === 'economico' || prefs.performanceMode === 'fluido')) {
+        modoDesempenhoAtual = prefs.performanceMode;
+        try { localStorage.setItem(STORAGE_KEY_DESEMPENHO, modoDesempenhoAtual); } catch {}
+        sincronizarModoDesempenhoUI();
       }
       if (typeof prefs.enableAudio === 'boolean') {
         AudioGBA.enabled = prefs.enableAudio;

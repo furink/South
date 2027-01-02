@@ -5568,3 +5568,670 @@ details.lote-plano[open] .lote-plano-chevron {
     transition: none;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Evolução Visual & Novos Recursos — Cyberpunk Neon, Kanban, Telemetria, Git
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+body[data-estilo="cyberpunk"] {
+  --bg-page: #060718;
+  background: radial-gradient(circle at 18% 8%, rgba(232, 121, 249, 0.18), transparent 46%),
+              radial-gradient(circle at 82% 92%, rgba(34, 211, 238, 0.18), transparent 46%),
+              linear-gradient(180deg, #060718 0%, #0B0D24 100%);
+  color: #E2E8F0;
+}
+
+body[data-estilo="cyberpunk"] .app-header,
+body[data-estilo="cyberpunk"] .sidebar-panel,
+body[data-estilo="cyberpunk"] .bottom-dock {
+  background: rgba(10, 14, 38, 0.92);
+  border-color: rgba(34, 211, 238, 0.42);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.10);
+}
+
+body[data-estilo="cyberpunk"] .header-action-btn,
+body[data-estilo="cyberpunk"] .zone-tag {
+  border-color: rgba(244, 114, 182, 0.42);
+}
+
+body[data-estilo="cyberpunk"] .edition-badge {
+  background: linear-gradient(135deg, #2563EB 0%, #DB2777 100%);
+  color: #F8FAFC;
+  border-color: rgba(34, 211, 238, 0.65);
+}
+
+body[data-estilo="cyberpunk"] .canvas-stage-inner {
+  border-color: rgba(34, 211, 238, 0.48);
+  box-shadow: 0 0 26px rgba(34, 211, 238, 0.22), 0 0 14px rgba(244, 114, 182, 0.16);
+}
+
+body[data-estilo="cyberpunk"] .canvas-wrapper,
+body[data-estilo="cyberpunk"] .zone-labels-overlay,
+body[data-estilo="cyberpunk"] .dock-header-bar {
+  background: rgba(10, 14, 38, 0.94);
+  border-color: rgba(34, 211, 238, 0.36);
+  color: #E2E8F0;
+}
+
+body[data-estilo="cyberpunk"] .header-title strong {
+  color: #F8FAFC;
+  text-shadow: 0 0 10px rgba(34, 211, 238, 0.32);
+}
+
+body[data-estilo="cyberpunk"] .dock-tab-btn,
+body[data-estilo="cyberpunk"] .telemetry-pill {
+  background: rgba(17, 24, 56, 0.92);
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #CBD5E1;
+}
+
+body[data-estilo="cyberpunk"] .dock-tab-btn.ativo {
+  border-color: rgba(34, 211, 238, 0.65);
+  color: #67E8F9;
+}
+
+body[data-estilo="cyberpunk"] .telemetry-pill strong {
+  color: #F8FAFC;
+}
+
+/* Modal Quadro Kanban */
+.kanban-chassis {
+  width: min(1140px, 95vw);
+  max-height: 86vh;
+}
+
+.kanban-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanban-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.kanban-search {
+  flex: 1 1 240px;
+  min-width: 180px;
+}
+
+.kanban-summary-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.kanban-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #E2E8F0;
+}
+
+.kanban-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(210px, 1fr));
+  gap: 10px;
+  overflow: auto;
+  padding-bottom: 4px;
+}
+
+@media (max-width: 960px) {
+  .kanban-grid {
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .kanban-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kanban-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 8px;
+  min-height: 220px;
+  max-height: 58vh;
+}
+
+.kanban-col.col-ideias { border-top: 3px solid #FACC15; }
+.kanban-col.col-dev { border-top: 3px solid #38BDF8; }
+.kanban-col.col-testes { border-top: 3px solid #A78BFA; }
+.kanban-col.col-bugs { border-top: 3px solid #F87171; }
+
+.kanban-col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #F1F5F9;
+}
+
+.kanban-col-count {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+
+.kanban-col-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.kanban-card {
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.kanban-card-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.kanban-card-id {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #38BDF8;
+}
+
+.kanban-card-title {
+  font-size: 12px;
+  line-height: 1.35;
+  color: #F1F5F9;
+}
+
+.kanban-card-meta {
+  font-size: 10.5px;
+  color: #94A3B8;
+}
+
+.kanban-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.kanban-chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #CBD5E1;
+}
+
+.kanban-chip.chip-high { color: #FDE68A; background: rgba(217, 119, 6, 0.25); }
+.kanban-chip.chip-low { color: #6EE7B7; background: rgba(5, 150, 105, 0.25); }
+.kanban-chip.chip-sev { color: #FCA5A5; background: rgba(220, 38, 38, 0.25); }
+
+.kanban-inbox-btn {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 165, 233, 0.16);
+  color: #BAE6FD;
+  cursor: pointer;
+}
+
+.kanban-inbox-btn:hover {
+  background: rgba(14, 165, 233, 0.3);
+}
+
+.kanban-empty,
+.kanban-loading {
+  font-size: 12px;
+  color: #94A3B8;
+  text-align: center;
+  padding: 18px 8px;
+}
+
+/* Aba Telemetria no Nexus PC */
+.telemetria-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.telemetria-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.telemetria-kpi {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.kpi-label {
+  font-size: 10px;
+  color: #94A3B8;
+  text-transform: uppercase;
+}
+
+.kpi-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: #38BDF8;
+  margin-top: 2px;
+}
+
+.telemetria-section {
+  margin-bottom: 10px;
+}
+
+.telemetria-sec-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #94A3B8;
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+
+.telemetria-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.telemetria-row-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #E2E8F0;
+  margin-bottom: 2px;
+}
+
+.telemetria-status {
+  font-size: 10px;
+  color: #94A3B8;
+  margin-left: 4px;
+}
+
+.telemetria-status.ativo {
+  color: #34D399;
+}
+
+.telemetria-bar-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.85);
+  overflow: hidden;
+}
+
+.telemetria-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0EA5E9, #34D399);
+}
+
+.telemetria-timeline {
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.65);
+  border-radius: 8px;
+  padding: 6px;
+}
+
+.telemetria-event {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: #CBD5E1;
+}
+
+.telemetria-ev-time {
+  font-family: var(--font-mono);
+  color: #38BDF8;
+  flex-shrink: 0;
+}
+
+.telemetria-ev-task {
+  color: #94A3B8;
+}
+
+/* Aba Git & Releases no Nexus PC */
+.git-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.git-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.git-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #E2E8F0;
+}
+
+.git-badge-branch { border-color: rgba(56, 189, 248, 0.5); color: #7DD3FC; }
+.git-badge-ahead { border-color: rgba(52, 211, 153, 0.5); color: #6EE7B7; }
+.git-badge-behind { border-color: rgba(251, 191, 36, 0.5); color: #FDE68A; }
+
+.git-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.git-split {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .git-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.git-box {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.git-list {
+  max-height: 210px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.git-file-row,
+.git-commit-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #CBD5E1;
+}
+
+.git-file-code {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  min-width: 20px;
+  text-align: center;
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-size: 10px;
+}
+
+.git-tipo-untracked { color: #34D399; background: rgba(16, 185, 129, 0.16); }
+.git-tipo-modified { color: #FDE68A; background: rgba(245, 158, 11, 0.16); }
+.git-tipo-staged,
+.git-tipo-staged_modified { color: #7DD3FC; background: rgba(14, 165, 233, 0.16); }
+
+.git-file-path,
+.git-commit-msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.git-commit-hash {
+  font-family: var(--font-mono);
+  color: #38BDF8;
+  flex-shrink: 0;
+}
+
+.git-commit-time {
+  color: #64748B;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+/* Aba Pacotes Planejados no Nexus PC */
+.pacotes-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pacotes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.pacote-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pacote-card-atual {
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.14);
+}
+
+.pacote-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pacote-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pacote-branch-name {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #F1F5F9;
+}
+
+.pacote-badge-ativa,
+.pacote-badge-outra {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.pacote-badge-ativa {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6EE7B7;
+}
+
+.pacote-badge-outra {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #FDE68A;
+}
+
+.pacote-card-stats {
+  font-size: 11px;
+  color: #CBD5E1;
+}
+
+.pacote-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.9);
+  overflow: hidden;
+}
+
+.pacote-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0EA5E9, #34D399);
+}
+
+.pacote-meta-line {
+  font-size: 11px;
+  color: #94A3B8;
+}
+
+.pacote-ideias-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pacote-ideia-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.pacote-ideia-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.pacote-ideia-titulo {
+  font-size: 11.5px;
+  color: #E2E8F0;
+}
+
+.pacote-ideia-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.pacote-promover-btn {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  color: #A7F3D0;
+  cursor: pointer;
+}
+
+.pacote-promover-btn:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.32);
+}
+
+.pacote-promover-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.pacote-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 16px;
+  text-align: center;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+  border-radius: 10px;
+}
+
+.pacote-empty-icon {
+  font-size: 28px;
+}
+
+.pacote-empty-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #F1F5F9;
+}
+
+.pacote-empty-desc {
+  font-size: 12px;
+  color: #94A3B8;
+  max-width: 420px;
+}
+
+.pacote-empty-cta {
+  margin-top: 4px;
+}
+
+.kanban-branch-link {
+  align-self: flex-start;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(14, 165, 233, 0.12);
+  color: #7DD3FC;
+  cursor: pointer;
+}
+
+.kanban-branch-link:hover {
+  background: rgba(14, 165, 233, 0.25);
+}

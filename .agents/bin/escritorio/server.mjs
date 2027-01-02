@@ -10,6 +10,9 @@ import { criarGerenciadorRalphStream } from './ralph_stream.mjs';
 import { destravarHandoff, obterContextoHandoff } from './ralph_handoff.mjs';
 import { criarGerenciadorQaHomologacao } from './qa_homologacao.mjs';
 import { criarGerenciadorLotes } from './lotes_painel.mjs';
+import { criarGerenciadorKanban } from './kanban_painel.mjs';
+import { obterStatusGit } from './git_painel.mjs';
+import { criarGerenciadorPacotes } from './pacotes_painel.mjs';
 import { hojeISO } from '../lib/recursos.mjs';
 import { carregarNexusConfig, resolverOfficePortConfig } from '../lib/stack_adapters.mjs';
 import {
@@ -125,6 +128,7 @@ export function criarServidorEscritorio({
   const estadoPath = path.join(agentsDir, 'estado.json');
   const estadoExamplePath = path.join(agentsDir, 'estado.example.json');
   const inboxPath = path.join(agentsDir, 'inbox.json');
+  const alertaPath = path.join(rootDir, '.alerta.yaml');
   const pidPath = path.join(agentsDir, 'escritorio.pid');
 
   const sseClients = new Set();
@@ -224,6 +228,12 @@ export function criarServidorEscritorio({
     broadcastSse(`event: inbox\ndata: ${JSON.stringify(dados)}\n\n`);
   }
 
+  function enriquecerTelemetriaComAlertas(status) {
+    const base = status && typeof status === 'object' ? status : {};
+    const alertasHarness = Math.max(0, Number(base?.telemetry?.diagnostics?.errors) || 0);
+    return { ...base, alertasHarness };
+  }
+
   const liveChat = criarGerenciadorLiveChat({
     rootDir,
     transcriptPath,
@@ -236,7 +246,8 @@ export function criarServidorEscritorio({
       broadcastSse(`event: ide_action\ndata: ${JSON.stringify(action)}\n\n`);
     },
     onIdeTelemetry: (status) => {
-      broadcastSse(`event: ide_telemetry\ndata: ${JSON.stringify(status)}\n\n`);
+      const enriquecido = enriquecerTelemetriaComAlertas(status);
+      broadcastSse(`event: ide_telemetry\ndata: ${JSON.stringify(enriquecido)}\n\n`);
     }
   });
 
@@ -267,6 +278,9 @@ export function criarServidorEscritorio({
     }
   });
 
+  const gerenciadorKanban = criarGerenciadorKanban({ rootDir });
+  const gerenciadorPacotes = criarGerenciadorPacotes({ rootDir });
+
   const motor = criarMotorOperacoes({
     rootDir,
     cleanupDelayMs,
@@ -284,6 +298,17 @@ export function criarServidorEscritorio({
   const onInboxStat = (curr, prev) => {
     if (curr.mtimeMs !== prev.mtimeMs) {
       notificarInbox();
+    }
+  };
+
+  const onAlertaStat = (curr, prev) => {
+    if (curr.mtimeMs !== prev.mtimeMs) {
+      gerenciadorPacotes.limparCache();
+      gerenciadorKanban.limparCache();
+      try {
+        const estadoPacotes = gerenciadorPacotes.obterEstado({ forcar: true });
+        broadcastSse(`event: pacotes_update\ndata: ${JSON.stringify(estadoPacotes)}\n\n`);
+      } catch {}
     }
   };
 
@@ -318,6 +343,7 @@ export function criarServidorEscritorio({
     const statIntervalInbox = dirWatchOk ? 1500 : 300;
     fs.watchFile(estadoPath, { interval: statIntervalEstado }, onEstadoStat);
     fs.watchFile(inboxPath, { interval: statIntervalInbox }, onInboxStat);
+    fs.watchFile(alertaPath, { interval: 1500 }, onAlertaStat);
   }
 
   function expirarHoldsVisuais() {
@@ -449,9 +475,12 @@ export function criarServidorEscritorio({
       res.write(`data: ${formatarEstadoParaSse(lerEstadoRaw())}\n\n`);
       res.write(`event: inbox\ndata: ${JSON.stringify(lerInbox(rootDir))}\n\n`);
       res.write(`event: chat_history\ndata: ${JSON.stringify(historicoChat)}\n\n`);
-      res.write(`event: ide_telemetry\ndata: ${JSON.stringify(historicoChat.ideBridge)}\n\n`);
+      res.write(`event: ide_telemetry\ndata: ${JSON.stringify(enriquecerTelemetriaComAlertas(historicoChat.ideBridge))}\n\n`);
       res.write(`event: ralph_stream\ndata: ${JSON.stringify({ kind: 'snapshot', ...snapshotRalph })}\n\n`);
       res.write(`event: qa_update\ndata: ${JSON.stringify(estadoQa)}\n\n`);
+      try {
+        res.write(`event: pacotes_update\ndata: ${JSON.stringify(gerenciadorPacotes.obterEstado())}\n\n`);
+      } catch {}
       sseClients.add(res);
 
       req.on('close', () => {
@@ -469,6 +498,38 @@ export function criarServidorEscritorio({
         responderJson(req, res, 200, { ok: true, ...lotesPainel.obterEstado({ forcar: true }) });
       } catch (err) {
         responderJson(req, res, 500, { ok: false, erro: err.message || 'Erro ao listar os lotes.' });
+      }
+      return;
+    }
+
+    // API Quadro Kanban Interativo (project_docs)
+    if (pathname === '/api/kanban' && req.method === 'GET') {
+      try {
+        const forcar = searchParams.get('forcar') === '1';
+        responderJson(req, res, 200, gerenciadorKanban.obterEstado({ forcar }));
+      } catch (err) {
+        responderJson(req, res, 500, { ok: false, erro: err.message || 'Erro ao carregar o Quadro Kanban.' });
+      }
+      return;
+    }
+
+    // API Central Git & Releases (somente leitura)
+    if (pathname === '/api/git/status' && req.method === 'GET') {
+      try {
+        responderJson(req, res, 200, obterStatusGit({ rootDir }));
+      } catch (err) {
+        responderJson(req, res, 500, { ok: false, erro: err.message || 'Erro ao consultar status do Git.' });
+      }
+      return;
+    }
+
+    // API Andamento de Pacotes de Atualização (.alerta.yaml + registro_ideias.md)
+    if (pathname === '/api/pacotes' && req.method === 'GET') {
+      try {
+        const forcar = searchParams.get('forcar') === '1';
+        responderJson(req, res, 200, gerenciadorPacotes.obterEstado({ forcar }));
+      } catch (err) {
+        responderJson(req, res, 500, { ok: false, erro: err.message || 'Erro ao carregar pacotes planejados.' });
       }
       return;
     }
@@ -706,7 +767,11 @@ export function criarServidorEscritorio({
 
     // API Live Chat Mirror & Prompt Injection Bridge
     if (pathname === '/api/chat/history' && req.method === 'GET') {
-      responderJson(req, res, 200, liveChat.obterHistorico());
+      const historico = liveChat.obterHistorico();
+      responderJson(req, res, 200, {
+        ...historico,
+        ideBridge: enriquecerTelemetriaComAlertas(historico.ideBridge)
+      });
       return;
     }
 
@@ -733,7 +798,7 @@ export function criarServidorEscritorio({
       const addr = server.address();
       const portaAtiva = typeof addr === 'object' && addr ? addr.port : port;
       responderJson(req, res, 200, {
-        ...liveChat.obterStatusIdeBridge(),
+        ...enriquecerTelemetriaComAlertas(liveChat.obterStatusIdeBridge()),
         port: portaAtiva
       });
       return;
@@ -756,8 +821,12 @@ export function criarServidorEscritorio({
     if (pathname === '/api/ide/telemetry' && req.method === 'POST') {
       try {
         const body = await lerCorpoJson(req);
-        const status = liveChat.atualizarTelemetriaIde(body);
-        responderJson(req, res, 200, { ok: true, ideBridge: status });
+        const status = enriquecerTelemetriaComAlertas(liveChat.atualizarTelemetriaIde(body));
+        responderJson(req, res, 200, {
+          ok: true,
+          ideBridge: status,
+          alertasHarness: status.alertasHarness
+        });
       } catch (err) {
         responderJson(req, res, err.statusHttp || 400, {
           ok: false,
@@ -1097,6 +1166,7 @@ export function criarServidorEscritorio({
       try {
         fs.unwatchFile(estadoPath, onEstadoStat);
         fs.unwatchFile(inboxPath, onInboxStat);
+        fs.unwatchFile(alertaPath, onAlertaStat);
       } catch {}
       watchersAtivos = false;
     }

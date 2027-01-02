@@ -346,6 +346,7 @@
         ...payload.ideBridge,
         transcriptPath: payload.transcriptPath || payload.ideBridge.transcriptPath
       };
+      window.GruppeClima?.atualizarSaudePorTelemetriaIde?.(estado.ideBridge);
     }
     renderizarStatusPonte();
     renderizarMensagens({ forcarScroll: true, suave: false });
@@ -376,6 +377,7 @@
     if (!status) return;
     estado.ideBridge = { ...estado.ideBridge, ...status };
     renderizarStatusPonte();
+    window.GruppeClima?.atualizarSaudePorTelemetriaIde?.(estado.ideBridge);
   }
 
   function obterTextoBalaoAtivo(agentId) {

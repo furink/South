@@ -202,6 +202,9 @@
                   <button id="btnCicloDia" type="button" class="popover-item-btn" onclick="alternarModoCicloDia()" title="Alternar período do dia no escritório">
                     ☀️ Ciclo: Auto
                   </button>
+                  <button id="btnClima" type="button" class="popover-item-btn" onclick="window.GruppeClima?.alternarClima()" title="Alternar clima atmosférico nas janelas do escritório">
+                    🌤️ Clima: Limpo
+                  </button>
                   <label id="simHoraControl" class="popover-time-control hidden" title="Simular horário noturno para o Dormitório">
                     <span>🕒 Horário:</span>
                     <select id="simHoraSelect" aria-label="Simular horário noturno" onchange="alterarHorarioSimulado(this.value)">
@@ -225,6 +228,23 @@
                     <input id="audioVolumeSlider" type="range" min="0" max="100" value="70" aria-label="Volume dos efeitos sonoros" />
                     <span id="audioVolumePct" class="popover-volume-val">70%</span>
                   </label>
+                  <button id="btnToggleMusica" type="button" class="popover-item-btn" onclick="window.GruppeMusicaAmbiente?.alternar()" title="Ligar ou pausar música ambiente suave (independente dos efeitos)">
+                    🎵 Música: Off
+                  </button>
+                  <button id="btnEstiloMusica" type="button" class="popover-item-btn" onclick="window.GruppeMusicaAmbiente?.alternarEstilo()" title="Alternar trilha ambiente entre Lo-Fi, Chiptune e Synthwave">
+                    🎹 Estilo: Lo-Fi
+                  </button>
+                  <label class="popover-volume-row" title="Ajustar volume da música ambiente">
+                    <span>🎶 Trilha</span>
+                    <input id="musicaVolumeSlider" type="range" min="0" max="100" value="28" aria-label="Volume da música ambiente" />
+                    <span id="musicaVolumePct" class="popover-volume-val">28%</span>
+                  </label>
+                  <button id="btnFocoImersivo" type="button" class="popover-item-btn" onclick="window.GruppeNexusUI?.ativarModoFocoImersivo()" title="Ativar Modo Foco com música Lo-Fi e chuva suave">
+                    🎧 Foco Imersivo (Lo-Fi + Chuva)
+                  </button>
+                  <button id="btnToggleNotificacoes" type="button" class="popover-item-btn" onclick="window.GruppeNotificacoes?.alternar()" title="Ativar ou desativar notificações nativas do navegador">
+                    🔕 Notificações: Off
+                  </button>
                 </div>
               </div>
             </div>
@@ -241,6 +261,9 @@
           </button>
           <button id="btnLotesTopbar" type="button" class="header-action-btn btn-qa-topbar btn-lotes-topbar hidden" title="Abrir Painel de Lotes (Atalho L)">
             <span class="btn-ico">📦</span><span class="btn-lbl">Lotes (<strong id="lotesTopbarCount">0/0</strong>)</span>
+          </button>
+          <button id="btnKanbanTopbar" type="button" class="header-action-btn" onclick="window.GruppeKanban?.abrir()" title="Abrir Quadro Kanban de ideias, recursos e correções (Atalho K)">
+            <span class="btn-ico">📋</span><span class="btn-lbl">Kanban</span>
           </button>
           <button id="btnAbrirNexusPC" type="button" class="header-action-btn btn-nexus-pc-trigger" onclick="window.GruppeNexusUI?.abrirNexusPC()" title="Abrir Estação Nexus PC (Atalho P)">
             <span class="btn-ico">🖥️</span><span class="btn-lbl">Nexus PC</span>
@@ -473,6 +496,9 @@
             </button>
             <button type="button" class="pc-tab-btn" data-pc-tab="comms" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('comms')">💬 Comms Ampliado</button>
             <button type="button" class="pc-tab-btn" data-pc-tab="ralph" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('ralph')">⚡ Ralph <span id="pcRalphProgressBadge" class="ralph-tab-progress hidden" aria-label="Progresso atual do Ralph">0%</span></button>
+            <button type="button" class="pc-tab-btn" data-pc-tab="telemetria" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('telemetria')">📊 Telemetria</button>
+            <button type="button" class="pc-tab-btn" data-pc-tab="pacotes" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('pacotes')">📦 Pacotes</button>
+            <button type="button" class="pc-tab-btn" data-pc-tab="git" onclick="window.GruppeNexusUI?.alternarAbaNexusPC('git')">🌿 Git &amp; Releases</button>
           </div>
 
           <!-- Visor 1: Console -->
@@ -547,6 +573,15 @@
 
           <!-- Visor 4: Ralph Loop Ao Vivo -->
           <div id="pcPaneRalph" class="pc-pane hidden"></div>
+
+          <!-- Visor 5: Telemetria & Timeline da Sessão -->
+          <div id="pcPaneTelemetria" class="pc-pane hidden"></div>
+
+          <!-- Visor 6: Andamento de Pacotes Planejados -->
+          <div id="pcPanePacotes" class="pc-pane hidden"></div>
+
+          <!-- Visor 7: Central Git & Releases -->
+          <div id="pcPaneGit" class="pc-pane hidden"></div>
         </div>
 
         <!-- Painel Lateral de Teclas Físicas Táteis (Macros Nível 0) -->
@@ -650,14 +685,41 @@
     </div>
   </div>
 
+  <!-- Modal Quadro Kanban Interativo -->
+  <div id="kanbanModal" class="qa-quest-backdrop hidden" role="dialog" aria-modal="true" aria-label="Quadro Kanban do Projeto">
+    <div class="qa-quest-chassis kanban-chassis">
+      <div class="qa-quest-header">
+        <div class="qa-quest-brand">
+          <span class="qa-quest-ico" aria-hidden="true">📋</span>
+          <div>
+            <div class="qa-quest-title">QUADRO KANBAN · GRUPPE NEXUS</div>
+            <div class="qa-quest-sub">Ideias ativas, recursos em desenvolvimento, testes e correções abertas</div>
+          </div>
+        </div>
+        <button id="btnKanbanClose" type="button" class="pc-close-btn" title="Fechar Quadro Kanban (Esc)" aria-label="Fechar Quadro Kanban">✕</button>
+      </div>
+      <div id="kanbanBody" class="qa-quest-body kanban-body">Carregando Quadro Kanban…</div>
+    </div>
+  </div>
+
   <script src="dormitorio_sono.js"></script>
   <script src="markdown_chat.js"></script>
+  <script src="renderer_shared.js"></script>
   <script src="renderer_quadrinhos.js"></script>
+  <script src="renderer_anime_cyber.js"></script>
+  <script src="clima_atmosfera.js"></script>
+  <script src="micro_interacoes.js"></script>
+  <script src="musica_ambiente.js"></script>
+  <script src="notificacoes_nativas.js"></script>
   <script src="engine.js"></script>
   <script src="live_chat.js" defer></script>
   <script src="ralph_live.js" defer></script>
   <script src="qa_quest_log.js" defer></script>
   <script src="lotes_painel.js" defer></script>
+  <script src="kanban_painel.js" defer></script>
+  <script src="telemetria_painel.js" defer></script>
+  <script src="pacotes_painel.js" defer></script>
+  <script src="git_painel.js" defer></script>
   <script src="harness_hud.js" defer></script>
   <script src="nexus_ui.js" defer></script>
 </body>

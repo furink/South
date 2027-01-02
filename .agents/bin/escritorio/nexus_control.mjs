@@ -85,7 +85,7 @@ function lerPidRegistrado() {
 function obterPidNaPorta(porta) {
   try {
     if (process.platform === 'win32') {
-      const out = execSync(`netstat -ano | findstr :${porta}`, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const out = execSync(`netstat -ano | findstr :${porta}`, { encoding: 'utf-8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
       const linhas = out.trim().split(/\r?\n/);
       for (const linha of linhas) {
         const partes = linha.trim().split(/\s+/);
@@ -106,7 +106,7 @@ function obterPidNaPorta(porta) {
 function matarProcesso(pid) {
   try {
     if (process.platform === 'win32') {
-      execSync(`taskkill /pid ${pid} /f /t`, { stdio: 'ignore' });
+      execSync(`taskkill /pid ${pid} /f /t`, { windowsHide: true, stdio: 'ignore' });
     } else {
       process.kill(pid, 'SIGTERM');
     }
@@ -149,6 +149,7 @@ async function acaoStart({ noOpen = false, externalBrowser = false, modoApp = fa
   const filho = spawn(process.execPath, args, {
     cwd: ROOT_DIR,
     detached: true,
+    windowsHide: true,
     stdio: 'ignore',
     env: { ...process.env, PORT: String(PORT), NEXUS_ROOT_DIR: ROOT_DIR }
   });

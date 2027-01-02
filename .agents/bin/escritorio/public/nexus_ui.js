@@ -215,7 +215,7 @@
 
   // ── 6. Modal Diegético Nexus PC (Workstation de Comandos) ─────────────────
   function alternarAbaNexusPC(aba) {
-    uiEstado.pcAba = ['inbox', 'console', 'comms', 'ralph'].includes(aba) ? aba : 'console';
+    uiEstado.pcAba = ['inbox', 'console', 'comms', 'ralph', 'telemetria', 'pacotes', 'git'].includes(aba) ? aba : 'console';
     document.querySelectorAll('.pc-tab-btn').forEach((b) => {
       b.classList.toggle('ativo', b.getAttribute('data-pc-tab') === uiEstado.pcAba);
     });
@@ -223,10 +223,19 @@
     document.getElementById('pcPaneConsole')?.classList.toggle('hidden', uiEstado.pcAba !== 'console');
     document.getElementById('pcPaneComms')?.classList.toggle('hidden', uiEstado.pcAba !== 'comms');
     document.getElementById('pcPaneRalph')?.classList.toggle('hidden', uiEstado.pcAba !== 'ralph');
+    document.getElementById('pcPaneTelemetria')?.classList.toggle('hidden', uiEstado.pcAba !== 'telemetria');
+    document.getElementById('pcPanePacotes')?.classList.toggle('hidden', uiEstado.pcAba !== 'pacotes');
+    document.getElementById('pcPaneGit')?.classList.toggle('hidden', uiEstado.pcAba !== 'git');
     if (uiEstado.pcAba === 'comms' && uiEstado.pcAberto) {
       window.GruppeLiveChat?.rolarParaUltimaMensagem?.('pc', { smooth: true, force: true });
     } else if (uiEstado.pcAba === 'ralph') {
       window.GruppeRalphLive?.renderizarTodas?.();
+    } else if (uiEstado.pcAba === 'telemetria') {
+      window.GruppeTelemetria?.renderizar?.();
+    } else if (uiEstado.pcAba === 'pacotes') {
+      window.GruppePacotesPainel?.carregar?.();
+    } else if (uiEstado.pcAba === 'git') {
+      window.GruppeGitPainel?.carregar?.();
     }
     window.AudioGBA?.playKeyClick?.();
   }
@@ -401,6 +410,7 @@
         fecharNexusPC();
         window.GruppeQA?.fecharModal?.();
         window.GruppeLotes?.fecharModal?.();
+        window.GruppeKanban?.fechar?.();
         window.GruppeRalphLive?.fecharModalHandoff?.();
         if (typeof window.fecharTrainerCard === 'function') window.fecharTrainerCard();
         return;
@@ -453,8 +463,119 @@
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         alternarModoFoco();
+        return;
+      }
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        window.GruppeMusicaAmbiente?.alternar?.();
+        return;
+      }
+      if (e.key === 'w' || e.key === 'W') {
+        e.preventDefault();
+        window.GruppeClima?.alternarClima?.();
       }
     });
+  }
+
+  async function despacharParaIdeOuInbox({ texto, persona = 'AGT-001', source = 'nexus_ui', rotulo = 'Comando' } = {}) {
+    try {
+      const statusResp = await fetch('/api/ide/status', { cache: 'no-store' });
+      const ideStatus = statusResp.ok ? await statusResp.json() : { connected: false };
+
+      if (ideStatus && ideStatus.connected) {
+        const resp = await fetch('/api/chat/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: texto, personaId: persona, source })
+        });
+        if (!resp.ok) throw new Error('Falha ao enviar para a IDE');
+        window.AudioGBA?.playSelect?.();
+        return { ok: true, canal: 'ide', mensagem: `🚀 ${rotulo} enviado para o chat da IDE!` };
+      }
+
+      const inboxResp = await fetch('/api/inbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ texto, persona })
+      });
+      if (!inboxResp.ok) throw new Error('Falha ao enviar para a Inbox');
+      window.AudioGBA?.playSelect?.();
+      return { ok: true, canal: 'inbox', mensagem: `📥 ${rotulo} adicionado à Inbox (IDE desconectada).` };
+    } catch {
+      return { ok: false, canal: null, mensagem: `Não foi possível enviar ${rotulo}.` };
+    }
+  }
+
+  function ativarModoFocoImersivo() {
+    definirModoFoco(true);
+    fecharPopovers();
+    window.GruppeMusicaAmbiente?.ativarPresetFoco?.();
+  }
+
+  function aplicarPreferenciasExtensao(prefs = {}) {
+    if (!prefs || typeof prefs !== 'object') return;
+    window.GruppeEngineAPI?.aplicarPreferenciasExternas?.(prefs);
+    // Aplicar clima antes da música para sincronizar a chuva procedural imediatamente
+    if (typeof prefs.weatherMode === 'string' && prefs.weatherMode) {
+      window.GruppeClima?.definirClima?.(prefs.weatherMode);
+    }
+    if (typeof prefs.musicMode === 'string' && prefs.musicMode) {
+      window.GruppeMusicaAmbiente?.definirModo?.(prefs.musicMode);
+    }
+  }
+
+  function abrirPainelExterno(payload = {}) {
+    if (!payload || typeof payload !== 'object') return false;
+    const alvo = String(payload.panel || payload.painel || '').trim();
+    const aba = typeof (payload.tab ?? payload.aba) === 'string' ? String(payload.tab ?? payload.aba).trim() : '';
+    const filtro = typeof (payload.filtro ?? payload.filter) === 'string' ? String(payload.filtro ?? payload.filter).trim() : '';
+    switch (alvo) {
+      case 'kanban':
+        fecharPopovers();
+        fecharNexusPC();
+        if (filtro && typeof window.GruppeKanban?.abrirComFiltro === 'function') {
+          window.GruppeKanban.abrirComFiltro(filtro);
+        } else {
+          window.GruppeKanban?.abrir?.();
+        }
+        return true;
+      case 'nexusPc':
+      case 'nexus-pc':
+      case 'nexus_pc':
+      case 'pc':
+        abrirNexusPC(aba || null);
+        return true;
+      case 'git':
+      case 'pacotes':
+      case 'telemetria':
+      case 'inbox':
+      case 'console':
+      case 'comms':
+      case 'ralph':
+        abrirNexusPC(alvo);
+        return true;
+      case 'qa':
+      case 'qa-quest-log':
+        fecharPopovers();
+        fecharNexusPC();
+        window.GruppeQA?.abrirModal?.();
+        return true;
+      case 'lotes':
+        fecharPopovers();
+        fecharNexusPC();
+        window.GruppeLotes?.abrirModal?.();
+        return true;
+      case 'foco-imersivo':
+      case 'focoImersivo':
+      case 'immersiveFocus':
+        ativarModoFocoImersivo();
+        return true;
+      case 'dock':
+        alternarAbaDock(aba || 'comms');
+        return true;
+      default:
+        return false;
+    }
   }
 
   // ── 11. Inicialização & Integração com Extensão .vsix ─────────────────────
@@ -505,12 +626,17 @@
       });
     });
 
-    // Preferências enviadas pela extensão .vsix via postMessage
+    // Preferências e comandos de painel enviados pela extensão .vsix via postMessage
     window.addEventListener('message', (event) => {
       const data = event.data;
       if (!data || typeof data !== 'object') return;
       if (data.type === 'gruppenexus:applyPreferences') {
-        window.GruppeEngineAPI?.aplicarPreferenciasExternas?.(data.preferences || {});
+        aplicarPreferenciasExtensao(data.preferences || {});
+      } else if (data.type === 'gruppenexus:openPanel') {
+        if (data.preferences && typeof data.preferences === 'object') {
+          aplicarPreferenciasExtensao(data.preferences);
+        }
+        abrirPainelExterno(data);
       }
     });
 
@@ -538,7 +664,12 @@
     atualizarPreviewDock,
     notificarEventoDock,
     acionarCenarioDropdown,
-    fecharPopovers
+    fecharPopovers,
+    esc,
+    despacharParaIdeOuInbox,
+    ativarModoFocoImersivo,
+    aplicarPreferenciasExtensao,
+    abrirPainelExterno
   };
 
   if (document.readyState === 'loading') {
