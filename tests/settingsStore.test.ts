@@ -227,6 +227,7 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
       workspaceLayoutMode: 'vertical',
       autoFocusEditorWhenResultsEmpty: false,
       liveDiffEffectMode: 'flash',
+      matchHighlightEffectMode: 'solid',
       defaultCopyFormat: 'table',
       copySingleCellPlainText: true,
     });
@@ -442,5 +443,9 @@ describe('useSettingsStore, busca de configurações e formatador SQL (REC-009)'
     expect(sanitizeSettings({ settings: { editor: { workspaceLayoutMode: 'horizontal-reversed' } } }).editor.workspaceLayoutMode).toBe('horizontal-reversed');
     const layoutSearch = filterSettingsCatalog('lado a lado');
     expect(layoutSearch.matchedCardIds.has('editor-workspace-layout')).toBe(true);
+
+    const matchHighlightSearch = filterSettingsCatalog('valores iguais');
+    expect(matchHighlightSearch.matchedSectionIds.has('editor')).toBe(true);
+    expect(matchHighlightSearch.matchedCardIds.has('editor-match-highlight')).toBe(true);
   });
 });

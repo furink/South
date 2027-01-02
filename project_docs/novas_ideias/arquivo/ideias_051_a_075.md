@@ -1,7 +1,7 @@
 # Arquivo de Ideias — GruppeDesktop (Faixa 051 a 075)
 
 > **Criado em:** 09-11-2026  
-> **Última atualização:** 2026-12-31  
+> **Última atualização:** 2027-01-02  
 > **Versão:** 1.0  
 > **Status das Ideias:** Ideias concluídas ou descartadas (histórico consolidado)
 
@@ -424,6 +424,80 @@ Experiência de navegação tabular ágil, ergonômica e previsível, potenciali
 **Próximos Passos:**
 - Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
 - Na especificação, detalhar o comportamento de `Shift + Setas`, `Ctrl + Setas` (salto para extremos/próximo preenchido), `Tab`/`Shift+Tab` e cobertura de testes unitários no Vitest.
+
+---
+
+### IDEIA-065: Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Evoluir o recurso de Destaque de Valores Iguais na Grade de Resultados (`REC-047` / `IDEIA-014`) tornando clicável a badge discreta que exibe a quantidade de ocorrências iguais encontradas:
+- **Modo Filtro na Grade:** ao clicar na badge, a Grade de Resultados filtra instantaneamente em memória para exibir apenas as linhas que contêm a ocorrência destacada, exibindo um indicador claro de filtro ativo com ação de um clique (ou `Esc`) para restaurar todos os registros sem re-executar a consulta no banco.
+- **Alternativa em Modal (grade intacta):** possibilidade de abrir os registros correspondentes em um modal dedicado (ou alternar entre os dois modos), mantendo a Grade de Resultados principal completamente intacta na tela de fundo.
+
+**Motivação:**
+Em resultados extensos com centenas ou milhares de linhas, o destaque visual (`REC-047`) informa quantos registros compartilham o mesmo valor, mas ainda exige rolar toda a tabela para inspecionar ou comparar cada ocorrência. Transformar a própria badge de contagem em um atalho de filtragem instantânea elimina o retrabalho de alterar o `WHERE` da consulta e re-executar no banco.
+
+**Impacto Esperado:**
+Investigação ultrarrápida de grupos de registros com valores repetidos (status, identificadores, códigos de cliente, datas) diretamente em memória, sem novas consultas ao banco de dados.
+
+**Notas da Discussão:**
+- Evolução direta do `REC-047` (`ResultsGrid.tsx`), reutilizando a lógica já existente de comparação/normalização de valores iguais em memória (zero ida ao banco).
+- Definir na fase de refinamento (`/elevar-roi`) ou especificação se o comportamento padrão será filtro reversível inline, modal dedicado ou escolha configurável/ação secundária na badge.
+- Garantir conformidade com o Design System (tokens CSS nos modos Clean e Dark, tooltips estilizadas sem `title` nativo e linguagem funcional clara).
+
+**Refinamento de ROI (29-12-2026):**
+- **Filtro Inline Reversível como clique principal (`south-grid-match-badge`):** transformar a badge em `src/renderer/components/ResultsGrid.tsx` em botão interativo que deriva `displayedRows` via `useMemo` sobre `activeRows` (sem alterar o resultado original em memória nem consultar o banco), reaproveitando integralmente `REC-046` (Pan/Seleção), `REC-048` (Painel de Cálculo), `IDEIA-062` (Registro Vertical) e `IDEIA-064` (Navegação por Setas).
+- **Preservação do índice original da linha (`#`) e chip de filtro ativo:** manter na coluna `#` o número original de cada linha no resultado completo e exibir um chip claro na barra da grade indicando o filtro aplicado e a contagem (`X de Y linhas`) com limpeza em um clique (`×`) ou via tecla `Esc`.
+- **Alternador de escopo no chip (`Mesma coluna` vs `Qualquer coluna`):** adotar **Mesma coluna** como padrão ao filtrar pela badge para evitar ruído em valores genéricos (como `0`, `1` ou `NULL`), com alternância em um clique para **Qualquer coluna**.
+- **Inversão de filtro (`=` / `≠` — "Excluir iguais"):** permitir inverter qualquer chip ativo para ocultar linhas que contenham aquele valor, destacando rapidamente apenas as exceções do resultado.
+- **Ação secundária "Abrir filtrados em modal" (grade intacta):** oferecer ícone discreto ao lado da badge/chip (ou `Shift+Clique`) para abrir os registros correspondentes em um modal compacto somente leitura com cópia rápida, preservando a Grade de Resultados principal intacta ao fundo.
+- **Higiene de estado em novas execuções, Modo Script (`REC-038`) e Auto-Refresh (`REC-042`):** limpar filtros automaticamente ao executar nova consulta ou alternar o conjunto de resultados no Modo Script, e reaplicar os filtros de forma transparente quando o Auto-Refresh atualizar os dados.
+- **Empilhar Filtros em Funil em Memória (✨ Me Surpreenda!!):** suportar múltiplos chips simultâneos (`activeMatchFilters`) ao acionar a badge em outras células, permitindo afunilar o resultado progressivamente em memória com controle individual de inversão (`=` / `≠`) e remoção (`×`) por chip.
+- **Botão "Copiar como `WHERE`" a partir dos Filtros Ativos (✨ Me Surpreenda!!):** gerar e copiar para a área de transferência a cláusula SQL equivalente aos filtros em memória (cobrindo igualdade, diferença e verificação de nulos, com escape seguro de literais), pronta para colar no Editor SQL e refinar a consulta no banco.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` (incluindo decisão entre filtro inline, modal ou ambos) ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
+
+---
+
+### IDEIA-066: Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh)
+
+- **Status:** 📋 Planejada (branch: `feature/pacote-atualizacoes-v10`)
+- **Prioridade:** Média
+- **Complexidade:** Baixa
+- **Esforço:** ⚡ Low
+- **Data de Registro:** 29-12-2026
+
+**Descrição:**
+Estender ao recurso de Destaque de Valores Iguais na Grade de Resultados (`REC-047` / `IDEIA-014`) os mesmos modos de efeito visual já disponíveis para o destaque de alterações (*Live Diff*) do Auto-Refresh (`REC-044` / `IDEIA-059`), como realce fixo, piscar suave e demais variantes suportadas, permitindo ao usuário escolher sua preferência visual de forma consistente na interface e nas Configurações do sistema.
+
+**Motivação:**
+O destaque de alterações do Auto-Refresh (`REC-044`) já oferece efeitos visuais configuráveis que tornam a identificação de células alteradas muito mais perceptível e agradável. Trazer os mesmos efeitos para o Destaque de Valores Iguais (`REC-047`) unifica a linguagem visual da Grade de Resultados e aumenta a visibilidade das ocorrências repetidas em tabelas densas.
+
+**Impacto Esperado:**
+Maior coerência visual entre os destaques da Grade de Resultados, melhor percepção imediata das células iguais ao clicar em um valor e baixo custo de implementação pelo reaproveitamento direto da infraestrutura já criada no `REC-044`.
+
+**Notas da Discussão:**
+- Reaproveitar diretamente os tipos, presets e classes/animações de efeito visual implementados em `src/renderer/utils/liveDiffEffect.ts` e `src/renderer/styles/global.css` (`REC-044`), adaptando a paleta semântica do Destaque de Valores Iguais via tokens CSS nos modos Clean e Dark.
+- Integrar a preferência no `useSettingsStore.ts` e na Página de Configurações (`SettingsModal.tsx` / `REC-009`), respeitando `prefers-reduced-motion` e utilizando exclusivamente `SearchableSelect` (sem `<select>` nativo) e tooltips estilizadas (`Tooltip.tsx`).
+
+**Refinamento de ROI (29-12-2026):**
+- **Reuso integral de `liveDiffEffect.ts` (`REC-044`):** reaproveitar diretamente `LiveDiffEffectMode` (`flash`, `smooth`, `solid`, `border`, `off`), `isLiveDiffEffectMode`, `getLiveDiffEffectLabel` e `getNextLiveDiffEffectMode` em `useSettingsStore.ts` (padrão `'solid'` para retrocompatibilidade com o `REC-047`), assegurando paridade exata de nomenclatura e comportamento com o Auto-Refresh.
+- **Mini-prévia ao vivo na Página de Configurações (`SettingsModal.tsx`):** exibir ao lado do `SearchableSelect` uma célula de amostra animada em tempo real refletindo o modo selecionado no tema atual (Clean e Dark), eliminando tentativa e erro.
+- **Re-disparo suave do `Flash gradual` a cada troca de valor selecionado:** ao selecionar uma nova célula (por clique ou pelas setas da `IDEIA-064`), re-disparar o pulso visual nas ocorrências correspondentes assentando em um realce sutil, chamando a atenção sem causar fadiga visual contínua.
+- **Troca rápida de efeito sem sair da grade:** permitir alternar o modo (`getNextLiveDiffEffectMode`) por meio de ação discreta junto à badge `south-grid-match-badge`, sincronizando imediatamente com `useSettingsStore.ts`.
+- **Badge preservada no modo `Desativado` (`off`) e acessibilidade (`prefers-reduced-motion`):** em `off`, manter o contador de iguais visível e clicável (totalmente compatível com a filtragem da `IDEIA-065`), ocultando apenas o realce nas células; com movimento reduzido do sistema operacional ativo, degradar `flash`/`smooth` automaticamente para `solid`/`border`.
+- **Modo "Seguir o mesmo efeito do Auto-Refresh" (✨ Me Surpreenda!!):** oferecer a opção `'inherit'` nas Configurações do Destaque de Valores Iguais além dos 5 modos independentes, permitindo manter paridade automática com o `REC-044` em um único ajuste ou personalizar cada recurso separadamente.
+- **Distinção Visual entre Célula Origem (Âncora) e Ocorrências Iguais (✨ Me Surpreenda!!):** aplicar o efeito animado escolhido (`Piscar suave`, `Flash gradual`, `Borda discreta`) nas demais células correspondentes enquanto a célula originalmente selecionada mantém um contorno âncora fixo diferenciado via tokens CSS nos modos Clean e Dark.
+
+**Próximos Passos:**
+- Avaliar refinamento via `/elevar-roi` ou alocação em um próximo pacote no `.alerta.yaml` via `/planejar-pacote`.
 
 ---
 

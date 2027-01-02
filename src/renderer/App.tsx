@@ -2330,6 +2330,7 @@ export function App() {
                         />
 
                         <ResultsGrid
+                          tabId={activeQueryTab?.id}
                           result={activeQueryTab?.result ?? null}
                           isRunning={activeQueryTab?.isRunning ?? false}
                           error={activeQueryTab?.error ?? null}

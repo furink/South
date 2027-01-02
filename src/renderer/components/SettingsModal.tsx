@@ -73,7 +73,11 @@ import {
 } from '../utils/sqlEditorCursor';
 import {
   LIVE_DIFF_EFFECT_OPTIONS,
+  MATCH_HIGHLIGHT_EFFECT_OPTIONS,
+  getLiveDiffEffectLabel,
+  resolveMatchHighlightEffectMode,
   type LiveDiffEffectMode,
+  type MatchHighlightEffectPreference,
 } from '../utils/liveDiffEffect';
 import {
   GRID_COPY_FORMAT_OPTIONS,
@@ -358,6 +362,7 @@ export function SettingsModal({
     message: string;
   } | null>(null);
   const [localUpdateStatus, setLocalUpdateStatus] = useState<string | null>(null);
+  const [matchPreviewTick, setMatchPreviewTick] = useState(0);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -525,6 +530,10 @@ export function SettingsModal({
     ? new Date(updateStatus.lastCheckedAt).toLocaleString('pt-BR')
     : null;
   const resolvedUpdateStatus = updateStatus?.message ?? updateStatusText ?? localUpdateStatus;
+  const effectiveMatchHighlightEffect = resolveMatchHighlightEffectMode(
+    settings.editor.matchHighlightEffectMode,
+    settings.editor.liveDiffEffectMode,
+  );
   const formattedLastExport = settings.backup.lastExportAt
     ? new Date(settings.backup.lastExportAt).toLocaleString('pt-BR')
     : null;
@@ -2000,6 +2009,129 @@ export function SettingsModal({
                                 >
                                   <td>Nova linha</td>
                                   <td>1</td>
+                                </tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </section>
+                    )}
+
+                    {showCard('editor-match-highlight') && (
+                      <section className="south-settings-card">
+                        <div className="south-settings-card-head">
+                          <h4>
+                            <HighlightedText
+                              text="Efeito Visual no Destaque de Valores Iguais"
+                              query={searchQuery}
+                            />
+                          </h4>
+                          <p>
+                            <HighlightedText
+                              text="Define como as ocorrências iguais à célula selecionada são destacadas na grade de resultados, com opção de seguir o mesmo efeito do Auto-Refresh."
+                              query={searchQuery}
+                            />
+                          </p>
+                        </div>
+
+                        <div className="south-settings-row">
+                          <div className="south-settings-row-info">
+                            <div className="south-settings-label-with-tip">
+                              <strong>Modo de destaque de valores iguais</strong>
+                              <Tooltip
+                                content="A célula selecionada mantém contorno âncora fixo diferenciado das demais ocorrências iguais. No modo Desativado, a contagem clicável permanece visível na barra da grade."
+                                placement="top"
+                              >
+                                <span
+                                  className="south-settings-info-icon"
+                                  tabIndex={0}
+                                  aria-label="Detalhes sobre o destaque visual de valores iguais"
+                                >
+                                  <Info size={13} />
+                                </span>
+                              </Tooltip>
+                            </div>
+                            <span>
+                              {settings.editor.matchHighlightEffectMode === 'inherit'
+                                ? `Seguindo o Auto-Refresh (${getLiveDiffEffectLabel(effectiveMatchHighlightEffect)}). Você também pode alternar rapidamente pela barra da grade.`
+                                : 'Você também pode alternar rapidamente clicando na ação de efeito junto à contagem de iguais na barra da grade.'}
+                            </span>
+                          </div>
+                          <div className="south-settings-control">
+                            <SearchableSelect
+                              variant="settings"
+                              ariaLabel="Modo de efeito visual no destaque de valores iguais"
+                              value={settings.editor.matchHighlightEffectMode}
+                              options={MATCH_HIGHLIGHT_EFFECT_OPTIONS.map((opt) => ({
+                                value: opt.value,
+                                label: opt.label,
+                                description: opt.description,
+                              }))}
+                              onChange={(mode: MatchHighlightEffectPreference) =>
+                                updateEditor({ matchHighlightEffectMode: mode })
+                              }
+                            />
+                          </div>
+                        </div>
+
+                        <div className="south-live-diff-preview-wrap">
+                          <div className="south-match-preview-header">
+                            <span className="south-live-diff-preview-label">Pré-visualização</span>
+                            <div className="south-match-preview-legend">
+                              <span className="south-match-legend-item">
+                                <span className="south-match-legend-swatch is-anchor" aria-hidden="true" />
+                                <span>Célula âncora</span>
+                              </span>
+                              <span className="south-match-legend-item">
+                                <span className="south-match-legend-swatch is-occurrence" aria-hidden="true" />
+                                <span>
+                                  Ocorrência igual —{' '}
+                                  {getLiveDiffEffectLabel(effectiveMatchHighlightEffect)}
+                                </span>
+                              </span>
+                              <Tooltip
+                                content="Reproduzir novamente a pré-visualização do efeito"
+                                placement="top"
+                              >
+                                <button
+                                  type="button"
+                                  className="south-match-preview-replay"
+                                  aria-label="Reproduzir novamente a pré-visualização do efeito"
+                                  onClick={() => setMatchPreviewTick((tick) => tick + 1)}
+                                >
+                                  <RefreshCw size={11} />
+                                </button>
+                              </Tooltip>
+                            </div>
+                          </div>
+                          <div
+                            className="south-results-table-wrap south-live-diff-preview south-match-highlight-preview"
+                            data-match-highlight-effect={effectiveMatchHighlightEffect}
+                          >
+                            <table className="south-results-table">
+                              <thead>
+                                <tr>
+                                  <th>Empresa</th>
+                                  <th>Situação</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                <tr>
+                                  <td>Empresa Alpha</td>
+                                  <td className="is-active-cell is-match-anchor">ATIVO</td>
+                                </tr>
+                                <tr>
+                                  <td>Empresa Beta</td>
+                                  <td>INATIVO</td>
+                                </tr>
+                                <tr>
+                                  <td>Empresa Gama</td>
+                                  <td
+                                    key={`preview-match-${effectiveMatchHighlightEffect}-${matchPreviewTick}`}
+                                    className="is-match-cell"
+                                  >
+                                    ATIVO
+                                  </td>
                                 </tr>
                               </tbody>
                             </table>

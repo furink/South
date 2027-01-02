@@ -58,3 +58,92 @@ export function getNextLiveDiffEffectMode(current: LiveDiffEffectMode): LiveDiff
   if (index === -1) return DEFAULT_LIVE_DIFF_EFFECT_MODE;
   return CYCLE_ORDER[(index + 1) % CYCLE_ORDER.length];
 }
+
+export type MatchHighlightEffectPreference = LiveDiffEffectMode | 'inherit';
+
+export interface MatchHighlightEffectOption {
+  value: MatchHighlightEffectPreference;
+  label: string;
+  description: string;
+}
+
+export const DEFAULT_MATCH_HIGHLIGHT_EFFECT_MODE: MatchHighlightEffectPreference = 'solid';
+
+export const MATCH_HIGHLIGHT_EFFECT_OPTIONS: readonly MatchHighlightEffectOption[] = [
+  {
+    value: 'inherit',
+    label: 'Seguir o mesmo efeito do Auto-Refresh',
+    description:
+      'Adota automaticamente o efeito visual configurado para o Live Diff do Auto-Refresh',
+  },
+  {
+    value: 'flash',
+    label: 'Flash gradual',
+    description:
+      'Pulso inicial destacado nas ocorrências iguais ao trocar o valor selecionado, assentando em realce sutil',
+  },
+  {
+    value: 'smooth',
+    label: 'Piscar suave',
+    description:
+      'Pulso contínuo e delicado de opacidade nas ocorrências iguais enquanto o destaque estiver ativo',
+  },
+  {
+    value: 'solid',
+    label: 'Fixo',
+    description: 'Realce estático sem animação em todas as ocorrências iguais ao valor selecionado',
+  },
+  {
+    value: 'border',
+    label: 'Borda discreta',
+    description:
+      'Destaca apenas o contorno das ocorrências iguais, preservando o fundo original da grade',
+  },
+  {
+    value: 'off',
+    label: 'Desativado',
+    description:
+      'Oculta o realce visual nas células e mantém a contagem clicável disponível na barra da grade',
+  },
+] as const;
+
+export function isMatchHighlightEffectPreference(
+  value: unknown,
+): value is MatchHighlightEffectPreference {
+  return value === 'inherit' || isLiveDiffEffectMode(value);
+}
+
+export function resolveMatchHighlightEffectMode(
+  preference: MatchHighlightEffectPreference,
+  liveDiffEffectMode: LiveDiffEffectMode,
+): LiveDiffEffectMode {
+  if (preference === 'inherit') {
+    return isLiveDiffEffectMode(liveDiffEffectMode)
+      ? liveDiffEffectMode
+      : DEFAULT_LIVE_DIFF_EFFECT_MODE;
+  }
+  if (isLiveDiffEffectMode(preference)) {
+    return preference;
+  }
+  return 'solid';
+}
+
+export function getMatchHighlightEffectLabel(
+  preference: MatchHighlightEffectPreference,
+  liveDiffEffectMode?: LiveDiffEffectMode,
+): string {
+  if (preference === 'inherit') {
+    return liveDiffEffectMode && isLiveDiffEffectMode(liveDiffEffectMode)
+      ? `Seguir Auto-Refresh (${getLiveDiffEffectLabel(liveDiffEffectMode)})`
+      : 'Seguir o mesmo efeito do Auto-Refresh';
+  }
+  return getLiveDiffEffectLabel(preference);
+}
+
+export function getNextMatchHighlightEffectMode(
+  currentPreference: MatchHighlightEffectPreference,
+  liveDiffEffectMode: LiveDiffEffectMode,
+): LiveDiffEffectMode {
+  const effective = resolveMatchHighlightEffectMode(currentPreference, liveDiffEffectMode);
+  return getNextLiveDiffEffectMode(effective);
+}

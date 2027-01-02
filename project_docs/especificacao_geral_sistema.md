@@ -1,7 +1,7 @@
 # Especificação Geral do Sistema — South
 
-**Versão do Documento:** 1.2  
-**Última atualização:** 30-12-2026  
+**Versão do Documento:** 1.3  
+**Última atualização:** 02-01-2027  
 **Status:** MVP Concluído
 
 ---
@@ -153,6 +153,8 @@ project_docs/       # Documentação canônica do projeto
 | RF-060 | Grupos de Conexões Colapsáveis no Menu Lateral | Alta | Concluído | Grupos de Conexões Colapsáveis no Menu Lateral (REC-055) |
 | RF-061 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | Alta | Concluído | Navegação nas Células da Grade de Resultados pelas Setas do Teclado (REC-056) |
 | RF-062 | Configuração do Estilo Padrão de Cópia na Grade de Resultados | Alta | Concluído | Configuração do Estilo Padrão de Cópia na Grade de Resultados (REC-057) |
+| RF-063 | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | Alta | Concluído | Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) (REC-058) |
+| RF-064 | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | Alta | Concluído | Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) (REC-059) |
 
 ---
 
@@ -216,6 +218,8 @@ project_docs/       # Documentação canônica do projeto
 | Grupos de Conexões Colapsáveis no Menu Lateral | Implementação de Grupos de Conexões Colapsáveis no Menu Lateral. | 30-12-2026 | `recursos_implementados/rec_055_grupos_conexoes_colapsaveis_menu_lateral.md` |
 | Navegação nas Células da Grade de Resultados pelas Setas do Teclado | Implementação de Navegação nas Células da Grade de Resultados pelas Setas do Teclado. | 31-12-2026 | `recursos_implementados/rec_056_navegacao_teclado_grade_resultados.md` |
 | Configuração do Estilo Padrão de Cópia na Grade de Resultados | Implementação de Configuração do Estilo Padrão de Cópia na Grade de Resultados. | 31-12-2026 | `recursos_implementados/rec_057_configuracao_estilo_padrao_copia_grade.md` |
+| Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal) | Implementação de Filtragem Rápida por Clique na Badge do Destaque de Valores Iguais (Inline ou Modal). | 02-01-2027 | `recursos_implementados/rec_058_filtragem_rapida_badge_destaque_valores_iguais.md` |
+| Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh) | Implementação de Modos de Efeito Visual no Destaque de Valores Iguais (Paridade com o Auto-Refresh). | 02-01-2027 | `recursos_implementados/rec_059_modos_efeito_visual_destaque_valores_iguais.md` |
 | [REC-010](recursos_implementados/rec_010_auto_update_github_releases.md) (`RF-015`) | Atualização Automática Multiplataforma (Auto-Update via GitHub Releases): `electron-updater` em Windows/Linux e fluxo híbrido no macOS | 17-12-2026 | [rec_010_auto_update_github_releases.md](recursos_implementados/rec_010_auto_update_github_releases.md) |
 | [REC-009](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) (`RF-014`) | Página de Configurações do Sistema: layout GruppeDesktop com busca `Ctrl+F`, categorias Geral, Editor/Formatador, Segurança e Backup | 17-12-2026 | [rec_009_pagina_configuracoes_sistema.md](recursos_implementados/rec_009_pagina_configuracoes_sistema.md) |
 | [REC-012](recursos_implementados/rec_012_animacao_abertura_sistema.md) (`RF-017`) | Animação de Abertura do Sistema (Rumo ao Sul • 180°): coreografia 100% React + CSS + SVG, íris losangular, acessibilidade e orquestração no startup | 17-12-2026 | [rec_012_animacao_abertura_sistema.md](recursos_implementados/rec_012_animacao_abertura_sistema.md) |
@@ -264,5 +268,5 @@ project_docs/       # Documentação canônica do projeto
 | `feature/pacote-atualizacoes-v7` | IDEIA-040 | Assistente Construtor de Comandos CLI para Bancos de Dados (Shell, Dump, Restore, SSH e base para integração futura com North/Compass) | 📋 Planejada |
 | `feature/pacote-atualizacoes-v8` | `REC-026` a `REC-035` (`IDEIA-041` a `IDEIA-050`) | Experiência Avançada do Editor SQL, Layout Configurável e Ergonomia de Conexão (Desfazer/Refazer, Aliases no Autocomplete, Aviso e Seleção Inline de Base no Autocomplete, Destaque Semântico, Indent-Rainbow, Cursor por Ambiente, Layout Vertical/Horizontal, Banco em Branco, Comentário por Atalho (Ctrl+/) e Auto-Close de Delimitadores) | ✅ Concluído |
 | `feature/pacote-atualizacoes-v9` | IDEIA-051, IDEIA-052, IDEIA-053, IDEIA-054, IDEIA-055, IDEIA-056, IDEIA-057, IDEIA-058, IDEIA-059, IDEIA-060 | Execução Sequencial de Instruções (Modo Script no Editor SQL), Autocomplete Assistido de `JOIN` (Alias Automático e Condição `ON`), Atalhos de Linha (Clonar/Mover/Excluir), Formatação Automática ao Executar, Auto-Refresh Somente Leitura, Aviso de Transação Pendente via Notificação do SO, Botão Limpar/Recolher Grade de Resultados, Modos de Efeito Visual do Live Diff e Avançar/Recuar Indentação por Atalhos | 🔄 Em Andamento |
-| `feature/pacote-atualizacoes-v10` | IDEIA-062, IDEIA-064, IDEIA-065, IDEIA-066, IDEIA-067, IDEIA-071 | Grade de Resultados Pro (Fase 2) — Visualização de Registro em Lista Vertical em Widget Destacável, Navegação por Setas e Salto Rápido, Filtragem por Clique na Badge de Valores Iguais, Efeitos Visuais do Destaque de Valores Iguais, Estilo Padrão de Cópia Ctrl+C e Preservação e Decodificação de Campos Binários no Painel de Valor | 📋 Planejada |
+| `feature/pacote-atualizacoes-v10` | IDEIA-062, IDEIA-064 (`REC-056`), IDEIA-065 (`REC-058`), IDEIA-066 (`REC-059`), IDEIA-067 (`REC-057`), IDEIA-071 | Grade de Resultados Pro (Fase 2) — Visualização de Registro em Lista Vertical em Widget Destacável, Navegação por Setas e Salto Rápido, Filtragem por Clique na Badge de Valores Iguais, Efeitos Visuais do Destaque de Valores Iguais, Estilo Padrão de Cópia Ctrl+C e Preservação e Decodificação de Campos Binários no Painel de Valor | 🔄 Em Andamento |
 | `feature/pacote-atualizacoes-v11` | IDEIA-063, IDEIA-068, IDEIA-069, IDEIA-070 | Editor SQL Pro (Fase 2) & Fluidez Visual — Localizar/Substituir Ctrl+F/Ctrl+H, Ajuste Automático de Alias Linked Rename com Detecção de Colisão, Efeito Gaveta Suave na Grade/Painel Auxiliar e Transições de Tela Customizáveis | 📋 Planejada |

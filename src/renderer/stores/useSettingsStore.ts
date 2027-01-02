@@ -31,8 +31,11 @@ import {
 } from '../utils/sqlIndentRainbow';
 import {
   DEFAULT_LIVE_DIFF_EFFECT_MODE,
+  DEFAULT_MATCH_HIGHLIGHT_EFFECT_MODE,
   isLiveDiffEffectMode,
+  isMatchHighlightEffectPreference,
   type LiveDiffEffectMode,
+  type MatchHighlightEffectPreference,
 } from '../utils/liveDiffEffect';
 import {
   DEFAULT_GRID_COPY_FORMAT,
@@ -94,6 +97,7 @@ export interface EditorSettings {
   workspaceLayoutMode: SqlWorkspaceLayoutMode;
   autoFocusEditorWhenResultsEmpty: boolean;
   liveDiffEffectMode: LiveDiffEffectMode;
+  matchHighlightEffectMode: MatchHighlightEffectPreference;
   defaultCopyFormat: GridCopyFormat;
   copySingleCellPlainText: boolean;
 }
@@ -185,6 +189,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
     workspaceLayoutMode: 'vertical',
     autoFocusEditorWhenResultsEmpty: false,
     liveDiffEffectMode: DEFAULT_LIVE_DIFF_EFFECT_MODE,
+    matchHighlightEffectMode: DEFAULT_MATCH_HIGHLIGHT_EFFECT_MODE,
     defaultCopyFormat: DEFAULT_GRID_COPY_FORMAT,
     copySingleCellPlainText: true,
   },
@@ -279,6 +284,12 @@ function readLiveDiffEffectMode(value: unknown): LiveDiffEffectMode {
   return isLiveDiffEffectMode(value)
     ? value
     : DEFAULT_SYSTEM_SETTINGS.editor.liveDiffEffectMode;
+}
+
+function readMatchHighlightEffectMode(value: unknown): MatchHighlightEffectPreference {
+  return isMatchHighlightEffectPreference(value)
+    ? value
+    : DEFAULT_SYSTEM_SETTINGS.editor.matchHighlightEffectMode;
 }
 
 function readDefaultCopyFormat(value: unknown): GridCopyFormat {
@@ -478,6 +489,7 @@ export function sanitizeSettings(raw: unknown): SystemSettings {
         DEFAULT_SYSTEM_SETTINGS.editor.autoFocusEditorWhenResultsEmpty,
       ),
       liveDiffEffectMode: readLiveDiffEffectMode(editor.liveDiffEffectMode),
+      matchHighlightEffectMode: readMatchHighlightEffectMode(editor.matchHighlightEffectMode),
       defaultCopyFormat: readDefaultCopyFormat(editor.defaultCopyFormat),
       copySingleCellPlainText: readBoolean(
         editor.copySingleCellPlainText,

@@ -14,8 +14,11 @@ import {
   CopyPlus,
   CornerDownRight,
   Eraser,
+  ExternalLink,
+  EyeOff,
   FileSpreadsheet,
   FileText,
+  Filter,
   GitCompareArrows,
   Hand,
   Info,
@@ -35,6 +38,7 @@ import {
   Save,
   Search,
   SkipForward,
+  Sparkles,
   Star,
   Table2,
   Trash2,
@@ -62,7 +66,10 @@ import { useSettingsStore } from '../stores/useSettingsStore';
 import { useThemeStore } from '../stores/useThemeStore';
 import {
   getLiveDiffEffectLabel,
+  getMatchHighlightEffectLabel,
   getNextLiveDiffEffectMode,
+  getNextMatchHighlightEffectMode,
+  resolveMatchHighlightEffectMode,
 } from '../utils/liveDiffEffect';
 import {
   formatDiffCellTooltip,
@@ -121,6 +128,22 @@ import {
   type GridStagedInsertedRow,
   type TabGridStagingState,
 } from '../utils/gridInlineEdit';
+import {
+  addOrToggleGridMatchFilter,
+  applyGridMatchFilters,
+  buildMatchFiltersWhereClause,
+  createGridMatchFilter,
+  findMatchingFilterIndex,
+  formatMatchFilterValuePreview,
+  getMatchFilterOperatorSymbol,
+  getMatchFilterScopeLabel,
+  removeGridMatchFilter,
+  shouldResetMatchFilters,
+  toggleGridMatchFilterOperator,
+  toggleGridMatchFilterScope,
+  type GridMatchFilter,
+  type MatchFilterLifecycleSnapshot,
+} from '../utils/gridMatchFilter';
 import { computeTooltipPosition, type TooltipCoordinates } from '../utils/tooltipPosition';
 import {
   clampAuxPanelWidth,
@@ -133,6 +156,7 @@ import {
   type AuxPanelWidths,
 } from './ResultsAuxPanel';
 import { CellValuePanel } from './CellValuePanel';
+import { GridMatchFilterModal } from './GridMatchFilterModal';
 import {
   GridSqlPreviewModal,
   type GridSqlPreviewModalMode,
@@ -141,6 +165,15 @@ import { PanelResizer } from './PanelResizer';
 import { Tooltip } from './Tooltip';
 
 const CELL_TOOLTIP_DELAY_MS = 280;
+
+function hashMatchKey(key: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < key.length; i += 1) {
+    hash ^= key.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+}
 
 interface ActiveCellTooltip {
   content: string;
@@ -261,6 +294,7 @@ function readCellTooltipContent(cell: HTMLTableCellElement): string {
 }
 
 interface ResultsGridProps {
+  tabId?: string;
   result: QueryExecutionResult | null;
   isRunning: boolean;
   error: string | null;
@@ -525,6 +559,7 @@ const InlineCellEditor = memo(function InlineCellEditor({
 interface ResultGridRowProps {
   row: Record<string, unknown>;
   rowIdx: number;
+  originalRowIndex: number;
   columnsMeta: readonly GridColumnRenderMeta[];
   isAddedRow: boolean;
   isStagedRow: boolean;
@@ -535,6 +570,9 @@ interface ResultGridRowProps {
   editingInitialValue: string;
   rowSelectedCols?: ReadonlySet<number>;
   activeMatchKey: string | null;
+  hasMatchOccurrences: boolean;
+  isMatchFlashMode: boolean;
+  matchFlashToken: string;
   isDiffFlashActive: boolean;
   diffChangedCells?: ReadonlySet<string>;
   diffPreviousValues?: ReadonlyMap<string, unknown>;
@@ -553,6 +591,7 @@ interface ResultGridRowProps {
 const ResultGridRow = memo(function ResultGridRow({
   row,
   rowIdx,
+  originalRowIndex,
   columnsMeta,
   isAddedRow,
   isStagedRow,
@@ -563,6 +602,9 @@ const ResultGridRow = memo(function ResultGridRow({
   editingInitialValue,
   rowSelectedCols,
   activeMatchKey,
+  hasMatchOccurrences,
+  isMatchFlashMode,
+  matchFlashToken,
   isDiffFlashActive,
   diffChangedCells,
   diffPreviousValues,
@@ -591,16 +633,16 @@ const ResultGridRow = memo(function ResultGridRow({
           <span className="south-results-row-index-wrap">
             <span className="south-grid-row-state-pill is-delete">EXCL</span>
             {canToggleDelete && onToggleDeleteRow && (
-              <Tooltip content={`Desmarcar exclusão da linha #${rowIdx + 1}`} placement="right">
+              <Tooltip content={`Desmarcar exclusão da linha #${originalRowIndex + 1}`} placement="right">
                 <button
                   type="button"
                   className="south-grid-row-mini-action"
                   disabled={isSavingEdits}
-                  aria-label={`Desmarcar exclusão da linha ${rowIdx + 1}`}
+                  aria-label={`Desmarcar exclusão da linha ${originalRowIndex + 1}`}
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onToggleDeleteRow(rowIdx);
+                    onToggleDeleteRow(originalRowIndex);
                   }}
                 >
                   <Undo2 size={10} />
@@ -609,7 +651,7 @@ const ResultGridRow = memo(function ResultGridRow({
             )}
           </span>
         ) : (
-          rowIdx + 1
+          originalRowIndex + 1
         )}
       </td>
       {columnsMeta.map((col, colIdx) => {
@@ -629,6 +671,7 @@ const ResultGridRow = memo(function ResultGridRow({
           !isSelectedCell &&
           activeMatchKey !== null &&
           isCellValueMatch(effectiveVal, activeMatchKey);
+        const isMatchAnchor = isActiveCell && hasMatchOccurrences;
 
         let stageKey: string | undefined;
         const isChangedCell =
@@ -637,7 +680,7 @@ const ResultGridRow = memo(function ResultGridRow({
           !isAddedRow &&
           diffChangedCells !== undefined &&
           diffChangedCells.size > 0 &&
-          diffChangedCells.has((stageKey = buildStagingCellKey(rowIdx, colName)));
+          diffChangedCells.has((stageKey = buildStagingCellKey(originalRowIndex, colName)));
 
         const prevValueTooltip = stagedEdit
           ? formatOriginalValueTooltip(stagedEdit.originalValue, stagedEdit.newValue)
@@ -652,6 +695,7 @@ const ResultGridRow = memo(function ResultGridRow({
           isEditing ? 'is-editing-cell' : '',
           isChangedCell ? 'is-diff-changed' : '',
           isMatchCell ? 'is-match-cell' : '',
+          isMatchAnchor ? 'is-match-anchor' : '',
           isSelectedCell ? 'is-selected-cell' : '',
           isActiveCell ? 'is-active-cell' : '',
         ]
@@ -663,7 +707,9 @@ const ResultGridRow = memo(function ResultGridRow({
             key={
               isChangedCell
                 ? `chg-${diffUpdatedAtMs}-${rowIdx}-${colName}-${colIdx}`
-                : colIdx
+                : isMatchCell && isMatchFlashMode && matchFlashToken
+                  ? `match-${matchFlashToken}-${colIdx}`
+                  : colIdx
             }
             className={cellClass || undefined}
             data-row-idx={rowIdx}
@@ -709,12 +755,12 @@ const ResultGridRow = memo(function ResultGridRow({
                   <button
                     type="button"
                     className="south-cell-revert-btn"
-                    aria-label={`Reverter alteração em ${colName} (linha ${rowIdx + 1})`}
+                    aria-label={`Reverter alteração em ${colName} (linha ${originalRowIndex + 1})`}
                     disabled={isSavingEdits}
                     onMouseDown={(e) => e.stopPropagation()}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onRevertCellEdit(rowIdx, colName);
+                      onRevertCellEdit(originalRowIndex, colName);
                     }}
                   >
                     <Undo2 size={10} />
@@ -866,6 +912,7 @@ const InsertedDraftGridRow = memo(function InsertedDraftGridRow({
 });
 
 export const ResultsGrid = memo(function ResultsGrid({
+  tabId,
   result,
   isRunning,
   error,
@@ -946,6 +993,10 @@ export const ResultsGrid = memo(function ResultsGrid({
   const quickJumpInputRef = useRef<HTMLInputElement | null>(null);
   const pendingScrollToActiveRef = useRef(false);
 
+  // Filtragem rápida por clique na badge de valores iguais (REC-058 / IDEIA-065)
+  const [activeMatchFilters, setActiveMatchFilters] = useState<GridMatchFilter[]>([]);
+  const [matchModalFilters, setMatchModalFilters] = useState<GridMatchFilter[] | null>(null);
+
   // Edição inline e modal Ver SQL / Confirmação Produção (REC-050 / IDEIA-021)
   const [editingCell, setEditingCell] = useState<(GridCellCoord & { initialValue: string }) | null>(null);
   const [editingDraftCell, setEditingDraftCell] = useState<{
@@ -965,6 +1016,13 @@ export const ResultsGrid = memo(function ResultsGrid({
   const [valueWidgetAlwaysOnTop, setValueWidgetAlwaysOnTop] = useState(true);
 
   const liveDiffEffectMode = useSettingsStore((s) => s.settings.editor.liveDiffEffectMode);
+  const matchHighlightEffectMode = useSettingsStore(
+    (s) => s.settings.editor.matchHighlightEffectMode,
+  );
+  const effectiveMatchHighlightEffectMode = useMemo(
+    () => resolveMatchHighlightEffectMode(matchHighlightEffectMode, liveDiffEffectMode),
+    [matchHighlightEffectMode, liveDiffEffectMode],
+  );
   const defaultCopyFormat = useSettingsStore((s) => s.settings.editor.defaultCopyFormat);
   const copySingleCellPlainText = useSettingsStore((s) => s.settings.editor.copySingleCellPlainText);
   const destructivePolicies = useSettingsStore((s) => s.settings.security.destructivePolicies);
@@ -1063,21 +1121,6 @@ export const ResultsGrid = memo(function ResultsGrid({
   );
   const hasStagedEdits = stagingStats.totalPendingCount > 0;
   const isSavingEdits = Boolean(gridStaging?.isSaving);
-  const selectedRowIndices = useMemo(() => {
-    const rows = new Set<number>();
-    if (activeCell) {
-      rows.add(activeCell.rowIdx);
-    }
-    for (const key of selectedCells) {
-      const sepIdx = key.indexOf(':');
-      if (sepIdx <= 0) continue;
-      const r = Number(key.slice(0, sepIdx));
-      if (Number.isInteger(r) && r >= 0 && r < activeRows.length) {
-        rows.add(r);
-      }
-    }
-    return Array.from(rows).sort((a, b) => a - b);
-  }, [activeCell, selectedCells, activeRows.length]);
 
   const effectiveDisplayRows = useMemo(() => {
     if (!hasStagedEdits || !gridStaging) return activeRows;
@@ -1093,6 +1136,44 @@ export const ResultsGrid = memo(function ResultsGrid({
       return merged;
     });
   }, [activeRows, activeColumns, gridStaging, hasStagedEdits, stagingStats.editedRowIndices]);
+
+  // Derivação em memória do funil de filtros ativos (REC-058), preservando o índice original (#).
+  const matchFilterResult = useMemo(
+    () => applyGridMatchFilters(effectiveDisplayRows, activeColumns, activeMatchFilters),
+    [effectiveDisplayRows, activeColumns, activeMatchFilters],
+  );
+  const displayedRowEntries = matchFilterResult.rows;
+  const displayedRows = useMemo(
+    () => displayedRowEntries.map((entry) => entry.row),
+    [displayedRowEntries],
+  );
+  const displayedRowEntriesRef = useRef(displayedRowEntries);
+  displayedRowEntriesRef.current = displayedRowEntries;
+  const resolveOriginalRowIndex = useCallback((visualRowIdx: number): number | null => {
+    const entry = displayedRowEntriesRef.current[visualRowIdx];
+    return entry ? entry.originalRowIndex : null;
+  }, []);
+
+  const selectedRowIndices = useMemo(() => {
+    const rows = new Set<number>();
+    if (activeCell) {
+      const origIdx = displayedRowEntries[activeCell.rowIdx]?.originalRowIndex;
+      if (origIdx !== undefined && origIdx >= 0 && origIdx < activeRows.length) {
+        rows.add(origIdx);
+      }
+    }
+    for (const key of selectedCells) {
+      const sepIdx = key.indexOf(':');
+      if (sepIdx <= 0) continue;
+      const r = Number(key.slice(0, sepIdx));
+      if (!Number.isInteger(r) || r < 0 || r >= displayedRowEntries.length) continue;
+      const origIdx = displayedRowEntries[r]?.originalRowIndex;
+      if (origIdx !== undefined && origIdx >= 0 && origIdx < activeRows.length) {
+        rows.add(origIdx);
+      }
+    }
+    return Array.from(rows).sort((a, b) => a - b);
+  }, [activeCell, selectedCells, displayedRowEntries, activeRows.length]);
 
   const sqlPreview = useMemo(
     () =>
@@ -1150,6 +1231,32 @@ export const ResultsGrid = memo(function ResultsGrid({
     [closeContextMenu],
   );
 
+  // Higiene de ciclo de vida dos filtros (REC-058): limpa em troca de aba, nova consulta manual
+  // ou troca de etapa do Modo Script (REC-038); preserva e reaplica no Auto-Refresh (REC-042).
+  const lifecycleSnapshotRef = useRef<MatchFilterLifecycleSnapshot>({
+    tabId: tabId ?? null,
+    resultRef: effectiveResult,
+    scriptStepIndex: scriptExecution?.selectedStepIndex ?? null,
+    isScriptMode: Boolean(scriptExecution),
+    resultsDiffRef: resultsDiff ?? null,
+  });
+
+  useEffect(() => {
+    const nextSnapshot: MatchFilterLifecycleSnapshot = {
+      tabId: tabId ?? null,
+      resultRef: effectiveResult,
+      scriptStepIndex: scriptExecution?.selectedStepIndex ?? null,
+      isScriptMode: Boolean(scriptExecution),
+      resultsDiffRef: resultsDiff ?? null,
+    };
+    const shouldReset = shouldResetMatchFilters(lifecycleSnapshotRef.current, nextSnapshot);
+    lifecycleSnapshotRef.current = nextSnapshot;
+    if (shouldReset) {
+      setActiveMatchFilters([]);
+      setMatchModalFilters(null);
+    }
+  }, [tabId, effectiveResult, scriptExecution, scriptExecution?.selectedStepIndex, resultsDiff]);
+
   // Limpa seleção e edição ativa ao trocar resultado ou etapa do script
   useEffect(() => {
     setActiveCell(null);
@@ -1191,12 +1298,13 @@ export const ResultsGrid = memo(function ResultsGrid({
       if (!isResultEditableRef.current || isSavingEditsRef.current) return;
       const col = columnsMetaRef.current[colIdx];
       const rows = activeRowsRef.current;
-      if (!col || !col.editable || rowIdx < 0 || rowIdx >= rows.length) return;
+      const origIdx = resolveOriginalRowIndex(rowIdx);
+      if (!col || !col.editable || origIdx === null || origIdx < 0 || origIdx >= rows.length) return;
 
       const currentVal = getEffectiveCellValue(
         rows,
         gridStagingRef.current ?? undefined,
-        rowIdx,
+        origIdx,
         col.name,
       );
       setActiveCell({ rowIdx, colIdx });
@@ -1209,7 +1317,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       });
       closeContextMenu();
     },
-    [closeContextMenu],
+    [closeContextMenu, resolveOriginalRowIndex],
   );
 
   const cancelEditingCell = useCallback(() => {
@@ -1222,12 +1330,14 @@ export const ResultsGrid = memo(function ResultsGrid({
       const stageFn = onStageCellEditRef.current;
       if (!stageFn) return;
       const col = columnsMetaRef.current[colIdx];
-      const row = activeRowsRef.current[rowIdx];
+      const origIdx = resolveOriginalRowIndex(rowIdx);
+      if (origIdx === null) return;
+      const row = activeRowsRef.current[origIdx];
       if (!col || !row) return;
       const nextValue = coerceInlineInputValue(draft, row[col.name], col.dataType);
-      stageFn(rowIdx, col.name, nextValue);
+      stageFn(origIdx, col.name, nextValue);
     },
-    [],
+    [resolveOriginalRowIndex],
   );
 
   const commitEditingCell = useCallback(
@@ -1244,16 +1354,17 @@ export const ResultsGrid = memo(function ResultsGrid({
       const stageFn = onStageCellEditRef.current;
       if (!isResultEditableRef.current || isSavingEditsRef.current || !stageFn) return;
       const col = columnsMetaRef.current[colIdx];
-      if (!col || !col.editable || rowIdx < 0 || rowIdx >= activeRowsRef.current.length) return;
+      const origIdx = resolveOriginalRowIndex(rowIdx);
+      if (!col || !col.editable || origIdx === null || origIdx < 0 || origIdx >= activeRowsRef.current.length) return;
 
-      stageFn(rowIdx, col.name, null);
+      stageFn(origIdx, col.name, null);
       setEditingCell((prev) =>
         prev && prev.rowIdx === rowIdx && prev.colIdx === colIdx ? null : prev,
       );
       closeContextMenu();
       resultsPaneRef.current?.focus({ preventScroll: true });
     },
-    [closeContextMenu],
+    [closeContextMenu, resolveOriginalRowIndex],
   );
 
   const handleInlineTab = useCallback(
@@ -1376,7 +1487,8 @@ export const ResultsGrid = memo(function ResultsGrid({
   const handleInsertNewRow = useCallback(
     (afterRowIdx?: number | null) => {
       if (!isResultEditable || isSavingEdits || !onInsertRow) return;
-      const draftId = onInsertRow(afterRowIdx ?? activeCell?.rowIdx ?? null);
+      const fallbackOrigIdx = activeCell ? resolveOriginalRowIndex(activeCell.rowIdx) : null;
+      const draftId = onInsertRow(afterRowIdx ?? fallbackOrigIdx);
       closeContextMenu();
       if (draftId) {
         const firstEditableCol = columnsMetaRef.current.findIndex(
@@ -1391,7 +1503,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         }
       }
     },
-    [isResultEditable, isSavingEdits, onInsertRow, activeCell?.rowIdx, closeContextMenu, startEditingDraftCell],
+    [isResultEditable, isSavingEdits, onInsertRow, activeCell, resolveOriginalRowIndex, closeContextMenu, startEditingDraftCell],
   );
 
   const handleDuplicateTargetRow = useCallback(
@@ -1516,16 +1628,146 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const activeMatchKey = useMemo<string | null>(() => {
     if (!activeCell || selectedCells.size > 1) return null;
-    const row = effectiveDisplayRows[activeCell.rowIdx];
+    const row = displayedRows[activeCell.rowIdx];
     const col = activeColumns[activeCell.colIdx];
     if (!row || !col) return null;
     return normalizeMatchValue(row[col.name]);
-  }, [activeCell, selectedCells.size, effectiveDisplayRows, activeColumns]);
+  }, [activeCell, selectedCells.size, displayedRows, activeColumns]);
 
   const matchCount = useMemo<number>(() => {
     if (activeMatchKey === null) return 0;
-    return countMatchingCells(effectiveDisplayRows, activeColumns, activeMatchKey);
-  }, [effectiveDisplayRows, activeColumns, activeMatchKey]);
+    return countMatchingCells(displayedRows, activeColumns, activeMatchKey);
+  }, [displayedRows, activeColumns, activeMatchKey]);
+
+  const matchFlashToken = useMemo<string>(
+    () => (activeMatchKey === null ? '' : hashMatchKey(activeMatchKey)),
+    [activeMatchKey],
+  );
+
+  const activeCellFilterIndex = useMemo<number>(() => {
+    if (!activeCell || activeMatchFilters.length === 0) return -1;
+    const entry = displayedRowEntries[activeCell.rowIdx];
+    const col = activeColumns[activeCell.colIdx];
+    if (!entry || !col) return -1;
+    return findMatchingFilterIndex(activeMatchFilters, {
+      columnName: col.name,
+      value: entry.row[col.name],
+    });
+  }, [activeCell, activeMatchFilters, displayedRowEntries, activeColumns]);
+
+  const applyFiltersWithSelectionPreservation = useCallback(
+    (updater: (prev: GridMatchFilter[]) => GridMatchFilter[]) => {
+      const currentActiveOrigIdx = activeCell
+        ? (displayedRowEntriesRef.current[activeCell.rowIdx]?.originalRowIndex ?? null)
+        : null;
+      const currentActiveColIdx = activeCell?.colIdx ?? 0;
+
+      const nextFilters = updater(activeMatchFilters);
+      const nextResult = applyGridMatchFilters(effectiveDisplayRows, activeColumns, nextFilters);
+      setActiveMatchFilters(nextFilters);
+      setEditingCell(null);
+      setSelectedColumnIdx(null);
+
+      if (currentActiveOrigIdx !== null) {
+        const nextVisualIdx = nextResult.rows.findIndex(
+          (entry) => entry.originalRowIndex === currentActiveOrigIdx,
+        );
+        if (nextVisualIdx >= 0) {
+          const nextCoord = { rowIdx: nextVisualIdx, colIdx: currentActiveColIdx };
+          setActiveCell(nextCoord);
+          setSelectionAnchor(nextCoord);
+          setSelectedCells(new Set([getCellKey(nextCoord.rowIdx, nextCoord.colIdx)]));
+          return;
+        }
+      }
+
+      setActiveCell(null);
+      setSelectionAnchor(null);
+      setSelectedCells(new Set());
+    },
+    [activeCell, activeMatchFilters, effectiveDisplayRows, activeColumns],
+  );
+
+  const handleApplyMatchFilterFromActiveCell = useCallback(() => {
+    if (!activeCell) return;
+    const entry = displayedRowEntries[activeCell.rowIdx];
+    const col = activeColumns[activeCell.colIdx];
+    if (!entry || !col) return;
+    const cellValue = entry.row[col.name];
+    applyFiltersWithSelectionPreservation((prev) =>
+      addOrToggleGridMatchFilter(prev, {
+        columnName: col.name,
+        value: cellValue,
+        scope: 'same-column',
+        operator: 'equals',
+      }),
+    );
+  }, [activeCell, displayedRowEntries, activeColumns, applyFiltersWithSelectionPreservation]);
+
+  const handleOpenMatchModalFromActiveCell = useCallback(() => {
+    if (!activeCell) return;
+    const entry = displayedRowEntries[activeCell.rowIdx];
+    const col = activeColumns[activeCell.colIdx];
+    if (!entry || !col) return;
+    const cellValue = entry.row[col.name];
+    setMatchModalFilters([
+      createGridMatchFilter({
+        columnName: col.name,
+        value: cellValue,
+        scope: 'same-column',
+        operator: 'equals',
+      }),
+    ]);
+  }, [activeCell, displayedRowEntries, activeColumns]);
+
+  const handleOpenMatchModalFromActiveFilters = useCallback(() => {
+    if (activeMatchFilters.length === 0) return;
+    setMatchModalFilters(activeMatchFilters.map((filter) => ({ ...filter })));
+  }, [activeMatchFilters]);
+
+  const handleToggleFilterScope = useCallback(
+    (filterId: string) => {
+      applyFiltersWithSelectionPreservation((prev) => toggleGridMatchFilterScope(prev, filterId));
+    },
+    [applyFiltersWithSelectionPreservation],
+  );
+
+  const handleToggleFilterOperator = useCallback(
+    (filterId: string) => {
+      applyFiltersWithSelectionPreservation((prev) =>
+        toggleGridMatchFilterOperator(prev, filterId),
+      );
+    },
+    [applyFiltersWithSelectionPreservation],
+  );
+
+  const handleRemoveFilter = useCallback(
+    (filterId: string) => {
+      applyFiltersWithSelectionPreservation((prev) => removeGridMatchFilter(prev, filterId));
+    },
+    [applyFiltersWithSelectionPreservation],
+  );
+
+  const handleClearAllMatchFilters = useCallback(() => {
+    if (activeMatchFilters.length === 0) return;
+    applyFiltersWithSelectionPreservation(() => []);
+    resultsPaneRef.current?.focus({ preventScroll: true });
+  }, [activeMatchFilters.length, applyFiltersWithSelectionPreservation]);
+
+  const handleCopyActiveFiltersWhere = useCallback(async () => {
+    const whereClause = buildMatchFiltersWhereClause({
+      filters: activeMatchFilters,
+      columns: activeColumns,
+      engine,
+    });
+    if (!whereClause) return;
+    try {
+      await navigator.clipboard.writeText(whereClause);
+      showCopyFeedback('Cláusula WHERE copiada');
+    } catch {
+      showCopyFeedback('Falha ao copiar');
+    }
+  }, [activeMatchFilters, activeColumns, engine, showCopyFeedback]);
 
   const updateCalcPrefs = useCallback(
     (updater: (prev: CalcPanelPreferences) => CalcPanelPreferences) => {
@@ -1539,7 +1781,7 @@ export const ResultsGrid = memo(function ResultsGrid({
   );
 
   const calcSelectionMatrix = useMemo(() => {
-    if ((!calcPrefs.isOpen && !isWidgetDetached) || effectiveDisplayRows.length === 0 || activeColumns.length === 0) {
+    if ((!calcPrefs.isOpen && !isWidgetDetached) || displayedRows.length === 0 || activeColumns.length === 0) {
       return null;
     }
     const keys =
@@ -1549,8 +1791,8 @@ export const ResultsGrid = memo(function ResultsGrid({
           ? new Set([getCellKey(activeCell.rowIdx, activeCell.colIdx)])
           : new Set<string>();
     if (keys.size === 0) return null;
-    return getSelectedMatrix(effectiveDisplayRows, activeColumns, keys);
-  }, [calcPrefs.isOpen, isWidgetDetached, effectiveDisplayRows, activeColumns, selectedCells, activeCell]);
+    return getSelectedMatrix(displayedRows, activeColumns, keys);
+  }, [calcPrefs.isOpen, isWidgetDetached, displayedRows, activeColumns, selectedCells, activeCell]);
 
   const calcSummary = useMemo(
     () =>
@@ -1687,7 +1929,9 @@ export const ResultsGrid = memo(function ResultsGrid({
         isEdited: false,
       };
     }
-    const row = activeRows[activeCell.rowIdx];
+    const entry = displayedRowEntries[activeCell.rowIdx];
+    const origIdx = entry?.originalRowIndex ?? -1;
+    const row = origIdx >= 0 ? activeRows[origIdx] : undefined;
     const col = activeColumns[activeCell.colIdx];
     if (!row || !col) {
       return {
@@ -1703,7 +1947,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         isEdited: false,
       };
     }
-    const stageKey = buildStagingCellKey(activeCell.rowIdx, col.name);
+    const stageKey = buildStagingCellKey(origIdx, col.name);
     const staged = gridStaging?.editsByCellKey[stageKey];
     const cellCheck = evaluateCellEditability(editability, col.name);
     return {
@@ -1712,13 +1956,13 @@ export const ResultsGrid = memo(function ResultsGrid({
       originalValue: row[col.name],
       columnName: col.name,
       columnDataType: cellCheck.binding?.dataType ?? col.dataType,
-      rowNumber: activeCell.rowIdx + 1,
-      rowIdx: activeCell.rowIdx,
+      rowNumber: origIdx + 1,
+      rowIdx: origIdx,
       isEditable: Boolean(isResultEditable && cellCheck.editable && !isSavingEdits),
       readOnlyReason: cellCheck.reason,
       isEdited: Boolean(staged),
     };
-  }, [activeCell, activeRows, activeColumns, gridStaging, editability, isResultEditable, isSavingEdits]);
+  }, [activeCell, displayedRowEntries, activeRows, activeColumns, gridStaging, editability, isResultEditable, isSavingEdits]);
 
   const buildValueWidgetSnapshot = useCallback((): ValueWidgetSnapshot => {
     return {
@@ -1817,7 +2061,7 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const handleCopySelection = useCallback(
     async (format: GridCopyFormat, overrideKeys?: ReadonlySet<string> | null) => {
-      if (activeColumns.length === 0 || activeRows.length === 0) return;
+      if (activeColumns.length === 0 || displayedRows.length === 0) return;
       const snapshotKeys = overrideKeys ?? contextMenuTargetKeysRef.current;
       const targetKeys =
         snapshotKeys && snapshotKeys.size > 0
@@ -1829,7 +2073,7 @@ export const ResultsGrid = memo(function ResultsGrid({
               : new Set<string>();
       if (targetKeys.size === 0) return;
 
-      const matrix = getSelectedMatrix(effectiveDisplayRows, activeColumns, targetKeys);
+      const matrix = getSelectedMatrix(displayedRows, activeColumns, targetKeys);
       if (matrix.cellCount === 0) return;
 
       try {
@@ -1863,8 +2107,7 @@ export const ResultsGrid = memo(function ResultsGrid({
     },
     [
       activeColumns,
-      activeRows,
-      effectiveDisplayRows,
+      displayedRows,
       selectedCells,
       activeCell,
       copySingleCellPlainText,
@@ -1964,14 +2207,14 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const handleHeaderClick = useCallback(
     (colIdx: number) => {
-      if (cursorMode !== 'select' || isPanCursorActive || activeRows.length === 0) return;
+      if (cursorMode !== 'select' || isPanCursorActive || displayedRows.length === 0) return;
       resultsPaneRef.current?.focus({ preventScroll: true });
       setSelectedColumnIdx(colIdx);
-      setSelectedCells(getColumnCellKeys(colIdx, activeRows.length));
+      setSelectedCells(getColumnCellKeys(colIdx, displayedRows.length));
       setSelectionAnchor({ rowIdx: 0, colIdx });
       setActiveCell({ rowIdx: 0, colIdx });
     },
-    [cursorMode, isPanCursorActive, activeRows.length],
+    [cursorMode, isPanCursorActive, displayedRows.length],
   );
 
   const handleTableContextMenu = useCallback(
@@ -2069,7 +2312,7 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const applyKeyboardMove = useCallback(
     (direction: GridMoveDirection, extend: boolean) => {
-      const bounds = { rowCount: effectiveDisplayRows.length, colCount: activeColumns.length };
+      const bounds = { rowCount: displayedRows.length, colCount: activeColumns.length };
       if (bounds.rowCount === 0 || bounds.colCount === 0) return;
 
       const wrap = tableWrapRef.current;
@@ -2097,14 +2340,14 @@ export const ResultsGrid = memo(function ResultsGrid({
         setSelectedCells(new Set([getCellKey(target.rowIdx, target.colIdx)]));
       }
     },
-    [effectiveDisplayRows.length, activeColumns.length, selectionAnchor, activeCell],
+    [displayedRows.length, activeColumns.length, selectionAnchor, activeCell],
   );
 
   const handleJumpToMatch = useCallback(
     (direction: 'next' | 'prev') => {
       if (!activeCell || !activeMatchKey) return;
       const found = findMatchingCellCoord(
-        effectiveDisplayRows,
+        displayedRows,
         activeColumns,
         activeCell,
         activeMatchKey,
@@ -2121,7 +2364,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       setSelectionAnchor(found);
       setSelectedCells(new Set([getCellKey(found.rowIdx, found.colIdx)]));
     },
-    [activeCell, activeMatchKey, effectiveDisplayRows, activeColumns, showCopyFeedback],
+    [activeCell, activeMatchKey, displayedRows, activeColumns, showCopyFeedback],
   );
 
   const quickJumpMatches = useMemo(() => {
@@ -2135,7 +2378,7 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const executeQuickJump = useCallback(
     (rawValue?: string, explicitColIdx?: number) => {
-      const rowCount = effectiveDisplayRows.length;
+      const rowCount = displayedRows.length;
       const colCount = activeColumns.length;
       if (rowCount === 0 || colCount === 0) return;
 
@@ -2149,8 +2392,14 @@ export const ResultsGrid = memo(function ResultsGrid({
         const trimmed = (rawValue ?? quickJumpValue).trim();
         if (/^\d+$/.test(trimmed)) {
           const parsedRow = Number(trimmed) - 1;
+          const mappedVisualIdx = displayedRowEntries.findIndex(
+            (entry) => entry.originalRowIndex === parsedRow,
+          );
           target = {
-            rowIdx: Math.max(0, Math.min(parsedRow, rowCount - 1)),
+            rowIdx:
+              mappedVisualIdx >= 0
+                ? mappedVisualIdx
+                : Math.max(0, Math.min(parsedRow, rowCount - 1)),
             colIdx: activeCell ? Math.max(0, Math.min(activeCell.colIdx, colCount - 1)) : 0,
           };
         } else if (trimmed.length > 0) {
@@ -2176,11 +2425,34 @@ export const ResultsGrid = memo(function ResultsGrid({
         resultsPaneRef.current?.focus({ preventScroll: true });
       }
     },
-    [effectiveDisplayRows.length, activeColumns, activeCell, quickJumpValue],
+    [displayedRows.length, displayedRowEntries, activeColumns, activeCell, quickJumpValue],
   );
 
   const handleGridKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLElement>) => {
+      // Ordem estrita de prioridade para Esc: modal aberto -> edição inline -> salto Ctrl+G -> menu -> limpar filtros.
+      if (event.key === 'Escape') {
+        if (matchModalFilters !== null) {
+          event.preventDefault();
+          setMatchModalFilters(null);
+          return;
+        }
+        if (sqlModalMode !== null || editingCell || editingDraftCell || quickJumpOpen) {
+          return;
+        }
+        if (contextMenu) {
+          event.preventDefault();
+          closeContextMenu();
+          return;
+        }
+        if (activeMatchFilters.length > 0) {
+          event.preventDefault();
+          handleClearAllMatchFilters();
+          return;
+        }
+        return;
+      }
+
       if (editingCell || editingDraftCell) return;
       if (isEditableKeyboardTarget(event.target)) return;
 
@@ -2188,7 +2460,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       const lowerKey = event.key.toLowerCase();
 
       if (isCtrlOrMeta && lowerKey === 'g') {
-        if (effectiveDisplayRows.length > 0 && activeColumns.length > 0) {
+        if (displayedRows.length > 0 && activeColumns.length > 0) {
           event.preventDefault();
           setQuickJumpOpen(true);
           setQuickJumpValue('');
@@ -2244,7 +2516,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         }
       }
 
-      if (effectiveDisplayRows.length === 0 || activeColumns.length === 0) return;
+      if (displayedRows.length === 0 || activeColumns.length === 0) return;
 
       // Seleção de linha (Shift+Espaço) ou coluna (Ctrl+Espaço)
       if (event.code === 'Space' && event.shiftKey && !isCtrlOrMeta && activeCell) {
@@ -2256,7 +2528,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       if (event.code === 'Space' && isCtrlOrMeta && !event.shiftKey && activeCell) {
         event.preventDefault();
         setSelectedColumnIdx(activeCell.colIdx);
-        setSelectedCells(getColumnCellKeys(activeCell.colIdx, effectiveDisplayRows.length));
+        setSelectedCells(getColumnCellKeys(activeCell.colIdx, displayedRows.length));
         return;
       }
 
@@ -2309,9 +2581,16 @@ export const ResultsGrid = memo(function ResultsGrid({
       }
     },
     [
+      matchModalFilters,
+      sqlModalMode,
       editingCell,
       editingDraftCell,
-      effectiveDisplayRows.length,
+      quickJumpOpen,
+      contextMenu,
+      closeContextMenu,
+      activeMatchFilters.length,
+      handleClearAllMatchFilters,
+      displayedRows.length,
       activeColumns.length,
       activeCell,
       activeMatchKey,
@@ -2573,18 +2852,22 @@ export const ResultsGrid = memo(function ResultsGrid({
 
   const contextMenuEditMeta = useMemo(() => {
     if (!contextMenuTargetCoord || !isResultEditable) {
-      return { canEdit: false, isEdited: false, colName: '' };
+      return { canEdit: false, isEdited: false, colName: '', originalRowIndex: -1 };
     }
+    const origIdx = resolveOriginalRowIndex(contextMenuTargetCoord.rowIdx);
     const col = activeColumns[contextMenuTargetCoord.colIdx];
-    if (!col) return { canEdit: false, isEdited: false, colName: '' };
+    if (!col || origIdx === null) {
+      return { canEdit: false, isEdited: false, colName: '', originalRowIndex: -1 };
+    }
     const check = evaluateCellEditability(editability, col.name);
-    const stageKey = buildStagingCellKey(contextMenuTargetCoord.rowIdx, col.name);
+    const stageKey = buildStagingCellKey(origIdx, col.name);
     return {
       canEdit: check.editable && !isSavingEdits,
       isEdited: Boolean(gridStaging?.editsByCellKey[stageKey]),
       colName: col.name,
+      originalRowIndex: origIdx,
     };
-  }, [contextMenuTargetCoord, isResultEditable, activeColumns, editability, isSavingEdits, gridStaging]);
+  }, [contextMenuTargetCoord, isResultEditable, resolveOriginalRowIndex, activeColumns, editability, isSavingEdits, gridStaging]);
 
   const contextMenuPortal = contextMenu
     ? createPortal(
@@ -2629,13 +2912,13 @@ export const ResultsGrid = memo(function ResultsGrid({
                     </span>
                     <span className="south-grid-context-menu-hint">Ctrl+Shift+Del</span>
                   </button>
-                  {contextMenuEditMeta.isEdited && onRevertCellEdit && (
+                  {contextMenuEditMeta.isEdited && onRevertCellEdit && contextMenuEditMeta.originalRowIndex >= 0 && (
                     <button
                       type="button"
                       className="south-grid-context-menu-item"
                       role="menuitem"
                       onClick={() => {
-                        onRevertCellEdit(contextMenuTargetCoord.rowIdx, contextMenuEditMeta.colName);
+                        onRevertCellEdit(contextMenuEditMeta.originalRowIndex, contextMenuEditMeta.colName);
                         closeContextMenu();
                       }}
                     >
@@ -2655,7 +2938,10 @@ export const ResultsGrid = memo(function ResultsGrid({
                       type="button"
                       className="south-grid-context-menu-item"
                       role="menuitem"
-                      onClick={() => handleInsertNewRow(contextMenuTargetCoord.rowIdx)}
+                      onClick={() => {
+                        const origIdx = resolveOriginalRowIndex(contextMenuTargetCoord.rowIdx);
+                        handleInsertNewRow(origIdx);
+                      }}
                     >
                       <span className="south-grid-context-menu-item-label">
                         <Plus size={12} />
@@ -2668,7 +2954,12 @@ export const ResultsGrid = memo(function ResultsGrid({
                       type="button"
                       className="south-grid-context-menu-item"
                       role="menuitem"
-                      onClick={() => handleDuplicateTargetRow(contextMenuTargetCoord.rowIdx)}
+                      onClick={() => {
+                        const origIdx = resolveOriginalRowIndex(contextMenuTargetCoord.rowIdx);
+                        if (origIdx !== null) {
+                          handleDuplicateTargetRow(origIdx);
+                        }
+                      }}
                     >
                       <span className="south-grid-context-menu-item-label">
                         <CopyPlus size={12} />
@@ -2682,10 +2973,11 @@ export const ResultsGrid = memo(function ResultsGrid({
                       className="south-grid-context-menu-item"
                       role="menuitem"
                       onClick={() => {
+                        const origIdx = resolveOriginalRowIndex(contextMenuTargetCoord.rowIdx);
                         if (selectedRowIndices.length > 1) {
                           handleToggleDeleteSelectedRows();
-                        } else if (onToggleDeleteRow) {
-                          onToggleDeleteRow(contextMenuTargetCoord.rowIdx);
+                        } else if (onToggleDeleteRow && origIdx !== null) {
+                          onToggleDeleteRow(origIdx);
                           closeContextMenu();
                         } else {
                           handleToggleDeleteSelectedRows();
@@ -2693,7 +2985,10 @@ export const ResultsGrid = memo(function ResultsGrid({
                       }}
                     >
                       <span className="south-grid-context-menu-item-label">
-                        {stagingStats.deletedRowIndices.has(contextMenuTargetCoord.rowIdx) ? (
+                        {(() => {
+                          const origIdx = resolveOriginalRowIndex(contextMenuTargetCoord.rowIdx);
+                          return origIdx !== null && stagingStats.deletedRowIndices.has(origIdx);
+                        })() ? (
                           <>
                             <Undo2 size={12} />
                             <span>
@@ -3136,7 +3431,7 @@ export const ResultsGrid = memo(function ResultsGrid({
               className="south-grid-row-crud-btn is-insert"
               disabled={isSavingEdits}
               aria-label="Inserir nova linha"
-              onClick={() => handleInsertNewRow(activeCell?.rowIdx ?? null)}
+              onClick={() => handleInsertNewRow(activeCell ? resolveOriginalRowIndex(activeCell.rowIdx) : null)}
             >
               <Plus size={13} />
             </button>
@@ -3145,8 +3440,8 @@ export const ResultsGrid = memo(function ResultsGrid({
         {onDuplicateRow && (
           <Tooltip
             content={
-              activeCell
-                ? `Duplicar registro #${activeCell.rowIdx + 1} (limpa chaves e colunas únicas)`
+              activeCell && displayedRowEntries[activeCell.rowIdx]
+                ? `Duplicar registro #${displayedRowEntries[activeCell.rowIdx].originalRowIndex + 1} (limpa chaves e colunas únicas)`
                 : 'Selecione uma linha para duplicar'
             }
             placement="top"
@@ -3154,11 +3449,17 @@ export const ResultsGrid = memo(function ResultsGrid({
             <button
               type="button"
               className="south-grid-row-crud-btn"
-              disabled={isSavingEdits || !activeCell || activeCell.rowIdx >= activeRows.length}
+              disabled={
+                isSavingEdits ||
+                !activeCell ||
+                !displayedRowEntries[activeCell.rowIdx] ||
+                displayedRowEntries[activeCell.rowIdx].originalRowIndex >= activeRows.length
+              }
               aria-label="Duplicar linha selecionada"
               onClick={() => {
-                if (activeCell) {
-                  handleDuplicateTargetRow(activeCell.rowIdx);
+                const origIdx = activeCell ? resolveOriginalRowIndex(activeCell.rowIdx) : null;
+                if (origIdx !== null) {
+                  handleDuplicateTargetRow(origIdx);
                 }
               }}
             >
@@ -3200,6 +3501,8 @@ export const ResultsGrid = memo(function ResultsGrid({
     stagingStats.deletedRowIndices,
     isSavingEdits,
     activeCell,
+    displayedRowEntries,
+    resolveOriginalRowIndex,
     activeRows.length,
     handleInsertNewRow,
     handleDuplicateTargetRow,
@@ -3297,11 +3600,88 @@ export const ResultsGrid = memo(function ResultsGrid({
         </Tooltip>
       )}
       {matchCount > 1 && (
-        <Tooltip content="Ocorrências com exatamente o mesmo valor na grade visível (independente da coluna)" placement="top">
-          <span className="south-grid-match-badge">
-            {matchCount.toLocaleString('pt-BR')} iguais
-          </span>
-        </Tooltip>
+        <div
+          className={`south-grid-match-badge-group ${
+            effectiveMatchHighlightEffectMode === 'off' ? 'is-highlight-off' : ''
+          }`}
+        >
+          <Tooltip
+            content={
+              activeCellFilterIndex >= 0
+                ? 'Clique para remover este filtro da grade. Shift+Clique abre em modal separado.'
+                : 'Clique para filtrar registros iguais na grade (Mesma coluna). Shift+Clique abre em modal separado.'
+            }
+            placement="top"
+          >
+            <button
+              type="button"
+              className={`south-grid-match-badge ${activeCellFilterIndex >= 0 ? 'is-filtered' : ''}`}
+              aria-pressed={activeCellFilterIndex >= 0}
+              aria-label={`${matchCount.toLocaleString('pt-BR')} iguais — ${
+                activeCellFilterIndex >= 0 ? 'remover filtro ativo' : 'filtrar registros iguais'
+              }`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.shiftKey) {
+                  handleOpenMatchModalFromActiveCell();
+                } else {
+                  handleApplyMatchFilterFromActiveCell();
+                }
+              }}
+            >
+              <Filter size={10} />
+              <span>{matchCount.toLocaleString('pt-BR')} iguais</span>
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={
+              matchHighlightEffectMode === 'inherit'
+                ? `Destaque visual: ${getLiveDiffEffectLabel(effectiveMatchHighlightEffectMode)} (seguindo Auto-Refresh) — clique para alternar`
+                : `Destaque visual: ${getLiveDiffEffectLabel(effectiveMatchHighlightEffectMode)} — clique para alternar`
+            }
+            placement="top"
+          >
+            <button
+              type="button"
+              className="south-grid-match-effect-trigger"
+              aria-label={`Alternar efeito visual do destaque de valores iguais (atual: ${getMatchHighlightEffectLabel(
+                matchHighlightEffectMode,
+                liveDiffEffectMode,
+              )})`}
+              onClick={(e) => {
+                e.stopPropagation();
+                updateEditor({
+                  matchHighlightEffectMode: getNextMatchHighlightEffectMode(
+                    matchHighlightEffectMode,
+                    liveDiffEffectMode,
+                  ),
+                });
+              }}
+            >
+              {effectiveMatchHighlightEffectMode === 'off' ? (
+                <EyeOff size={10} />
+              ) : (
+                <Sparkles size={10} />
+              )}
+            </button>
+          </Tooltip>
+          <Tooltip
+            content="Abrir registros correspondentes em visualização separada (Shift+Clique)"
+            placement="top"
+          >
+            <button
+              type="button"
+              className="south-grid-match-modal-trigger"
+              aria-label="Abrir registros correspondentes em modal separado"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenMatchModalFromActiveCell();
+              }}
+            >
+              <ExternalLink size={10} />
+            </button>
+          </Tooltip>
+        </div>
       )}
       {copyFeedback && (
         <span className="south-grid-copy-feedback" role="status">
@@ -3310,6 +3690,154 @@ export const ResultsGrid = memo(function ResultsGrid({
         </span>
       )}
     </>
+  );
+
+  const matchFilterBar =
+    activeMatchFilters.length > 0 ? (
+      <div className="south-grid-filter-bar" role="region" aria-label="Filtros rápidos ativos na grade">
+        <div className="south-grid-filter-left">
+          <span className="south-grid-filter-summary">
+            <Filter size={11} />
+            <span>
+              <strong>{displayedRows.length.toLocaleString('pt-BR')}</strong> de{' '}
+              {effectiveDisplayRows.length.toLocaleString('pt-BR')}{' '}
+              {effectiveDisplayRows.length === 1 ? 'linha' : 'linhas'}
+            </span>
+          </span>
+
+          <div className="south-grid-filter-chips">
+            {activeMatchFilters.map((filter) => {
+              const isInverted = filter.operator === 'not-equals';
+              const scopeLabel = getMatchFilterScopeLabel(filter.scope);
+              const shortValue = formatMatchFilterValuePreview(filter.value, 24);
+              const fullValue = formatMatchFilterValuePreview(filter.value, 200);
+              return (
+                <div
+                  key={filter.id}
+                  className={`south-grid-filter-chip ${isInverted ? 'is-inverted' : ''}`}
+                >
+                  <span className="south-grid-filter-chip-col">
+                    {filter.scope === 'any-column' ? 'Qualquer coluna' : filter.columnName}
+                  </span>
+                  <Tooltip
+                    content={
+                      isInverted
+                        ? 'Excluir iguais — clique para incluir iguais (=)'
+                        : 'Incluir iguais — clique para excluir iguais (≠)'
+                    }
+                    placement="top"
+                  >
+                    <button
+                      type="button"
+                      className="south-grid-filter-chip-op"
+                      aria-label={
+                        isInverted
+                          ? `Incluir valores iguais em ${filter.columnName}`
+                          : `Excluir valores iguais em ${filter.columnName}`
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleFilterOperator(filter.id);
+                      }}
+                    >
+                      {getMatchFilterOperatorSymbol(filter.operator)}
+                    </button>
+                  </Tooltip>
+                  <Tooltip content={fullValue} placement="top">
+                    <span className="south-grid-filter-chip-val">{shortValue}</span>
+                  </Tooltip>
+                  <Tooltip
+                    content={`Escopo atual: ${scopeLabel}. Clique para alternar entre Mesma coluna e Qualquer coluna.`}
+                    placement="top"
+                  >
+                    <button
+                      type="button"
+                      className="south-grid-filter-chip-scope"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleFilterScope(filter.id);
+                      }}
+                    >
+                      {scopeLabel}
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Remover este filtro" placement="top">
+                    <button
+                      type="button"
+                      className="south-grid-filter-chip-remove"
+                      aria-label={`Remover filtro de ${filter.columnName}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveFilter(filter.id);
+                      }}
+                    >
+                      <X size={11} />
+                    </button>
+                  </Tooltip>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="south-grid-filter-actions">
+          <Tooltip content="Abrir registros correspondentes em visualização separada" placement="top">
+            <button
+              type="button"
+              className="south-btn south-btn-compact"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenMatchModalFromActiveFilters();
+              }}
+            >
+              <ExternalLink size={11} />
+              <span>Modal</span>
+            </button>
+          </Tooltip>
+          <Tooltip content="Copiar cláusula WHERE equivalente aos filtros ativos" placement="top">
+            <button
+              type="button"
+              className="south-btn south-btn-compact"
+              onClick={(e) => {
+                e.stopPropagation();
+                void handleCopyActiveFiltersWhere();
+              }}
+            >
+              <Code2 size={11} />
+              <span>Copiar como WHERE</span>
+            </button>
+          </Tooltip>
+          {activeMatchFilters.length > 1 && (
+            <Tooltip content="Limpar todos os filtros ativos (Esc)" placement="top">
+              <button
+                type="button"
+                className="south-btn south-btn-compact"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleClearAllMatchFilters();
+                }}
+              >
+                <X size={11} />
+                <span>Limpar</span>
+              </button>
+            </Tooltip>
+          )}
+        </div>
+      </div>
+    ) : null;
+
+  const matchFilterModalNode = (
+    <GridMatchFilterModal
+      isOpen={matchModalFilters !== null}
+      initialFilters={matchModalFilters ?? []}
+      rows={effectiveDisplayRows}
+      columns={activeColumns}
+      engine={engine}
+      onClose={() => {
+        setMatchModalFilters(null);
+        resultsPaneRef.current?.focus({ preventScroll: true });
+      }}
+    />
   );
 
   const tableWrapModeClass = isPanning
@@ -3542,17 +4070,24 @@ export const ResultsGrid = memo(function ResultsGrid({
   ) : null;
 
   const activeColName = activeCell ? activeColumns[activeCell.colIdx]?.name : undefined;
+  const activeOriginalRowNumber =
+    activeCell && displayedRowEntries[activeCell.rowIdx]
+      ? displayedRowEntries[activeCell.rowIdx].originalRowIndex + 1
+      : null;
   const gridFooterNode = (
     <div className="south-results-footer" aria-label="Coordenada da célula ativa">
       <span className="south-results-coord-indicator">
-        {activeCell && activeColName
-          ? `L${activeCell.rowIdx + 1} • Col ${activeCell.colIdx + 1}/${activeColumns.length} (${activeColName})`
-          : `${effectiveDisplayRows.length.toLocaleString('pt-BR')} linhas • ${activeColumns.length} colunas`}
+        {activeCell && activeColName && activeOriginalRowNumber !== null
+          ? `L${activeOriginalRowNumber} • Col ${activeCell.colIdx + 1}/${activeColumns.length} (${activeColName})`
+          : activeMatchFilters.length > 0
+            ? `${displayedRows.length.toLocaleString('pt-BR')} de ${effectiveDisplayRows.length.toLocaleString('pt-BR')} linhas • ${activeColumns.length} colunas`
+            : `${effectiveDisplayRows.length.toLocaleString('pt-BR')} linhas • ${activeColumns.length} colunas`}
       </span>
       <span className="south-results-footer-hints">
         <span>Setas: navegar</span>
         <span>Ctrl+G: ir para</span>
         {matchCount > 1 && <span>F3: próximo igual</span>}
+        {activeMatchFilters.length > 0 && <span>Esc: limpar filtros</span>}
       </span>
     </div>
   );
@@ -3664,6 +4199,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         </div>
 
         {hasTabularData && stagingActionBar}
+        {hasTabularData && matchFilterBar}
 
         <div className="south-script-steps-panel" role="list" aria-label="Resumo das etapas do script">
           {scriptExecution.steps.map((step) => {
@@ -3722,6 +4258,7 @@ export const ResultsGrid = memo(function ResultsGrid({
             <div
               ref={tableWrapRef}
               className={`south-results-table-wrap ${tableWrapModeClass}`}
+              data-match-highlight-effect={effectiveMatchHighlightEffectMode}
               onMouseDown={handleTableWrapMouseDown}
               onMouseMove={handleTableWrapMouseMove}
             >
@@ -3750,37 +4287,61 @@ export const ResultsGrid = memo(function ResultsGrid({
                         A consulta foi executada com sucesso, mas não retornou registros.
                       </td>
                     </tr>
+                  ) : displayedRowEntries.length === 0 && insertedDraftRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={displayResult.columns.length + 1} className="south-meta-empty">
+                        <div className="south-grid-filter-empty-state">
+                          <span>Nenhum registro corresponde aos filtros ativos.</span>
+                          <button
+                            type="button"
+                            className="south-btn south-btn-compact"
+                            onClick={handleClearAllMatchFilters}
+                          >
+                            <X size={11} />
+                            <span>Limpar filtros</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
                   ) : (
                     <>
-                      {displayResult.rows.map((row, rowIdx) => (
-                        <ResultGridRow
-                          key={rowIdx}
-                          row={row}
-                          rowIdx={rowIdx}
-                          columnsMeta={columnsMeta}
-                          isAddedRow={false}
-                          isStagedRow={stagingStats.editedRowIndices.has(rowIdx)}
-                          isDeletedRow={stagingStats.deletedRowIndices.has(rowIdx)}
-                          rowStagedEdits={stagedEditsByRow.get(rowIdx)}
-                          activeColIdx={activeCell?.rowIdx === rowIdx ? activeCell.colIdx : -1}
-                          editingColIdx={editingCell?.rowIdx === rowIdx ? editingCell.colIdx : -1}
-                          editingInitialValue={
-                            editingCell?.rowIdx === rowIdx ? editingCell.initialValue : ''
-                          }
-                          rowSelectedCols={selectedColsByRow.get(rowIdx)}
-                          activeMatchKey={activeMatchKey}
-                          isDiffFlashActive={false}
-                          isSavingEdits={isSavingEdits}
-                          canRevert={Boolean(onRevertCellEdit)}
-                          canToggleDelete={Boolean(isResultEditable && onToggleDeleteRow)}
-                          onRevertCellEdit={onRevertCellEdit}
-                          onToggleDeleteRow={onToggleDeleteRow}
-                          onCommitEdit={commitEditingCell}
-                          onCancelEdit={cancelEditingCell}
-                          onSetNull={handleSetCellNull}
-                          onTabEdit={handleInlineTab}
-                        />
-                      ))}
+                      {displayedRowEntries.map((entry, visualRowIdx) => {
+                        const origIdx = entry.originalRowIndex;
+                        const baseRow = activeRows[origIdx] ?? entry.row;
+                        return (
+                          <ResultGridRow
+                            key={origIdx}
+                            row={baseRow}
+                            rowIdx={visualRowIdx}
+                            originalRowIndex={origIdx}
+                            columnsMeta={columnsMeta}
+                            isAddedRow={false}
+                            isStagedRow={stagingStats.editedRowIndices.has(origIdx)}
+                            isDeletedRow={stagingStats.deletedRowIndices.has(origIdx)}
+                            rowStagedEdits={stagedEditsByRow.get(origIdx)}
+                            activeColIdx={activeCell?.rowIdx === visualRowIdx ? activeCell.colIdx : -1}
+                            editingColIdx={editingCell?.rowIdx === visualRowIdx ? editingCell.colIdx : -1}
+                            editingInitialValue={
+                              editingCell?.rowIdx === visualRowIdx ? editingCell.initialValue : ''
+                            }
+                            rowSelectedCols={selectedColsByRow.get(visualRowIdx)}
+                            activeMatchKey={activeMatchKey}
+                            hasMatchOccurrences={matchCount > 1}
+                            isMatchFlashMode={effectiveMatchHighlightEffectMode === 'flash'}
+                            matchFlashToken={matchFlashToken}
+                            isDiffFlashActive={false}
+                            isSavingEdits={isSavingEdits}
+                            canRevert={Boolean(onRevertCellEdit)}
+                            canToggleDelete={Boolean(isResultEditable && onToggleDeleteRow)}
+                            onRevertCellEdit={onRevertCellEdit}
+                            onToggleDeleteRow={onToggleDeleteRow}
+                            onCommitEdit={commitEditingCell}
+                            onCancelEdit={cancelEditingCell}
+                            onSetNull={handleSetCellNull}
+                            onTabEdit={handleInlineTab}
+                          />
+                        );
+                      })}
                       {insertedDraftRows.map((draftRow, draftIdx) => (
                         <InsertedDraftGridRow
                           key={draftRow.draftId}
@@ -3825,6 +4386,7 @@ export const ResultsGrid = memo(function ResultsGrid({
         {cellTooltipPortal}
         {contextMenuPortal}
         {sqlPreviewModalNode}
+        {matchFilterModalNode}
       </section>
     );
   }
@@ -3961,6 +4523,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       </div>
 
       {hasTabularData && stagingActionBar}
+      {hasTabularData && matchFilterBar}
 
       {hasTabularData ? (
         <div className="south-results-body" ref={resultsBodyRef}>
@@ -3968,6 +4531,7 @@ export const ResultsGrid = memo(function ResultsGrid({
             ref={tableWrapRef}
             className={`south-results-table-wrap ${isPersistentDiffFlash ? 'is-diff-persistent' : ''} ${tableWrapModeClass}`}
             data-live-diff-effect={liveDiffEffectMode}
+            data-match-highlight-effect={effectiveMatchHighlightEffectMode}
             onMouseDown={handleTableWrapMouseDown}
             onMouseMove={handleTableWrapMouseMove}
             style={
@@ -4001,28 +4565,50 @@ export const ResultsGrid = memo(function ResultsGrid({
                       A consulta foi executada com sucesso, mas não retornou registros.
                     </td>
                   </tr>
+                ) : displayedRowEntries.length === 0 && insertedDraftRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={result.columns.length + 1} className="south-meta-empty">
+                      <div className="south-grid-filter-empty-state">
+                        <span>Nenhum registro corresponde aos filtros ativos.</span>
+                        <button
+                          type="button"
+                          className="south-btn south-btn-compact"
+                          onClick={handleClearAllMatchFilters}
+                        >
+                          <X size={11} />
+                          <span>Limpar filtros</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
                 ) : (
                   <>
-                    {result.rows.map((row, rowIdx) => {
+                    {displayedRowEntries.map((entry, visualRowIdx) => {
+                      const origIdx = entry.originalRowIndex;
+                      const baseRow = activeRows[origIdx] ?? entry.row;
                       const isAddedRow =
-                        isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(rowIdx));
+                        isDiffFlashActive && Boolean(resultsDiff?.addedRows.has(origIdx));
                       return (
                         <ResultGridRow
-                          key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${rowIdx}` : rowIdx}
-                          row={row}
-                          rowIdx={rowIdx}
+                          key={isAddedRow ? `added-${resultsDiff?.updatedAtMs}-${origIdx}` : origIdx}
+                          row={baseRow}
+                          rowIdx={visualRowIdx}
+                          originalRowIndex={origIdx}
                           columnsMeta={columnsMeta}
                           isAddedRow={isAddedRow}
-                          isStagedRow={stagingStats.editedRowIndices.has(rowIdx)}
-                          isDeletedRow={stagingStats.deletedRowIndices.has(rowIdx)}
-                          rowStagedEdits={stagedEditsByRow.get(rowIdx)}
-                          activeColIdx={activeCell?.rowIdx === rowIdx ? activeCell.colIdx : -1}
-                          editingColIdx={editingCell?.rowIdx === rowIdx ? editingCell.colIdx : -1}
+                          isStagedRow={stagingStats.editedRowIndices.has(origIdx)}
+                          isDeletedRow={stagingStats.deletedRowIndices.has(origIdx)}
+                          rowStagedEdits={stagedEditsByRow.get(origIdx)}
+                          activeColIdx={activeCell?.rowIdx === visualRowIdx ? activeCell.colIdx : -1}
+                          editingColIdx={editingCell?.rowIdx === visualRowIdx ? editingCell.colIdx : -1}
                           editingInitialValue={
-                            editingCell?.rowIdx === rowIdx ? editingCell.initialValue : ''
+                            editingCell?.rowIdx === visualRowIdx ? editingCell.initialValue : ''
                           }
-                          rowSelectedCols={selectedColsByRow.get(rowIdx)}
+                          rowSelectedCols={selectedColsByRow.get(visualRowIdx)}
                           activeMatchKey={activeMatchKey}
+                          hasMatchOccurrences={matchCount > 1}
+                          isMatchFlashMode={effectiveMatchHighlightEffectMode === 'flash'}
+                          matchFlashToken={matchFlashToken}
                           isDiffFlashActive={isDiffFlashActive}
                           diffChangedCells={resultsDiff?.changedCells}
                           diffPreviousValues={resultsDiff?.previousValues}
@@ -4083,6 +4669,7 @@ export const ResultsGrid = memo(function ResultsGrid({
       {cellTooltipPortal}
       {contextMenuPortal}
       {sqlPreviewModalNode}
+      {matchFilterModalNode}
     </section>
   );
 });

@@ -3,7 +3,7 @@ tipo: plano_lotes
 titulo: Pacote de Atualizações v10 — Grade de Resultados Pro (Fase 2)
 branch: feature/pacote-atualizacoes-v10
 criado: 2026-12-31
-atualizado: 2026-12-31
+atualizado: 2027-01-02
 ---
 
 # Pacote de Atualizações v10 — Grade de Resultados Pro (Fase 2)
@@ -55,7 +55,7 @@ Implementar o Lote 1 do pacote v10 composto por IDEIA-064 (Navegação nas Célu
 
 - **Itens:** IDEIA-065, IDEIA-066
 - **Depende de:** Lote 1
-- **Iniciado em:** —
+- **Iniciado em:** 02-01-2027
 - **Concluído em:** —
 
 ### Prompt
